@@ -13,6 +13,7 @@ import {
   type Transcript,
   type TranscriptRecord,
 } from "../shared/transcript";
+import { storedWebSearch } from "../shared/web-sources";
 import { cloneProjection } from "./clone-projection";
 import {
   type RecoveredPrompt,
@@ -46,9 +47,22 @@ export function projectEntries(
 ): Transcript {
   const state = emptyTranscript();
   const branchId = manager.getLeafId() ?? "root";
+  const searches = new Map<string, unknown>();
   // SessionManager retains the complete tree. The GUI displays the selected
   // branch, not discarded answers from an earlier rewind.
   for (const entry of manager.getBranch()) {
+    // pi-web-access stores full results separately; SDK messages omit structuredContent.
+    if (
+      entry.type === "custom" &&
+      entry.customType === "web-search-results" &&
+      entry.data !== null &&
+      typeof entry.data === "object" &&
+      "type" in entry.data &&
+      entry.data.type === "search" &&
+      "id" in entry.data &&
+      typeof entry.data.id === "string"
+    )
+      searches.set(entry.data.id, storedWebSearch(entry.data));
     const base = {
       id: entry.id,
       entryId: entry.id,
@@ -60,11 +74,25 @@ export function projectEntries(
     if (entry.type === "message" && wireMessage(entry.message)) {
       const message = wireMessage(entry.message) as Message;
       record = { ...base, kind: "message", message };
-      if (message.role === "toolResult")
+      if (message.role === "toolResult") {
+        const details = message.details;
+        const search =
+          message.toolName === "web_search" &&
+          details !== null &&
+          typeof details === "object" &&
+          "searchId" in details &&
+          typeof details.searchId === "string"
+            ? searches.get(details.searchId)
+            : undefined;
         state.tools[message.toolCallId] = {
           status: message.isError ? "error" : "done",
-          result: { content: message.content, details: message.details },
+          result: {
+            content: message.content,
+            details,
+            ...(search ? { structuredContent: search } : {}),
+          },
         };
+      }
     } else if (entry.type === "custom_message") {
       const message: Message = {
         role: "custom",

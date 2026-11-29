@@ -11,6 +11,10 @@ const accelerators: Partial<Record<EditMenuAction, string>> = {
   paste: "Ctrl+V",
   selectAll: "Ctrl+A",
 };
+/** Letter that picks the item while the menu is open. */
+const mnemonics: Partial<Record<EditMenuAction, string>> = {
+  searchGoogle: "S",
+};
 export function showEditMenu(
   request: EditMenuRequest,
   labels: Record<EditMenuAction, string>,
@@ -27,6 +31,7 @@ export function showEditMenu(
             action: item,
             enabled: !request.disabled?.includes(item),
             accelerator: accelerators[item],
+            mnemonic: mnemonics[item],
           },
     ),
     (action) => {
@@ -35,6 +40,15 @@ export function showEditMenu(
       void select(action as EditMenuAction, request, send).catch(report);
     },
   );
+}
+
+/** Long selections are cut so the URL stays within browser/server limits. */
+export function googleSearchUrl(text: unknown) {
+  if (typeof text !== "string") return undefined;
+  const query = [...text.replace(/\s+/g, " ").trim()].slice(0, 500).join("");
+  return query
+    ? `https://www.google.com/search?q=${encodeURIComponent(query)}`
+    : undefined;
 }
 
 const isWebUrl = (url: string | undefined): url is string =>
@@ -69,5 +83,10 @@ async function select(
     case "copyLink":
       if (isWebUrl(request.url)) await platform.clipboardWriteText(request.url);
       break;
+    case "searchGoogle": {
+      const query = googleSearchUrl(request.search);
+      if (query) platform.openExternal(query);
+      break;
+    }
   }
 }

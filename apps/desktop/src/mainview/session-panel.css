@@ -1,6 +1,5 @@
 /* Session activity: counters in the composer toolbar (.session-activity) open
-   one top-layer panel (.session-indicator-panel.session-panel) above the
-   composer. Nothing here may add a band above or below the composer. */
+   their contents (.session-indicator-panel.session-panel) in the composer tray. */
 .session-layout {
   display: flex;
   flex: 1;
@@ -165,20 +164,6 @@
 .session-task-main > svg {
   flex: 0 0 auto;
   color: var(--ds-text-muted);
-}
-.session-task-dot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-round);
-  flex: 0 0 auto;
-  background: var(--ds-text-faint);
-}
-.session-task-row[data-state="running"] .session-task-dot {
-  background: var(--ds-success);
-}
-.session-task-row[data-state="error"] .session-task-dot {
-  background: var(--ds-warning);
 }
 .session-task-name.is-command {
   font-family: var(--font-mono);
@@ -385,16 +370,6 @@ button.session-task-main:hover {
   color: var(--ds-text-muted);
   font-size: var(--text-xs);
   font-weight: var(--font-weight-normal);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .session-task-row[data-state="running"] .session-task-dot {
-    animation: session-running 1.8s ease-in-out infinite;
-  }
-  @keyframes session-running {
-    50% {
-      opacity: 0.45;
-    }
-  }
 }
 .session-panel mark {
   background: var(--ds-bg-highlight);

@@ -140,7 +140,8 @@
   gap: 4px;
   padding: 6px;
   border: 1px solid var(--ds-border);
-  border-radius: 6px;
+  border-radius: var(--radius-2xs);
+  background: var(--ds-tile);
 }
 .composer-attachment.pending span,
 .composer-attachment.file span {
@@ -240,24 +241,75 @@
 /* A tray resting on the composer's top edge: steering, then follow-ups,
    one low row each. No overlap: the composer is translucent, so a tucked
    tray would show through it. */
-.message-queue {
+.message-queue,
+.composer-tray-panel {
   width: calc(min(100%, var(--chat-width, 768px)) - 36px);
   margin: 0 18px;
-  padding-bottom: 2px;
   border: 1px solid var(--ds-border);
   border-bottom: 0;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--ds-tile);
+}
+.message-queue {
+  overflow: clip;
+  padding-bottom: 2px;
   color: var(--ds-text-secondary);
   font-size: 12px;
+}
+/* A counter's contents: the same tray, under waiting messages when there are any. */
+.composer-tray-slot {
+  display: contents;
+}
+.composer-tray-panel {
+  overflow: clip;
+  color: var(--ds-text-primary);
+  font-size: var(--text-sm);
+}
+.composer-tray-panel:focus-visible {
+  outline: 1px solid var(--ds-focus);
+  outline-offset: -1px;
+}
+/* Under waiting messages: the same dashed group divider as steering/queue, inset like its rows. */
+.composer-tray-divider {
+  display: none;
+  margin: 0 6px;
+}
+.message-queue ~ .composer-tray-slot > .composer-tray-panel {
+  border-top: 0;
+  border-radius: 0;
+}
+.message-queue
+  ~ .composer-tray-slot
+  > .composer-tray-panel
+  > .composer-tray-divider {
+  display: block;
+}
+/* Trays rise out of the composer: the height grows from zero, so the content
+   comes up from behind the composer's top edge. A new chat's target tray stays put. */
+.message-queue:not(.chat-target),
+.composer-tray-panel {
+  interpolate-size: allow-keywords;
+  transition:
+    height var(--motion-duration-slow) var(--motion-ease-out),
+    opacity var(--motion-duration-normal) var(--motion-ease-out);
+}
+@starting-style {
+  .message-queue:not(.chat-target),
+  .composer-tray-panel {
+    height: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message-queue:not(.chat-target),
+  .composer-tray-panel {
+    transition: none;
+  }
 }
 .message-queue:focus {
   outline: none;
 }
 .message-queue ol {
-  --scrollbar-inset: var(--radius-md);
-  max-height: 100px;
-  overflow-y: auto;
   margin: 0;
   padding: 2px 6px 0;
   list-style: none;
@@ -267,15 +319,15 @@
   align-items: center;
   gap: 8px;
   min-height: 30px;
+  position: relative;
   padding: 0 2px 0 4px;
-  border-top: 1px solid var(--ds-border);
 }
-.message-queue li:first-child {
-  border-top: 0;
-}
-/* Steering ends and follow-ups begin. */
-.message-queue li[data-group-start] {
-  border-top: 1px dashed var(--ds-border-strong);
+/* Row and group dividers (the shared Divider) sit on each row's top edge. */
+.message-queue-divider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 .message-queue-mode {
   color: var(--ds-text-muted);

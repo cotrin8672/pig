@@ -28,7 +28,14 @@ export interface DesktopWindow {
 
 export type MenuItem =
   | { type: "divider" }
-  | { action: string; label: string; enabled?: boolean; accelerator?: string };
+  | {
+      action: string;
+      label: string;
+      enabled?: boolean;
+      accelerator?: string;
+      /** Access key: underlined in the label, or appended as "(&X)" when absent. */
+      mnemonic?: string;
+    };
 export interface DesktopPlatform {
   readonly downloads: string;
   readonly version: string;

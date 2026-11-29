@@ -587,6 +587,9 @@ export const en = {
   "Scroll to bottom": "Scroll to bottom",
   "Open in browser": "Open in browser",
   "Show in Explorer": "Show in Explorer",
+  "Open in default application": "Open in default application",
+  "Remote file links cannot be opened on this computer.":
+    "Remote file links cannot be opened on this computer.",
   "Open chat": "Open chat",
   "Packages from your user and project configuration.":
     "Packages from your user and project configuration.",
@@ -730,12 +733,15 @@ export const en = {
   trustNo: "Don't trust",
   cancel: "Cancel",
   "Thinking…": "Thinking…",
+  "Responding…": "Responding…",
   Read: "Read",
   Search: "Search",
   "Find files": "Find files",
   List: "List",
   Edit: "Edit",
   Write: "Write",
+  "Run command": "Run command",
+  "Web search": "Web search",
   Visualize: "Visualization",
   widgetTooLarge: "This visualization is too large to show.",
   mcpAppStatic: "Static preview · no scripts or network",
@@ -758,6 +764,7 @@ export const en = {
     selectAll: "Select all",
     openLink: "Open in browser",
     copyLink: "Copy link",
+    searchGoogle: "Search Google",
   },
   agentTools: {
     question: "Question",
@@ -894,6 +901,7 @@ export const en = {
     },
   },
   "No matches found": "No matches found",
+  webSources: (sites: number) => `${sites} ${sites === 1 ? "site" : "sites"}`,
   grepSummary: (files: number, matches: number) =>
     `${files} ${files === 1 ? "file" : "files"} · ${matches} ${matches === 1 ? "match" : "matches"}`,
   exploreSummary: (reads: number, searches: number, lists: number) =>
@@ -1580,6 +1588,9 @@ export const ja: Dictionary = {
   "Scroll to bottom": "一番下に移動",
   "Open in browser": "ブラウザで開く",
   "Show in Explorer": "エクスプローラーで表示",
+  "Open in default application": "既定のアプリで開く",
+  "Remote file links cannot be opened on this computer.":
+    "接続先PCのファイルを手元のPCで開くことはできません。",
   "Open chat": "チャットを開く",
   "Packages from your user and project configuration.":
     "ユーザーとプロジェクトの設定にあるパッケージ。",
@@ -1720,12 +1731,15 @@ export const ja: Dictionary = {
   trustNo: "信頼しない",
   cancel: "キャンセル",
   "Thinking…": "Thinking…",
+  "Responding…": "回答を作成中…",
   Read: "読み取り",
   Search: "検索",
   "Find files": "ファイル検索",
   List: "一覧",
   Edit: "編集",
   Write: "作成",
+  "Run command": "コマンド実行",
+  "Web search": "Web検索",
   Visualize: "ビジュアル",
   widgetTooLarge: "このビジュアルは大きすぎるため表示できません。",
   mcpAppStatic: "静的プレビュー · スクリプト・通信なし",
@@ -1747,6 +1761,7 @@ export const ja: Dictionary = {
     selectAll: "すべて選択",
     openLink: "ブラウザーで開く",
     copyLink: "リンクをコピー",
+    searchGoogle: "Googleで検索",
   },
   agentTools: {
     question: "質問",
@@ -1884,6 +1899,7 @@ export const ja: Dictionary = {
   },
   "No matches found": "一致なし",
   grepSummary: (files, matches) => `${files} ファイル · ${matches} 件`,
+  webSources: (sites) => `${sites} サイト`,
   exploreSummary: (reads, searches, lists) =>
     [
       reads && `${reads}ファイルを読み取り`,

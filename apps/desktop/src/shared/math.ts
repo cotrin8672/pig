@@ -1,5 +1,6 @@
-// Fenced blocks first, then inline code spans; both are left untouched.
-const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`)/;
+// Code and UNC paths keep their backslashes, including escaped parentheses.
+const CODE =
+  /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|<\\{2,}[^>\n]+>|\\{2,}[^\\\s]+\\[^\s<>]*)/;
 
 /**
  * remark-math only understands `$…$` / `$$…$$`, and Markdown would otherwise

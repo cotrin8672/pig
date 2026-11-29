@@ -1,0 +1,10 @@
+.ui-divider {
+  flex: none;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--ds-border);
+}
+.ui-divider[data-dashed] {
+  border-top: 1px dashed var(--ds-border-strong);
+}

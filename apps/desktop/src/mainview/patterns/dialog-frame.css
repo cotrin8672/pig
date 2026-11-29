@@ -20,11 +20,15 @@
   height: fit-content;
   z-index: 20;
 }
-.dialog-frame[open] {
+/* Layout must not depend on [open]: exit transitions keep the dialog painted after close. */
+.dialog-frame {
   display: flex;
   flex-direction: column;
 }
-:where(.dialog-frame[open]) {
+.dialog-frame:not([open]) {
+  display: none;
+}
+:where(.dialog-frame) {
   gap: 16px;
 }
 .dialog-frame::backdrop {

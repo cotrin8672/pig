@@ -1,0 +1,19 @@
+/* Identity colour of a paired PC on its small icons only (tokens.css --ds-pc-*). */
+.pc-color[data-pc-color="1"] {
+  color: var(--ds-pc-1);
+}
+.pc-color[data-pc-color="2"] {
+  color: var(--ds-pc-2);
+}
+.pc-color[data-pc-color="3"] {
+  color: var(--ds-pc-3);
+}
+.pc-color[data-pc-color="4"] {
+  color: var(--ds-pc-4);
+}
+.pc-color[data-pc-color="5"] {
+  color: var(--ds-pc-5);
+}
+.pc-color[data-pc-color="6"] {
+  color: var(--ds-pc-6);
+}

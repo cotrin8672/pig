@@ -2,3 +2,30 @@
   flex: none;
   color: var(--ds-text-muted);
 }
+/* Tells accounts of one provider apart; the brand icon keeps its own colours. */
+.provider-account-mark {
+  --account-mark: var(--ds-pc-1);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 3px;
+  /* The disc bleeds outside the icon box, so marked and unmarked icons stay aligned. */
+  margin: -3px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--account-mark) 20%, transparent);
+  &[data-pc-color="2"] {
+    --account-mark: var(--ds-pc-2);
+  }
+  &[data-pc-color="3"] {
+    --account-mark: var(--ds-pc-3);
+  }
+  &[data-pc-color="4"] {
+    --account-mark: var(--ds-pc-4);
+  }
+  &[data-pc-color="5"] {
+    --account-mark: var(--ds-pc-5);
+  }
+  &[data-pc-color="6"] {
+    --account-mark: var(--ds-pc-6);
+  }
+}

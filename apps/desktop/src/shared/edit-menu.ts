@@ -5,7 +5,8 @@ export type EditMenuAction =
   | "paste"
   | "selectAll"
   | "openLink"
-  | "copyLink";
+  | "copyLink"
+  | "searchGoogle";
 export type EditMenuItem = EditMenuAction | "separator";
 
 export interface EditMenuRequest {
@@ -15,6 +16,8 @@ export interface EditMenuRequest {
   text?: string;
   /** http(s) link under the pointer. */
   url?: string;
+  /** Selected text for "Search Google". */
+  search?: string;
 }
 
 /** Actions the page applies itself; the clipboard side is done natively. */

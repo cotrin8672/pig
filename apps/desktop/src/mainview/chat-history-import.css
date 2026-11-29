@@ -1,18 +1,4 @@
 /* The import page fits the viewport: only the conversation list scrolls. */
-.content-page:has(.history-import) .content-page-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.content-page:has(.history-import) .settings-layout {
-  flex: 1;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
-  align-items: stretch;
-}
-.content-page:has(.history-import) .settings-nav {
-  align-content: start;
-}
 .content-page:has(.history-import) .settings-content {
   display: flex;
   flex-direction: column;
@@ -163,11 +149,6 @@
   margin-left: auto;
 }
 
-@container (max-width: 760px) {
-  .content-page:has(.history-import) .settings-layout {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-}
 @container (max-width: 560px) {
   .history-filter,
   .history-sort {

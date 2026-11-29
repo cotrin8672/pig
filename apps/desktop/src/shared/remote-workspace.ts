@@ -2,6 +2,8 @@
 export interface RemoteProject {
   id: string;
   name: string;
+  /** Full path on the remote PC; absent from older peers. */
+  path?: string;
 }
 export interface RemoteChatItem {
   chat: string;
@@ -26,6 +28,7 @@ export type RemoteQuery =
   | { op: "open"; chat: string }
   | { op: "read"; view: string }
   | { op: "history"; view: string; before: string; revision: string }
+  | { op: "image"; view: string; href: string }
   | { op: "send"; view: string; id: string; text: string }
   | { op: "receipt"; view: string; id: string };
 
@@ -38,6 +41,7 @@ export interface RemoteResults {
   new: RemoteTranscript & { view: string; chat: string };
   read: RemoteTranscript;
   history: RemoteTranscript;
+  image: string | null;
   send: { disposition: string };
   receipt: { state: string };
 }

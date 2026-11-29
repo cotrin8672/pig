@@ -1,9 +1,11 @@
+/* Fixed height: switching tabs or loading does not resize the sheet. */
 .remote-project-options {
+  --scrollbar-inset: var(--radius-md);
   display: grid;
-  gap: 8px;
-}
-.remote-project-options {
-  max-height: min(32vh, 260px);
+  align-content: start;
+  gap: 2px;
+  height: min(32vh, 260px);
+  padding: 4px;
   overflow: auto;
 }
 .remote-project-options label {

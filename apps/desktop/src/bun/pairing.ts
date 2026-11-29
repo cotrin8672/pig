@@ -34,6 +34,8 @@ const dir =
 /** One client identity per host: `pig-remote` pins a single trusted host per directory. */
 const hostsDir = join(dir, "hosts");
 const enabledFile = join(dir, "enabled");
+/** Local display names by PC id; pig-remote owns `host-name` and the device table. */
+const namesFile = join(dir, "names.json");
 const disabledFile = join(dir, "disabled");
 const KEY = /^[0-9a-f]{64}$/;
 const INVITE = /^pig-pair:1:([0-9a-f]{64}):[0-9a-f]{64}$/;
@@ -166,6 +168,32 @@ export function initPairing(handler: Dispatch) {
   );
 }
 
+async function readNames(): Promise<Record<string, string>> {
+  try {
+    const names = JSON.parse(await readFile(namesFile, "utf8"));
+    return names && typeof names === "object" ? names : {};
+  } catch {
+    return {};
+  }
+}
+function setName(id: string, name?: string) {
+  return change(async () => {
+    const names = await readNames();
+    if (name) names[id] = name;
+    else delete names[id];
+    await mkdir(dir, { recursive: true });
+    const temp = `${namesFile}.${crypto.randomUUID()}.tmp`;
+    await writeFile(temp, JSON.stringify(names));
+    await rename(temp, namesFile);
+  });
+}
+export function renamePairingPC(id: string, name: string) {
+  if (!KEY.test(id)) throw new Error("Invalid PC.");
+  if (typeof name !== "string" || name.trim().length > 64)
+    throw new Error("Invalid name.");
+  return setName(id, name.trim() || undefined);
+}
+
 function readDb<T>(read: (db: Database) => T, fallback: T): T {
   const file = join(dir, "paired.sqlite");
   if (!existsSync(file)) return fallback;
@@ -176,7 +204,7 @@ function readDb<T>(read: (db: Database) => T, fallback: T): T {
     db.close();
   }
 }
-function devices(): PairingDevice[] {
+function devices(names: Record<string, string>): PairingDevice[] {
   return readDb(
     (db) =>
       (
@@ -191,7 +219,7 @@ function devices(): PairingDevice[] {
         const id = Buffer.from(row.peer).toString("hex");
         return {
           id,
-          name: row.name || `PC ${id.slice(0, 8)}`,
+          name: names[id] || row.name || `PC ${id.slice(0, 8)}`,
           added: (row.added ?? 0) * 1000,
           lastSeen: seen.get(id),
         };
@@ -245,9 +273,10 @@ async function checkHost(id: string) {
 }
 export async function hosts(): Promise<PairingHost[]> {
   if (!available()) return [];
-  const names = await readdir(hostsDir).catch(() => [] as string[]);
+  const ids = await readdir(hostsDir).catch(() => [] as string[]);
+  const names = await readNames();
   const list: PairingHost[] = [];
-  for (const id of names) {
+  for (const id of ids) {
     if (!KEY.test(id)) continue;
     const profile = join(hostsDir, id);
     if (!existsSync(join(profile, "trusted-host"))) continue;
@@ -261,7 +290,7 @@ export async function hosts(): Promise<PairingHost[]> {
     void checkHost(id).catch(() => {});
     list.push({
       id,
-      name: name || `PC ${id.slice(0, 8)}`,
+      name: names[id] || name || `PC ${id.slice(0, 8)}`,
       lastSeen: seenAt,
       online: reach.get(id)?.online,
       projects: await readFile(join(profile, "sidebar.json"), "utf8")
@@ -286,11 +315,13 @@ function checkedProjects(value: unknown): RemoteProject[] {
         typeof p.id === "string" &&
         KEY.test(p.id) &&
         typeof p.name === "string" &&
-        p.name.length <= 512,
+        p.name.length <= 512 &&
+        (p.path === undefined ||
+          (typeof p.path === "string" && p.path.length <= 4096)),
     )
   )
     throw Error("Invalid project selection");
-  return value.map(({ id, name }) => ({ id, name }));
+  return value.map(({ id, name, path }) => ({ id, name, path }));
 }
 async function pinned(id: string) {
   if (typeof id !== "string" || !KEY.test(id)) throw Error("Invalid host");
@@ -324,6 +355,7 @@ export async function remoteWorkspace(
       "new",
       "read",
       "history",
+      "image",
       "send",
       "receipt",
     ].includes(query.op)
@@ -344,7 +376,7 @@ export async function pairingStatus(): Promise<PairingStatus> {
     return { available: false, allow: false, devices: [], hosts: [] };
   if (!hostKey && existsSync(join(dir, "pairing-identity.dpapi")))
     hostKey = await must(["id", dir]);
-  const list = devices();
+  const list = devices(await readNames());
   return {
     available: true,
     allow,
@@ -413,12 +445,14 @@ export async function revokePairingDevice(id: string) {
   if (!KEY.test(id)) throw new Error("Invalid device.");
   await must(["revoke", dir, id]);
   seen.delete(id);
+  await setName(id);
 }
 
 export async function removePairingHost(id: string) {
   if (!KEY.test(id)) throw new Error("Invalid PC.");
   await rm(join(hostsDir, id), { recursive: true, force: true });
   reach.delete(id);
+  await setName(id);
 }
 
 /** Starts pairing with an invite; progress is read through `pairingStatus`. */

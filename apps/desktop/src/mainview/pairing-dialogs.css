@@ -24,10 +24,8 @@
   align-items: center;
   gap: 4px;
 }
-.mac-remove {
+.mac-remove:is(:hover, .armed) {
   color: var(--ds-error);
-  font-size: var(--text-sm);
-  padding-inline: 8px;
 }
 
 .mac-connect-progress {

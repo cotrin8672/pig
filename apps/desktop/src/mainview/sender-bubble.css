@@ -34,6 +34,20 @@
 .sender-body[data-open] {
   -webkit-line-clamp: unset;
 }
+/* A folded body is exactly 12 lines, so its height can move to and from auto. */
+.sender-body[data-long] {
+  height: 12lh;
+  interpolate-size: allow-keywords;
+  transition: height var(--motion-duration-collapse) var(--motion-ease-out);
+}
+.sender-body[data-long][data-open] {
+  height: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sender-body[data-long] {
+    transition: none;
+  }
+}
 .sender-toggle {
   display: inline-flex;
   align-items: center;

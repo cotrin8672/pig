@@ -1,12 +1,29 @@
+.settings-page:has(.settings-layout) {
+  overflow: hidden;
+}
+.settings-page:has(.settings-layout) .content-page-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.settings-page:has(.settings-layout) .content-page-header {
+  flex-shrink: 0;
+}
 .settings-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 32px;
-  align-items: start;
+  align-items: stretch;
 }
 .settings-nav {
   display: grid;
+  align-content: start;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
 }
 .settings-nav button {
   display: flex;
@@ -26,8 +43,14 @@
   background: var(--ds-bg-active);
   color: var(--ds-accent);
 }
+.settings-nav button:focus-visible {
+  outline-offset: -2px;
+}
 .settings-content {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .settings-content h2 {
   margin: 8px 0 20px;
@@ -157,6 +180,7 @@
 @container (max-width: 760px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 20px;
   }
   .settings-nav {

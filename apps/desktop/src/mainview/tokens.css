@@ -64,6 +64,13 @@
   --ds-info: #adc4e6;
   --ds-link-blue: #83baff;
   --ds-purple: #c8afff;
+  /* Identity colours of paired PCs (remote project icons); not status colours. */
+  --ds-pc-1: #a6c8ff;
+  --ds-pc-2: #7dd8cc;
+  --ds-pc-3: #d2bcff;
+  --ds-pc-4: #ffafd3;
+  --ds-pc-5: #b9d97a;
+  --ds-pc-6: #e8c77a;
   --ds-sidebar-width: 260px;
   --ds-toolbar-height: 46px;
   --ds-composer-radius: var(--radius-lg-plus);

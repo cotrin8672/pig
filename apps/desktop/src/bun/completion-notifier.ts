@@ -1,4 +1,5 @@
 import type { SessionFlags } from "../shared/desktop-state";
+import type { ExtensionUIEvent } from "../shared/extension-ui";
 import { dictionary } from "../shared/i18n";
 import type { NewNotice } from "../shared/notification-history";
 import type { RuntimeEvent } from "../shared/runtime-contract";
@@ -23,13 +24,26 @@ type Options = {
   showSystemNotification: (body: string) => void;
 };
 
-/** Turns runtime snapshots into durable completion flags and notices. */
+/** Records runtime completions and notifies when an agent finishes or asks for input. */
 export function createCompletionNotifier(options: Options) {
   const completions = new Map<
     string,
     { track: ReturnType<typeof createCompletionTracker>; running: boolean }
   >();
-  const receive = (event: RuntimeEvent) => {
+  const notifySystem = (body: string) => {
+    if (options.attended()) return;
+    try {
+      options.showSystemNotification(body);
+    } catch (error) {
+      console.error("Cannot show desktop notification", error);
+    }
+  };
+  const receive = (event: RuntimeEvent | ExtensionUIEvent) => {
+    if (event.type === "request" && event.request.kind === "ask") {
+      const t = dictionary(options.language());
+      notifySystem(`${t["Waiting for your answer"]}: ${event.request.title}`);
+      return;
+    }
     if (event.type === "closed") completions.delete(event.address.sessionId);
     if (event.type !== "snapshot") return;
     const snapshot = event.snapshot;
@@ -73,13 +87,7 @@ export function createCompletionNotifier(options: Options) {
       title: snapshot.info.title,
     };
     options.notify(notice);
-    if (!options.attended()) {
-      try {
-        options.showSystemNotification(notice.message);
-      } catch (error) {
-        console.error("Cannot show desktop notification", error);
-      }
-    }
+    notifySystem(notice.message);
   };
   return Object.assign(receive, { tracked: () => completions.size });
 }

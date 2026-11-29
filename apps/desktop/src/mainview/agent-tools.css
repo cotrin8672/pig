@@ -156,6 +156,7 @@
 .agent-chevron {
   flex: none;
   color: var(--ds-text-faint);
+  transition: transform var(--motion-duration-fast);
 }
 .agent-lanes button[aria-expanded="true"] .agent-chevron {
   transform: rotate(90deg);
@@ -351,4 +352,51 @@
   flex: none;
   height: 28px;
   padding: 0 10px;
+}
+
+/* A running child's current step: one cell, new steps rise in, old ones rise out. */
+/* Fixed to one tool-row line, so a step change never moves the conversation. */
+.tool-group-body.agent-activity {
+  display: grid;
+  grid-template-rows: calc(1lh + 6px);
+  overflow: hidden;
+  font-size: var(--text-md);
+}
+.agent-activity-step {
+  display: grid;
+  grid-area: 1 / 1;
+  align-content: center;
+  min-width: 0;
+  animation: agent-step-in var(--motion-duration-slow) var(--motion-ease-out)
+    both;
+}
+.agent-activity-step[data-leaving="true"] {
+  animation: agent-step-out var(--motion-duration-normal) ease-in both;
+}
+/* Enter only after the previous step has left, so the two never overlap. */
+.agent-activity-step[data-leaving="true"] + .agent-activity-step {
+  animation-delay: var(--motion-duration-normal);
+}
+@keyframes agent-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes agent-step-out {
+  to {
+    opacity: 0;
+    transform: translateY(-70%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-activity-step {
+    animation: none;
+  }
+  .agent-chevron {
+    transition: none;
+  }
+  .agent-activity-step[data-leaving="true"] {
+    visibility: hidden;
+  }
 }

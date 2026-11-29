@@ -57,6 +57,12 @@
     --lab-lift: -4px;
   }
   .desktop-motion-stage:not([data-motion="current"]) {
+    /* Compare the prototype's trajectory without the shipped dropdown fade. */
+    & :is(.model-panel, .notification-panel) {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
     /* Move the glyph, not the button hit area or its tooltip anchor. */
     & .sidebar-footer :is(.sidebar-icon, .notification-bell) > svg {
       transition: transform var(--lab-time) var(--lab-curve);

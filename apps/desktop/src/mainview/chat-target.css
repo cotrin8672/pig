@@ -61,6 +61,7 @@
   right: auto;
   left: 0;
   width: min(320px, 100%);
+  transform-origin: bottom left;
 }
 .chat-target-results {
   height: min(168px, max(56px, calc(100dvh - 200px)));

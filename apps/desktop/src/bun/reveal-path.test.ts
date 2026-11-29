@@ -8,9 +8,10 @@ import {
   truncate,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  localFilePath,
   projectImagePreview,
   resolveProjectHtml,
   revealPath,
@@ -79,9 +80,7 @@ test("unscoped relative links, non-file schemes and malformed paths never reach 
     { href: "docs/note.md" },
     { href: "docs/note.md", cwd: tmpdir() },
     { href: "https://example.com/docs" },
-    { href: "file://example.com/share/file.md" },
     { href: "//example.com/docs" },
-    { href: "%5C%5Cexample.com%5Cdocs" },
     { href: "docs/a%00.md" },
     { href: "docs/a%xx.md" },
     { path: "docs/note.md" },
@@ -157,4 +156,34 @@ test("project images and HTML resolve relative to the registered folder and reje
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+test("UNC representations resolve to the same share without accessing it", () => {
+  const path = "\\\\server\\share\\手順 #1.html";
+  for (const input of [
+    { path },
+    { href: "file://server/share/%E6%89%8B%E9%A0%86%20%231.html#L8" },
+    { href: "%5C%5Cserver%5Cshare%5C%E6%89%8B%E9%A0%86%20%231.html" },
+    { href: "\\\\server\\share\\%E6%89%8B%E9%A0%86%20%231.html" },
+  ]) {
+    if (process.platform === "win32") expect(localFilePath(input)).toBe(path);
+    else expect(() => localFilePath(input)).toThrow();
+  }
+  for (const path of [
+    "\\\\server",
+    "\\\\?\\C:\\file.html",
+    "\\\\.\\C:\\file.html",
+    "\\/./C:/file.html",
+    "\\\\server\\share\\file\u0000.html",
+  ])
+    expect(() => localFilePath({ path })).toThrow();
+  for (const href of [
+    "%5C%5Cserver",
+    "%5C%5C%3F%5CC:%5Cfile.html",
+    "%2F%2F.%2FC:%2Ffile.html",
+  ])
+    expect(() => localFilePath({ href })).toThrow();
+  if (process.platform === "win32")
+    expect(localFilePath({ href: "%5Croot%5Cfile.md", cwd: "C:/work" })).toBe(
+      resolve("C:/root/file.md"),
+    );
 });

@@ -15,7 +15,6 @@ function linkPath(href: string) {
     throw new Error("Not a local file link.");
   if (/^file:\/\//i.test(href)) {
     const url = new URL(href);
-    if (url.hostname) throw new Error("Not a local file URL.");
     return fileURLToPath(url);
   }
   const path = decodeURIComponent(href.split(/[?#]/, 1)[0]);
@@ -25,21 +24,30 @@ function linkPath(href: string) {
     : path;
 }
 
-function resolveFile(input: FileReveal) {
+export function localFilePath(input: FileReveal) {
   const path = "href" in input ? linkPath(input.href) : input.path;
   const cwd = "href" in input ? input.cwd : undefined;
   if (
     typeof path !== "string" ||
     !path ||
     /[\p{Cc}]/u.test(path) ||
-    ("href" in input && /^[\\/]{2}/.test(path)) ||
+    (/^[\\/]{2}/.test(path) &&
+      (process.platform !== "win32" ||
+        !/^[\\/]{2}[^\\/]+[\\/][^\\/]+(?:[\\/]|$)/.test(path))) ||
     (process.platform === "win32" &&
-      (/^\\\\[?.][\\/]/.test(path) ||
+      (/^[\\/]{2}[?.](?:[\\/]|$)/.test(path) ||
         /[:<>"|?*]/.test(path.replace(/^[a-z]:[\\/]/i, "")))) ||
     (!isAbsolute(path) && !cwd)
   )
     throw new Error("Not a local file path.");
   return resolve(cwd ?? "", path);
+}
+
+function resolveFile(input: FileReveal) {
+  const path = localFilePath(input);
+  if ("href" in input && /^[\\/]{2}/.test(path))
+    throw new Error("Not a local file path.");
+  return path;
 }
 
 export async function revealPath(
@@ -50,10 +58,9 @@ export async function revealPath(
   },
   validateScope: (cwd: string) => Promise<void>,
 ) {
-  const requested = resolveFile(input);
-  if ("href" in input && input.cwd !== undefined)
-    await validateScope(input.cwd);
-
+  const requested = localFilePath(input);
+  const cwd = "href" in input ? input.cwd : undefined;
+  if (cwd !== undefined) await validateScope(cwd);
   // Reveal the file without launching it. A missing file leads to its folder.
   for (let target = requested; ; target = dirname(target)) {
     const info = await stat(target).catch((error) => {

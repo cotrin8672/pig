@@ -157,7 +157,29 @@ struct MenuItem {
     action: Option<String>,
     label: Option<String>,
     accelerator: Option<String>,
+    mnemonic: Option<String>,
     enabled: Option<bool>,
+}
+
+/// Adds the Win32 access key: before the first matching letter, else as "(&X)".
+fn with_mnemonic(label: &str, key: Option<&str>) -> String {
+    let Some(key) = key.and_then(|k| k.chars().next()) else {
+        return label.to_owned();
+    };
+    match label.char_indices().find(|(_, c)| c.eq_ignore_ascii_case(&key)) {
+        Some((at, _)) => format!("{}&{}", &label[..at], &label[at..]),
+        None => format!("{label}(&{})", key.to_ascii_uppercase()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mnemonic_marks_a_letter_or_is_appended() {
+        assert_eq!(super::with_mnemonic("Search Google", Some("S")), "&Search Google");
+        assert_eq!(super::with_mnemonic("Googleで検索", Some("S")), "Googleで検索(&S)");
+        assert_eq!(super::with_mnemonic("Copy", None), "Copy");
+    }
 }
 
 #[repr(C)]
@@ -205,7 +227,10 @@ fn popup(owner: isize, items: &[MenuItem]) -> Result<Option<String>, String> {
         } else {
             0
         };
-        let label = item.label.as_deref().unwrap_or("").replace('&', "&&");
+        let label = with_mnemonic(
+            &item.label.as_deref().unwrap_or("").replace('&', "&&"),
+            item.mnemonic.as_deref(),
+        );
         let label = match &item.accelerator {
             Some(shortcut) => format!("{label}\t{shortcut}"),
             None => label,

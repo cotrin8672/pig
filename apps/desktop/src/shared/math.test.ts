@@ -15,3 +15,17 @@ test("normalizeMath leaves code untouched", () => {
     "```tex\n\\[ x \\]\n```\nand `\\(y\\)` but $z$",
   );
 });
+
+test("normalizeMath leaves raw and escaped UNC destinations untouched", () => {
+  for (const destination of [
+    "\\\\server\\share\\report\\(1\\).html",
+    "\\\\\\\\server\\\\share\\\\report\\(1\\).html",
+  ]) {
+    for (const source of [
+      `[file](${destination})`,
+      `[file](<${destination.replace("report", "my report")}>)`,
+      `[file][ref]\n\n[ref]: ${destination}`,
+    ])
+      expect(normalizeMath(`${source}\n\n\\(x\\)`)).toBe(`${source}\n\n$x$`);
+  }
+});

@@ -311,16 +311,20 @@ export function connectNicoSubagents(
   };
 }
 
+// Published as pig-subagent; older git installs are still named pi-subagent.
+const PIG_SUBAGENT_PKGS = ["pig-subagent", "pi-subagent"];
 // An unpacked local Pi package need not be inside node_modules.
 function pigAgentsCommand(ctx: AdapterContext) {
-  const installed = loadedFrom(ctx, "pi-subagent", "agents");
-  if (installed) return installed;
+  for (const pkg of PIG_SUBAGENT_PKGS) {
+    const installed = loadedFrom(ctx, pkg, "agents");
+    if (installed) return installed;
+  }
   return ctx.pi.commands().find(({ name, source }) => {
     if (name !== "agents") return false;
     try {
-      return (
+      return PIG_SUBAGENT_PKGS.includes(
         JSON.parse(readFileSync(join(dirname(source), "package.json"), "utf8"))
-          .name === "pi-subagent"
+          .name,
       );
     } catch {
       return false;
@@ -336,12 +340,6 @@ export function connectPigSubagents(
       const source = pigAgentsCommand(ctx);
       if (!source) return;
       const parent = ctx.session.id;
-      // Delegate to the owning extension's read-only picker. Never open a path from a row.
-      ctx.commands.register({
-        id: "peek",
-        title: "Inspect subagent history",
-        run: () => ctx.pi.invoke({ name: "agents", source }),
-      });
       let generation = 0;
       const refresh = () => {
         const request = ++generation;
@@ -357,14 +355,11 @@ export function connectPigSubagents(
               id: "subagents",
               title: "Subagents",
               source: {
-                label: "pi-subagent",
+                label: "pig-subagent",
                 scope: { kind: "session", id: parent },
                 freshness: "live",
               },
               runs,
-              actions: runs.some((run) => run.session)
-                ? [{ id: "peek", command: "peek", label: "Inspect history" }]
-                : undefined,
             });
           },
         });
@@ -418,11 +413,22 @@ function pigAgentRuns(rows: unknown[]): AgentRun[] | undefined {
       state,
       session: child ? { kind: "session", id: child } : undefined,
       output: result ? { text: result } : undefined,
+      activity:
+        state.phase === "running" ? pigAgentActivity(row.activity) : undefined,
     });
   }
   return runs;
 }
 
+// Display-only; a malformed activity is dropped rather than rejecting the run.
+function pigAgentActivity(value: unknown): AgentRun["activity"] {
+  const { kind, id, name, arguments: args } = record(value);
+  if (!validId(id) || id.length > 256) return;
+  if (kind === "thinking" || kind === "responding") return { kind, id };
+  const tool = text(name, 80);
+  if (kind === "tool" && tool)
+    return { kind, id, name: tool, arguments: record(args) };
+}
 function validId(id: unknown): id is string {
   return typeof id === "string" && id.length <= 16384 && !!id.trim();
 }

@@ -1,0 +1,25 @@
+/* Round icon variant of ConfirmButton: the ring circles the button and the icon swaps with a turn. */
+.icon-confirm-button {
+  border-radius: var(--radius-full);
+}
+.icon-confirm-button .confirm-idle,
+.icon-confirm-button .confirm-armed {
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-normal) var(--motion-ease-out);
+}
+.icon-confirm-button .confirm-armed {
+  transform: scale(0.4) rotate(-90deg);
+}
+.icon-confirm-button.armed .confirm-idle {
+  transform: scale(0.4) rotate(90deg);
+}
+.icon-confirm-button.armed .confirm-armed {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-confirm-button .confirm-idle,
+  .icon-confirm-button .confirm-armed {
+    transition: none;
+  }
+}

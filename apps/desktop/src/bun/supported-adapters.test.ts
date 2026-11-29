@@ -79,8 +79,8 @@ const state = (views: Map<string, SessionView>) => ({
   diagnostics: [],
 });
 
-test("pi-subagent requests parent snapshots on attach and change, ignoring obsolete replies", async () => {
-  const source = "/node_modules/pi-subagent/index.ts";
+test("pig-subagent requests parent snapshots on attach and change, ignoring obsolete replies", async () => {
+  const source = "/node_modules/pig-subagent/index.ts";
   const f = fakeContext("project", [
     { name: "agents", invocationName: "agents", source },
   ]);
@@ -111,7 +111,19 @@ test("pi-subagent requests parent snapshots on attach and change, ignoring obsol
   f.emit("pig:subagents:changed", { parentId: "other" });
   expect(replies).toHaveLength(1);
   changed();
-  replies[1]([{ ...row, status: "running", child_session_id: "child" }]);
+  replies[1]([
+    {
+      ...row,
+      status: "running",
+      child_session_id: "child",
+      activity: {
+        kind: "tool",
+        id: "t1",
+        name: "read",
+        arguments: { path: "a.ts" },
+      },
+    },
+  ]);
   expect(pinned()).toBe(true);
   replies[0]([]);
   expect(f.views.get("subagents")).toMatchObject({
@@ -122,12 +134,11 @@ test("pi-subagent requests parent snapshots on attach and change, ignoring obsol
         title: "Review",
         session: { kind: "session", id: "child" },
         state: { phase: "running" },
+        activity: { kind: "tool", name: "read", arguments: { path: "a.ts" } },
       },
     ],
-    actions: [{ command: "peek" }],
   });
-  await f.registered.get("peek")?.();
-  expect(f.invoked).toEqual([{ name: "agents", source }]);
+  expect(f.views.get("subagents")).not.toHaveProperty("actions");
   for (const [status, outcome] of [
     ["completed", "success"],
     ["failed", "error"],

@@ -16,25 +16,9 @@
   flex: none;
   min-width: 0;
 }
-/* Top layer: placed by JS above the composer with the same left/right edges. */
+/* Opened in the composer tray (.composer-tray-panel in composer.css). */
 .session-indicator-panel {
-  --scrollbar-inset: var(--radius-md);
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  overflow: auto;
   padding: 10px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--ds-bg-popover);
-  box-shadow: var(--ds-shadow-dialog);
-  backdrop-filter: blur(var(--ds-popover-blur));
-  color: var(--ds-text-primary);
-  font-size: var(--text-sm);
-}
-.session-indicator-panel:focus-visible {
-  outline: 1px solid var(--ds-focus);
-  outline-offset: -1px;
 }
 .session-indicator-panel h3 {
   display: flex;

@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { webSources } from "../shared/web-sources";
 import { SessionManager } from "./sdk";
 import { projectEntries, SDKProjector } from "./sdk-projector";
 
@@ -170,6 +171,81 @@ test("saved metadata, custom entries/messages, tool details/images and opaque en
       content: [{ type: "image", data: "fixture" }],
     },
   });
+});
+test("pi-web-access history restores stored sources without rewriting messages or other tools", () => {
+  const manager = SessionManager.inMemory("fixture");
+  const stored = {
+    id: "search-1",
+    type: "search",
+    queries: [
+      {
+        query: "solid",
+        answer: "cached answer without source URLs",
+        error: null,
+        results: [
+          {
+            title: "Solid docs",
+            url: "https://docs.solidjs.com/",
+            snippet: "cached snippet",
+          },
+        ],
+      },
+    ],
+  };
+  manager.appendCustomEntry("web-search-results", stored);
+  for (const toolName of ["web_search", "unrelated"]) {
+    manager.appendMessage({
+      role: "toolResult",
+      toolCallId: toolName,
+      toolName,
+      content: [{ type: "text", text: "Summary without source URLs" }],
+      details: { searchId: "search-1" },
+      isError: false,
+      timestamp: 1,
+    });
+  }
+  const before = JSON.stringify(manager.getBranch());
+  for (const state of [
+    projectEntries(manager),
+    new SDKProjector(manager, 1).snapshot(),
+  ]) {
+    expect(webSources(state.tools.web_search.result)).toEqual([
+      {
+        title: "Solid docs",
+        url: "https://docs.solidjs.com/",
+        host: "docs.solidjs.com",
+      },
+    ]);
+    expect(state.tools.unrelated.result).not.toHaveProperty(
+      "structuredContent",
+    );
+    expect(JSON.stringify(state.tools.web_search.result)).not.toContain(
+      "cached answer",
+    );
+    expect(JSON.stringify(state.tools.web_search.result)).not.toContain(
+      "cached snippet",
+    );
+  }
+  expect(JSON.stringify(manager.getBranch())).toBe(before);
+
+  // A different branch/profile must not borrow a previous search with the same ID.
+  const other = SessionManager.inMemory("other");
+  other.appendCustomEntry("web-search-results", {
+    id: "search-1",
+    type: "fetch",
+  });
+  other.appendMessage({
+    role: "toolResult",
+    toolCallId: "search",
+    toolName: "web_search",
+    content: [],
+    details: { searchId: "search-1" },
+    isError: false,
+    timestamp: 1,
+  });
+  expect(projectEntries(other).tools.search.result).not.toHaveProperty(
+    "structuredContent",
+  );
 });
 test("live IDs map to committed IDs without duplicate rows; only agent_settled completes", () => {
   const manager = SessionManager.inMemory("fixture"),

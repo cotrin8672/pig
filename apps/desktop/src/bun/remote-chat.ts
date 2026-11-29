@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
-import { opendir, realpath } from "node:fs/promises";
+import { opendir, realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
 import type { SessionInfo, Snapshot } from "../shared/rpc-schema";
 import type { SessionAddress } from "../shared/runtime-contract";
 import type { Transcript } from "../shared/transcript";
+import { localImagePath, readLocalImage } from "./local-images";
 import type { SessionHost } from "./session-host";
+
+const markdown = unified().use(remarkParse);
 
 type Host = Pick<
   SessionHost,
@@ -64,6 +70,24 @@ function page(t: Transcript) {
   };
 }
 
+/** Where a paired PC may start browsing folders to add as projects: every drive. */
+async function driveRoots() {
+  if (process.platform !== "win32") return ["/"];
+  const letters = Array.from(
+    { length: 26 },
+    (_, i) => `${String.fromCharCode(65 + i)}:\\`,
+  );
+  const found = await Promise.all(
+    letters.map((root) =>
+      stat(root).then(
+        (s) => s.isDirectory(),
+        () => false,
+      ),
+    ),
+  );
+  return letters.filter((_, i) => found[i]);
+}
+
 /** No window RPC dispatch here. All paths and live addresses originate on this host. */
 export function remoteChat(
   host: Host,
@@ -76,33 +100,72 @@ export function remoteChat(
       .update(JSON.stringify([cwd, id]))
       .digest("hex");
   const folders = new Map<string, { cwd: string; root: string }>();
+  /** Drive roots handed out by the last top-level folder listing. */
+  const browseRoots = new Set<string>();
+  // Bun resolves "C:\\" to the drive-relative "C:", so drive roots are kept as listed.
+  const canonical = (path: string) =>
+    browseRoots.has(path) ? Promise.resolve(path) : realpath(path);
   const projectKey = (cwd: string) =>
     createHash("sha256").update(cwd).digest("hex");
   const project = (cwd: string) => ({
     id: projectKey(cwd),
     name: cwd === scopes()[0] ? "Projectなしのチャット" : basename(cwd) || cwd,
+    path: cwd,
   });
   const projectPath = (id: unknown) =>
     scopes().find((cwd) => projectKey(cwd) === id) ?? fail();
   async function folderPath(id: unknown) {
     const f = folders.get(string(id, 64));
-    if (!f || !scopes().slice(1).includes(f.root)) return fail();
-    const cwd = await realpath(f.cwd);
-    const rel = relative(await realpath(f.root), cwd);
+    if (!f || !browseRoots.has(f.root)) return fail();
+    const cwd = await canonical(f.cwd);
+    const rel = relative(f.root, cwd);
     if (isAbsolute(rel) || rel.split(/[\\/]/)[0] === ".." || cwd !== f.cwd)
       return fail();
     return { ...f, cwd };
   }
   const views = new Map<
     string,
-    { address: SessionAddress; cwd: string; peer: string }
+    { address: SessionAddress; cwd: string; peer: string; images: Set<string> }
   >();
   function issueView(address: SessionAddress, cwd: string, peer: string) {
     const token = crypto.randomUUID();
     const oldest = views.keys().next().value;
     if (views.size >= 256 && oldest) views.delete(oldest);
-    views.set(token, { address, cwd, peer });
+    views.set(token, { address, cwd, peer, images: new Set() });
     return token;
+  }
+  function sharedPage(transcript: Transcript, token: string) {
+    const result = page(transcript);
+    const view = views.get(token);
+    if (!view) return fail();
+    for (const message of result.messages) {
+      if (message.role !== "assistant") continue;
+      const tree = markdown.parse(message.text);
+      const definitions = new Map<string, string>();
+      visit(tree, "definition", (node) => {
+        definitions.set(node.identifier, node.url);
+      });
+      visit(tree, (node) => {
+        const href =
+          node.type === "image"
+            ? node.url
+            : node.type === "imageReference"
+              ? definitions.get(node.identifier)
+              : undefined;
+        if (!href) return;
+        try {
+          const path = localImagePath(href, view.cwd);
+          if (!view.images.has(path) && view.images.size >= 256) {
+            const oldest = view.images.values().next().value;
+            if (oldest) view.images.delete(oldest);
+          }
+          view.images.add(path);
+        } catch {
+          // Non-local and unsupported image destinations grant no file access.
+        }
+      });
+    }
+    return result;
   }
   async function handle(
     peer: string,
@@ -117,20 +180,27 @@ export function remoteChat(
       check();
       if (!scopes().includes(cwd)) fail();
     };
+    const browsable = (root: string) => {
+      check();
+      if (!browseRoots.has(root)) fail();
+    };
     if (q.op === "projects") return scopes().map(project);
     if (q.op === "folders") {
-      const result: { id: string; name: string }[] = [];
+      const result: { id: string; name: string; path: string }[] = [];
       async function add(path: string, root: string) {
-        scoped(root);
-        const cwd = await realpath(path);
+        browsable(root);
+        const cwd = await canonical(path);
         const id = projectKey(cwd);
         const oldest = folders.keys().next().value;
         if (folders.size >= 8192 && oldest) folders.delete(oldest);
         folders.set(id, { cwd, root });
-        result.push({ id, name: basename(cwd) || cwd });
+        result.push({ id, name: basename(cwd) || cwd, path: cwd });
       }
       if (q.parent === undefined) {
-        for (const root of scopes().slice(1)) await add(root, root);
+        for (const root of await driveRoots()) {
+          browseRoots.add(root);
+          await add(root, root);
+        }
       } else {
         const { cwd, root } = await folderPath(q.parent);
         for await (const dir of await opendir(cwd)) {
@@ -138,16 +208,18 @@ export function remoteChat(
           if (
             dir.isDirectory() &&
             !dir.isSymbolicLink() &&
-            !dir.name.startsWith(".")
+            !dir.name.startsWith(".") &&
+            !dir.name.startsWith("$")
           )
-            await add(join(cwd, dir.name), root);
+            // One unreadable entry (e.g. a locked system folder) must not hide the rest.
+            await add(join(cwd, dir.name), root).catch(() => {});
           if (result.length >= 500) break;
         }
       }
       check();
       if (
         result.some(
-          (item) => !scopes().includes(folders.get(item.id)?.root ?? ""),
+          (item) => !browseRoots.has(folders.get(item.id)?.root ?? ""),
         )
       )
         return fail();
@@ -157,7 +229,7 @@ export function remoteChat(
       const { cwd, root } = await folderPath(q.folder);
       check();
       if (!register) return fail();
-      return project(await register(cwd, () => scoped(root)));
+      return project(await register(cwd, () => browsable(root)));
     }
     if (q.op === "list") {
       const next = new Map<string, SessionInfo>();
@@ -210,10 +282,11 @@ export function remoteChat(
       }
       scoped(info.cwd);
       if (snapshot.info.cwd !== info.cwd) return fail();
+      const token = issueView(snapshot.address, info.cwd, peer);
       return {
-        view: issueView(snapshot.address, info.cwd, peer),
+        view: token,
         chat: chatKey(info.cwd, snapshot.info.id),
-        ...page(snapshot.transcript),
+        ...sharedPage(snapshot.transcript, token),
       };
     }
     const view = views.get(string(q.view, 64));
@@ -232,11 +305,12 @@ export function remoteChat(
       )
         return fail();
       const replaced = snapshot.address.epoch !== addr.epoch;
+      const token = replaced
+        ? issueView(snapshot.address, view.cwd, peer)
+        : String(q.view);
       return {
-        ...page(snapshot.transcript),
-        ...(replaced
-          ? { view: issueView(snapshot.address, view.cwd, peer) }
-          : {}),
+        ...sharedPage(snapshot.transcript, token),
+        ...(replaced ? { view: token } : {}),
         failed: !!snapshot.failure,
         waitingForHost: host.broker
           .pending()
@@ -248,15 +322,36 @@ export function remoteChat(
       };
     }
     if (q.op === "history") {
-      const result = page(
+      const result = sharedPage(
         await host.getSessionHistory({
           ...addr,
           before: string(q.before, 256),
           revision: string(q.revision, 512),
         }),
+        String(q.view),
       );
       scoped(view.cwd);
       return result;
+    }
+    if (q.op === "image") {
+      const current = () => {
+        scoped(view.cwd);
+        signal?.throwIfAborted();
+        const live = host.sessionAddress(addr.sessionId, view.cwd);
+        if (
+          live.hostId !== addr.hostId ||
+          live.sessionId !== addr.sessionId ||
+          live.epoch !== addr.epoch
+        )
+          fail();
+      };
+      current();
+      const path = localImagePath(string(q.href, 4096), view.cwd);
+      if (!view.images.has(path)) return fail();
+      // shortcut: remote JSON replies are capped at 2 MiB; larger previews need chunked transfer.
+      const image = await readLocalImage(path, 1_500_000);
+      current();
+      return image;
     }
     const id = string(q.id, 64);
     if (!/^[\w-]+$/.test(id)) return fail();

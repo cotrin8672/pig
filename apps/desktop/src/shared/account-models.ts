@@ -31,6 +31,23 @@ export function providerAccountSources(
     })),
   ];
 }
+const ACCOUNT_COLORS = 6;
+/**
+ * Identity colour slot ("1".."6") of one account, only when its provider has several.
+ * Slots follow the account order, so accounts of one provider never share a colour.
+ */
+export function accountColorSlot(
+  providers: readonly ProviderInfo[],
+  provider: string,
+  accountId?: string,
+) {
+  const info = providers.find((p) => p.id === provider);
+  if (!info?.accounts?.length) return undefined;
+  const index = providerAccountSources(info).findIndex(
+    (source) => source.accountId === accountId,
+  );
+  return index < 0 ? undefined : String((index % ACCOUNT_COLORS) + 1);
+}
 /** Keep existing "provider/model" recent keys for standard pi credentials. */
 export const accountModelKey = (
   model: Pick<ModelInfo, "provider" | "id">,

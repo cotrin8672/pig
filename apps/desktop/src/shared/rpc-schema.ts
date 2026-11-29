@@ -343,6 +343,8 @@ export type RPCSchema = {
       pairingCancelInvite: { params: void; response: void };
       pairingRevoke: { params: { id: string }; response: void };
       pairingRemoveHost: { params: { id: string }; response: void };
+      /** Local display name for a paired PC; empty restores the default. */
+      pairingRename: { params: { id: string; name: string }; response: void };
       /** Starts pairing; progress arrives through `pairingStatus().connect`. */
       pairingConnect: { params: { code: string }; response: { id: number } };
       listFontFamilies: { params: void; response: string[] };
@@ -517,6 +519,11 @@ export type RPCSchema = {
       };
       attachmentPreview: { params: { path: string }; response: string | null };
       projectImagePreview: { params: ProjectFile; response: string | null };
+      openFileLink: { params: FileReveal; response: string | null };
+      localImagePreview: {
+        params: { href: string; cwd?: string };
+        response: string | null;
+      };
       /** Stores a dropped/pasted file and returns its absolute path. */
       storeAttachment: {
         params: { name: string; data: string };

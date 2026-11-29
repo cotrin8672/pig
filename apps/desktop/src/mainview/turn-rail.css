@@ -1,17 +1,18 @@
-/* Left-edge turn index over the thread; stays under the composer dock.
+/* Right-edge turn index over the thread; stays under the composer dock.
    Hidden until the pointer nears the edge: the wide strip is the reveal zone. */
 .turn-rail {
   position: absolute;
-  left: 0;
+  right: var(--scrollbar-size, 8px);
   top: 24px;
   bottom: calc(var(--composer-height, 140px) + 24px);
   z-index: 8;
-  /* Never put an invisible hit target over the first column of text. */
+  /* Leave the thread scrollbar and text outside the invisible hit target. */
   width: clamp(12px, calc((100% - var(--chat-width, 768px)) / 2), 48px);
   --rail-paint-extra: max(50%, 22px);
   pointer-events: none;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
 }
 .turn-rail[data-selecting] {
   visibility: hidden;
@@ -23,7 +24,7 @@
   pointer-events: none;
   flex: none;
   box-sizing: content-box;
-  padding-right: var(--rail-paint-extra);
+  padding-left: var(--rail-paint-extra);
   --fade-top: 0px;
   --fade-bottom: 0px;
   position: relative;
@@ -62,12 +63,12 @@
   align-items: center;
   cursor: pointer;
 }
-/* The swell adds 6px on the left and 14px on the right at full size. */
+/* The swell adds 14px on the left and 6px on the right at full size. */
 .turn-rail-tick::before {
   content: "";
   position: absolute;
   pointer-events: none;
-  left: calc(var(--tick-center) - 4px - var(--swell, 0) * 6px);
+  right: calc(var(--tick-center) - 4px - var(--swell, 0) * 6px);
   width: calc(8px + var(--swell, 0) * 20px + var(--tick-extra, 0px));
   height: 2px;
   border-radius: var(--radius-full);
@@ -82,10 +83,10 @@
   );
   opacity: 0;
   transform: scaleX(0.4);
-  transform-origin: left center;
+  transform-origin: right center;
   transition:
     width var(--motion-duration-xfast) var(--motion-ease-out),
-    left var(--motion-duration-xfast) var(--motion-ease-out),
+    right var(--motion-duration-xfast) var(--motion-ease-out),
     opacity var(--motion-duration-fast) var(--motion-ease-out),
     transform var(--motion-duration-fast) var(--motion-ease-out),
     background-color var(--motion-duration-xfast) var(--motion-ease-out);
@@ -116,13 +117,13 @@
 .turn-rail-card-anchor {
   pointer-events: auto;
   position: absolute;
-  left: calc(100% + var(--rail-paint-extra));
-  padding-left: 6px;
+  right: calc(100% + var(--rail-paint-extra));
+  padding-right: 6px;
   translate: 0 -50%;
   transition: top 140ms var(--motion-ease-out);
 }
 .turn-rail-card {
-  width: min(340px, 60vw);
+  width: min(340px, 60cqw);
   padding: 10px 12px;
   border-radius: var(--radius-md);
 }

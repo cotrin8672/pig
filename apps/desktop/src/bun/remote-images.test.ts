@@ -1,0 +1,94 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { remoteChat } from "./remote-chat";
+
+test("remote image previews are host-local and bound to the peer, view, epoch and shared assistant references", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "pig-remote-images-"));
+  try {
+    const path = join(cwd, "screen.png"),
+      other = join(cwd, "private.png");
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await Bun.write(path, png);
+    await Bun.write(other, png);
+    const href = pathToFileURL(path).href;
+    let scopes = [cwd],
+      epoch = 1;
+    const address = () => ({ hostId: "host", sessionId: "chat", epoch });
+    const info = { id: "chat", cwd, title: "fixture", modified: 0 };
+    const snapshot = () => ({
+      address: address(),
+      info,
+      transcript: {
+        records: [
+          {
+            id: "answer",
+            kind: "message",
+            message: {
+              role: "assistant",
+              content: `![preview][screen]\n\n[screen]: ${href}`,
+            },
+          },
+          {
+            id: "user",
+            kind: "message",
+            message: {
+              role: "user",
+              content: `![not shared](${pathToFileURL(other).href})`,
+            },
+          },
+        ],
+        running: false,
+      },
+    });
+    const run = remoteChat(
+      {
+        listSessions: async () => [info],
+        openSession: async () => snapshot(),
+        sessionAddress: address,
+        readSessionSnapshot: async () => snapshot(),
+      } as unknown as Parameters<typeof remoteChat>[0],
+      () => scopes,
+    );
+    const call = (query: unknown) => run("peer", query, () => {});
+    const list = (await call({ op: "list" })) as { chats: { chat: string }[] };
+    const { view } = (await call({ op: "open", chat: list.chats[0].chat })) as {
+      view: string;
+    };
+    const query = { op: "image", view, href };
+    expect(await call(query)).toBe(
+      `data:image/png;base64,${png.toString("base64")}`,
+    );
+    await expect(run("other-peer", query, () => {})).rejects.toThrow("Invalid");
+    await expect(call({ ...query, view: "unknown" })).rejects.toThrow(
+      "Invalid",
+    );
+    await expect(
+      call({ ...query, href: pathToFileURL(other).href }),
+    ).rejects.toThrow("Invalid");
+    epoch++;
+    await expect(call(query)).rejects.toThrow("Invalid");
+    epoch--;
+    let checks = 0;
+    await expect(
+      run("peer", query, () => {
+        if (++checks === 3) throw Error("revoked");
+      }),
+    ).rejects.toThrow("revoked");
+    const controller = new AbortController();
+    const pending = run("peer", query, () => {}, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    await Bun.write(path, Buffer.alloc(1_500_001));
+    expect(await call(query)).toBeNull();
+    scopes = [];
+    await expect(call(query)).rejects.toThrow("Invalid");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

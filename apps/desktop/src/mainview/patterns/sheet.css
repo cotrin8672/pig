@@ -9,6 +9,8 @@
   border-radius: var(--radius-md-plus);
   box-shadow: var(--ds-elevation-stroke), var(--ds-shadow-dialog);
   transform-origin: top center;
+  /* Not under [open]: the exit transition would collapse the gap while fading. */
+  gap: 14px;
   opacity: 0;
   transform: var(--sheet-rest);
   transition:
@@ -22,7 +24,6 @@
     pointer-events: none;
   }
   &[open] {
-    gap: 14px;
     opacity: 1;
     transform: none;
     transition-duration: var(--sheet-open);

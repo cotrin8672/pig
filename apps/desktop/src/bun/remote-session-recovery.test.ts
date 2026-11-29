@@ -70,6 +70,7 @@ test("a disconnected opener is cancelled and receipt/control capacity survives s
   const [p] = (await call({ op: "projects" })) as {
     id: string;
     name: string;
+    path: string;
   }[];
   const ctl = new AbortController();
   const tasks = Array.from({ length: 6 }, () =>
@@ -86,5 +87,33 @@ test("a disconnected opener is cancelled and receipt/control capacity survives s
   await Bun.sleep(0);
   await expect(call({ op: "new", project: p.id })).rejects.toThrow(
     "fixture settled",
+  );
+});
+
+test("folders browse from drive roots and register a chosen folder", async () => {
+  const registered: string[] = [];
+  const run = remoteChat(
+    {} as Parameters<typeof remoteChat>[0],
+    () => ["root"],
+    async (cwd, check) => {
+      check();
+      registered.push(cwd);
+      return cwd;
+    },
+  );
+  const call = (q: unknown) => run("peer", q, () => {});
+  type Folder = { id: string; path: string };
+  const roots = (await call({ op: "folders" })) as Folder[];
+  expect(roots.length).toBeGreaterThan(0);
+  const children = (await call({
+    op: "folders",
+    parent: roots[0].id,
+  })) as Folder[];
+  const target = children[0] ?? roots[0];
+  const added = (await call({ op: "addFolder", folder: target.id })) as Folder;
+  expect(added.path).toBe(target.path);
+  expect(registered).toEqual([target.path]);
+  await expect(call({ op: "folders", parent: "0".repeat(64) })).rejects.toThrow(
+    "Invalid",
   );
 });

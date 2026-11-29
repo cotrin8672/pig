@@ -1,4 +1,4 @@
-.sidebar:has(.notification-center[open]) {
+.sidebar:has(.notification-center:is([open], [data-closing])) {
   z-index: 20;
 }
 .sidebar-footer {
@@ -75,6 +75,7 @@
   padding: 8px;
   color: var(--ds-text-primary);
   user-select: text;
+  transform-origin: bottom left;
 }
 .notification-heading {
   display: flex;

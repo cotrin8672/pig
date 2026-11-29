@@ -46,9 +46,6 @@
   }
   & tbody tr {
     transition: opacity var(--snappy-mid) var(--snappy-ease);
-    &:hover {
-      background: var(--ds-bg-hover);
-    }
     &[data-leaving] {
       opacity: 0;
     }

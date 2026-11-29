@@ -19,7 +19,6 @@
   background: currentColor;
   box-shadow: 0 0 6px 1px color-mix(in srgb, currentColor 25%, transparent);
 }
-/* Running matches the running terminal (`.tool-term.running`). */
 .session-dot.running {
   color: var(--ds-accent);
   box-shadow:
@@ -41,6 +40,10 @@
 .session-dot.completed,
 .connection-dot.connected {
   color: var(--ds-success);
+}
+.session-dot.idle {
+  color: var(--ds-text-faint);
+  box-shadow: none;
 }
 .session-dot.waiting {
   color: var(--ds-warning);
