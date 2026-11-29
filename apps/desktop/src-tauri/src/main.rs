@@ -34,6 +34,7 @@ pub fn create_window(app: &AppHandle, label: &str, offset: f64) -> tauri::Result
         .position(100.0 + offset, 80.0 + offset)
         .decorations(false)
         .transparent(true)
+        .zoom_hotkeys_enabled(true)
         // Let the existing DOM File input receive file drags.
         .disable_drag_drop_handler()
         .on_navigation(|url| {
