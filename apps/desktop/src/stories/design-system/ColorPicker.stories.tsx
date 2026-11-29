@@ -1,21 +1,24 @@
-import type { Meta } from "@storybook/react-vite";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
 import { ColorPicker, colorPresets } from "../../mainview/ColorPicker";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ColorPicker",
   component: ColorPicker,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ColorPicker>;
-
-function SamplePicker({ initial }: { initial: string }) {
-  const [value, setValue] = useState(initial);
-  return <ColorPicker value={value} label="テーマカラー" onChange={setValue} />;
+function SamplePicker(_props: { initial: string }) {
+  const [value, setValue] = createSignal(_props.initial);
+  return (
+    <ColorPicker value={value()} label="テーマカラー" onChange={setValue} />
+  );
 }
-
 export const States = {
   name: "ColorPicker",
   render: () => (
@@ -29,7 +32,10 @@ export const States = {
           label: "テーマの初期色",
           sample: <SamplePicker initial={colorPresets[0]} />,
         },
-        { label: "無彩色", sample: <SamplePicker initial="#a8a8a8" /> },
+        {
+          label: "無彩色",
+          sample: <SamplePicker initial="#a8a8a8" />,
+        },
       ]}
     >
       <SettingsCard>

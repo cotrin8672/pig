@@ -1,14 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { Compaction } from "../../mainview/CompactionRenderer";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
-
 export default {
   title: "ChatRenderer/Activity/Compaction",
   component: Compaction,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Compaction>;
-
 export const States = {
   name: "Compaction",
   render: () => (

@@ -1,4 +1,5 @@
-import { createLucideIcon } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import { createLucideIcon } from "./lucide";
 
 /** Folder with a plus badge in the bottom-right corner (Lucide style). */
 export const FolderPlusCorner = createLucideIcon("FolderPlusCorner", [
@@ -9,6 +10,18 @@ export const FolderPlusCorner = createLucideIcon("FolderPlusCorner", [
       key: "folder",
     },
   ],
-  ["path", { d: "M18 14v6", key: "plus-v" }],
-  ["path", { d: "M15 17h6", key: "plus-h" }],
+  [
+    "path",
+    {
+      d: "M18 14v6",
+      key: "plus-v",
+    },
+  ],
+  [
+    "path",
+    {
+      d: "M15 17h6",
+      key: "plus-h",
+    },
+  ],
 ]);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type {
   DraftContent,
   PromptAccepted,
@@ -12,19 +12,32 @@ import { DraftStore, emptyContent } from "./draft-store";
 import { MessageQueue } from "./MessageQueue";
 import { SendController } from "./send-controller";
 
-const address = { hostId: "queue-host", sessionId: "s", epoch: 1 };
+const address = {
+  hostId: "queue-host",
+  sessionId: "s",
+  epoch: 1,
+};
 const content: DraftContent = {
   text: "later",
   pastes: [],
   images: [
     {
       id: "img",
-      image: { type: "image", data: "secret-base64", mimeType: "image/png" },
+      image: {
+        type: "image",
+        data: "secret-base64",
+        mimeType: "image/png",
+      },
     },
   ],
-  files: [{ id: "file", name: "notes.txt", path: "/notes.txt" }],
+  files: [
+    {
+      id: "file",
+      name: "notes.txt",
+      path: "/notes.txt",
+    },
+  ],
 };
-
 function fixture() {
   const drafts = new DraftStore();
   const pending = new Map<
@@ -42,14 +55,21 @@ function fixture() {
         syncs.push(p.delivery ?? "none");
         return {
           applied: true,
-          draft: { ...p.content, revision: p.expectedRevision + 1 },
+          draft: {
+            ...p.content,
+            revision: p.expectedRevision + 1,
+          },
         };
       },
       prompt: (p) => {
         prompts.push(p);
         const task = Promise.withResolvers<PromptAccepted>();
         pending.set(p.requestId, task);
-        receipts.set(p.requestId, { ...p, state: "pending", stage: "queued" });
+        receipts.set(p.requestId, {
+          ...p,
+          state: "pending",
+          stage: "queued",
+        });
         return task.promise;
       },
       getPromptReceipt: async (key) =>
@@ -73,9 +93,16 @@ function fixture() {
     },
     () => {},
   );
-  return { drafts, sends, prompts, pending, receipts, cancelled, syncs };
+  return {
+    drafts,
+    sends,
+    prompts,
+    pending,
+    receipts,
+    cancelled,
+    syncs,
+  };
 }
-
 test("queue appears immediately outside conversation, forwards delivery through CAS and prompt, delete never restores it", async () => {
   const f = fixture();
   f.drafts.edit(address, () => content);
@@ -88,7 +115,10 @@ test("queue appears immediately outside conversation, forwards delivery through 
   await f.sends.lookup(address);
   expect(f.sends.queued(address)).toHaveLength(1);
   expect(f.sends.retained()).toEqual([]);
-  f.drafts.edit(address, () => ({ ...emptyContent(), text: "new draft" }));
+  f.drafts.edit(address, () => ({
+    ...emptyContent(),
+    text: "new draft",
+  }));
   expect(
     await f.sends.withdrawQueued(address, f.sends.queued(address)[0].key),
   ).toBe(true);
@@ -97,12 +127,14 @@ test("queue appears immediately outside conversation, forwards delivery through 
   expect(f.drafts.read(address).content.text).toBe("new draft");
   expect(f.cancelled).toHaveLength(1);
 });
-
 test("editing withdraws exactly once and preserves newer text, images and files", async () => {
   const f = fixture();
   const sending = f.sends.send(address, content, undefined, "followUp");
   await Bun.sleep(0);
-  f.drafts.edit(address, () => ({ ...emptyContent(), text: "newer" }));
+  f.drafts.edit(address, () => ({
+    ...emptyContent(),
+    text: "newer",
+  }));
   const key = f.sends.queued(address)[0].key;
   expect(await f.sends.withdrawQueued(address, key, true)).toBe(true);
   await sending;
@@ -111,7 +143,6 @@ test("editing withdraws exactly once and preserves newer text, images and files"
   expect(f.drafts.read(address).content.images).toEqual(content.images);
   expect(f.drafts.read(address).content.files).toEqual(content.files);
 });
-
 test("deleting during file reads prevents any later dispatch", async () => {
   const f = fixture();
   const attachments =
@@ -125,12 +156,14 @@ test("deleting during file reads prevents any later dispatch", async () => {
   );
   await Bun.sleep(0);
   await f.sends.withdrawQueued(address, f.sends.queued(address)[0].key);
-  attachments.resolve({ images: [], files: [] });
+  attachments.resolve({
+    images: [],
+    files: [],
+  });
   await sending;
   expect(f.prompts).toHaveLength(0);
   expect(f.drafts.read(address).content.text).toBe("");
 });
-
 test("renderer reload restores the queue and cancels on the host rather than hiding a live send locally", async () => {
   const f = fixture();
   const intent: SendIntent = {
@@ -145,7 +178,11 @@ test("renderer reload restores the queue and cancels on the host rather than hid
     content,
     draftRevision: 1,
     hash: "hash",
-    owner: { cwd: "/p", sessionFile: null, branchId: null },
+    owner: {
+      cwd: "/p",
+      sessionFile: null,
+      branchId: null,
+    },
   };
   f.sends.restore([intent]);
   expect(f.sends.queued(address)[0].timestamp).toBe(123);
@@ -154,7 +191,6 @@ test("renderer reload restores the queue and cancels on the host rather than hid
   f.sends.restore([intent]);
   expect(f.sends.queued(address)).toHaveLength(0);
 });
-
 test("a queue item that has already started cannot be deleted or duplicated into the editor", async () => {
   const f = fixture();
   const sending = f.sends.send(address, content, undefined, "followUp");
@@ -163,7 +199,9 @@ test("a queue item that has already started cannot be deleted or duplicated into
   const accepted: PromptReceipt = {
     ...key,
     state: "accepted",
-    accepted: { disposition: "started" },
+    accepted: {
+      disposition: "started",
+    },
     acceptedAt: 1,
   };
   // Simulate acceptance racing with the cancel RPC, which must return the authoritative receipt.
@@ -172,9 +210,14 @@ test("a queue item that has already started cannot be deleted or duplicated into
     {
       syncDraft: async (p) => ({
         applied: true,
-        draft: { ...p.content, revision: 1 },
+        draft: {
+          ...p.content,
+          revision: 1,
+        },
       }),
-      prompt: async () => ({ disposition: "started" }),
+      prompt: async () => ({
+        disposition: "started",
+      }),
       getPromptReceipt: async () => accepted,
       cancelPrompt: async () => accepted,
     },
@@ -182,12 +225,20 @@ test("a queue item that has already started cannot be deleted or duplicated into
   );
   race.restore([
     {
-      receipt: { ...key, state: "pending", stage: "queued" },
+      receipt: {
+        ...key,
+        state: "pending",
+        stage: "queued",
+      },
       delivery: "followUp",
       content,
       draftRevision: 1,
       hash: "h",
-      owner: { cwd: "/p", sessionFile: null, branchId: null },
+      owner: {
+        cwd: "/p",
+        sessionFile: null,
+        branchId: null,
+      },
     },
   ]);
   expect(await race.withdrawQueued(address, key, true)).toBe(false);
@@ -196,10 +247,12 @@ test("a queue item that has already started cannot be deleted or duplicated into
   await sending;
   expect(f.sends.queued(address)).toHaveLength(0);
 });
-
 test("a preflight failure racing deletion restores the message instead of losing it", async () => {
   const drafts = new DraftStore();
-  const key = { ...address, requestId: "auth-failure" };
+  const key = {
+    ...address,
+    requestId: "auth-failure",
+  };
   const rejected: PromptReceipt = {
     ...key,
     state: "rejected",
@@ -211,9 +264,14 @@ test("a preflight failure racing deletion restores the message instead of losing
     {
       syncDraft: async (p) => ({
         applied: true,
-        draft: { ...p.content, revision: 1 },
+        draft: {
+          ...p.content,
+          revision: 1,
+        },
       }),
-      prompt: async () => ({ disposition: "started" }),
+      prompt: async () => ({
+        disposition: "started",
+      }),
       getPromptReceipt: async () => rejected,
       cancelPrompt: async () => {
         await sends.lookup(address, key);
@@ -224,12 +282,20 @@ test("a preflight failure racing deletion restores the message instead of losing
   );
   sends.restore([
     {
-      receipt: { ...key, state: "pending", stage: "queued" },
+      receipt: {
+        ...key,
+        state: "pending",
+        stage: "queued",
+      },
       delivery: "followUp",
       content,
       draftRevision: 1,
       hash: "h",
-      owner: { cwd: "/p", sessionFile: null, branchId: null },
+      owner: {
+        cwd: "/p",
+        sessionFile: null,
+        branchId: null,
+      },
     },
   ]);
   await expect(sends.withdrawQueued(address, key)).rejects.toThrow(
@@ -238,32 +304,39 @@ test("a preflight failure racing deletion restores the message instead of losing
   expect(drafts.read(address).content.text).toBe("later");
   expect(drafts.read(address).content.images).toEqual(content.images);
 });
-
 test("compact queue markup escapes content, offers edit/delete and never exposes image bytes", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <MessageQueue
       items={[
-        { id: "one", content: { ...content, text: "<script>hello</script>" } },
+        {
+          id: "one",
+          content: {
+            ...content,
+            text: "<script>hello</script>",
+          },
+        },
       ]}
       onEdit={() => {}}
       onDelete={() => {}}
-    />,
-  );
+    />
+  ));
   expect(html).toContain("Send after response");
   expect(html).toContain("&lt;script&gt;hello&lt;/script&gt;");
   expect(html).toContain('aria-label="Edit queued message in composer"');
   expect(html).toContain('aria-label="Delete queued message"');
   expect(html).not.toContain("secret-base64");
   expect(
-    renderToStaticMarkup(
-      <MessageQueue items={[]} onEdit={() => {}} onDelete={() => {}} />,
-    ),
+    renderMarkup(() => (
+      <MessageQueue items={[]} onEdit={() => {}} onDelete={() => {}} />
+    )),
   ).toBe("");
 });
-
 function reorderable() {
   const f = fixture();
-  const calls: { requestIds?: string[]; steer?: string }[] = [];
+  const calls: {
+    requestIds?: string[];
+    steer?: string;
+  }[] = [];
   let order: string[] | Error = [];
   let steer = true;
   const sends = new SendController(
@@ -271,7 +344,10 @@ function reorderable() {
     {
       syncDraft: async (p) => ({
         applied: true,
-        draft: { ...p.content, revision: p.expectedRevision + 1 },
+        draft: {
+          ...p.content,
+          revision: p.expectedRevision + 1,
+        },
       }),
       prompt: () => new Promise(() => {}),
       getPromptReceipt: async (key) => ({
@@ -280,12 +356,16 @@ function reorderable() {
         stage: "queued",
       }),
       reorderPrompts: async ({ requestIds }) => {
-        calls.push({ requestIds });
+        calls.push({
+          requestIds,
+        });
         if (order instanceof Error) throw order;
         return order.length ? order : requestIds;
       },
       steerPrompt: async (key) => {
-        calls.push({ steer: key.requestId });
+        calls.push({
+          steer: key.requestId,
+        });
         return steer;
       },
     },
@@ -312,7 +392,6 @@ const message = (text: string): DraftContent => ({
   pastes: [],
   images: [],
 });
-
 test("reordering shows at once, adopts the host order, and rolls back when the host fails", async () => {
   const r = reorderable();
   for (const text of ["a", "b", "c"])
@@ -333,7 +412,6 @@ test("reordering shows at once, adopts the host order, and rolls back when the h
   );
   expect(r.texts()).toEqual(["a", "b", "c"]);
 });
-
 test("steering a queued message moves it from the queue into the conversation", async () => {
   const r = reorderable();
   void r.sends.send(address, message("now"), undefined, "followUp");
@@ -354,16 +432,25 @@ test("steering a queued message moves it from the queue into the conversation", 
   expect(await r.sends.steerQueued(address, later.key)).toBe(false);
   expect(r.texts()).toEqual(["later"]);
 });
-
 test("unread steering leads the same tray as read-only rows", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <MessageQueue
-      steering={[{ id: "s", content: message("steer now") }]}
-      items={[{ id: "one", content: message("later") }]}
+      steering={[
+        {
+          id: "s",
+          content: message("steer now"),
+        },
+      ]}
+      items={[
+        {
+          id: "one",
+          content: message("later"),
+        },
+      ]}
       onEdit={() => {}}
       onDelete={() => {}}
-    />,
-  );
+    />
+  ));
   const [steer, queued] = html.split("</li>");
   expect(steer).toContain('class="message-queue-steer"');
   expect(steer).toContain('aria-label="Steering · waiting for the next step"');
@@ -371,48 +458,67 @@ test("unread steering leads the same tray as read-only rows", () => {
   expect(steer).not.toContain("<button");
   expect(queued).toContain("data-group-start");
   expect(
-    renderToStaticMarkup(
+    renderMarkup(() => (
       <MessageQueue
-        steering={[{ id: "s", content: message("only steering") }]}
+        steering={[
+          {
+            id: "s",
+            content: message("only steering"),
+          },
+        ]}
         items={[]}
         onEdit={() => {}}
         onDelete={() => {}}
-      />,
-    ),
+      />
+    )),
   ).toContain("only steering");
 });
-
 test("unconfirmed input has a visible status and a read-only check, never retry/edit/delete", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <MessageQueue
       items={[]}
-      steering={[{ id: "unknown", content, unconfirmed: true }]}
+      steering={[
+        {
+          id: "unknown",
+          content,
+          unconfirmed: true,
+        },
+      ]}
       onEdit={() => {}}
       onDelete={() => {}}
       onCheck={() => {}}
-    />,
-  );
+    />
+  ));
   expect(html).toContain(">Unconfirmed</button>");
   expect(html).toContain('aria-label="Check send status (does not resend)"');
   expect(html).not.toContain('aria-label="Edit queued message');
   expect(html).not.toContain('aria-label="Delete queued message');
   expect(html).not.toContain("secret-base64");
 });
-
 test("queue rows offer reorder and steer only when wired, and a started row cannot move or steer", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <MessageQueue
       items={[
-        { id: "head", content: message("first"), locked: true },
-        { id: "one", content: message("second") },
-        { id: "two", content: message("third") },
+        {
+          id: "head",
+          content: message("first"),
+          locked: true,
+        },
+        {
+          id: "one",
+          content: message("second"),
+        },
+        {
+          id: "two",
+          content: message("third"),
+        },
       ]}
       onEdit={() => {}}
       onDelete={() => {}}
       onMove={() => {}}
       onSteer={() => {}}
-    />,
-  );
+    />
+  ));
   expect(html.match(/class="message-queue-grip"/g)).toHaveLength(2);
   expect(html.match(/class="message-queue-handle"/g)).toHaveLength(3);
   expect(
@@ -421,13 +527,18 @@ test("queue rows offer reorder and steer only when wired, and a started row cann
   expect(html).toMatch(
     /aria-label="Send now, without waiting \(steer\)" disabled=""/,
   );
-  const plain = renderToStaticMarkup(
+  const plain = renderMarkup(() => (
     <MessageQueue
-      items={[{ id: "one", content: message("only") }]}
+      items={[
+        {
+          id: "one",
+          content: message("only"),
+        },
+      ]}
       onEdit={() => {}}
       onDelete={() => {}}
-    />,
-  );
+    />
+  ));
   expect(plain).not.toContain("message-queue-grip");
   expect(plain).not.toContain("Send now");
 });

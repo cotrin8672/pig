@@ -1,15 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ThinkingBlock } from "../../mainview/ToolBlock";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { designData } from "./response-data";
-
 export default {
   title: "ChatRenderer/Activity/ThinkingBlock",
   component: ThinkingBlock,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ThinkingBlock>;
-
 export const States = {
   name: "ThinkingBlock",
   render: () => (

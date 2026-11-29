@@ -1,4 +1,5 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { PiLensRenderer } from "../../mainview/PiLensRenderer";
 import {
   activateTools,
@@ -17,13 +18,13 @@ import {
 } from "./lens-data";
 import { ToolSpecimen } from "./ToolSpecimen";
 import { atPhase } from "./tool-fixture";
-
 export default {
   title: "ChatRenderer/Extensions/PiLensRenderer",
   component: PiLensRenderer,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof PiLensRenderer>;
-
 const results = [
   readEnclosing,
   symbolSearch,
@@ -38,7 +39,6 @@ const results = [
   effectiveConfig,
   activateTools,
 ];
-
 export const States = {
   name: "PiLensRenderer",
   render: () => (
@@ -48,9 +48,18 @@ export const States = {
       example={readSymbol.tool}
       renderer={PiLensRenderer}
       variants={[
-        ...results.map(({ tool }) => ({ label: tool.call.name, tool })),
-        { label: "読み取り中", tool: atPhase(readSymbol, "running") },
-        { label: "読み取り失敗", tool: atPhase(readSymbol, "error") },
+        ...results.map(({ tool }) => ({
+          label: tool.call.name,
+          tool,
+        })),
+        {
+          label: "読み取り中",
+          tool: atPhase(readSymbol, "running"),
+        },
+        {
+          label: "読み取り失敗",
+          tool: atPhase(readSymbol, "error"),
+        },
       ]}
     />
   ),

@@ -1,4 +1,5 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { InboundMessage } from "../../mainview/SenderBubble";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import {
@@ -6,13 +7,13 @@ import {
   reviewCompletion,
   subagentCompletion,
 } from "./codex-agent-data";
-
 export default {
   title: "ChatRenderer/Extensions/InboundMessage",
   component: InboundMessage,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof InboundMessage>;
-
 const failed = subagentCompletion(
   "completion-docs",
   "scout/docs",
@@ -23,14 +24,18 @@ const long = subagentCompletion(
   "completion-long",
   "review",
   "completed",
-  Array.from({ length: 30 }, (_, i) => `${i + 1}. 指摘の詳細。`).join("\n"),
+  Array.from(
+    {
+      length: 30,
+    },
+    (_, i) => `${i + 1}. 指摘の詳細。`,
+  ).join("\n"),
 );
 const other = customMessage(
   "supervisor",
   "subagent_supervisor_request",
   "Subagent needs a supervisor decision.\nAgent: reviewer",
 );
-
 export const States = {
   name: "InboundMessage",
   render: () => (
@@ -44,7 +49,10 @@ export const States = {
           label: "サブエージェントの失敗",
           sample: <InboundMessage record={failed} />,
         },
-        { label: "展開できる長文", sample: <InboundMessage record={long} /> },
+        {
+          label: "展開できる長文",
+          sample: <InboundMessage record={long} />,
+        },
         {
           label: "その他の拡張メッセージ",
           sample: <InboundMessage record={other} />,

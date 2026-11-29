@@ -20,8 +20,8 @@ test("the shared preview entry does not eagerly import feature UI", () => {
     plugins: ["typescript", "jsx"],
   });
   const allowed = new Set([
-    "react",
-    "lucide-react",
+    "solid-js",
+    "../../mainview/lucide",
     "../../mainview/dynamic-theme",
     // A leaf primitive (an icon and its keyframes), not feature UI.
     "../../mainview/primitives/Spinner",

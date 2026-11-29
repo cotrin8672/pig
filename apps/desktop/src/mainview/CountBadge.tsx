@@ -1,16 +1,16 @@
+import { Show } from "solid-js";
+import { attributeValue } from "./element-attributes";
 import "./count-badge.css";
 
-export function CountBadge({
-  count,
-  decorative,
-}: {
-  count: number;
-  decorative?: boolean;
-}) {
-  if (count <= 0) return null;
+export function CountBadge(props: { count: number; decorative?: boolean }) {
   return (
-    <span className="notification-badge" aria-hidden={decorative}>
-      {count > 99 ? "99+" : count}
-    </span>
+    <Show when={!(props.count <= 0)}>
+      <span
+        class="notification-badge"
+        aria-hidden={attributeValue(props.decorative)}
+      >
+        {props.count > 99 ? "99+" : props.count}
+      </span>
+    </Show>
   );
 }

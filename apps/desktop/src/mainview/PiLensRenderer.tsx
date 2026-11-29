@@ -1,5 +1,12 @@
+/** @jsxImportSource @solidjs/web */
+
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Graph rows, chain steps and line numbers are positional and may repeat.
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
+import { Dynamic, type JSX } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
+import { attributeValue } from "./element-attributes";
+import { CodeText } from "./HighlightedCode";
+import { useTranslationDictionary } from "./i18n";
 import {
   Aperture,
   ArrowRight,
@@ -29,10 +36,7 @@ import {
   TriangleAlert,
   Type,
   Variable,
-} from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import { CodeText } from "./HighlightedCode";
-import { useT } from "./i18n";
+} from "./lucide";
 import { ToolResultContent } from "./MessageContent";
 import {
   baseName,
@@ -98,182 +102,278 @@ const glyphs: Record<string, LucideIcon> = {
 };
 const glyphClass = (item: LensItem) =>
   `lens-glyph lens-g-${item.tone ?? item.glyph.toLowerCase().replace(/\s+/g, "-")}`;
-function Glyph({ item }: { item: LensItem }) {
-  const Icon = glyphs[item.glyph] ?? Hash;
-  return <Icon size={12} className={glyphClass(item)} aria-hidden="true" />;
+function Glyph(_props: { item: LensItem }) {
+  const Icon = createMemo(() => glyphs[_props.item.glyph] ?? Hash);
+  return (
+    <Dynamic
+      component={Icon()}
+      size={12}
+      class={glyphClass(_props.item)}
+      aria-hidden="true"
+    />
+  );
 }
-
 const ROW = 24;
 /** CSS custom properties are typed as plain style keys. */
-const place = (vars: Record<string, string>) => vars as CSSProperties;
+const place = (vars: { [key: `--${string}`]: string }): JSX.CSSProperties =>
+  vars;
 const curve = (x1: number, y1: number, x2: number, y2: number) =>
   `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
 
 /** origin → group → result, one result per row. */
-function Graph({ body }: { body: Extract<LensBody, { type: "graph" }> }) {
+function Graph(_props2: {
+  body: Extract<
+    LensBody,
+    {
+      type: "graph";
+    }
+  >;
+}) {
   // A lone group is skipped unless it is a file the origin does not already name.
-  const lone = body.groups[0];
-  const tiered =
-    body.groups.length > 1 ||
-    (lone?.isFile === true && !body.root.startsWith(baseName(lone.title)));
-  const rows = body.groups.reduce((sum, g) => sum + g.items.length, 0);
-  const height = rows * ROW;
-  const leafX = tiered ? 58 : 34;
-  let row = 0;
-  const placed = body.groups.map((group) => {
-    const ys = group.items.map(() => row++ * ROW + ROW / 2);
-    return { group, ys, y: (ys[0] + ys[ys.length - 1]) / 2 };
+  const lone = createMemo(() => _props2.body.groups[0]);
+  const tiered = createMemo(() => {
+    const group = lone();
+    return (
+      _props2.body.groups.length > 1 ||
+      (group?.isFile === true &&
+        !_props2.body.root.startsWith(baseName(group.title)))
+    );
+  });
+  const rows = createMemo(() =>
+    _props2.body.groups.reduce((sum, g) => sum + g.items.length, 0),
+  );
+  const height = createMemo(() => rows() * ROW);
+  const leafX = createMemo(() => (tiered() ? 58 : 34));
+  const placed = createMemo(() => {
+    let row = 0;
+    return _props2.body.groups.map((group) => {
+      const ys = group.items.map(() => row++ * ROW + ROW / 2);
+      return { group, ys, y: (ys[0] + ys[ys.length - 1]) / 2 };
+    });
   });
   // The root stays within the first ~8 rows, so a graph that scrolls still shows its origin.
-  const rootY = Math.min(height / 2, 4 * ROW);
+  const rootY = createMemo(() => Math.min(height() / 2, 4 * ROW));
   return (
-    <div className="lens-frame">
-      <div className="lens-graph" style={place({ "--lens-h": `${height}px` })}>
+    <div class="lens-frame">
+      <div
+        class="lens-graph"
+        style={place({
+          "--lens-h": `${height()}px`,
+        })}
+      >
         <svg
-          viewBox={`0 0 100 ${height}`}
+          viewBox={`0 0 100 ${height()}`}
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          {placed.flatMap(({ group, ys, y }, g) => [
-            tiered && <path key={`g${g}`} d={curve(26, rootY, 32, y)} />,
-            ...group.items.map((item, i) => (
-              <path
-                key={`${g}-${i}`}
-                className={glyphClass(item)}
-                d={
-                  tiered
-                    ? curve(54, y, leafX, ys[i])
-                    : curve(26, rootY, leafX, ys[i])
-                }
-              />
-            )),
-          ])}
+          <For each={placed()} keyed={false}>
+            {(group) => (
+              <>
+                {tiered() && <path d={curve(26, rootY(), 32, group().y)} />}
+                <For each={group().group.items} keyed={false}>
+                  {(item, index) => (
+                    <path
+                      class={glyphClass(item())}
+                      d={
+                        tiered()
+                          ? curve(54, group().y, leafX(), group().ys[index])
+                          : curve(26, rootY(), leafX(), group().ys[index])
+                      }
+                    />
+                  )}
+                </For>
+              </>
+            )}
+          </For>
         </svg>
         <span
-          className="lens-node lens-root"
-          style={place({ "--lens-y": `${rootY}px` })}
+          class="lens-node lens-root"
+          style={place({
+            "--lens-y": `${rootY()}px`,
+          })}
         >
           <Aperture size={12} aria-hidden="true" />
-          <span>{body.root}</span>
+          <span>{_props2.body.root}</span>
         </span>
-        {placed.map(({ group, ys, y }, g) => (
-          <div key={g}>
-            {tiered && (
-              <span
-                className="lens-node lens-group"
-                style={place({ "--lens-y": `${y}px` })}
-                aria-description={group.title}
-              >
-                <span>
-                  {group.isFile ? baseName(group.title) : group.title}
-                </span>
-                <small>{group.items.length}</small>
-              </span>
+        {
+          <For each={placed()} keyed={false}>
+            {(_item3, _index3) => (
+              <div>
+                {tiered() && (
+                  <span
+                    class="lens-node lens-group"
+                    style={place({
+                      "--lens-y": `${_item3().y}px`,
+                    })}
+                    aria-description={attributeValue(_item3().group.title)}
+                  >
+                    <span>
+                      {_item3().group.isFile
+                        ? baseName(_item3().group.title)
+                        : _item3().group.title}
+                    </span>
+                    <small>{_item3().group.items.length}</small>
+                  </span>
+                )}
+                {
+                  <For each={_item3().group.items} keyed={false}>
+                    {(_item2, _index2) => {
+                      const name = createMemo(() => {
+                        const item = _item2();
+                        return item.file ? baseName(item.file) : item.text;
+                      });
+                      return (
+                        <span
+                          class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
+                          style={place({
+                            "--lens-y": `${_item3().ys[_index2]}px`,
+                          })}
+                          aria-description={attributeValue(
+                            _item2().file ?? _item2().text,
+                          )}
+                        >
+                          <Glyph item={_item2()} />
+                          <span>{name()}</span>
+                          {_item2().loc && <small>{_item2().loc}</small>}
+                        </span>
+                      );
+                    }}
+                  </For>
+                }
+              </div>
             )}
-            {group.items.map((item, i) => (
-              <span
-                key={i}
-                className={`lens-node lens-leaf ${tiered ? "tiered" : ""}`}
-                style={place({ "--lens-y": `${ys[i]}px` })}
-                aria-description={item.file ?? item.text}
-              >
-                <Glyph item={item} />
-                <span>{item.file ? baseName(item.file) : item.text}</span>
-                {item.loc && <small>{item.loc}</small>}
-              </span>
-            ))}
-          </div>
-        ))}
+          </For>
+        }
       </div>
     </div>
   );
 }
-
-function Chain({ steps }: { steps: ReactNode[] }) {
+function Chain(_props3: { steps: JSX.Element[] }) {
   return (
-    <div className="lens-chain">
-      {steps.map((step, i) => (
-        <span key={i} className="lens-step">
-          {i > 0 && <ArrowRight size={12} aria-hidden="true" />}
-          <span className="lens-node">{step}</span>
-        </span>
-      ))}
+    <div class="lens-chain">
+      {
+        <For each={_props3.steps} keyed={false}>
+          {(_item4, _index4) => (
+            <span class="lens-step">
+              {_index4 > 0 && <ArrowRight size={12} aria-hidden="true" />}
+              <span class="lens-node">{_item4()}</span>
+            </span>
+          )}
+        </For>
+      }
     </div>
   );
 }
-
-function Code({ body }: { body: Extract<LensBody, { type: "code" }> }) {
-  const lines = body.code.split("\n");
+function Code(_props4: {
+  body: Extract<
+    LensBody,
+    {
+      type: "code";
+    }
+  >;
+}) {
+  const lines = createMemo(() => _props4.body.code.split("\n"));
+  const steps: JSX.Element[] = [
+    <code>{_props4.body.path}</code>,
+    <span class="lens-symbol">
+      <Glyph
+        item={{
+          glyph: _props4.body.kind,
+          text: _props4.body.name,
+        }}
+      />
+      {_props4.body.name}
+    </span>,
+    <>{`L${_props4.body.start}–${_props4.body.end}`}</>,
+  ];
   return (
     <>
-      <Chain
-        steps={[
-          <code key="path">{body.path}</code>,
-          <span key="symbol" className="lens-symbol">
-            <Glyph item={{ glyph: body.kind, text: body.name }} />
-            {body.name}
-          </span>,
-          `L${body.start}–${body.end}`,
-        ]}
-      />
-      <pre className="lens-code">
-        <span className="lens-gutter" aria-hidden="true">
-          {lines.map((_, i) => (
-            <span
-              key={i}
-              className={body.start + i === body.mark ? "marked" : undefined}
-            >
-              {body.start + i}
-            </span>
-          ))}
+      <Chain steps={steps} />
+      <pre class="lens-code">
+        <span class="lens-gutter" aria-hidden="true">
+          {
+            <For each={lines()} keyed={false}>
+              {(_item5, _index5) => (
+                <span
+                  class={
+                    _props4.body.start + _index5 === _props4.body.mark
+                      ? "marked"
+                      : undefined
+                  }
+                >
+                  {_props4.body.start + _index5}
+                </span>
+              )}
+            </For>
+          }
         </span>
         <code>
-          <CodeText text={body.code} language={languageFromPath(body.path)} />
+          <CodeText
+            text={_props4.body.code}
+            language={languageFromPath(_props4.body.path)}
+          />
         </code>
       </pre>
     </>
   );
 }
-
-function Body({ body }: { body: LensBody }) {
-  if (body.type === "graph") return <Graph body={body} />;
-  if (body.type === "code") return <Code body={body} />;
+function Body(_props5: { body: LensBody }) {
   return (
-    <div className="lens-frame">
-      <Chain steps={body.steps} />
-      {body.note && <p className="lens-note">{body.note}</p>}
-    </div>
+    <>
+      {_props5.body.type === "graph" ? (
+        <Graph body={_props5.body} />
+      ) : _props5.body.type === "code" ? (
+        <Code body={_props5.body} />
+      ) : (
+        <div class="lens-frame">
+          <Chain steps={_props5.body.steps} />
+          {_props5.body.note && <p class="lens-note">{_props5.body.note}</p>}
+        </div>
+      )}
+    </>
   );
 }
 
 /** pi-lens: one lens mark for every tool, results drawn as a relation map. */
-export function PiLensRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT().piLens;
-  const { verb, target, meta } = piLensSummary(data, t);
-  const status =
-    (data.state?.result as { isError?: unknown } | undefined)?.isError === true
+export function PiLensRenderer(_props6: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const piLensTranslations = createMemo(() => translationDictionary().piLens);
+  const _value = createMemo(() =>
+    piLensSummary(_props6.data, piLensTranslations()),
+  );
+  const status = createMemo(() => {
+    const result = _props6.data.state?.result;
+    return result &&
+      typeof result === "object" &&
+      "isError" in result &&
+      result.isError === true
       ? "error"
-      : toolTone(data.state, data.live);
-  const body = status === "done" ? piLensBody(data, t) : undefined;
+      : toolTone(_props6.data.state, _props6.data.live);
+  });
+  const body = createMemo(() =>
+    status() === "done"
+      ? piLensBody(_props6.data, piLensTranslations())
+      : undefined,
+  );
   return (
     <ToolRow
-      defaultOpen={body !== undefined}
-      icon={<Aperture size={14} className="lens-mark" aria-label="pi-lens" />}
-      verb={verb}
-      target={target}
-      meta={meta}
-      state={data.state}
-      status={status}
+      defaultOpen={body() !== undefined}
+      icon={<Aperture size={14} class="lens-mark" aria-label="pi-lens" />}
+      verb={_value().verb}
+      target={_value().target}
+      meta={_value().meta}
+      state={_props6.data.state}
+      status={status()}
     >
-      {body ? (
-        <Body body={body} />
-      ) : (
-        <ToolResultContent result={data.state?.result} />
-      )}
+      <Show
+        when={body()}
+        fallback={<ToolResultContent result={_props6.data.state?.result} />}
+      >
+        {(current) => <Body body={current()} />}
+      </Show>
     </ToolRow>
   );
 }
-
 export const piLensRenderer: ChatRenderer<"tool"> = {
   id: "builtin:pi-lens",
   kind: "tool",

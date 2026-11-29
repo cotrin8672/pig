@@ -1,15 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import icon from "../../../assets/icon.png";
 import iconVector from "../../../assets/icon.svg";
 import { ImagePreview } from "../../mainview/ImageGallery";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ImagePreview",
   component: ImagePreview,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ImagePreview>;
-
 export const States = {
   name: "ImagePreview",
   render: () => (
@@ -22,7 +23,11 @@ export const States = {
         {
           label: "画像1枚",
           sample: (
-            <div style={{ width: 52 }}>
+            <div
+              style={{
+                width: `${52}px`,
+              }}
+            >
               <ImagePreview sources={[icon]} alt="pig のアイコン" />
             </div>
           ),
@@ -30,7 +35,11 @@ export const States = {
         {
           label: "複数画像の途中から開く",
           sample: (
-            <div style={{ width: 52 }}>
+            <div
+              style={{
+                width: `${52}px`,
+              }}
+            >
               <ImagePreview
                 sources={[icon, iconVector]}
                 index={1}
@@ -41,7 +50,11 @@ export const States = {
         },
       ]}
     >
-      <div style={{ width: 96 }}>
+      <div
+        style={{
+          width: `${96}px`,
+        }}
+      >
         <ImagePreview sources={[icon, iconVector]} alt="pig のアイコン" />
       </div>
     </PrimitiveSpecimen>

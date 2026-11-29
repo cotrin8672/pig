@@ -1,12 +1,16 @@
-import { Link2, Monitor, Plus, SquarePen } from "lucide-react";
+import type { JSX } from "@solidjs/web";
 import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
+import { Link2, Monitor, Plus, SquarePen } from "../../mainview/lucide";
 import {
   CONNECT_STEPS,
   ConnectBody,
@@ -131,54 +135,66 @@ const projectOption = (id: string) => ({
 
 /** Storybook simulation only; no device is contacted. */
 export function useConnect(initial = "", initiallyFailed = false) {
-  const [value, setValue] = useState(initial);
-  const [step, setStep] = useState(initiallyFailed ? 0 : -1);
-  const [failed, setFailed] = useState(initiallyFailed);
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
-  useEffect(() => () => clearInterval(timer.current), []);
-  const state: ConnectState = failed
-    ? "error"
-    : step >= CONNECT_STEPS.length
-      ? "connected"
-      : step >= 0
-        ? "connecting"
-        : "input";
+  const [value, setValue] = createSignal(initial);
+  const [step, setStep] = createSignal(initiallyFailed ? 0 : -1);
+  const [failed, setFailed] = createSignal(initiallyFailed);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const stop = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+  onCleanup(stop);
+  const state = createMemo<ConnectState>(() =>
+    failed()
+      ? "error"
+      : step() >= CONNECT_STEPS.length
+        ? "connected"
+        : step() >= 0
+          ? "connecting"
+          : "input",
+  );
   function clear(next = "") {
-    clearInterval(timer.current);
+    stop();
     setValue(next);
     setStep(-1);
     setFailed(false);
   }
   return {
-    value,
-    step,
-    state,
+    get value() {
+      return value();
+    },
+    get step() {
+      return step();
+    },
+    get state() {
+      return state();
+    },
     setValue: clear,
     submit(onConnected?: () => void) {
-      if (!value.trim() || state === "connecting" || state === "connected")
-        return;
+      const code = value().trim();
+      if (!code || state() === "connecting" || state() === "connected") return;
       setStep(0);
-      const valid = value.trim().startsWith("pig-pair:1:");
+      const valid = code.startsWith("pig-pair:1:");
       setFailed(!valid);
       if (!valid) return;
       let next = 0;
-      timer.current = setInterval(() => {
+      timer = setInterval(() => {
         setStep(++next);
         if (next >= CONNECT_STEPS.length) {
-          clearInterval(timer.current);
+          stop();
           onConnected?.();
         }
       }, CONNECT_STEP_MS);
     },
     reset: () => clear(),
-    cancel: () => clearInterval(timer.current),
+    cancel: stop,
   };
 }
 export type Connect = ReturnType<typeof useConnect>;
 
 /** Puts the host's chats into the preview store so the production lists render them. */
 function useHostSessions() {
-  useLayoutEffect(() => {
+  onSettled(() => {
     const now = Date.now();
     const infos = (cwd: string, titles: string[]) =>
       titles.map((title, index) => ({
@@ -196,18 +212,25 @@ function useHostSessions() {
         ),
       },
     }));
-  }, []);
+  });
 }
 
 /** All pairing state of one story: every layout drives the same flows. */
 export function usePairing(args: PairingArgs) {
   useHostSessions();
-  const [allow, setAllowState] = useState(args.allow);
-  const [devices, setDevices] = useState(args.devices);
-  const [hosts, setHosts] = useState(args.hosts);
-  useLayoutEffect(() => {
+  const initial = untrack(() => ({
+    allow: args.allow,
+    devices: args.devices,
+    hosts: args.hosts,
+    dialog: args.dialog,
+    connectError: args.connectError,
+  }));
+  const [allow, setAllowState] = createSignal(initial.allow);
+  const [devices, setDevices] = createSignal(initial.devices);
+  const [hosts, setHosts] = createSignal(initial.hosts);
+  {
     const registered = new Set(hostProjects.map(({ cwd }) => cwd));
-    return setStoryRemoteProjectRequests({
+    const disposeRequests = setStoryRemoteProjectRequests({
       remoteWorkspace({ query }) {
         switch (query.op) {
           case "projects":
@@ -244,49 +267,77 @@ export function usePairing(args: PairingArgs) {
         return true;
       },
     });
-  }, []);
-  const [leaving, setLeaving] = useState<string[]>([]);
-  const [open, setOpen] = useState<Dialog | undefined>(args.dialog);
-  const [inviteStage, setInviteStage] = useState<InviteStage>("idle");
-  const paired = inviteStage === "paired";
-  const [expires, setExpires] = useState<number | undefined>(
-    args.dialog === "invite" ? Date.now() + INVITE_SECONDS * 1000 : undefined,
+    onCleanup(disposeRequests);
+  }
+  const [leaving, setLeaving] = createSignal<string[]>([]);
+  const [open, setOpen] = createSignal<Dialog | undefined>(initial.dialog);
+  const [inviteStage, setInviteStage] = createSignal<InviteStage>("idle");
+  const paired = createMemo(() => inviteStage() === "paired");
+  const [expires, setExpires] = createSignal<number | undefined>(
+    initial.dialog === "invite"
+      ? Date.now() + INVITE_SECONDS * 1000
+      : undefined,
   );
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = createSignal(Date.now());
   const connection = useConnect(
-    args.connectError ? "無効なコード" : "",
-    args.connectError,
+    initial.connectError ? "無効なコード" : "",
+    initial.connectError,
   );
-  const pairTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
-    if (!expires) return;
+  let pairTimer: ReturnType<typeof setTimeout> | undefined;
+  const removalTimers = new Set<ReturnType<typeof setTimeout>>();
+  createEffect(expires, (expiry) => {
+    if (!expiry) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [expires]);
-  useEffect(() => () => clearTimeout(pairTimer.current), []);
+  });
+  onCleanup(() => {
+    clearTimeout(pairTimer);
+    for (const timer of removalTimers) clearTimeout(timer);
+  });
 
   function later(id: string, done: () => void) {
     setLeaving((ids) => [...ids, id]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      removalTimers.delete(timer);
       done();
       setLeaving((ids) => ids.filter((other) => other !== id));
     }, COLLAPSE_MS);
+    removalTimers.add(timer);
   }
   function cancelInvite() {
-    clearTimeout(pairTimer.current);
+    clearTimeout(pairTimer);
     setExpires(undefined);
     setOpen(undefined);
   }
   const model = {
-    allow,
-    devices,
-    hosts,
-    leaving,
-    open,
-    paired,
-    inviteStage,
-    expires,
-    left: expires ? Math.max(0, Math.round((expires - now) / 1000)) : 0,
+    get allow() {
+      return allow();
+    },
+    get devices() {
+      return devices();
+    },
+    get hosts() {
+      return hosts();
+    },
+    get leaving() {
+      return leaving();
+    },
+    get open() {
+      return open();
+    },
+    get paired() {
+      return paired();
+    },
+    get inviteStage() {
+      return inviteStage();
+    },
+    get expires() {
+      return expires();
+    },
+    get left() {
+      const expiry = expires();
+      return expiry ? Math.max(0, Math.round((expiry - now()) / 1000)) : 0;
+    },
     connection,
     setOpen,
     setAllow(next: boolean) {
@@ -297,20 +348,28 @@ export function usePairing(args: PairingArgs) {
       later(id, () => setDevices((list) => list.filter((d) => d.id !== id))),
     removeHost: (id: string) =>
       later(id, () => setHosts((list) => list.filter((h) => h.id !== id))),
+    rename(id: string, name: string) {
+      setHosts((list) =>
+        list.map((h) => (h.id === id && name ? { ...h, name } : h)),
+      );
+      setDevices((list) =>
+        list.map((d) => (d.id === id && name ? { ...d, name } : d)),
+      );
+    },
     openInvite() {
-      if (!expires) setExpires(Date.now() + INVITE_SECONDS * 1000);
+      if (!expires()) setExpires(Date.now() + INVITE_SECONDS * 1000);
       setInviteStage("idle");
       setOpen("invite");
     },
     cancelInvite,
     closeInvite() {
       setOpen(undefined);
-      if (paired) setExpires(undefined);
+      if (paired()) setExpires(undefined);
     },
     copied() {
-      clearTimeout(pairTimer.current);
-      if (!paired) setInviteStage("waiting");
-      pairTimer.current = setTimeout(() => {
+      clearTimeout(pairTimer);
+      if (!paired()) setInviteStage("waiting");
+      pairTimer = setTimeout(() => {
         setInviteStage("paired");
         setDevices((list) => [
           { id: `pc-${Date.now()}`, name: NEW_DEVICE, online: true, seen: "" },
@@ -360,116 +419,115 @@ export function usePairing(args: PairingArgs) {
 export type Pairing = ReturnType<typeof usePairing>;
 
 /** Grows in and collapses out, so lists never jump. */
-function Grow({
-  leaving,
-  children,
-}: {
-  leaving?: boolean;
-  children: ReactNode;
-}) {
+function Grow(props: { leaving?: boolean; children: JSX.Element }) {
   return (
     <div
-      className="snappy-collapse mac-grow"
-      data-open={leaving ? undefined : ""}
-      inert={leaving}
+      class="snappy-collapse mac-grow"
+      data-open={props.leaving ? undefined : ""}
+      inert={props.leaving}
     >
-      <div>{children}</div>
+      <div>{props.children}</div>
     </div>
   );
 }
 
-export function AddRow({
-  disabled,
-  onClick,
-  children,
-}: {
+export function AddRow(props: {
   disabled?: boolean;
   onClick: () => void;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
   return (
     <button
       type="button"
-      className="mac-add-row"
-      disabled={disabled}
-      onClick={onClick}
+      class="mac-add-row"
+      disabled={props.disabled}
+      onClick={() => props.onClick()}
     >
       <Plus size={14} aria-hidden="true" />
-      {children}
+      {props.children}
     </button>
   );
 }
 
 /** The host's section in the sidebar: chats without a project, then its projects. */
-function RemoteHostSection({ host, onAdd }: { host: Host; onAdd: () => void }) {
+function RemoteHostSection(props: { host: Host; onAdd: () => void }) {
   const tooltip = useTooltip();
   return (
-    <section className="sidebar-section remote-host" aria-label={host.name}>
-      <div className="sidebar-section-heading">
+    <section class="sidebar-section remote-host" aria-label={props.host.name}>
+      <div class="sidebar-section-heading">
         <h2>
           <Monitor size={11} aria-hidden="true" />
-          {host.name}
-          {host.online ? (
+          {props.host.name}
+          {props.host.online ? (
             <IndicatorDot state="completed" label="接続中" />
           ) : (
-            <span className="remote-host-offline">オフライン</span>
+            <span class="remote-host-offline">オフライン</span>
           )}
         </h2>
-        <span className="remote-host-actions">
+        <span class="remote-host-actions">
           <button
             type="button"
-            aria-label={`${host.name}で新しいチャット`}
-            disabled={!host.online}
-            {...tooltip({
+            aria-label={`${props.host.name}で新しいチャット`}
+            disabled={!props.host.online}
+            {...tooltip(() => ({
               tier: "label",
               side: "top",
-              label: `${host.name}で新しいチャット`,
-            })}
+              label: `${props.host.name}で新しいチャット`,
+            }))}
           >
             <SquarePen size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
-            aria-label={`${host.name}からProjectを追加`}
-            disabled={!host.online}
-            onClick={onAdd}
+            aria-label={`${props.host.name}からProjectを追加`}
+            disabled={!props.host.online}
+            onClick={() => props.onAdd()}
             {...tooltip({ tier: "label", side: "top", label: "Projectを追加" })}
           >
             <Plus size={14} aria-hidden="true" />
           </button>
         </span>
       </div>
-      <Grow leaving={!host.chats}>
+      <Grow leaving={!props.host.chats}>
         <SessionList cwd={HOST_CHATS} />
       </Grow>
-      {host.projects.map((cwd) => (
-        <Grow key={cwd}>
-          <ProjectSessions cwd={cwd} />
-        </Grow>
-      ))}
-      {!host.chats && !host.projects.length && (
-        <AddRow onClick={onAdd}>{host.name}のProjectを追加</AddRow>
+      <For each={props.host.projects}>
+        {(cwd) => (
+          <Grow>
+            <ProjectSessions cwd={cwd} />
+          </Grow>
+        )}
+      </For>
+      {!props.host.chats && !props.host.projects.length && (
+        <AddRow onClick={() => props.onAdd()}>
+          {props.host.name}のProjectを追加
+        </AddRow>
       )}
     </section>
   );
 }
 
-function PairingSheets({ p }: { p: Pairing }) {
-  const picker = p.open === "add" || p.open === "add-folder";
-  const host = p.hosts[0];
+function PairingSheets(props: { p: Pairing }) {
+  const pickers = createMemo(() => {
+    const pairing = props.p;
+    return (pairing.open === "add" || pairing.open === "add-folder") &&
+      pairing.hosts[0]
+      ? pairing.hosts.slice(0, 1)
+      : [];
+  });
   return (
     <>
       <Sheet
-        open={p.open === "invite"}
+        open={props.p.open === "invite"}
         title="PCを追加"
-        onClose={p.closeInvite}
+        onClose={() => props.p.closeInvite()}
         footer={
-          p.paired ? (
-            <Button variant="primary" onClick={p.closeInvite}>
+          props.p.paired ? (
+            <Button variant="primary" onClick={() => props.p.closeInvite()}>
               完了
             </Button>
           ) : (
-            <ConfirmButton onConfirm={p.cancelInvite}>
+            <ConfirmButton onConfirm={() => props.p.cancelInvite()}>
               コードを取り消す
             </ConfirmButton>
           )
@@ -478,21 +536,21 @@ function PairingSheets({ p }: { p: Pairing }) {
         <InviteBody
           code={INVITE}
           peer={NEW_DEVICE}
-          left={p.left}
-          stage={p.inviteStage}
-          onCopy={p.copied}
+          left={props.p.left}
+          stage={props.p.inviteStage}
+          onCopy={() => props.p.copied()}
         />
       </Sheet>
 
       <Sheet
-        open={p.open === "connect"}
+        open={props.p.open === "connect"}
         title="PCに接続"
-        onClose={p.closeConnect}
+        onClose={() => props.p.closeConnect()}
         footer={
-          p.connection.state === "connected" ? (
+          props.p.connection.state === "connected" ? (
             <>
-              <Button onClick={p.closeConnect}>あとで</Button>
-              <Button variant="primary" onClick={() => p.setOpen("add")}>
+              <Button onClick={() => props.p.closeConnect()}>あとで</Button>
+              <Button variant="primary" onClick={() => props.p.setOpen("add")}>
                 Projectを選ぶ…
               </Button>
             </>
@@ -500,73 +558,76 @@ function PairingSheets({ p }: { p: Pairing }) {
         }
       >
         <ConnectBody
-          c={{ ...p.connection, host: HOST_NAME }}
-          submit={p.submitCode}
+          c={{ ...props.p.connection, host: HOST_NAME }}
+          submit={() => props.p.submitCode()}
         />
       </Sheet>
 
-      {picker && host && (
-        <RemoteProjectPicker
-          host={{
-            ...host,
-            projects: [
-              ...(host.chats ? [HOST_CHATS] : []),
-              ...host.projects,
-            ].map(projectOption),
-          }}
-          initialTab={p.open === "add-folder" ? "folders" : "projects"}
-          close={() => p.setOpen(undefined)}
-        />
-      )}
+      <For each={pickers()} keyed={(host) => host.id}>
+        {(host) => (
+          <RemoteProjectPicker
+            host={{
+              ...host(),
+              projects: [
+                ...(host().chats ? [HOST_CHATS] : []),
+                ...host().projects,
+              ].map(projectOption),
+            }}
+            initialTab={props.p.open === "add-folder" ? "folders" : "projects"}
+            close={() => props.p.setOpen(undefined)}
+          />
+        )}
+      </For>
     </>
   );
 }
 
 /** The real sidebar with remote sections, the Pairing icon, and every sheet. */
-export function PairingShell({
-  p,
-  active = true,
-  children,
-}: {
+export function PairingShell(props: {
   p: Pairing;
   /** Whether the Pairing page is the one shown. */
   active?: boolean;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
   const tooltip = useTooltip();
-  const anyOnline =
-    (p.allow && p.devices.some((device) => device.online)) ||
-    p.hosts.some((host) => host.online);
+  const anyOnline = createMemo(
+    () =>
+      (props.p.allow && props.p.devices.some((device) => device.online)) ||
+      props.p.hosts.some((host) => host.online),
+  );
   return (
     <SidebarPreview
-      sessionsAfter={p.hosts.map((host) => (
-        <RemoteHostSection
-          key={host.id}
-          host={host}
-          onAdd={() => p.setOpen("add")}
-        />
-      ))}
+      sessionsAfter={
+        <For each={props.p.hosts} keyed={(host) => host.id}>
+          {(host) => (
+            <RemoteHostSection
+              host={host()}
+              onAdd={() => props.p.setOpen("add")}
+            />
+          )}
+        </For>
+      }
       afterStatistics={
         <button
           type="button"
-          className={`sidebar-icon ${active ? "active" : ""}`}
-          aria-label={`Pairing: ${p.allow ? "接続を許可中" : "オフ"}`}
-          aria-pressed={active}
+          class={`sidebar-icon ${(props.active ?? true) ? "active" : ""}`}
+          aria-label={`Pairing: ${props.p.allow ? "接続を許可中" : "オフ"}`}
+          aria-pressed={attributeValue(props.active ?? true)}
           {...tooltip({ tier: "label", side: "top", label: "Pairing" })}
         >
           <Link2 size={16} aria-hidden="true" />
-          {(p.allow || p.hosts.length > 0) && (
+          {(props.p.allow || props.p.hosts.length > 0) && (
             <span
-              className={`sidebar-provider-dot ${anyOnline ? "connected" : ""}`}
+              class={`sidebar-provider-dot ${anyOnline() ? "connected" : ""}`}
               aria-hidden="true"
             />
           )}
         </button>
       }
       main={
-        <div className="pairing-motion">
-          {children}
-          <PairingSheets p={p} />
+        <div class="pairing-motion">
+          {props.children}
+          <PairingSheets p={props.p} />
         </div>
       }
     />
@@ -574,34 +635,30 @@ export function PairingShell({
 }
 
 /** Wraps a layout with the shared state, shell and tooltips. */
-export function PairingStory({
-  args,
-  page,
-  pageActive,
-}: {
+export function PairingStory(props: {
   args: PairingArgs;
-  page: (p: Pairing) => ReactNode;
+  page: (p: Pairing) => JSX.Element;
   pageActive?: boolean;
 }) {
   return (
     <TooltipLayer>
-      <PairingHost args={args} page={page} pageActive={pageActive} />
+      <PairingHost
+        args={props.args}
+        page={props.page}
+        pageActive={props.pageActive}
+      />
     </TooltipLayer>
   );
 }
-function PairingHost({
-  args,
-  page,
-  pageActive,
-}: {
+function PairingHost(props: {
   args: PairingArgs;
-  page: (p: Pairing) => ReactNode;
+  page: (p: Pairing) => JSX.Element;
   pageActive?: boolean;
 }) {
-  const p = usePairing(args);
+  const p = usePairing(props.args);
   return (
-    <PairingShell p={p} active={pageActive}>
-      {page(p)}
+    <PairingShell p={p} active={props.pageActive}>
+      {props.page(p)}
     </PairingShell>
   );
 }

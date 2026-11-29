@@ -15,27 +15,26 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "virtual-chat-tail",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {Chat}=await import(${local("./App.tsx")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
     const records=Array.from({length:50},(_,i)=>({id:'u'+i,order:i,kind:'message',message:{role:'user',content:'Question '+i,timestamp:i}}));
     records.push({id:'live',order:50,kind:'message',message:{role:'assistant',provider:'fixture',model:'fixture',stopReason:'toolUse',timestamp:50,
       content:[{type:'toolCall',id:'shell',name:'bash',arguments:{command:'echo fixture'}}]}});
-    flushSync(()=>root.render(<div className="app-shell"><main className="main-clip"><Chat snapshot={{
+    const disposeRoot=render(()=><div class="app-shell"><main class="main-clip"><Chat snapshot={{
       address:{hostId:'fixture',sessionId:'tail',epoch:1},info:{id:'tail',cwd:'fixture',title:'Fixture'},ready:false,
       transcript:{records,tools:{shell:{status:'running',result:{content:[{type:'text',text:'output line\\n'.repeat(10)}]}}},
         running:true,current:'live',liveToEntry:{}},effortLevels:[],
-    }}/></main></div>));
+    }}/></main></div>,document.getElementById('root'));flush();
     const thread=document.querySelector('.thread-scroll');
     const gap=()=>thread.scrollHeight-thread.clientHeight-thread.scrollTop;
     const jump=()=>document.querySelector('.thread-scroll-to-bottom');
     check(thread.querySelector('[data-virtual-turns]'),'the long transcript must be virtualized');
-    await until(()=>gap()<=1&&thread.querySelector('.tool-term[open]'),'starts at the bottom with expanded shell output');
+    await until(()=>gap()<=1&&thread.querySelector('details[open] .tool-term-output'),'starts at the bottom with expanded shell output');
     await wait();await wait();
-    const terminal=thread.querySelector('.tool-term');
+    const terminal=thread.querySelector('.tool-term-output').closest('details');
     const running=thread.querySelector('.running[role="status"]');
     const height=thread.scrollHeight;
     // A row shrinks while content outside the virtual list grows in the same frame.
@@ -44,6 +43,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await wait();await wait();
     check(thread.scrollHeight>height,'the full transcript grew despite the shrinking virtual row');
     check(gap()<=1&&!jump(),'layout must not break tail following: '+gap());
+    await until(()=>terminal.getAnimations({subtree:true}).every(animation=>
+      animation.playState!=='running'||!Number.isFinite(animation.effect.getComputedTiming().endTime)),
+      'the closing terminal must settle before measuring an independent reader action');
     const point=thread.getBoundingClientRect();
     window.__fixtureInput={method:'Input.dispatchMouseEvent',params:{type:'mouseWheel',x:point.left+12,y:point.top+100,deltaX:0,deltaY:-320}};
     await until(()=>jump(),'native wheel must be able to leave the tail');
@@ -57,7 +59,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     terminal.open=true;
     await wait();await wait();
     check(gap()<=1&&!jump(),'reopening the terminal must keep following after the jump');
-    root.unmount();
+    disposeRoot();
   `,
       { virtualTurns: true },
     ),
@@ -70,14 +72,14 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "resize-panes",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {App}=await import(${local("./App.tsx")});
     const {splitPane}=await import(${local("./pane-layout.ts")});
     const {useStore}=await import(${local("./store.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),prefs=[],historyRequests=[];
+    const prefs=[],historyRequests=[];
     const first=useStore.getState(),cwd='fixture',hostId='resize';
     const earlier=Promise.withResolvers();
     window.__requests={
@@ -98,14 +100,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       info:{id,cwd,title:'Chat '+id,modified:1},effort:'off',effortLevels:[],
       transcript:{history:{revision:id,before},records,tools:{},current:null,running:false,liveToEntry:{}}});
     const a=snapshot('a',records('a',40,40),'a40'),b=snapshot('b',records('b',0,84));
-    flushSync(()=>{useStore.setState({page:'settings'});root.render(<App/>);});
+    useStore.setState({page:'settings'});
+    const disposeRoot=render(()=><App/>,document.getElementById('root'));flush();
     await until(()=>useStore.getState().initialized&&useStore.getState().hostId===hostId,'host is ready');
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       page:'chat',active:'a',activePane:1,
       paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
       panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots:{a,b},addresses:{a:a.address,b:b.address},
       bootstrap:{...s.bootstrap,desktop:{sessions:{},chatWidth:768,sidebarWidth:260}},
-    })));
+    }));flush();
     const panes=[...document.querySelectorAll('.pane-view')];
     const threads=panes.map(p=>p.querySelector('.thread-scroll'));
     const editors=panes.map(p=>p.querySelector('.composer textarea'));
@@ -140,17 +143,19 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       if(s.paneTree!==p.paneTree)treeWrites++;
     });
     const guide=width(panes[0].querySelector('.chat-width-guides'));
-    const [x,y]=centre(panes[0].querySelector('.chat-width-handle.right'));
+    const handle=panes[0].querySelector('.chat-width-handle.right');
+    const [x,y]=centre(handle);
+    check(document.elementFromPoint(x,y)?.closest('.chat-width-handle')===handle,'the width handle must receive native pointer input above the turn rail');
     await mouse('mousePressed',x,y);await mouse('mouseMoved',x-32,y);
     await until(()=>transcriptWidths().every(w=>Math.abs(w-guide+64)<=1),'both chat widths follow the handle');
     await pause(160);
     check(widthWrites===0&&prefs.length===0,'dragging must not publish or save shared chat width');
     check(getComputedStyle(row.querySelector('.user-bubble')).getPropertyValue('--chat-width').trim()==='','chat width must not inherit into conversation text');
     const c=snapshot('c',records('c',0,1));
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       paneTree:splitPane(s.paneTree,2,3,'rows'),panes:{...s.panes,3:{sessionId:'c'}},
       snapshots:{...s.snapshots,c},addresses:{...s.addresses,c:c.address},
-    })));
+    }));flush();
     const lateShell=document.querySelector('[data-pane-id="3"] .chat-shell');
     const lateWidth=()=>width(lateShell.querySelector('.transcript'));
     check(Math.abs(lateWidth()-guide+64)<=1,'a pane mounted mid-drag must join the preview without any further pointer movement');
@@ -177,7 +182,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     stop();
     useStore.setState({jump:{sessionId:'a',entryId:'a1',nonce:1}});
     await until(()=>threads[0].querySelector('[data-record-id="a1"].search-target'),'a search hit outside the virtual window must still be revealed');
-    root.unmount();
+    disposeRoot();
   `,
       {
         realRpc: true,

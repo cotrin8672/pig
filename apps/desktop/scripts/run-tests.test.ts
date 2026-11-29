@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTests, testFiles, unitTestWorkers } from "./run-tests";
 
@@ -30,6 +31,27 @@ test("every source test belongs to exactly one suite; packaging checks stay on t
 test("unit workers follow the CPU budget up to eight without oversubscribing small CI runners", () => {
   for (const cpuCount of [1, 2, 4, 8, 16, 32])
     expect(unitTestWorkers(cpuCount)).toBe(Math.min(cpuCount, 8));
+});
+
+test("browser fixtures belong to the UI suite, never the unit suite", () => {
+  const unit = files("unit"),
+    ui = files("ui");
+  const fixtures = [
+    ...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync(desktop),
+    ...new Bun.Glob(".storybook/*.test.{ts,tsx}").scanSync(desktop),
+  ]
+    .filter((file) =>
+      /\b(runUiFixture|fixtureBrowser|startFixtureBrowser)\b/.test(
+        readFileSync(resolve(desktop, file), "utf8"),
+      ),
+    )
+    .map((file) => file.replaceAll("\\", "/"));
+  expect(fixtures).toContain("src/mainview/transcript-ui.test.ts");
+  expect(fixtures).toContain(".storybook/panes-ui.test.ts");
+  for (const file of fixtures) {
+    expect(ui).toContain(file);
+    expect(unit).not.toContain(file);
+  }
 });
 
 test("GitHub Actions limits concurrent unit workers unless explicitly overridden", () => {

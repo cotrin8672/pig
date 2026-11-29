@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type { Snapshot } from "../shared/rpc-schema";
 import { emptyTranscript, type Message } from "../shared/transcript";
 import { drafts } from "./draft-store";
@@ -12,7 +12,10 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
     const child = Bun.spawn(
       [process.execPath, "test", fileURLToPath(import.meta.url)],
       {
-        env: { ...process.env, PIG_CHAT_OPENING_CHILD: "1" },
+        env: {
+          ...process.env,
+          PIG_CHAT_OPENING_CHILD: "1",
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -23,11 +26,14 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       new Response(child.stderr).text(),
     ]);
     expect(code, out + error).toBe(0);
-  });
+  }, 20_000);
 } else {
   mock.module("./rpc", () => ({
     ensureSessionRuntime: async () => {},
-    rpc: { send: {}, request: {} },
+    rpc: {
+      send: {},
+      request: {},
+    },
     cancelOpening: async () => {},
     updateUiPreferences: () => {},
     requestSelection: async (
@@ -55,10 +61,16 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
     initSessionLinks: () => {},
     initSessionReadTracking: () => {},
   }));
-  mock.module("./Composer", () => ({ Composer: () => null }));
+  mock.module("./Composer", () => ({
+    Composer: () => null,
+  }));
   const { ChatOpening } = await import("./ChatOpening");
   const snapshot: Snapshot = {
-    address: { hostId: "opening-test", sessionId: "existing", epoch: 1 },
+    address: {
+      hostId: "opening-test",
+      sessionId: "existing",
+      epoch: 1,
+    },
     snapshotSeq: 1,
     info: {
       id: "existing",
@@ -66,14 +78,20 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       title: "Existing chat",
       modified: 1,
     },
-    model: { provider: "test", id: "model", name: "Current model" },
+    model: {
+      provider: "test",
+      id: "model",
+      name: "Current model",
+    },
     effort: "high",
     effortLevels: ["low", "high"],
     transcript: emptyTranscript(),
   };
   function render(existing: boolean, openMessage?: string) {
     const state = useStore.getInitialState();
-    const previous = { ...state };
+    const previous = {
+      ...state,
+    };
     Object.assign(state, {
       openMessage,
       openingTarget: {
@@ -81,21 +99,27 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
         id: existing ? "existing" : undefined,
         selection: snapshot,
       },
-      snapshots: { existing: snapshot },
-      newChatDrafts: { project: "New draft" },
+      snapshots: {
+        existing: snapshot,
+      },
+      newChatDrafts: {
+        project: "New draft",
+      },
       bootstrap: {
         ...state.bootstrap,
         models: [snapshot.model],
-        desktop: { ...state.bootstrap.desktop, chatWidth: 900 },
+        desktop: {
+          ...state.bootstrap.desktop,
+          chatWidth: 900,
+        },
       },
     });
     try {
-      return renderToStaticMarkup(<ChatOpening />);
+      return renderMarkup(() => <ChatOpening />);
     } finally {
       Object.assign(state, previous);
     }
   }
-
   test("new and existing loading chats use the real chat shell, editor, width and model picker", () => {
     for (const existing of [false, true]) {
       const html = render(existing);
@@ -118,7 +142,6 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       expect(html).not.toContain('aria-disabled="true"');
     }
   });
-
   test("the titlebar shows no chat heading and disables split outside chats", async () => {
     const { App } = await import("./App");
     const { navigationRevision } = await import("./navigation");
@@ -135,9 +158,17 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       initialized: true,
       active: "existing",
       opening: false,
-      snapshots: { existing: { ...snapshot, ready: false } },
+      snapshots: {
+        existing: {
+          ...snapshot,
+          ready: false,
+        },
+      },
       extensionStatuses: {},
-      bootstrap: { ...state.bootstrap, generalCwd: "general" },
+      bootstrap: {
+        ...state.bootstrap,
+        generalCwd: "general",
+      },
     });
     try {
       const { addressKey } = await import("./chat-snapshot");
@@ -148,7 +179,7 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
           widgets: [],
         },
       };
-      const active = renderToStaticMarkup(<App />);
+      const active = renderMarkup(() => <App />);
       const main = active.split(/<main[^>]*>/)[1].split("</main>")[0];
       const bar = active.slice(active.indexOf('class="window-titlebar"'));
       // Project and session title live only in each pane's winbar.
@@ -157,16 +188,16 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       expect(bar).toContain('aria-label="Split pane top/bottom"');
       expect(bar).not.toContain('aria-label="Close pane (keep session)"');
       expect(main).not.toContain('class="pane-close window-no-drag"');
-
       state.opening = true;
       state.openingViewRevision = navigationRevision;
-      state.openingTarget = { cwd: "/work/new-project" };
-      const fresh = renderToStaticMarkup(<App />);
+      state.openingTarget = {
+        cwd: "/work/new-project",
+      };
+      const fresh = renderMarkup(() => <App />);
       const freshBar = fresh.slice(fresh.indexOf('class="window-titlebar"'));
       expect(freshBar).not.toContain("new-project");
-
       state.page = "settings";
-      const settings = renderToStaticMarkup(<App />);
+      const settings = renderMarkup(() => <App />);
       const settingsBar = settings.slice(
         settings.indexOf('class="window-titlebar"'),
       );
@@ -180,7 +211,6 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       Object.assign(state, previous);
     }
   });
-
   test("extension notices render between chat records, outside persisted transcript messages", async () => {
     const { Chat } = await import("./App");
     const { addressKey } = await import("./chat-snapshot");
@@ -193,9 +223,16 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       parentId: null,
       branchId: "main",
       kind: "message" as const,
-      message: { role: "user" as const, content, timestamp: order },
+      message: {
+        role: "user" as const,
+        content,
+        timestamp: order,
+      },
     }));
-    const transcript = { ...emptyTranscript(), records };
+    const transcript = {
+      ...emptyTranscript(),
+      records,
+    };
     state.extensionNotices = {
       [addressKey(snapshot.address)]: appendExtensionNotice(
         [],
@@ -205,13 +242,21 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
           level: "warning",
           message: "inline warning",
         },
-        { ...transcript, records: records.slice(0, 1) },
+        {
+          ...transcript,
+          records: records.slice(0, 1),
+        },
       ),
     };
     try {
-      const html = renderToStaticMarkup(
-        <Chat snapshot={{ ...snapshot, transcript }} />,
-      );
+      const html = renderMarkup(() => (
+        <Chat
+          snapshot={{
+            ...snapshot,
+            transcript,
+          }}
+        />
+      ));
       expect(html).toContain('class="extension-notice warning"');
       expect(html.indexOf("before notice")).toBeLessThan(
         html.indexOf("inline warning"),
@@ -224,24 +269,31 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       state.extensionNotices = previous;
     }
   });
-
   test("model dividers keep both turns visible and show provider icons before each model", async () => {
     const { Chat } = await import("./App");
     const messages: Message[] = [
-      { role: "user", content: "First prompt", timestamp: 0 },
+      {
+        role: "user",
+        content: "First prompt",
+        timestamp: 0,
+      },
       {
         ...fauxAssistantMessage("First answer"),
         provider: "anthropic",
         model: "claude-fable-5-2",
       },
-      { role: "user", content: "Second prompt", timestamp: 1 },
+      {
+        role: "user",
+        content: "Second prompt",
+        timestamp: 1,
+      },
       {
         ...fauxAssistantMessage("Second answer"),
         provider: "openai-codex",
         model: "gpt-6.1-sol",
       },
     ];
-    const html = renderToStaticMarkup(
+    const html = renderMarkup(() => (
       <Chat
         snapshot={{
           ...snapshot,
@@ -257,8 +309,8 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
             })),
           },
         }}
-      />,
-    );
+      />
+    ));
     expect(html.match(/class="model-divider"/g)).toHaveLength(1);
     const divider = html.slice(
       html.indexOf('<div class="model-divider">'),
@@ -287,10 +339,9 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
     expect(html).toContain("Second answer");
     expect(html.match(/class="message user"/g)).toHaveLength(2);
   });
-
   test("startup metadata and rewind markers leave the conversation empty", async () => {
     const { Chat } = await import("./App");
-    const html = renderToStaticMarkup(
+    const html = renderMarkup(() => (
       <Chat
         snapshot={{
           ...snapshot,
@@ -313,13 +364,15 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
                 parentId: "model",
                 kind: "custom-entry" as const,
                 customType,
-                data: { entryId: "a2ccf4cd" },
+                data: {
+                  entryId: "a2ccf4cd",
+                },
               })),
             ],
           },
         }}
-      />,
-    );
+      />
+    ));
     expect(html).toContain("What shall we build?");
     expect(html).toContain('aria-description="Working in project"');
     expect(html).toContain("<span>project</span>");
@@ -327,14 +380,12 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
     expect(html).not.toContain("a2ccf4cd");
     expect(html).not.toContain('class="transcript-search"');
   });
-
   test("connection and recovery messages remain visible outside the composer", () => {
     const html = render(true, "Connection unavailable — checking state.");
     expect(html).toContain(
       '<p class="muted" role="status">Connection unavailable — checking state.</p>',
     );
   });
-
   test("new loading chats retain typed text; existing loading chats never borrow another chat's draft", () => {
     drafts.edit(snapshot.address, (content) => ({
       ...content,
@@ -349,25 +400,28 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
     expect(existing).not.toContain('readOnly=""');
     expect(existing).not.toContain('class="chat-opening-content"');
   });
-
   test("a failed retired preview remains editable without granting runtime capabilities", async () => {
     const { OpeningComposer } = await import("./ChatOpening");
     const preview: Snapshot = {
       ...snapshot,
       ready: false,
-      address: { ...snapshot.address, epoch: 99 },
+      address: {
+        ...snapshot.address,
+        epoch: 99,
+      },
       failure: "Startup failed",
     };
     drafts.retire(preview.address);
-    const html = renderToStaticMarkup(<OpeningComposer preview={preview} />);
+    const html = renderMarkup(() => <OpeningComposer preview={preview} />);
     expect(html).not.toContain('readOnly=""');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   });
-
   test("startup approval is non-modal and a background request stays accessible without blocking navigation", async () => {
     const { UIRequestBroker } = await import("./UIRequestBroker");
     const state = useStore.getInitialState();
-    const previous = { ...state };
+    const previous = {
+      ...state,
+    };
     const request = {
       ...snapshot.address,
       uiId: "startup",
@@ -379,29 +433,35 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       page: "chat",
       active: snapshot.info.id,
       openingAddress: undefined,
-      snapshots: { existing: { ...snapshot, ready: false } },
+      snapshots: {
+        existing: {
+          ...snapshot,
+          ready: false,
+        },
+      },
       pendingUI: [request],
     });
     try {
-      const foreground = renderToStaticMarkup(<UIRequestBroker />);
+      const foreground = renderMarkup(() => <UIRequestBroker />);
       expect(foreground).toContain('aria-modal="false"');
       expect(foreground).not.toContain("ui-waiting-floating");
-      state.snapshots = { existing: snapshot };
-      expect(renderToStaticMarkup(<UIRequestBroker />)).toContain(
+      state.snapshots = {
+        existing: snapshot,
+      };
+      expect(renderMarkup(() => <UIRequestBroker />)).toContain(
         'aria-modal="false"',
       );
       state.active = "another-chat";
-      const background = renderToStaticMarkup(<UIRequestBroker />);
+      const background = renderMarkup(() => <UIRequestBroker />);
       expect(background).toContain("ui-waiting-floating");
       expect(state.pendingUI).toEqual([request]);
     } finally {
       Object.assign(state, previous);
     }
   });
-
   test("logout uses the shared two-press confirmation button", async () => {
     const { ProviderDetail } = await import("./Providers");
-    const html = renderToStaticMarkup(
+    const html = renderMarkup(() => (
       <ProviderDetail
         provider={{
           id: "p",
@@ -413,24 +473,28 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
         }}
       >
         <span />
-      </ProviderDetail>,
-    );
+      </ProviderDetail>
+    ));
     expect(html).toContain('class="confirm-button');
     expect(html).toContain("Sign out");
     expect(html).toContain('class="confirm-armed" aria-hidden="true">Confirm');
   });
-
   test("the real app shows history during startup, without a skeleton or runtime actions", async () => {
     const { App } = await import("./App");
     const { navigationRevision } = await import("./navigation");
     const state = useStore.getInitialState();
-    const previous = { ...state };
+    const previous = {
+      ...state,
+    };
     const preview: Snapshot = {
       ...snapshot,
       ready: false,
       transcript: {
         ...emptyTranscript(),
-        history: { revision: "branch", before: "older" },
+        history: {
+          revision: "branch",
+          before: "older",
+        },
         records: [
           {
             id: "prompt",
@@ -455,8 +519,13 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       opening: true,
       openingViewRevision: navigationRevision,
       openingAddress: snapshot.address,
-      openingTarget: { cwd: "project", id: "existing" },
-      snapshots: { existing: preview },
+      openingTarget: {
+        cwd: "project",
+        id: "existing",
+      },
+      snapshots: {
+        existing: preview,
+      },
       bootstrap: {
         ...state.bootstrap,
         generalCwd: "general",
@@ -464,7 +533,7 @@ if (process.env.PIG_CHAT_OPENING_CHILD !== "1") {
       },
     });
     try {
-      const html = renderToStaticMarkup(<App />);
+      const html = renderMarkup(() => <App />);
       expect(html).toContain("History is readable before the model is ready");
       expect(html).not.toContain("What shall we build?");
       expect(html).toContain('class="history-edge"');

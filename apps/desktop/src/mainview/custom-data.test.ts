@@ -30,6 +30,22 @@ test("import provenance stays out of the chat while extension data keeps its fal
   expect(isVisibleRecord({ ...record, customType: "pig-subagent-state" })).toBe(
     false,
   );
+  expect(isVisibleRecord({ ...record, customType: "web-search-results" })).toBe(
+    false,
+  );
+  expect(
+    isVisibleRecord({
+      ...record,
+      kind: "message",
+      message: {
+        role: "custom",
+        customType: "web-search-results",
+        content: "Explicitly displayed search results",
+        display: true,
+        timestamp: 0,
+      },
+    }),
+  ).toBe(true);
   expect(isVisibleRecord({ ...record, customType: "extension.data" })).toBe(
     true,
   );

@@ -13,8 +13,8 @@ test(
     runUiFixture(
       "oauth-dialog",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {For,Show,flush}=await import("solid-js");
     const {OAuthLoginDialog}=await import(${local("./OAuthLoginDialog.tsx")});
     const {useStore}=await import(${local("./store.ts")});
     await import(${local("./styles.css")});
@@ -24,27 +24,28 @@ test(
       resolveLogin:reply=>sent.push(['answer',reply]),
       cancelLogin:reply=>sent.push(['cancel',reply]),
     };
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     function Login() {
       const login=useStore(s=>s.login);
-      return login && <OAuthLoginDialog key={login.loginId} login={login}/>;
+      return <Show when={login()}>{current=><For each={[current()]} keyed={state=>state.loginId}>{state=><OAuthLoginDialog login={state()}/>}</For>}</Show>;
     }
     const base={loginId:'preview',method:'oauth',provider:'openai-codex'};
-    const setLogin=state=>flushSync(()=>useStore.setState({login:{...base,...state}}));
-    flushSync(()=>root.render(<Login/>));
+    const setLogin=state=>{useStore.setState({login:{...base,...state}});flush();};
+    render(()=><Login/>,root);
+    flush();
     setLogin({prompt:{type:'select',message:'Sign-in method',options:[{id:'profile',label:'Example profile'}]}});
     await until(()=>document.querySelector('dialog.dialog-frame[open]'),'sign-in opens');
     const dialog=document.querySelector('dialog');
     const option=dialog.querySelector('.oauth-option');
     check(!dialog.matches(':modal')&&dialog.getAttribute('aria-modal')==='false','sign-in remains non-modal');
     check(document.activeElement===option,'sign-in focuses the first choice');
-    option.click();
+    option.click();flush();
     await until(()=>!dialog.querySelector('.oauth-option'),'resolved prompt disappears');
     check(sent.length===1&&sent[0][0]==='answer'&&sent[0][1].value==='profile'&&sent[0][1].loginId===base.loginId,'one answer carries the selected value and login ID');
     setLogin({prompt:{type:'manual_code',message:'Verification code'}});
     await until(()=>dialog.querySelector('input')===document.activeElement,'sign-in focuses the next prompt in the same dialog');
     const input=document.activeElement;
-    const escape=isComposing=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing,bubbles:true,cancelable:true}));
+    const escape=isComposing=>{input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing,bubbles:true,cancelable:true}));flush();};
     escape(true);await wait();
     check(dialog.open&&sent.length===1,'IME Escape does not cancel authentication');
     escape(false);

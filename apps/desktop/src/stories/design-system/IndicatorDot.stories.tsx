@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/IndicatorDot",
   component: IndicatorDot,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof IndicatorDot>;
-
 export const States = {
   name: "IndicatorDot",
   render: () => (
@@ -31,10 +32,10 @@ export const States = {
         sample: <IndicatorDot state={state} />,
       }))}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <IndicatorDot state="running" /> デザインの見直し <small>実行中</small>
       </div>
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <IndicatorDot state="waiting" /> 変更内容の確認 <small>入力待ち</small>
       </div>
     </PrimitiveSpecimen>

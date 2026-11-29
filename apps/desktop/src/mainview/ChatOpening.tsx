@@ -1,13 +1,16 @@
 import {
+  type Accessor,
   createContext,
-  useCallback,
+  createMemo,
+  createSignal,
+  For,
+  Show,
   useContext,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+} from "solid-js";
 import { composerAction } from "../shared/keymap";
+import type { PairingHost } from "../shared/pairing";
 import { editFoldedText } from "../shared/paste";
+import type { RemoteProject } from "../shared/remote-workspace";
 import type { ModelSelection, Snapshot } from "../shared/rpc-schema";
 import type { DraftContent, PromptDelivery } from "../shared/runtime-contract";
 import { ChatEmpty, ChatLayout } from "./ChatLayout";
@@ -20,7 +23,8 @@ import { addressKey } from "./chat-snapshot";
 import { attachmentReads, clipboardFiles } from "./composer-attachments";
 import { composerHistory } from "./composer-input-history";
 import { drafts, emptyContent } from "./draft-store";
-import { useT } from "./i18n";
+import { createExternal } from "./external-state";
+import { useTranslationDictionary } from "./i18n";
 import { MessageQueue, usePendingArrival } from "./MessageQueue";
 import { ModelPicker } from "./ModelPicker";
 import { NewChatTarget } from "./NewChatTarget";
@@ -40,143 +44,163 @@ import { PendingUserMessage } from "./PendingUserMessage";
 import { ComposerForm } from "./patterns/ComposerForm";
 import {
   acceptRemoteSend,
+  refreshRemoteSidebar,
   remote,
   remoteDraftKey,
   saveRemoteDraft,
 } from "./remote-workspace";
 import { openChat, rpc, startOpeningChat } from "./rpc";
-import { showError, useStore } from "./store";
+import { type OpeningTarget, showError, useStore } from "./store";
+import { findRemoteProject } from "./ui-selectors";
 import "./composer.css";
 
-const OpeningId = createContext<string | undefined>(undefined);
+const OpeningId = createContext<Accessor<string | undefined>>(() => undefined);
 const noContent = emptyContent();
-function useOpeningTarget() {
-  const id = useContext(OpeningId);
-  return useStore((s) => (id ? s.pendingOpens[id] : s.openingTarget));
+function useOpeningTarget(
+  id: Accessor<string | undefined> = useContext(OpeningId),
+): Accessor<OpeningTarget | undefined> {
+  return useStore((state) => {
+    const current = id();
+    return current ? state.pendingOpens[current] : state.openingTarget;
+  });
 }
-
-export function OpeningComposer({ preview }: { preview?: Snapshot }) {
-  const t = useT();
-  const keybindings = useStore((s) => s.settings.keybindings);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+export function OpeningComposer(props: { preview?: Snapshot }) {
+  const translationDictionary = useTranslationDictionary(),
+    keybindings = useStore((s) => s.settings.keybindings);
+  const textareaRef = { current: null as HTMLTextAreaElement | null };
   const paneOpenId = useContext(OpeningId);
-  const currentOpenId = () => paneOpenId ?? useStore.getState().openId;
-  const openId = useStore((s) => paneOpenId ?? s.openId);
-  const deferred = useStore(
-    (s) => !!(openId && s.pendingOpens[openId]?.deferred),
+  const currentOpenId = () => paneOpenId() ?? useStore.getState().openId;
+  const openId = useStore((s) => paneOpenId() ?? s.openId);
+  const deferred = useStore((s) => {
+    const id = openId();
+    return !!(id && s.pendingOpens[id]?.deferred);
+  });
+  const target = useOpeningTarget(paneOpenId);
+  let remoteLock = false;
+  const [remoteSending, setRemoteSending] = createSignal(false);
+  const stored = useStore((s) => {
+    const value = target();
+    return value?.id ? s.snapshots[value.id] : undefined;
+  });
+  const snapshot = createMemo(() => props.preview ?? stored());
+  const selectModel = (selection: ModelSelection) => {
+    if (!currentOpenId() && props.preview)
+      void openChat(props.preview.info.cwd, props.preview.info.id);
+    const id = currentOpenId();
+    if (id) queueOpeningSelection(id, selection);
+  };
+  const draftKey = createMemo(() => {
+    const value = target();
+    return value ? openingDraftKey(value) : undefined;
+  });
+  const newText = useStore((s) => {
+    const key = draftKey();
+    return key === undefined ? "" : (s.newChatDrafts[key] ?? "");
+  });
+  const owner = createMemo(() => snapshot()?.address ?? draftKey());
+  const content = createExternal(drafts.subscribe, () => {
+    const value = owner();
+    return value === undefined ? noContent : drafts.read(value).content;
+  });
+  const loads = createExternal(attachmentReads.subscribe, () => {
+    const value = owner();
+    return value === undefined ? [] : attachmentReads.read(value);
+  });
+  const queued = createMemo(() => openingSends(target()).length > 0);
+  const text = createMemo(() =>
+    [content().text, newText()].filter(Boolean).join("\n"),
   );
-  const target = useOpeningTarget();
-  const remoteLock = useRef(false);
-  const [remoteSending, setRemoteSending] = useState(false);
-  const stored = useStore((s) =>
-    target?.id ? s.snapshots[target.id] : undefined,
+  const hasContent = createMemo(
+    () =>
+      !!text().trim() ||
+      content().images.length > 0 ||
+      !!content().files?.length ||
+      loads().length > 0,
   );
-  const snapshot = preview ?? stored;
-  const selectModel = useCallback(
-    (selection: ModelSelection) => {
-      if (!(paneOpenId ?? useStore.getState().openId) && preview)
-        void openChat(preview.info.cwd, preview.info.id);
-      const id = paneOpenId ?? useStore.getState().openId;
-      if (id) queueOpeningSelection(id, selection);
-    },
-    [preview, paneOpenId],
-  );
-  const draftKey = target && openingDraftKey(target);
-  const newText = useStore((s) =>
-    draftKey === undefined ? "" : (s.newChatDrafts[draftKey] ?? ""),
-  );
-  const owner = snapshot?.address ?? draftKey;
-  const readContent = () =>
-    owner === undefined ? noContent : drafts.read(owner).content;
-  const content = useSyncExternalStore(
-    drafts.subscribe,
-    readContent,
-    readContent,
-  );
-  useSyncExternalStore(
-    attachmentReads.subscribe,
-    attachmentReads.getTick,
-    attachmentReads.getTick,
-  );
-  const loads = owner === undefined ? [] : attachmentReads.read(owner);
-  const { images, files } = content;
-  const queued = openingSends(target).length > 0;
-  const text = [content.text, newText].filter(Boolean).join("\n");
-  const hasContent =
-    !!text.trim() || images.length > 0 || !!files?.length || loads.length > 0;
   function changeText(value: string, pastes?: DraftContent["pastes"]) {
-    if (snapshot)
+    const currentSnapshot = snapshot(),
+      currentTarget = target(),
+      previousText = text();
+    if (currentSnapshot)
       drafts.edit(
-        snapshot.address,
+        currentSnapshot.address,
         (content) => ({
           ...content,
           ...(pastes === undefined
-            ? editFoldedText(text, value, content.pastes)
+            ? editFoldedText(previousText, value, content.pastes)
             : { text: value, pastes }),
         }),
         true,
       );
-    if (target)
+    if (currentTarget) {
+      const key = openingDraftKey(currentTarget);
       useStore.setState((s) => ({
         newChatDrafts: {
           ...s.newChatDrafts,
-          [openingDraftKey(target)]: snapshot ? "" : value,
+          [key]: currentSnapshot ? "" : value,
         },
       }));
+    }
   }
   function editAttachments(change: (content: DraftContent) => DraftContent) {
-    if (owner !== undefined) drafts.edit(owner, change, true);
+    const current = owner();
+    if (current !== undefined) drafts.edit(current, change, true);
   }
   function attach(dropped: File[]) {
-    if (owner !== undefined)
-      attachmentReads.startFiles(owner, dropped, (name, data) =>
+    const current = owner();
+    if (current !== undefined)
+      attachmentReads.startFiles(current, dropped, (name, data) =>
         rpc.request.storeAttachment({ name, data }),
       );
   }
   function send(delivery: PromptDelivery = "steer") {
-    if (owner === undefined || remoteLock.current) return;
-    const current = drafts.read(owner).content;
-    const pending = attachmentReads.pending(owner);
+    const currentOwner = owner(),
+      sentText = text();
+    if (currentOwner === undefined || remoteLock) return;
+    const current = drafts.read(currentOwner).content,
+      pending = attachmentReads.pending(currentOwner);
     if (
-      !text.trim() &&
+      !sentText.trim() &&
       !current.images.length &&
       !current.files?.length &&
       !pending
     )
       return;
-    if (!currentOpenId() && preview)
-      void openChat(preview.info.cwd, preview.info.id);
-    const state = useStore.getState();
-    const id = currentOpenId();
-    const opening = id && state.pendingOpens[id];
+    if (!currentOpenId() && props.preview)
+      void openChat(props.preview.info.cwd, props.preview.info.id);
+    const state = useStore.getState(),
+      id = currentOpenId(),
+      opening = id && state.pendingOpens[id];
     if (!id || !opening) return;
     if (opening.remote) {
       if (
         current.images.length ||
         current.files?.length ||
         pending ||
-        text.length > 16000 ||
-        /^[!/]/.test(text.trimStart())
+        sentText.length > 16000 ||
+        /^[!/]/.test(sentText.trimStart())
       )
-        return showError(t.chatTargetRemoteText);
+        return showError(translationDictionary().chatTargetRemoteText);
       const host = state.remoteHosts.find(
         (pc) => pc.id === opening.remote?.host,
       );
-      const project = host?.projects?.find(
-        (p) => p.id === opening.remote?.project,
+      const project = findRemoteProject(
+        state,
+        opening.remote.host,
+        opening.remote.project,
       );
       if (!host || host.online === false || !project)
-        return showError(t.chatTargetUnavailable);
+        return showError(translationDictionary().chatTargetUnavailable);
       void sendRemote(id, host, project);
       return;
     }
     queueOpeningSend(
       id,
-      { ...current, text },
+      { ...current, text: sentText },
       delivery,
-      attachmentReads.claim(owner),
+      attachmentReads.claim(currentOwner),
     );
-    drafts.edit(owner, emptyContent, true);
+    drafts.edit(currentOwner, emptyContent, true);
     useStore.setState((s) => ({
       newChatDrafts: { ...s.newChatDrafts, [openingDraftKey(opening)]: "" },
     }));
@@ -184,46 +208,62 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
   }
   async function sendRemote(
     openId: string,
-    host: { id: string; name: string },
-    project: { id: string; name: string },
+    host: PairingHost,
+    project: RemoteProject,
   ) {
-    const revision = navigationRevision;
-    const { activePane } = useStore.getState();
+    const sentText = text(),
+      sentTarget = target(),
+      sentDraftKey = sentTarget ? openingDraftKey(sentTarget) : undefined;
+    const revision = navigationRevision,
+      { activePane } = useStore.getState(),
+      scoped = paneOpenId(),
+      title = translationDictionary()["New chat"];
     const stillHere = () => {
       const s = useStore.getState();
       return (
         revision === navigationRevision &&
         s.page === "chat" &&
         s.activePane === activePane &&
-        (paneOpenId ? s.panes[activePane]?.openId : s.openId) === openId
+        (scoped ? s.panes[activePane]?.openId : s.openId) === openId
       );
     };
-    remoteLock.current = true;
+    remoteLock = true;
     setRemoteSending(true);
     try {
+      // Chats are listed under sidebar projects, so a project chosen from the PC's full list is pinned first.
+      if (!host.projects?.some((p) => p.id === project.id)) {
+        await rpc.request.remoteProjectsSave({
+          id: host.id,
+          projects: [...(host.projects ?? []), project],
+        });
+        refreshRemoteSidebar();
+      }
       const { view, chat } = await remote(host.id, {
         op: "new",
         project: project.id,
       });
       if (!stillHere()) return;
-      const key = remoteDraftKey(host.id, chat);
-      const id = crypto.randomUUID();
-      saveRemoteDraft(key, text, { view, id });
-      const draftKey = target && openingDraftKey(target);
-      if (draftKey)
+      const key = remoteDraftKey(host.id, chat),
+        id = crypto.randomUUID();
+      saveRemoteDraft(key, sentText, { view, id });
+      if (sentDraftKey !== undefined)
         useStore.setState((s) =>
-          s.newChatDrafts[draftKey] === text
-            ? { newChatDrafts: { ...s.newChatDrafts, [draftKey]: "" } }
+          s.newChatDrafts[sentDraftKey] === sentText
+            ? { newChatDrafts: { ...s.newChatDrafts, [sentDraftKey]: "" } }
             : s,
         );
-      const firstSend = remote(host.id, { op: "send", view, id, text })
+      const firstSend = remote(host.id, {
+        op: "send",
+        view,
+        id,
+        text: sentText,
+      })
         .then(() => {
           acceptRemoteSend(key, id);
           return true;
         })
-        .catch((e) => {
-          // The send may have arrived. Leave its receipt and text for RemoteConversation.
-          showError(e);
+        .catch((error) => {
+          showError(error);
           return false;
         });
       useStore.setState({
@@ -234,7 +274,7 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
           hostName: host.name,
           project: project.id,
           projectName: project.name,
-          title: t["New chat"],
+          title,
           firstSend,
         },
       });
@@ -247,27 +287,31 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
             : s,
         );
       });
-    } catch (e) {
-      showError(e);
+    } catch (error) {
+      showError(error);
     } finally {
-      remoteLock.current = false;
+      remoteLock = false;
       setRemoteSending(false);
     }
   }
-  const viewKey = snapshot
-    ? addressKey(snapshot.address)
-    : target?.id
-      ? `opening:${target.id}`
-      : `new:${target?.draftId ?? target?.cwd}`;
+  const viewKey = createMemo(() => {
+    const currentSnapshot = snapshot(),
+      currentTarget = target();
+    return currentSnapshot
+      ? addressKey(currentSnapshot.address)
+      : currentTarget?.id
+        ? `opening:${currentTarget.id}`
+        : `new:${currentTarget?.draftId ?? currentTarget?.cwd}`;
+  });
   return (
     <ComposerFrame
-      onFiles={!target?.remote && owner !== undefined ? attach : undefined}
+      onFiles={!target()?.remote && owner() !== undefined ? attach : undefined}
     >
-      {openId && deferred && (
-        <NewChatTarget openId={openId} busy={remoteSending} />
-      )}
+      <Show when={deferred() ? openId() : undefined}>
+        {(id) => <NewChatTarget openId={id()} busy={remoteSending()} />}
+      </Show>
       <MessageQueue
-        items={openingSends(target).filter(
+        items={openingSends(target()).filter(
           (send) => send.delivery === "followUp",
         )}
         onDelete={(id) => {
@@ -296,17 +340,17 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
         }}
         toolbar={
           <>
-            {(!target?.draftId || queued) && (
-              <span className="sr-only" role="status">
-                {t["Opening chat…"]}
+            {(!target()?.draftId || queued()) && (
+              <span class="sr-only" role="status">
+                {translationDictionary()["Opening chat…"]}
               </span>
             )}
-            <div className="composer-pickers">
-              {!target?.remote && (
+            <div class="composer-pickers">
+              {!target()?.remote && (
                 <>
-                  <ContextIndicator usage={snapshot?.contextUsage} />
+                  <ContextIndicator usage={snapshot()?.contextUsage} />
                   <ModelPicker
-                    selection={target?.selection ?? snapshot}
+                    selection={target()?.selection ?? snapshot()}
                     onSelect={selectModel}
                   />
                 </>
@@ -317,9 +361,9 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
         submit={
           <ComposerSubmit
             busy={false}
-            waiting={queued || remoteSending}
-            hasContent={hasContent}
-            disabled={!hasContent}
+            waiting={queued() || remoteSending()}
+            hasContent={hasContent()}
+            disabled={!hasContent()}
             onStop={() => {
               const id = currentOpenId();
               if (id) restoreOpeningSends(id);
@@ -327,14 +371,14 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
           />
         }
       >
-        {(images.length > 0 ||
-          files?.length ||
-          loads.some((load) => load.preview)) && (
-          <div className="composer-attachments">
+        {(content().images.length > 0 ||
+          content().files?.length ||
+          loads().some((load) => load.preview)) && (
+          <div class="composer-attachments">
             <ComposerAttachments
-              images={images}
-              files={files}
-              loads={loads}
+              images={content().images}
+              files={content().files}
+              loads={loads()}
               onRemoveImage={(id) =>
                 editAttachments((content) => ({
                   ...content,
@@ -351,65 +395,66 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
           </div>
         )}
         <ComposerEditor
-          viewKey={viewKey}
+          viewKey={viewKey()}
           inputRef={textareaRef}
-          aria-label={t.Message}
-          placeholder={t["Ask anything, or describe what to build…"]}
-          value={text}
-          readOnly={remoteSending}
-          pastes={snapshot ? content.pastes : undefined}
-          onRestore={(edit) => {
-            if (!remoteLock.current) changeText(edit.text, edit.pastes);
-          }}
-          messageHistory={() =>
-            snapshot ? composerHistory(snapshot.transcript.records) : []
+          aria-label={translationDictionary().Message}
+          placeholder={
+            translationDictionary()["Ask anything, or describe what to build…"]
           }
-          onChange={(event) => changeText(event.currentTarget.value)}
+          value={text()}
+          readonly={remoteSending()}
+          pastes={snapshot() ? content().pastes : undefined}
+          onRestore={(edit) => {
+            if (!remoteLock) changeText(edit.text, edit.pastes);
+          }}
+          messageHistory={() => {
+            const value = snapshot();
+            return value ? composerHistory(value.transcript.records) : [];
+          }}
+          onInput={(event) => changeText(event.currentTarget.value)}
           onPaste={(event) => {
-            if (remoteLock.current) {
+            if (remoteLock) {
               event.preventDefault();
               return;
             }
-            const pasted = clipboardFiles(event.clipboardData);
-            if (target?.remote) {
+            const clipboard = event.clipboardData;
+            if (!clipboard) return;
+            const pasted = clipboardFiles(clipboard);
+            if (target()?.remote) {
               if (pasted.length) {
                 event.preventDefault();
-                showError(t.chatTargetRemoteText);
+                showError(translationDictionary().chatTargetRemoteText);
               }
               return;
             }
-            if (owner === undefined) return;
+            const currentOwner = owner();
+            if (currentOwner === undefined) return;
             if (pasted.length) {
               event.preventDefault();
               attach(pasted);
               return;
             }
-            // Windows screenshots can arrive as native-only clipboard data.
             if (
-              !event.clipboardData.getData("text/plain") &&
-              !event.clipboardData.getData("text/html")
+              !clipboard.getData("text/plain") &&
+              !clipboard.getData("text/html")
             ) {
               event.preventDefault();
-              attachmentReads.startClipboard(owner, () =>
+              attachmentReads.startClipboard(currentOwner, () =>
                 rpc.request.readClipboardImage({}),
               );
             }
           }}
           onKeyDown={(event) => {
-            if (
-              remoteLock.current ||
-              event.nativeEvent.isComposing ||
-              event.keyCode === 229
-            )
+            if (remoteLock || event.isComposing || event.keyCode === 229)
               return;
-            const action = composerAction(event, keybindings);
+            const action = composerAction(event, keybindings());
             if (!action) return;
             event.preventDefault();
             if (action === "composer.newline")
               insertEditorNewline(event.currentTarget, changeText);
             else if (!event.repeat)
               send(
-                action === "composer.queue" && snapshot?.transcript.running
+                action === "composer.queue" && snapshot()?.transcript.running
                   ? "followUp"
                   : "steer",
               );
@@ -419,60 +464,65 @@ export function OpeningComposer({ preview }: { preview?: Snapshot }) {
     </ComposerFrame>
   );
 }
-
 export function OpeningMessages() {
-  const target = useOpeningTarget();
-  const arrival = usePendingArrival();
-  return openingSends(target)
-    .filter((send) => send.delivery !== "followUp")
-    .map((send) => (
-      <PendingUserMessage
-        key={send.id}
-        arrivalRef={arrival(send.id, send.content)}
-        sessionId="opening"
-        timestamp={send.timestamp}
-        content={send.content}
-      />
-    ));
-}
-
-export function ChatOpening({ openId }: { openId?: string }) {
+  const target = useOpeningTarget(),
+    entries = createMemo(() =>
+      openingSends(target()).filter((send) => send.delivery !== "followUp"),
+    );
+  const arrival = usePendingArrival(entries);
   return (
-    <OpeningId.Provider value={openId}>
+    <For each={entries()} keyed={(send) => send.id}>
+      {(send) => (
+        <PendingUserMessage
+          arrivalRef={arrival(send().id, send().content)}
+          sessionId="opening"
+          timestamp={send().timestamp}
+          content={send().content}
+        />
+      )}
+    </For>
+  );
+}
+export function ChatOpening(props: { openId?: string }) {
+  return (
+    <OpeningId value={() => props.openId}>
       <OpeningView />
-    </OpeningId.Provider>
+    </OpeningId>
   );
 }
-
 function OpeningView() {
-  const target = useOpeningTarget();
-  const id = useContext(OpeningId);
-  const message = useStore((s) =>
-    id ? s.pendingOpens[id]?.message : s.openMessage,
-  );
-  const deferred = useStore((s) =>
-    id
-      ? s.pendingOpens[id]?.deferred
-      : s.openId
-        ? s.pendingOpens[s.openId]?.deferred
-        : false,
-  );
-  const remoteProject = useStore((s) =>
-    target?.remote
-      ? (s.remoteHosts
-          .find((host) => host.id === target.remote?.host)
-          ?.projects?.find((p) => p.id === target.remote?.project)?.name ?? "")
-      : undefined,
-  );
+  const id = useContext(OpeningId),
+    target = useOpeningTarget(id);
+  const message = useStore((s) => {
+    const current = id();
+    return current ? s.pendingOpens[current]?.message : s.openMessage;
+  });
+  const deferred = useStore((s) => {
+    const current = id() ?? s.openId;
+    return current ? s.pendingOpens[current]?.deferred : false;
+  });
+  const remoteProject = useStore((s) => {
+    const current = target();
+    return current?.remote
+      ? findRemoteProject(s, current.remote.host, current.remote.project)
+      : undefined;
+  });
   return (
-    <ChatLayout loading={!deferred} composer={<OpeningComposer />}>
-      {message && (
-        <p className="muted" role="status">
-          {message}
+    <ChatLayout loading={!deferred()} composer={<OpeningComposer />}>
+      {message() && (
+        <p class="muted" role="status">
+          {message()}
         </p>
       )}
-      {!target?.id && (
-        <ChatEmpty cwd={target?.cwd} remoteProject={remoteProject} />
+      {!target()?.id && (
+        <ChatEmpty
+          cwd={target()?.cwd}
+          remoteProject={
+            target()?.remote ? (remoteProject()?.name ?? "") : undefined
+          }
+          remotePath={remoteProject()?.path}
+          remoteHost={target()?.remote?.host}
+        />
       )}
       <OpeningMessages />
     </ChatLayout>

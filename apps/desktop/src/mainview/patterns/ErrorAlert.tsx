@@ -1,12 +1,12 @@
-import { CircleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { CircleAlert } from "../lucide";
 import "./error-alert.css";
 
-export function ErrorAlert({ children }: { children: ReactNode }) {
+export function ErrorAlert(props: { children: JSX.Element }) {
   return (
-    <div className="error-alert" role="alert">
+    <div class="error-alert" role="alert">
       <CircleAlert size={16} aria-hidden="true" />
-      {children}
+      {props.children}
     </div>
   );
 }

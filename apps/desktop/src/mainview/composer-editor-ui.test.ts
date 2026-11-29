@@ -15,8 +15,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "composer-extension-update",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {Composer}=await import(${local("./Composer.tsx")});
       const {drafts,emptyContent}=await import(${local("./draft-store.ts")});
       const {receiveExtension}=await import(${local("./runtime-events.ts")});
@@ -25,7 +25,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const {hydrate}=await import(${local("../shared/transcript.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot),sent=[];
+      const sent=[];
       const address={hostId:'fixture',sessionId:'extension-update',epoch:1};
       const model={provider:'fixture',id:'model',name:'Fixture'};
       const snapshot={address,snapshotSeq:1,info:{id:address.sessionId,cwd:'fixture',title:'Editor',modified:1},
@@ -40,13 +40,14 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         },
         prompt:params=>{sent.push(params.text);return {disposition:'started'};},
       };
-      flushSync(()=>useStore.setState(s=>({hostId:address.hostId,addresses:{[address.sessionId]:address},
-        bootstrap:{...s.bootstrap,models:[model],disabledModels:[]},settings:{...s.settings,language:'en'}})));
-      flushSync(()=>root.render(<Composer snapshot={snapshot}/>));await wait();
+      useStore.setState(s=>({hostId:address.hostId,addresses:{[address.sessionId]:address},
+        bootstrap:{...s.bootstrap,models:[model],disabledModels:[]},settings:{...s.settings,language:'en'}}));flush();
+      const disposeRoot=render(()=><Composer snapshot={snapshot}/>,document.getElementById('root'));
+      flush();await wait();
       const editor=document.querySelector('.composer textarea');
-      flushSync(()=>drafts.edit(address,c=>({...c,text:'my draft'})));
+      drafts.edit(address,c=>({...c,text:'my draft'}));flush();
       editor.focus();editor.setSelectionRange(1,3);
-      flushSync(()=>receiveExtension({type:'draft',address,draft:remote}));
+      receiveExtension({type:'draft',address,draft:remote});flush();
       check(editor===document.activeElement&&editor.value==='my draft'&&editor.selectionStart===1&&editor.selectionEnd===3,
         'extension updates must preserve input, focus and selection');
       check(!document.querySelector('.draft-conflict,dialog[open]'),'no draft choice UI');
@@ -56,7 +57,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await until(()=>sends.read(address)?.state==='accepted','send must finish');
       check(sent.length===1&&sent[0]==='my draft','only the submitted text is sent');
       check(!useStore.getState().noticeHistory.length,'no error notification');
-      root.unmount();
+      disposeRoot();
       `,
       { realRpc: true },
     ),
@@ -69,8 +70,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "composer-editor",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,For,flush}=await import("solid-js");
       const {Composer}=await import(${local("./Composer.tsx")});
       const {OpeningComposer}=await import(${local("./ChatOpening.tsx")});
       const {sizeEditor}=await import(${local("./ComposerEditor.tsx")});
@@ -79,7 +80,6 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const {hydrate}=await import(${local("../shared/transcript.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const model={provider:'fixture',id:'model',name:'Fixture'};
       const snapshot={address:{hostId:'fixture',sessionId:'editor',epoch:1},snapshotSeq:1,
         info:{id:'editor',cwd:'fixture',title:'Editor',modified:1},model,effort:'off',effortLevels:[],
@@ -87,9 +87,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       window.__requests={listSlashCommands:()=>[{name:'hello',category:'extension'},{name:'help',category:'extension'}],
         searchProjectPaths:({query})=>query.startsWith('src/')?[{path:'src/app.ts',directory:false}]:[{path:'src',directory:true},{path:'my dir',directory:true}].filter(i=>i.path.includes(query)),
         syncDraft:params=>({status:'accepted',draft:{...params.content,revision:params.expectedRevision+1,owner:{kind:'user'}}})};
-      flushSync(()=>useStore.setState(s=>({bootstrap:{...s.bootstrap,models:[model],disabledModels:[]},
-        settings:{...s.settings,language:'en',keybindings:{}}})));
-      const render=async(element)=>{flushSync(()=>root.render(element));await wait();};
+      useStore.setState(s=>({bootstrap:{...s.bootstrap,models:[model],disabledModels:[]},
+        settings:{...s.settings,language:'en',keybindings:{}}}));flush();
       const field=()=>document.querySelector('textarea');
       const press=async(key,modifiers={})=>{
         const event=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...modifiers});
@@ -124,7 +123,19 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(editor.scrollHeight<=editor.clientHeight+1,'single-line text must not be clipped');
         return measurement;
       };
-      await render(<Composer snapshot={snapshot}/>);
+      let setView,setSnapshot,setOpeningPreview;
+      const disposeRoot=render(()=>{
+        const [view,updateView]=createSignal('composer');
+        const [currentSnapshot,updateSnapshot]=createSignal(snapshot);
+        const [openingPreview,updateOpeningPreview]=createSignal(snapshot);
+        setView=updateView;setSnapshot=updateSnapshot;setOpeningPreview=updateOpeningPreview;
+        return <For each={[view()]}>{kind=>
+          kind==='composer' ? <Composer snapshot={currentSnapshot()}/>
+          : kind==='opening' ? <OpeningComposer preview={openingPreview()}/>
+          : <div/>
+        }</For>;
+      },document.getElementById('root'));
+      flush();await wait();
       measureSpacing('ready');
       field().focus();
       await insert('hello');await press('Enter');await insert('world');
@@ -236,21 +247,21 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await press('y',{ctrlKey:true});check(field().value.includes('[paste #') && drafts.read(snapshot.address).content.pastes[0].text===pasted,'redo retains folded payload');
       const draft=field().value;
       const other={...snapshot,address:{...snapshot.address,sessionId:'other'},info:{...snapshot.info,id:'other'}};
-      await render(<Composer snapshot={other}/>);field().focus();await insert('other pane');
+      setSnapshot(other);flush();await wait();field().focus();await insert('other pane');
       await press('z',{ctrlKey:true});check(field().value==='','undo isolated to the other pane');
-      await render(<Composer snapshot={snapshot}/>);
+      setSnapshot(snapshot);setView('composer');flush();await wait();
       check(field().value===draft,'switching panes preserves first draft');
       await press('z',{ctrlKey:true});check(field().value==='draft','undo survives switching panes');
       drafts.edit(snapshot.address,emptyContent);await wait();
       await press('z',{ctrlKey:true});check(field().value==='','a send clear does not undo back into an accepted prompt');
 
-      await render(<div/>);
-      await render(<Composer snapshot={snapshot}/>);field().focus();await insert('retained edit');
-      await render(<div/>);await render(<Composer snapshot={snapshot}/>);
+      setView('empty');flush();await wait();
+      setSnapshot(snapshot);setView('composer');flush();await wait();field().focus();await insert('retained edit');
+      setView('empty');flush();await wait();setSnapshot(snapshot);setView('composer');flush();await wait();
       await press('z',{ctrlKey:true});check(field().value==='','undo survives unmount and remount of the same draft');
 
-      flushSync(()=>useStore.setState({openingTarget:{cwd:'fixture',id:snapshot.info.id},snapshots:{editor:snapshot}}));
-      await render(<OpeningComposer preview={snapshot}/>);field().focus();
+      useStore.setState({openingTarget:{cwd:'fixture',id:snapshot.info.id},snapshots:{editor:snapshot}});flush();
+      setOpeningPreview(snapshot);setView('opening');flush();await wait();field().focus();
       await press('ArrowUp');check(field().value==='second prompt','opening an existing chat shares message recall');
       await press('ArrowDown');check(field().value==='','opening an existing chat restores the draft');
       const marker='[paste #1 +12 lines]';
@@ -258,15 +269,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       field().setSelectionRange(1,2);await insert('!');
       check(field().value.includes(pasted) && !drafts.read(snapshot.address).content.pastes.length,'editing a folded marker during startup keeps its hidden text');
       drafts.edit(snapshot.address,emptyContent);await wait();
-      flushSync(()=>useStore.setState({openingTarget:{cwd:'fixture',draftId:'new-editor'},newChatDrafts:{}}));
-      await render(<OpeningComposer/>);field().focus();await insert('new draft');await press('Enter');
+      useStore.setState({openingTarget:{cwd:'fixture',draftId:'new-editor'},newChatDrafts:{}});flush();
+      setOpeningPreview(undefined);setView('opening');flush();await wait();field().focus();await insert('new draft');await press('Enter');
       await press('z',{ctrlKey:true});check(field().value==='new draft','new-chat editor shares undo');
       await press('z',{ctrlKey:true});check(field().value==='','new-chat typing can be undone');
       await press('y',{ctrlKey:true});check(field().value==='new draft','new-chat editor shares redo');
       measureSpacing('new-chat');
       check(!document.querySelector('.composer-dock kbd'),'no shortcut hints below the editor');
 
-      await render(<Composer snapshot={snapshot}/>);
+      setSnapshot(snapshot);setView('composer');flush();await wait();
       await setText('gyp 日本語');
       for(const width of [300,552]) for(const scale of [1,1.25,1.5]){
         document.querySelector('.composer').style.width=width+'px';
@@ -295,9 +306,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       };
       drafts.edit(snapshot.address,c=>({...c,images:[image]}));await wait();
       checkAttachmentSpacing('ready / image');
-      flushSync(()=>drafts.edit('new-editor',content=>({...content,images:[image]})));
-      await render(<OpeningComposer/>);await wait();
+      drafts.edit('new-editor',content=>({...content,images:[image]}));flush();
+      setOpeningPreview(undefined);setView('opening');flush();await wait();await wait();
       checkAttachmentSpacing('new-chat / image');
+      disposeRoot();
       `,
     ),
   90_000,
@@ -309,17 +321,21 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "composer-editor-unmount",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
-      const {useState}=await import(${fixtureImport(import.meta.resolve("react"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,Show,flush}=await import("solid-js");
       const {ComposerEditor}=await import(${local("./ComposerEditor.tsx")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const text=Array.from({length:40},(_,i)=>'line '+i).join('\\n');
-      function Editor(){const [value,setValue]=useState(text);
-        return <ComposerEditor viewKey="unmount" value={value} onChange={e=>setValue(e.target.value)} onRestore={e=>setValue(e.text)}/>;}
-      flushSync(()=>root.render(<div className="composer"><Editor/></div>));await wait();
+      function Editor(){const [value,setValue]=createSignal(text);
+        return <ComposerEditor viewKey="unmount" value={value()} onInput={event=>setValue(event.currentTarget.value)} onRestore={edit=>setValue(edit.text)}/>;}
+      let setVisible;
+      const disposeRoot=render(()=>{
+        const [visible,updateVisible]=createSignal(true);
+        setVisible=updateVisible;
+        return <Show when={visible()}><div class="composer"><Editor/></div></Show>;
+      },document.getElementById('root'));
+      flush();await wait();
       let input=document.querySelector('textarea');
       check(input.scrollHeight>input.clientHeight,'fixture text must overflow the editor');
       input.focus();input.setSelectionRange(12,20);
@@ -331,14 +347,14 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       Object.defineProperty(Element.prototype,'scrollTop',{configurable:true,get(){if(this instanceof HTMLTextAreaElement)reads++;return descriptor.get.call(this);},set(v){descriptor.set.call(this,v);}});
       // Dirty the layout first, as removing a large pane does.
       document.body.appendChild(document.createElement('div')).style.height='10px';
-      flushSync(()=>root.render(null));
+      setVisible(false);flush();
       Object.defineProperty(Element.prototype,'scrollTop',descriptor);
       check(reads===0,'unmount must not read the editor scroll position (forces layout): '+reads);
-      flushSync(()=>root.render(<div className="composer"><Editor/></div>));await wait();
+      setVisible(true);flush();await wait();
       input=document.querySelector('textarea');
       check(Math.abs(input.scrollTop-top)<=1,'remount must restore the scroll position: '+input.scrollTop+' vs '+top);
       check(input.selectionStart===12&&input.selectionEnd===20,'remount must restore the selection');
-      root.unmount();
+      disposeRoot();
       `,
     ),
   60_000,

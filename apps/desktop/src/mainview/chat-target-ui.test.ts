@@ -11,8 +11,8 @@ test(
     runUiFixture(
       "chat-target",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {Show,flush}=await import("solid-js");
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       const {ChatOpening}=await import(${fixtureImport(new URL("./ChatOpening.tsx", import.meta.url))});
       const {RemoteConversation}=await import(${fixtureImport(new URL("./RemoteConversation.tsx", import.meta.url))});
@@ -20,7 +20,6 @@ test(
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       const {drafts,emptyContent}=await import(${fixtureImport(new URL("./draft-store.ts", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const work='Work with a very long project name';
       const host={id:'home',name:'Home PC',online:true,projects:[{id:'one',name:'First'},{id:'two',name:'Second'}]};
       useStore.setState(s=>({
@@ -28,41 +27,46 @@ test(
         settings:{...s.settings,language:'ja'},
         remoteHosts:[host,{id:'off',name:'Offline PC',online:false}],
       }));
-      const calls=[];
+      const calls=[],catalogCalls=[];
       let reply;
       window.__requests={remoteWorkspace:async({id,query:q})=>{
+        if(q.op==='projects'){
+          catalogCalls.push([id,q]);
+          return id===host.id?host.projects:[];
+        }
         calls.push([id,q]);
         if(q.op==='new')return {chat:'chat',view:'view'};
         if(q.op==='send')return new Promise((_,reject)=>{reply=reject});
         return {messages:[],running:false};
       }};
       function View() {
-        const {page,openId}=useStore();
-        return page==='remoteChat' ? <RemoteConversation/> : <ChatOpening openId={openId}/>;
+        const page=useStore(state=>state.page);
+        const openId=useStore(state=>state.openId);
+        return <Show when={page()==='remoteChat'} fallback={<ChatOpening openId={openId()}/>}><RemoteConversation/></Show>;
       }
       await openChat('general');
       const current=()=>useStore.getState().openingTarget;
       const first=current().draftId;
-      flushSync(()=>root.render(<div style={{width:'285px',height:'620px',position:'relative'}}><View/></div>));
+      const disposeRoot=render(()=><div style={{width:'285px',height:'620px',position:'relative'}}><View/></div>,document.getElementById('root'));flush();
       const input=()=>document.querySelector('textarea');
       const write=text=>{
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input(),text);
         input().dispatchEvent(new Event('input',{bubbles:true}));
       };
       const trigger=i=>document.querySelectorAll('.chat-target summary')[i];
-      const option=text=>Array.from(document.querySelectorAll('.chat-target-panel [role="option"]')).find(el=>el.textContent.includes(text));
+      const option=text=>Array.from(document.querySelectorAll('.chat-target-picker[open] .chat-target-panel [role="option"]')).find(el=>el.textContent.includes(text));
       async function choose(i,text){
         trigger(i).click();
         await until(()=>option(text),'target '+text);
-        const panel=document.querySelector('.chat-target-panel');
+        const panel=document.querySelector('.chat-target-picker[open] .chat-target-panel');
         const tray=document.querySelector('.chat-target').getBoundingClientRect();
         const rect=panel.getBoundingClientRect();
         check(rect.left>=tray.left && rect.right<=tray.right+1 && rect.width>100,'picker fits a narrow pane');
         check(panel.contains(document.activeElement),'search focused');
         option(text).click();
-        await until(()=>!document.querySelector('.chat-target-panel'),'picker dismissed');
+        await until(()=>!document.querySelector('.chat-target-picker[open]'),'picker dismissed');
       }
-      flushSync(()=>write('  Keep this draft  '));
+      write('  Keep this draft  ');flush();
       await choose(1,work);
       check(current().cwd===work && current().draftId===first,'local Project retargets the same draft');
       await choose(0,'Home PC');
@@ -73,9 +77,9 @@ test(
       const connectedPosition=position();
       const connectedColor=getComputedStyle(status()).backgroundColor;
       check(status().matches('.connected')&&trigger(0).getAttribute('aria-description')==='接続済み','PC trigger shows the shared connected dot and describes its state');
-      const setOnline=online=>flushSync(()=>useStore.setState(s=>({
+      const setOnline=online=>{useStore.setState(s=>({
         remoteHosts:s.remoteHosts.map(item=>item.id===host.id?{...item,online}:item),
-      })));
+      }));flush();};
       setOnline(false);
       check(status().matches('.offline')&&trigger(0).getAttribute('aria-description')==='オフライン','selected PC going offline updates the dot and description');
       check(position()===connectedPosition&&getComputedStyle(status()).backgroundColor!==connectedColor,'connection changes color without moving the dot');
@@ -87,10 +91,10 @@ test(
       check(selected.getAttribute('aria-selected')==='true'&&selected.querySelector('.model-selected-mark[aria-hidden=true] .lucide-check'),'selected PC exposes selection and decorates it with a check');
       check(document.activeElement.getAttribute('aria-activedescendant')===selected.id,'picker keeps keyboard focus on the selected option through the search field');
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-      await until(()=>!document.querySelector('.chat-target-panel'),'escape dismisses picker');
+      await until(()=>!document.querySelector('.chat-target-picker[open]'),'escape dismisses picker');
       check(calls.length===0,'selection does not create a session');
       const form=document.querySelector('.composer');
-      const submit=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+      const submit=()=>{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));flush();};
       drafts.edit(first,draft=>({...draft,files:[{id:'file',path:'local-only',name:'file.txt'}]}));
       await until(()=>document.querySelector('.composer-attachments'),'local attachment present');
       submit();
@@ -107,6 +111,7 @@ test(
       openRemoteDraft({host:host.id,hostName:host.name,project:'one'});
       await until(()=>trigger(1)?.textContent.includes('First'),'remote sidebar starts with its own Project selected');
       check(calls.filter(([,q])=>q.op==='new').length===1,'opening from the sidebar path is also deferred');
+      disposeRoot();
       `,
       { realRpc: true },
     ),

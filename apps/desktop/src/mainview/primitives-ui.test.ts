@@ -13,8 +13,8 @@ test(
     runUiFixture(
       "primitives-isolated",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {For,flush}=await import("solid-js");
     await import(${local("../../scripts/fixtures/primitive-theme.css")});
     const {Chip}=await import(${local("./primitives/Chip.tsx")});
     const {CountBadge}=await import(${local("./CountBadge.tsx")});
@@ -35,11 +35,11 @@ test(
     const {SettingsRow}=await import(${local("./patterns/SettingsRow.tsx")});
     const picks=[];
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<>
-      <div id="badges">{[0,1,99,100].map(n=><CountBadge key={n} count={n}/>)}</div>
-      <div id="chips">{['metadata','tag','accent-tag'].map(v=><Chip key={v} variant={v}>Tag</Chip>)}</div>
-      <div id="dots">{['running','waiting','completed','failed','unread'].map(s=><IndicatorDot key={s} state={s}/>)}</div>
+    const root=document.getElementById('root');
+    const disposeRoot=render(()=><>
+      <div id="badges"><For each={[0,1,99,100]}>{n=><CountBadge count={n}/>}</For></div>
+      <div id="chips"><For each={['metadata','tag','accent-tag']}>{v=><Chip variant={v}>Tag</Chip>}</For></div>
+      <div id="dots"><For each={['running','waiting','completed','failed','unread']}>{s=><IndicatorDot state={s}/>}</For></div>
       <div id="connection-dots"><IndicatorDot state="connected"/><IndicatorDot state="offline"/></div>
       <Keycap>Enter</Keycap>
       <Button variant="primary">保存</Button><Button disabled>取消</Button>
@@ -47,12 +47,19 @@ test(
       <label id="toggle"><Switch/>画像</label><Checkbox id="partial" mixed aria-label="会話"/>
       <TextField aria-label="検索" defaultValue="テスト"/>
       <SegmentedControl aria-label="表示" value="a" onChange={v=>picks.push(v)} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'c',label:'C',disabled:true}]}/>
-      <SearchField id="search" aria-label="絞り込み" value="x" onChange={()=>{}} onClear={()=>picks.push('clear')} clearLabel="消去"/>
-      <SearchField id="empty-search" aria-label="空" value="" onChange={()=>{}} onClear={()=>{}} clearLabel="消去"/>
-      <SettingsCard id="card"><SettingsRow label="一" setting="one"><span>A</span></SettingsRow><SettingsRow label="二"><span>B</span></SettingsRow></SettingsCard><Select aria-label="言語" defaultValue="ja"><option>en</option><option>ja</option></Select>
-      <div id="providers">{['google-vertex','google-vertex-regional','google','unknown'].map(id=><ProviderIcon key={id} provider={id} size={16}/>)}</div>
-      <div id="files">{['main.TSX','notes.md','LICENSE'].map(name=><FileIcon key={name} name={name} size={28}/>)}</div>
-    </>));
+      <SearchField id="search" aria-label="絞り込み" value="x" onInput={()=>{}} onClear={()=>picks.push('clear')} clearLabel="消去"/>
+      <SearchField id="empty-search" aria-label="空" value="" onInput={()=>{}} onClear={()=>{}} clearLabel="消去"/>
+      <div style={{display:"flex","flex-direction":"column",height:"80px"}}>
+        <SearchField id="column-search" aria-label="一覧を検索"/>
+        <SearchField id="column-inline-search" variant="inline" aria-label="候補を検索"/>
+        <div id="search-scroll" style={{"min-height":0,overflow:"auto"}}><div style={{height:"800px"}}/></div>
+      </div>
+      <SettingsCard id="card"><SettingsRow label="一" setting="one"><span>A</span></SettingsRow><SettingsRow label="二"><span>B</span></SettingsRow></SettingsCard><Select aria-label="言語" value="ja"><option>en</option><option>ja</option></Select>
+      <div id="providers"><For each={['google-vertex','google-vertex-regional','google','unknown']}>{id=><ProviderIcon provider={id} size={16}/>}</For></div>
+      <div id="files"><For each={['main.TSX','notes.md','LICENSE']}>{name=><FileIcon name={name} size={28}/>}</For></div>
+    </>,root);
+    try {
+    flush();
     await wait();
     const faces=id=>Array.from(document.getElementById(id).children);
     const filled=s=>s.backgroundColor!=='rgba(0, 0, 0, 0)';
@@ -92,6 +99,9 @@ test(
     check(picks.join(',')==='b' && segments[2].disabled,'only a new, enabled segment reports a change');
     const field=document.querySelector('#search').closest('.ui-search-field');
     check(filled(getComputedStyle(field)) && !filled(getComputedStyle(field.querySelector('input'))) && field.querySelector('svg').getAttribute('aria-hidden')==='true','search field draws one surface around a borderless input');
+    check(document.querySelector('#column-search').closest('.ui-search-field').offsetHeight===34 && document.querySelector('#column-inline-search').closest('.ui-search-field').offsetHeight===32,'both search variants retain their height above overflowing lists');
+    const searchScroll=document.querySelector('#search-scroll');
+    check(searchScroll.clientHeight>0 && searchScroll.scrollHeight>searchScroll.clientHeight,'the list scrolls instead of squeezing the search fields');
     field.querySelector('button[aria-label="消去"]').click();
     check(picks.at(-1)==='clear' && !document.querySelector('#empty-search').closest('.ui-search-field').querySelector('button'),'clear button only while there is text');
     const sel=document.querySelector('.ui-select');
@@ -105,6 +115,9 @@ test(
     check(fallback.matches('svg.provider-fallback-icon') && getComputedStyle(fallback).flexShrink==='0','unknown provider has a standalone fallback');
     const files=faces('files');
     check(files.every(el=>el.matches('svg[aria-hidden="true"]')&&el.getBoundingClientRect().width===28) && new Set(files.map(el=>el.innerHTML)).size===3,'code, text and unknown attachments remain distinct');
+    } finally {
+      disposeRoot();
+    }
     `,
     ),
   60_000,

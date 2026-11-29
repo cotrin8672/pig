@@ -1,11 +1,11 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { ContextMeterHover } from "./ContextMeterHover";
 import { ContextMeterStates } from "./ContextMeterStates";
 import { type HoverArgs, states } from "./context-meter-fixtures";
 import "../tooltips/tooltips.css";
 import "./model-trigger.css";
 import "./context-meter.css";
-
 const meta = {
   id: "chat-composer-context-meter",
   title: "Design System/Domain/ContextMeter",
@@ -18,18 +18,22 @@ const meta = {
       },
     },
   },
-  args: { state: "通常" },
+  args: {
+    state: "通常",
+  },
   argTypes: {
-    state: { control: "inline-radio", options: Object.keys(states) },
+    state: {
+      control: "inline-radio",
+      options: Object.keys(states),
+    },
   },
 } satisfies Meta<HoverArgs>;
 export default meta;
 type Story = StoryObj<HoverArgs>;
-
 export const States: Story = {
   name: "ContextMeter",
   render: (args) => (
-    <div className="tt-page">
+    <div class="tt-page">
       <ContextMeterStates />
       <h3>ホバーで確認</h3>
       <ContextMeterHover {...args} />

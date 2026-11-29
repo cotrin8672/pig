@@ -1,6 +1,8 @@
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { createEffect, createMemo, For } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type { Snapshot } from "../shared/rpc-schema";
 import { RESUME_REQUEST_PREFIX } from "../shared/runtime-contract";
+import { createExternal } from "./external-state";
 import { usePendingArrival } from "./MessageQueue";
 import { PendingUserMessage } from "./PendingUserMessage";
 import { sends } from "./rpc";
@@ -8,47 +10,60 @@ import { isPendingSteer } from "./send-controller";
 import { transcriptRequestIds } from "./transcript-requests";
 
 /** Reconcile by request identity, never by matching text or timestamps. */
-export function OptimisticMessages({
-  snapshot,
-  onChange,
-}: {
+export function OptimisticMessages(props: {
   snapshot: Snapshot;
   onChange?: () => void;
 }) {
-  const arrival = usePendingArrival(snapshot.ready !== false);
-  const tick = useSyncExternalStore(
-    sends.subscribe,
-    sends.getTick,
-    sends.getTick,
+  const tick = createExternal(sends.subscribe, sends.getTick);
+  const entries = createMemo(() => {
+    tick();
+    const snapshot = props.snapshot;
+    return sends
+      .optimistic(snapshot.address)
+      .filter(
+        (send) =>
+          !send.key.requestId.startsWith(RESUME_REQUEST_PREFIX) &&
+          !isPendingSteer(send, snapshot.transcript.running) &&
+          !transcriptRequestIds(snapshot.transcript.records).has(
+            send.key.requestId,
+          ),
+      )
+      .flatMap((send) =>
+        send.content
+          ? [
+              {
+                id: send.key.requestId,
+                content: send.content,
+                timestamp: send.timestamp ?? 0,
+              },
+            ]
+          : [],
+      );
+  });
+  const arrival = usePendingArrival(
+    entries,
+    () => props.snapshot.ready !== false,
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A new optimistic bubble does not change the server transcript.
-  useLayoutEffect(() => {
-    if (!onChange) return;
-    const frame = requestAnimationFrame(onChange);
-    return () => cancelAnimationFrame(frame);
-  }, [tick, onChange]);
-  return sends
-    .optimistic(snapshot.address)
-    .filter(
-      (send) =>
-        !send.key.requestId.startsWith(RESUME_REQUEST_PREFIX) &&
-        // Unread steering waits in the composer's queue tray instead.
-        !isPendingSteer(send, snapshot.transcript.running) &&
-        !transcriptRequestIds(snapshot.transcript.records).has(
-          send.key.requestId,
-        ),
-    )
-    .flatMap((send) =>
-      send.content ? (
+  createEffect(
+    createMemo(() => ({ tick: tick(), change: props.onChange }), {
+      equals: shallow,
+    }),
+    ({ change }) => {
+      if (!change) return;
+      const frame = requestAnimationFrame(change);
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+  return (
+    <For each={entries()} keyed={(entry) => entry.id}>
+      {(entry) => (
         <PendingUserMessage
-          key={send.key.requestId}
-          arrivalRef={arrival(send.key.requestId, send.content)}
-          sessionId={snapshot.info.id}
-          timestamp={send.timestamp ?? 0}
-          content={send.content}
+          arrivalRef={arrival(entry().id, entry().content)}
+          sessionId={props.snapshot.info.id}
+          timestamp={entry().timestamp}
+          content={entry().content}
         />
-      ) : (
-        []
-      ),
-    );
+      )}
+    </For>
+  );
 }

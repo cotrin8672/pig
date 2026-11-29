@@ -1,23 +1,40 @@
 import { expect, mock, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import { askQuestions } from "../shared/ask-user";
 import type { UIRequest } from "../shared/extension-ui";
 
-mock.module("./rpc", () => ({ rpc: { request: {} } }));
+mock.module("./rpc", () => ({
+  rpc: {
+    request: {},
+  },
+}));
 const { AskForm } = await import("./AskUserPanel");
-
-const address = { hostId: "h", sessionId: "s", epoch: 1 };
-
+const address = {
+  hostId: "h",
+  sessionId: "s",
+  epoch: 1,
+};
 test("a batch shows one question at a time with a single text field", () => {
   const parsed = askQuestions({
     questions: [
-      { question: "First?", options: ["a", "b"] },
-      { question: "Second?", options: ["c"] },
+      {
+        question: "First?",
+        options: ["a", "b"],
+      },
+      {
+        question: "Second?",
+        options: ["c"],
+      },
     ],
     allowComment: true,
   });
   if (!parsed) throw new Error("not parsed");
-  const request: Extract<UIRequest, { kind: "ask" }> = {
+  const request: Extract<
+    UIRequest,
+    {
+      kind: "ask";
+    }
+  > = {
     ...address,
     uiId: "u",
     kind: "ask",
@@ -25,7 +42,7 @@ test("a batch shows one question at a time with a single text field", () => {
     questions: parsed.questions,
     allowComment: parsed.allowComment,
   };
-  const html = renderToStaticMarkup(<AskForm request={request} />);
+  const html = renderMarkup(() => <AskForm request={request} />);
   expect(html).toContain("First?");
   expect(html).not.toContain("Second?");
   expect(html).toContain("1/2");

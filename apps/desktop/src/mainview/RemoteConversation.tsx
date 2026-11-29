@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  untrack,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type { RemoteTranscript } from "../shared/remote-workspace";
 import { ChatLayout } from "./ChatLayout";
 import { ChatTextArea } from "./ChatTextArea";
 import { ComposerFrame } from "./ComposerFrame";
+import { MarkdownImageOrigin } from "./MarkdownImage";
+import { AnswerMarkdown } from "./MessageContent";
 import { navigate } from "./navigation";
 import { ComposerForm } from "./patterns/ComposerForm";
 import { MessageBubble } from "./patterns/MessageBubble";
@@ -17,202 +27,243 @@ import {
   saveRemoteDraft,
 } from "./remote-workspace";
 import { showError, useStore } from "./store";
+import { usePathTooltip } from "./Tooltip";
+import { findRemoteProject } from "./ui-selectors";
 import "./remote-workspace.css";
 
 type Target = NonNullable<ReturnType<typeof useStore.getState>["remoteThread"]>;
 export function RemoteConversation() {
-  const target = useStore((s) => s.remoteThread);
-  return target ? (
-    <Thread key={`${target.host}:${target.view}`} target={target} />
-  ) : (
-    <Button onClick={() => navigate("pairing")}>接続先を選ぶ</Button>
+  const target = useStore((state) => state.remoteThread);
+  const targets = createMemo(() => {
+    const current = target();
+    return current ? [current] : [];
+  });
+  return (
+    <For
+      each={targets()}
+      keyed={(current) => JSON.stringify([current.host, current.view])}
+      fallback={
+        <Button onClick={() => navigate("pairing")}>接続先を選ぶ</Button>
+      }
+    >
+      {(current) => <Thread target={current()} />}
+    </For>
   );
 }
-function Thread({ target }: { target: Target }) {
-  const { host } = target;
-  const [view, setView] = useState(target.view);
-  const storageKey = remoteDraftKey(host, target.chat);
-  const [saved] = useState(() => readRemoteDraft(storageKey));
-  const [page, setPage] = useState<RemoteTranscript>();
-  const [past, setPast] = useState<RemoteTranscript[]>([]);
-  const [draft, setDraft] = useState(saved.text ?? "");
-  const [pending, setPending] = useState(saved.pending);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+function Thread(props: { target: Target }) {
+  const initialTarget = untrack(() => props.target),
+    host = initialTarget.host;
+  const storageKey = remoteDraftKey(host, initialTarget.chat),
+    saved = readRemoteDraft(storageKey);
+  const [view, setView] = createSignal(initialTarget.view);
+  const [page, setPage] = createSignal<RemoteTranscript>();
+  const [past, setPast] = createSignal<RemoteTranscript[]>([]);
+  const [draft, setDraft] = createSignal(saved.text ?? "");
+  const [pending, setPending] = createSignal(saved.pending);
+  const firstSend = initialTarget.firstSend;
+  const [busy, setBusy] = createSignal(!!firstSend);
+  const [olderBusy, setOlderBusy] = createSignal(false);
+  const [offline, setOffline] = createSignal(false);
+  const [refresh, setRefresh] = createSignal(0);
+  let alive = true,
+    sending = false;
+  const thread: { current: HTMLElement | null } = { current: null };
+  onCleanup(() => {
+    alive = false;
+  });
+  const currentThread = () =>
+    alive &&
+    props.target.host === host &&
+    props.target.view === initialTarget.view;
   function save(
     text: string,
     unresolved?: RemotePending,
-    settled = pending?.id,
+    settled = pending()?.id,
   ) {
     saveRemoteDraft(storageKey, text, unresolved, settled);
     setDraft(text);
     setPending(unresolved);
   }
-  const [firstSend] = useState(target.firstSend);
-  const [busy, setBusy] = useState(!!firstSend);
-  const [olderBusy, setOlderBusy] = useState(false);
-  const [offline, setOffline] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-  const thread = useRef<HTMLElement>(null);
-  const lock = useRef(false);
-  const refreshDraft = useCallback(() => {
-    const saved = readRemoteDraft(storageKey);
-    setDraft(saved.text ?? "");
-    setPending(saved.pending);
-    setRefresh((x) => x + 1);
-  }, [storageKey]);
-  useEffect(() => {
-    if (!pending || busy) return;
-    if (readRemoteDraft(storageKey).pending?.id !== pending.id) {
-      refreshDraft();
-      return;
-    }
-    const accepted = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === pending.id) refreshDraft();
-    };
-    remoteSendAccepted.addEventListener(storageKey, accepted);
-    return () => remoteSendAccepted.removeEventListener(storageKey, accepted);
-  }, [busy, pending, storageKey, refreshDraft]);
-  useEffect(() => {
-    if (!firstSend) return;
-    let active = true;
+  const refreshDraft = () => {
+    if (!currentThread()) return;
+    const savedDraft = readRemoteDraft(storageKey);
+    setDraft(savedDraft.text ?? "");
+    setPending(savedDraft.pending);
+    setRefresh((revision) => revision + 1);
+  };
+  createEffect(
+    createMemo(() => [pending(), busy()] as const, { equals: shallow }),
+    ([pendingRequest, isBusy]) => {
+      if (!pendingRequest || isBusy) return;
+      if (readRemoteDraft(storageKey).pending?.id !== pendingRequest.id) {
+        refreshDraft();
+        return;
+      }
+      const accepted = (event: Event) => {
+        if (event instanceof CustomEvent && event.detail === pendingRequest.id)
+          refreshDraft();
+      };
+      remoteSendAccepted.addEventListener(storageKey, accepted);
+      return () => remoteSendAccepted.removeEventListener(storageKey, accepted);
+    },
+  );
+  if (firstSend)
     void firstSend.then((accepted) => {
-      if (!active) return;
+      if (!currentThread()) return;
       setBusy(false);
       if (accepted) refreshDraft();
     });
-    return () => {
-      active = false;
-    };
-  }, [firstSend, refreshDraft]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh requests an immediate snapshot after an accepted send.
-  useEffect(() => {
-    let active = true,
-      timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      let delay = 5000;
-      try {
-        const next = await remote(host, { op: "read", view });
-        if (!active) return;
-        setPage(next);
-        if (next.view && next.view !== view) {
-          setPast([]);
-          setView(next.view);
+  createEffect(
+    createMemo(() => [view(), refresh()] as const, { equals: shallow }),
+    ([requestedView]) => {
+      let active = true,
+        timer: ReturnType<typeof setTimeout> | undefined;
+      const currentRequest = () =>
+        active && currentThread() && view() === requestedView;
+      async function poll() {
+        let delay = 5000;
+        try {
+          const next = await remote(host, { op: "read", view: requestedView });
+          if (!currentRequest()) return;
+          setPage(next);
+          if (next.view && next.view !== requestedView) {
+            setPast([]);
+            setView(next.view);
+          }
+          setOffline(false);
+          delay = next.running ? 1500 : 5000;
+        } catch {
+          if (currentRequest()) setOffline(true);
         }
-        setOffline(false);
-        delay = next.running ? 1500 : 5000;
-      } catch {
-        if (active) setOffline(true);
+        if (currentRequest()) timer = setTimeout(poll, delay);
       }
-      if (active) timer = setTimeout(poll, delay);
-    }
-    void poll();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [host, view, refresh]);
+      void poll();
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    },
+  );
   async function send() {
+    const text = draft(),
+      requestedView = view();
     if (
-      lock.current ||
-      busy ||
-      pending ||
-      !draft.trim() ||
-      /^[!/]/.test(draft.trimStart())
+      !currentThread() ||
+      sending ||
+      busy() ||
+      pending() ||
+      !text.trim() ||
+      /^[!/]/.test(text.trimStart())
     )
       return;
     const id = crypto.randomUUID();
-    lock.current = true;
+    sending = true;
     setBusy(true);
     try {
-      save(draft, { view, id });
-      await remote(host, { op: "send", view, id, text: draft });
+      save(text, { view: requestedView, id });
+      await remote(host, { op: "send", view: requestedView, id, text });
       acceptRemoteSend(storageKey, id);
-      if (mounted.current) refreshDraft();
-    } catch (e) {
-      if (mounted.current) showError(e);
+      refreshDraft();
+    } catch (error) {
+      if (currentThread()) showError(error);
     } finally {
-      lock.current = false;
-      if (mounted.current) setBusy(false);
+      sending = false;
+      if (currentThread()) setBusy(false);
     }
   }
   async function receipt() {
-    if (!pending || busy) return;
+    const pendingRequest = pending(),
+      text = draft(),
+      requestedView = view();
+    if (!currentThread() || !pendingRequest || busy()) return;
     setBusy(true);
     try {
-      const r = await remote(host, { op: "receipt", view, id: pending.id });
-      if (r.state === "accepted") acceptRemoteSend(storageKey, pending.id);
-      if (!mounted.current) return;
-      if (r.state === "accepted") refreshDraft();
-      else if (r.state === "rejected") {
-        save(draft);
+      const result = await remote(host, {
+        op: "receipt",
+        view: requestedView,
+        id: pendingRequest.id,
+      });
+      if (result.state === "accepted")
+        acceptRemoteSend(storageKey, pendingRequest.id);
+      if (
+        !currentThread() ||
+        view() !== requestedView ||
+        pending()?.id !== pendingRequest.id
+      )
+        return;
+      if (result.state === "accepted") refreshDraft();
+      else if (readRemoteDraft(storageKey).pending?.id !== pendingRequest.id)
+        refreshDraft();
+      else if (result.state === "rejected") {
+        save(text, undefined, pendingRequest.id);
         showError("送信は受け付けられませんでした。");
       } else showError("受付はまだ確認できません。会話を確認してください。");
-    } catch (e) {
-      if (mounted.current) showError(e);
+    } catch (error) {
+      if (currentThread()) showError(error);
     } finally {
-      if (mounted.current) setBusy(false);
+      if (currentThread()) setBusy(false);
     }
   }
-  const cursor = past.length ? past[0].history : page?.history;
+  const cursor = createMemo(() => {
+    const history = past();
+    return history.length ? history[0].history : page()?.history;
+  });
   async function earlier() {
-    if (!cursor?.before || olderBusy) return;
+    const requestedCursor = cursor(),
+      requestedView = view();
+    if (!currentThread() || !requestedCursor?.before || olderBusy()) return;
     setOlderBusy(true);
     try {
       const result = await remote(host, {
         op: "history",
-        view,
-        before: cursor.before,
-        revision: cursor.revision,
+        view: requestedView,
+        before: requestedCursor.before,
+        revision: requestedCursor.revision,
       });
-      setPast((old) => [result, ...old]);
-    } catch (e) {
-      showError(e);
+      if (
+        currentThread() &&
+        view() === requestedView &&
+        cursor()?.before === requestedCursor.before &&
+        cursor()?.revision === requestedCursor.revision
+      ) {
+        setPast((previous) => [result, ...previous]);
+      }
+    } catch (error) {
+      if (currentThread() && view() === requestedView) showError(error);
     } finally {
-      setOlderBusy(false);
+      if (currentThread()) setOlderBusy(false);
     }
   }
-  const blocked = /^[!/]/.test(draft.trimStart());
-  const status =
-    pending && !busy
+  const blocked = createMemo(() => /^[!/]/.test(draft().trimStart()));
+  const status = createMemo(() =>
+    pending() && !busy()
       ? "受付不明です。自動再送はしません。"
-      : offline
+      : offline()
         ? "接続できません。ホストを確認し、必要なら会話を開き直してください。"
-        : page?.waitingForHost
+        : page()?.waitingForHost
           ? "接続先で承認を待っています。"
-          : page?.failed
+          : page()?.failed
             ? "接続先で処理に失敗しました。"
-            : page?.running
+            : page()?.running
               ? "接続先で応答中…"
-              : blocked
+              : blocked()
                 ? "通常のテキストのみ送信できます。"
-                : "";
-  const messages = useMemo(
-    () =>
-      [...past, ...(page ? [page] : [])].map((p, i) => (
-        <div key={p.history?.before ?? i}>
-          {p.messages.map((m) =>
-            m.role === "user" ? (
-              <article key={m.id} className="message user" aria-label="あなた">
-                <MessageBubble>{m.text}</MessageBubble>
-              </article>
-            ) : (
-              <article key={m.id} className="message remote-message">
-                <strong>{target.hostName}</strong>
-                <p>{m.text}</p>
-              </article>
-            ),
-          )}
-          {p.truncated && <span>一部の本文は省略されています。</span>}
-        </div>
-      )),
-    [past, page, target.hostName],
+                : "",
   );
+  const pathTip = usePathTooltip("top");
+  const projectPath = useStore(
+    (s) => findRemoteProject(s, props.target.host, props.target.project)?.path,
+  );
+  const groups = createMemo(() => {
+    const currentPage = page();
+    return [
+      ...past().map((transcript, index) => ({
+        key: `past:${transcript.history?.before ?? transcript.messages[0]?.id ?? index}`,
+        transcript,
+      })),
+      ...(currentPage ? [{ key: "live", transcript: currentPage }] : []),
+    ];
+  });
   return (
     <ChatLayout
       threadRef={thread}
@@ -223,8 +274,8 @@ function Thread({ target }: { target: Target }) {
       composer={
         <ComposerFrame>
           <ComposerForm
-            onSubmit={(e) => {
-              e.preventDefault();
+            onSubmit={(event) => {
+              event.preventDefault();
               void send();
             }}
             submit={
@@ -232,52 +283,89 @@ function Thread({ target }: { target: Target }) {
                 type="submit"
                 variant="primary"
                 disabled={
-                  !page ||
-                  offline ||
-                  busy ||
-                  !!pending ||
-                  blocked ||
-                  !draft.trim()
+                  !page() ||
+                  offline() ||
+                  busy() ||
+                  !!pending() ||
+                  blocked() ||
+                  !draft().trim()
                 }
               >
                 送信
               </Button>
             }
           >
-            <div className="remote-composer-meta">
-              <strong>
-                {target.hostName} · {target.projectName}
+            <div class="remote-composer-meta">
+              <strong {...pathTip(projectPath)}>
+                {props.target.hostName} · {props.target.projectName}
               </strong>
-              {status && <span role="status">{status}</span>}
-              {pending && !busy && (
-                <div className="remote-receipt-actions">
+              {status() && <span role="status">{status()}</span>}
+              {pending() && !busy() && (
+                <div class="remote-receipt-actions">
                   <Button onClick={() => void receipt()}>受付を確認</Button>
-                  <Button onClick={() => save(draft)}>
+                  <Button
+                    onClick={() => {
+                      if (currentThread() && !busy()) save(draft());
+                    }}
+                  >
                     再送せず下書きに戻す
                   </Button>
                 </div>
               )}
             </div>
             <ChatTextArea
-              aria-label={`${target.hostName}へのメッセージ`}
+              aria-label={`${props.target.hostName}へのメッセージ`}
               placeholder="メッセージ"
               rows={2}
-              maxLength={16000}
-              value={draft}
-              disabled={busy || !!pending}
-              onChange={(e) => save(e.target.value)}
+              maxlength={16000}
+              value={draft()}
+              disabled={busy() || !!pending()}
+              onInput={(event) => save(event.currentTarget.value)}
             />
           </ComposerForm>
         </ComposerFrame>
       }
     >
-      <h2>{target.title}</h2>
-      {cursor?.before && (
-        <Button disabled={olderBusy} onClick={() => void earlier()}>
+      <h2>{props.target.title}</h2>
+      {cursor()?.before && (
+        <Button disabled={olderBusy()} onClick={() => void earlier()}>
           以前の履歴を読む
         </Button>
       )}
-      {messages}
+      <For each={groups()} keyed={(group) => group.key}>
+        {(group) => (
+          <div>
+            <For
+              each={group().transcript.messages}
+              keyed={(message) => message.id}
+            >
+              {(message) => (
+                <>
+                  {message().role === "user" ? (
+                    <article class="message user" aria-label="あなた">
+                      <MessageBubble>{message().text}</MessageBubble>
+                    </article>
+                  ) : (
+                    <article class="message remote-message">
+                      <strong>{props.target.hostName}</strong>
+                      <MarkdownImageOrigin
+                        value={() => ({ host, view: view() })}
+                      >
+                        <div class="prose">
+                          <AnswerMarkdown text={message().text} />
+                        </div>
+                      </MarkdownImageOrigin>
+                    </article>
+                  )}
+                </>
+              )}
+            </For>
+            {group().transcript.truncated && (
+              <span>一部の本文は省略されています。</span>
+            )}
+          </div>
+        )}
+      </For>
     </ChatLayout>
   );
 }

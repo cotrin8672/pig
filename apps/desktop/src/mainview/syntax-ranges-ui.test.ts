@@ -12,8 +12,8 @@ test(
     runUiFixture(
       "syntax-ranges",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show}=await import("solid-js");
   const {CodeText,HighlightedDiff}=await import(${fixtureImport(new URL("./HighlightedCode.tsx", import.meta.url))});
   const {SyntaxRangesContext}=await import(${fixtureImport(new URL("./SyntaxText.tsx", import.meta.url))});
   const {highlightCode}=await import(${fixtureImport(new URL("./syntax-highlighting.ts", import.meta.url))});
@@ -24,8 +24,16 @@ test(
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
   ${syntaxFixture}
-  const root=createFixtureRoot(createRoot),metrics=window.__fixtureMetrics={};
-  const source=(text,language,enabled)=><SyntaxRangesContext.Provider value={enabled}><div className="tool-body"><pre className="tool-code"><CodeText text={text} language={language}/></pre></div></SyntaxRangesContext.Provider>;
+  const root=document.getElementById('root'),metrics=window.__fixtureMetrics={};
+  function Source(props){
+    return <SyntaxRangesContext value={()=>props.enabled}><div class="tool-body"><pre class="tool-code"><CodeText text={props.text} language={props.language}/></pre></div></SyntaxRangesContext>;
+  }
+  const [sample,setSample]=createSignal<{text:string;language:string}>();
+  const [codeText,setCodeText]=createSignal<string>(),[card,setCard]=createSignal(false);
+  const [diffText,setDiffText]=createSignal<string>();
+  const [wrappedText,setWrappedText]=createSignal<string>();
+  const [patchText,setPatchText]=createSignal<string>();
+  const [plainText,setPlainText]=createSignal<string>();
   const samples=[
     ['ts','class Derived extends Base {\\n  readonly value = "日本語 😀";\\n}\\n'],
     ['markdown','# Heading\\n\\n**bold** _italic_ ~~strike~~\\n'],
@@ -46,11 +54,24 @@ test(
     const range=new Range();range.selectNodeContents(element);getSelection().removeAllRanges();getSelection().addRange(range);
     const result=getSelection().toString();getSelection().removeAllRanges();return result;
   };
+  function Annotation(){const ref=useAnnotationHighlight(()=>'syntax-test');return <ul><li ref={ref}>Annotation</li></ul>;}
+  const dispose=render(()=><>
+    <Show when={sample()}>{sample=><div style={{display:'grid','grid-template-columns':'480px 480px',gap:'16px'}}>
+      <section data-old="true"><Source text={sample().text} language={sample().language} enabled={false}/></section>
+      <section data-new="true"><Source text={sample().text} language={sample().language} enabled={true}/></section>
+    </div>}</Show>
+    <Show when={codeText()!==undefined}><>
+      <Source text={codeText()??''} language="ts" enabled={true}/>
+      <Show when={card()}><Annotation/></Show>
+    </></Show>
+    <Show when={diffText()}>{text=><HighlightedDiff text={text()} path="file.ts" numbered/>}</Show>
+    <Show when={wrappedText()}>{text=><Source text={text()} language="ts" enabled={true}/>}</Show>
+    <Show when={patchText()}>{patch=><ToolBlock call={{id:'patch',name:'apply_patch',arguments:{patch:patch()}}} state={{status:'done'}} live={false}/>}</Show>
+    <Show when={plainText()}>{text=><pre><CodeText text={text()} language="ts"/></pre>}</Show>
+  </>,root);
   for(const [language,text] of samples){
     await highlightCode(text,language);
-    flushSync(()=>root.render(<div style={{display:'grid',gridTemplateColumns:'480px 480px',gap:16}}>
-      <section data-old>{source(text,language,false)}</section><section data-new>{source(text,language,true)}</section>
-    </div>));await wait();
+    setSample({text,language});flush();await wait();
     const before=document.querySelector('[data-old] pre'),after=document.querySelector('[data-new] pre');
     check(copy(before)===copy(after),'full native copy must match: '+language);
     check(ink(before)===ink(after),'painted color/font/decorations must match: '+language+' '+ink(before)+' '+ink(after));
@@ -80,23 +101,20 @@ test(
       CSS.highlights.delete('pig-annotation-saved');
     }
     metrics[language]=(metrics[language]??0)+1;
-    flushSync(()=>root.render(null));await wait();
+    setSample(undefined);flush();await wait();
   }
   const code=Array.from({length:800},(_,i)=>'const value'+i+' = call('+i+');').join('\\n');
   await highlightCode(code,'ts');
-  let card=false;
-  function Annotation(){const ref=useAnnotationHighlight('syntax-test');return <ul><li ref={ref}>Annotation</li></ul>;}
-  const render=text=>flushSync(()=>root.render(<>{source(text,'ts',true)}{card&&<Annotation/>}</>));
-  render(code);await wait();
+  setCodeText(code);flush();await wait();
   const pre=document.querySelector('pre'),walker=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT),leaf=walker.nextNode();
   check(pre.scrollHeight>pre.clientHeight*10,'the actual 8-line tool preview must have a long inner scroll range');
   const mark=new Range();mark.setStart(leaf,6);mark.setEnd(leaf,12);
   const quote=mark.toString();getSelection().setBaseAndExtent(leaf,12,leaf,6);
   const original=pre.querySelector('.syntax-source');
-  const next=code+'\\nconst appended = 2;';await highlightCode(next,'ts');render(next);await wait();
+  const next=code+'\\nconst appended = 2;';await highlightCode(next,'ts');setCodeText(next);flush();await wait();
   check(mark.startContainer===leaf&&mark.toString()===quote&&getSelection().toString()===quote,'append must retain the actual range/selection nodes');
   check(getSelection().anchorNode===leaf&&getSelection().anchorOffset===12,'backward direction/endpoints stay intact');
-  const inline=next.replace('call(0)','call(0) + 1');await highlightCode(inline,'ts');render(inline);await wait();
+  const inline=next.replace('call(0)','call(0) + 1');await highlightCode(inline,'ts');setCodeText(inline);flush();await wait();
   check(mark.startContainer===leaf&&mark.toString()===quote&&getSelection().toString()===quote,'same-line append/edit must keep the unmodified selection');
   check(pre.querySelector('.syntax-source')===original,'streaming uses one representation from mount');
   getSelection().removeAllRanges();
@@ -122,7 +140,7 @@ test(
   metrics.large={elements:pre.querySelectorAll('*').length,textNodes:[...pre.querySelectorAll('.syntax-text')].length};
   check(pre.querySelectorAll('*').length<1700,'remove most per-color elements while retaining complete source');
   // Real annotation colors have higher priority; no syntax rebuild may invalidate their Range.
-  rememberAnnotationRange('syntax-test',mark);card=true;render(inline);await wait();
+  rememberAnnotationRange('syntax-test',mark);setCard(true);flush();await wait();
   const annotation=CSS.highlights.get('pig-annotation-saved');
   check(annotation&&[...annotation].some(range=>range.toString()===quote),'real annotation hook must bind the exact source quote');
   document.querySelector('li').dispatchEvent(new Event('mouseenter'));await wait();
@@ -131,12 +149,12 @@ test(
   check(mark.toString()===quote&&[...annotation].some(range=>range.toString()===quote),'repainting must retain independent annotation ranges');
   const diff='-1 const old = 1;\\n+1 const next = 2;\\n 2 const context = 3;';
   await highlightCode('const old = 1;\\nconst context = 3;','ts');await highlightCode('const next = 2;\\nconst context = 3;','ts');
-  flushSync(()=>root.render(<HighlightedDiff text={diff} path="file.ts" numbered/>));await wait();
+  setCodeText(undefined);setDiffText(diff);flush();await wait();
   check(document.querySelector('.tool-diff').textContent===diff,'diff prefixes and source stay complete');
   check(document.querySelector('.tool-diff > .del')&&document.querySelector('.tool-diff > .add'),'full-width diff row backgrounds retain their original elements');
   const wrapped=Array.from({length:60},(_,index)=>'\\nconst wrap'+index+' = "'+'wrapping 日本語 '.repeat(18)+'";').join('\\n');
   await highlightCode(wrapped,'ts');
-  flushSync(()=>root.render(source(wrapped,'ts',true)));await wait();
+  setDiffText(undefined);setWrappedText(wrapped);flush();await wait();
   const wrappedPre=document.querySelector('pre');
   wrappedPre.style.width='300px';wrappedPre.style.whiteSpace='pre-wrap';wrappedPre.style.overflowWrap='anywhere';await wait();
   for(const ratio of [0,.25,.6,1]){
@@ -150,15 +168,15 @@ test(
   registerBuiltinChatRenderers([applyPatchRenderer]);
   const patch='*** Begin Patch\\n*** Add File: file.ts\\n+const patched = 1;\\n*** End Patch';
   await highlightCode('const patched = 1;','ts');
-  flushSync(()=>root.render(<ToolBlock call={{id:'patch',name:'apply_patch',arguments:{patch}}} state={{status:'done'}} live={false}/>));await wait();
+  setWrappedText(undefined);setPatchText(patch);flush();await wait();
   check(document.querySelector('.patch-files .syntax-source'),'shipped apply_patch renderer must also reduce its file/diff DOM');
-  installChatRenderers([{id:'builtin:apply-patch',kind:'tool',component:({DefaultRenderer})=><DefaultRenderer/>}]);await wait();
+  installChatRenderers([{id:'builtin:apply-patch',kind:'tool',component:props=><props.DefaultRenderer/>}]);await wait();
   check(!document.querySelector('.syntax-source'),'custom renderers may not opt into native ranges by impersonating a builtin ID');
   installChatRenderers([]);registerBuiltinChatRenderers([]);
   const huge='plain line\\n'.repeat(8000);
-  flushSync(()=>root.render(<pre><CodeText text={huge} language="ts"/></pre>));await wait();
+  setPatchText(undefined);setPlainText(huge);flush();await wait();
   check(document.querySelector('pre').textContent===huge&&!document.querySelector('.syntax-source'),'an initially oversized unhighlighted source stays one lean plain text node');
-  root.unmount();await wait();
+  dispose();await wait();
   check(![...CSS.highlights.keys()].some(name=>name.startsWith('pig-syntax-')),'unmount must release all global syntax ranges');
   metrics.cleanup=true;
   `,

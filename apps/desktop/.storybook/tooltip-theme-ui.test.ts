@@ -7,13 +7,14 @@ test("tooltip stories theme the shell and wallpaper, not only the tooltip", asyn
   await runUiFixture(
     "tooltip-story-theme",
     `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,flush}=await import("solid-js");
     const {default:preview}=await import(${source("./preview.tsx")});
     const {default:meta,States}=await import(${source("../src/stories/design-system/Tooltip.stories.tsx")});
     const {default:comparison,LighterSurface}=await import(${source("../src/stories/tooltips/Tooltips.stories.tsx")});
     const {createThemeTokens}=await import(${source("../src/mainview/dynamic-theme.ts")});
-    const root=createRoot(document.getElementById('root'));
+    const root=document.getElementById('root');
+    const [sample,setSample]=createSignal();
     const check=(ok,message)=>{if(!ok)throw Error(message)};
     const tokens=createThemeTokens('#7DBFBD');
     const originalAccent=getComputedStyle(document.documentElement).getPropertyValue('--ds-accent');
@@ -22,7 +23,12 @@ test("tooltip stories theme the shell and wallpaper, not only the tooltip", asyn
       ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
       return [...ctx.getImageData(0,0,1,1).data];
     };
-    flushSync(()=>root.render(preview.decorators[0](()=>null,{parameters:{windowPreview:true}})));
+    render(()=>
+      <Show when={sample()} keyed>{page=>preview.decorators[0](
+        ()=>page.story ? <page.story.render backdrop={page.backdrop}/> : null,
+        {parameters:page.parameters}
+      )}</Show>,root);
+    setSample({parameters:{windowPreview:true}});flush();
     check(getComputedStyle(document.querySelector('.glass-wallpaper')).backgroundImage!=='none','other stories keep the original wallpaper');
     for(const [story, storyMeta, backdrops] of [
       [States,meta,['plain']],
@@ -30,9 +36,7 @@ test("tooltip stories theme the shell and wallpaper, not only the tooltip", asyn
     ]){
       for(const backdrop of backdrops){
         const parameters={...storyMeta.parameters,...story.parameters};
-        flushSync(()=>root.render(preview.decorators[0](
-          ()=>story.render({backdrop}),{parameters}
-        )));
+        setSample({story,backdrop,parameters});flush();
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         const shell=getComputedStyle(document.querySelector('.app-shell'));
         const wallpaper=getComputedStyle(document.querySelector('.glass-wallpaper'));

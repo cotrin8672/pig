@@ -1,44 +1,66 @@
-import { FileText, Image as ImageIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
 import { ImageGallery } from "./ImageGallery";
+import { FileIcon } from "./primitives/FileIcon";
 import { rpc } from "./rpc";
-
-export function SentAttachments({ paths }: { paths: string[] }) {
+export function SentAttachments(_props: { paths: string[] }) {
   return (
-    <div className="sent-attachments">
-      {paths.map((path) => (
-        <SentAttachment key={path} path={path} />
-      ))}
+    <div class="sent-attachments">
+      {
+        <For each={_props.paths} keyed={(path) => path}>
+          {(_item, _index) => <SentAttachment path={_item()} />}
+        </For>
+      }
     </div>
   );
 }
-
-function SentAttachment({ path }: { path: string }) {
-  const image = /\.(png|jpe?g|gif|webp)$/i.test(path);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!image) return;
-    let active = true;
-    void rpc.request
-      .attachmentPreview({ path })
-      .then((value) => {
-        if (active) setSrc(value);
-      })
-      .catch(() => {
-        /* Unavailable files keep their attachment card. */
-      });
-    return () => {
-      active = false;
-    };
-  }, [path, image]);
-  const name = path.split(/[\\/]/).pop() ?? path;
-  const Icon = image ? ImageIcon : FileText;
-  return src ? (
-    <ImageGallery sources={[src]} />
-  ) : (
-    <div className="sent-attachment" aria-description={path}>
-      <Icon size={24} aria-hidden="true" />
-      <span>{name}</span>
-    </div>
+function SentAttachment(_props2: { path: string }) {
+  const image = createMemo(() => /\.(png|jpe?g|gif|webp)$/i.test(_props2.path));
+  const [src, setSrc] = createSignal<string | null>(null);
+  createEffect(
+    createMemo(() => [_props2.path, image()], {
+      equals: shallow,
+    }),
+    () => {
+      setSrc(null);
+      const _current = image(),
+        _current2 = _props2.path;
+      if (!_current) return;
+      let active = true;
+      void rpc.request
+        .attachmentPreview({
+          path: _current2,
+        })
+        .then((value) => {
+          if (active) setSrc(value);
+        })
+        .catch(() => {
+          /* Unavailable files keep their attachment card. */
+        });
+      return () => {
+        active = false;
+      };
+    },
+  );
+  const name = createMemo(
+    () => _props2.path.split(/[\\/]/).pop() ?? _props2.path,
+  );
+  return (
+    <Show
+      when={src()}
+      fallback={
+        <div
+          class="sent-attachment"
+          aria-description={attributeValue(_props2.path)}
+        >
+          <FileIcon name={name()} size={24} />
+          <span>{name()}</span>
+        </div>
+      }
+    >
+      {(source) => <ImageGallery sources={[source()]} />}
+    </Show>
   );
 }

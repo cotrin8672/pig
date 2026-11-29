@@ -1,3 +1,17 @@
+/** @jsxImportSource @solidjs/web */
+import { type JSX } from "@solidjs/web";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import {
   ArrowUp,
   Bot,
@@ -9,15 +23,7 @@ import {
   PanelTop,
   Terminal,
   X,
-} from "lucide-react";
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+} from "../../mainview/lucide";
 import "../../mainview/panes.css";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
@@ -53,117 +59,126 @@ const allSections: SectionKey[] = ["status", "widgets", "tasks", "agents"];
 const presentSections = (info: SessionInfo, keys = allSections) =>
   keys.filter((key) => sectionCount(info, key) > 0);
 
-function Dot({ state }: { state?: RunState }) {
-  return state ? <IndicatorDot state={dotClass[state]} /> : null;
+function Dot(props: { state?: RunState }) {
+  return (
+    <Show when={props.state}>
+      {(state) => <IndicatorDot state={dotClass[state()]} />}
+    </Show>
+  );
 }
 
 /* ---------------- shared content ---------------- */
 
 /** The same rows are reused by every proposal; only the entry point differs. */
-export function Sections({
-  info,
-  only,
-}: {
-  info: SessionInfo;
-  only?: SectionKey;
-}) {
-  const keys = presentSections(info, only ? [only] : allSections);
+export function Sections(props: { info: SessionInfo; only?: SectionKey }) {
+  const keys = createMemo(() => {
+    const only = props.only;
+    return presentSections(props.info, only ? [only] : allSections);
+  });
   return (
-    <div className="si-sections">
-      {keys.map((key) => {
-        const { label, icon: Icon } = sectionMeta[key];
-        return (
-          <section key={key} className="si-section">
-            <h3>
-              <Icon size={13} aria-hidden="true" />
-              {label}
-              <span className="si-count">{sectionCount(info, key)}</span>
-            </h3>
-            {key === "status" && (
-              <dl className="si-status-list">
-                {info.statuses.map((status) => (
-                  <div key={status.key}>
-                    <dt>{status.key}</dt>
-                    <dd>{status.text}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {key === "widgets" &&
-              info.widgets.map((widget) => (
-                <figure key={widget.key} className="si-widget">
-                  <figcaption>{widget.key}</figcaption>
-                  <pre>{widget.lines.join("\n")}</pre>
-                </figure>
-              ))}
-            {key === "tasks" && (
-              <ul className="si-rows">
-                {info.tasks.map((task) => (
-                  <li key={task.id} className="si-row" data-state={task.state}>
-                    <Dot state={task.state} />
-                    <code className="si-row-name" title={task.command}>
-                      {task.command}
-                    </code>
-                    <small className="si-row-meta">
-                      {task.exit !== undefined && task.state !== "running"
-                        ? `exit ${task.exit} · `
-                        : ""}
-                      {task.elapsed}
-                    </small>
-                    <span
-                      className="si-row-detail"
-                      title={task.output.join("\n")}
-                    >
-                      {task.output.at(-1)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {key === "agents" && (
-              <ul className="si-rows">
-                {info.agents.map((agent) => (
-                  <li
-                    key={agent.id}
-                    className="si-row"
-                    data-state={agent.state}
+    <div class="si-sections">
+      <For each={keys()}>
+        {(key) => {
+          const { label, icon: Icon } = sectionMeta[key];
+          return (
+            <section class="si-section">
+              <h3>
+                <Icon size={13} aria-hidden="true" />
+                {label}
+                <span class="si-count">{sectionCount(props.info, key)}</span>
+              </h3>
+              {key === "status" && (
+                <dl class="si-status-list">
+                  <For
+                    each={props.info.statuses}
+                    keyed={(status) => status.key}
                   >
-                    <Dot state={agent.state} />
-                    <span className="si-row-name">
-                      <strong>{agent.name}</strong> {agent.task}
-                    </span>
-                    <small className="si-row-meta">{agent.elapsed}</small>
-                    <span className="si-row-detail">
-                      {agent.step ?? agent.model}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        );
-      })}
+                    {(status) => (
+                      <div>
+                        <dt>{status().key}</dt>
+                        <dd>{status().text}</dd>
+                      </div>
+                    )}
+                  </For>
+                </dl>
+              )}
+              {key === "widgets" && (
+                <For each={props.info.widgets} keyed={(widget) => widget.key}>
+                  {(widget) => (
+                    <figure class="si-widget">
+                      <figcaption>{widget().key}</figcaption>
+                      <pre>{widget().lines.join("\n")}</pre>
+                    </figure>
+                  )}
+                </For>
+              )}
+              {key === "tasks" && (
+                <ul class="si-rows">
+                  <For each={props.info.tasks} keyed={(task) => task.id}>
+                    {(task) => (
+                      <li class="si-row" data-state={task().state}>
+                        <Dot state={task().state} />
+                        <code class="si-row-name" title={task().command}>
+                          {task().command}
+                        </code>
+                        <small class="si-row-meta">
+                          {task().exit !== undefined &&
+                          task().state !== "running"
+                            ? `exit ${task().exit} · `
+                            : ""}
+                          {task().elapsed}
+                        </small>
+                        <span
+                          class="si-row-detail"
+                          title={task().output.join("\n")}
+                        >
+                          {task().output.at(-1)}
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              )}
+              {key === "agents" && (
+                <ul class="si-rows">
+                  <For each={props.info.agents} keyed={(agent) => agent.id}>
+                    {(agent) => (
+                      <li class="si-row" data-state={agent().state}>
+                        <Dot state={agent().state} />
+                        <span class="si-row-name">
+                          <strong>{agent().name}</strong> {agent().task}
+                        </span>
+                        <small class="si-row-meta">{agent().elapsed}</small>
+                        <span class="si-row-detail">
+                          {agent().step ?? agent().model}
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              )}
+            </section>
+          );
+        }}
+      </For>
     </div>
   );
 }
 
 /** Closes on Escape and outside pointer; returns focus to the trigger. */
-function useDismiss(
-  ref: RefObject<HTMLElement | null>,
-  open: boolean,
-  close: () => void,
-) {
-  const latest = useRef(close);
-  latest.current = close;
-  useEffect(() => {
-    if (!open) return;
+function useDismiss(open: Accessor<boolean>, close: () => void) {
+  let root: HTMLElement | undefined;
+  createEffect(open, (expanded) => {
+    if (!expanded) return;
     const onPointer = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) latest.current();
+      if (!(event.target instanceof Node) || !root?.contains(event.target))
+        close();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      latest.current();
-      ref.current?.querySelector<HTMLElement>("[aria-expanded=true]")?.focus();
+      const trigger = root?.querySelector<HTMLElement>("[aria-expanded=true]");
+      close();
+      trigger?.focus();
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -171,230 +186,265 @@ function useDismiss(
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, ref]);
+  });
+  return (element: HTMLElement) => {
+    root = element;
+    onCleanup(() => {
+      if (root === element) root = undefined;
+    });
+  };
 }
 
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    setWidth(element.clientWidth);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
+function useWidth() {
+  const [width, setWidth] = createSignal(0);
+  return {
+    width,
+    ref(element: HTMLElement) {
+      let active = true;
+      const measure = () => {
+        if (active) setWidth(element.clientWidth);
+      };
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      onSettled(measure);
+      onCleanup(() => {
+        active = false;
+        observer.disconnect();
+      });
+    },
+  };
 }
 
 /** One button per non-empty section: icon, count, and a state dot when live. */
-function Counters({
-  info,
-  keys,
-  open,
-  onToggle,
-  shape,
-}: {
+function Counters(props: {
   info: SessionInfo;
   keys: SectionKey[];
   open: SectionKey | null;
   onToggle(key: SectionKey): void;
   shape: "pill" | "square";
 }) {
-  return presentSections(info, keys).map((key) => {
-    const { label, icon: Icon } = sectionMeta[key];
-    const count = sectionCount(info, key);
-    const state = sectionState(info, key);
-    return (
-      <button
-        type="button"
-        key={key}
-        className={`si-counter si-counter-${shape}`}
-        data-state={state}
-        aria-expanded={open === key}
-        aria-label={`${label} ${count}件`}
-        title={label}
-        onClick={() => onToggle(key)}
-      >
-        <Icon size={shape === "square" ? 15 : 13} aria-hidden="true" />
-        <span className="si-counter-count">{count}</span>
-        {state && <Dot state={state} />}
-      </button>
-    );
-  });
+  return (
+    <For each={presentSections(props.info, props.keys)}>
+      {(key) => {
+        const { label, icon: Icon } = sectionMeta[key];
+        const count = createMemo(() => sectionCount(props.info, key));
+        const state = createMemo(() => sectionState(props.info, key));
+        return (
+          <button
+            type="button"
+            class={`si-counter si-counter-${props.shape}`}
+            data-state={state()}
+            aria-expanded={attributeValue(props.open === key)}
+            aria-label={`${label} ${count()}件`}
+            title={label}
+            onClick={() => props.onToggle(key)}
+          >
+            <Icon
+              size={props.shape === "square" ? 15 : 13}
+              aria-hidden="true"
+            />
+            <span class="si-counter-count">{count()}</span>
+            <Dot state={state()} />
+          </button>
+        );
+      }}
+    </For>
+  );
 }
 
 /* ---------------- proposals ---------------- */
 
 /** A: a one-line strip riding on top of the composer, expanding upwards. */
 type EntryProps = { info: SessionInfo; initial?: SectionKey | null };
-function DockStrip({ info, initial = null }: EntryProps) {
-  const [open, setOpen] = useState<SectionKey | null>(initial);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, !!open, () => setOpen(null));
-  if (isEmpty(info)) return null;
-  const top = headline(info);
+function DockStrip(props: EntryProps) {
+  const [open, setOpen] = createSignal<SectionKey | null>(
+    untrack(() => props.initial ?? null),
+  );
+  const dismiss = useDismiss(
+    () => open() !== null,
+    () => setOpen(null),
+  );
+  const top = createMemo(() => headline(props.info));
   return (
-    <div className="si-dock" ref={ref}>
-      {open && (
-        <div className="si-flyout si-dock-flyout">
-          <Sections info={info} only={open} />
+    <Show when={!isEmpty(props.info)}>
+      <div class="si-dock" ref={dismiss}>
+        <Show when={open()}>
+          {(section) => (
+            <div class="si-flyout si-dock-flyout">
+              <Sections info={props.info} only={section()} />
+            </div>
+          )}
+        </Show>
+        <div class="si-dock-strip">
+          <span class="si-dock-lead">
+            <Dot state={top()?.state} />
+            <For each={props.info.statuses} keyed={(status) => status.key}>
+              {(status) => (
+                <span class="si-status-text" title={status().key}>
+                  {status().text}
+                </span>
+              )}
+            </For>
+          </span>
+          <span class="si-counter-group">
+            <Counters
+              info={props.info}
+              keys={["widgets", "tasks", "agents"]}
+              open={open()}
+              onToggle={(key) =>
+                setOpen((current) => (current === key ? null : key))
+              }
+              shape="pill"
+            />
+          </span>
         </div>
-      )}
-      <div className="si-dock-strip">
-        <span className="si-dock-lead">
-          {top?.state && <Dot state={top.state} />}
-          {info.statuses.map((status) => (
-            <span
-              key={status.key}
-              className="si-status-text"
-              title={status.key}
-            >
-              {status.text}
-            </span>
-          ))}
-        </span>
-        <span className="si-counter-group">
-          <Counters
-            info={info}
-            keys={["widgets", "tasks", "agents"]}
-            open={open}
-            onToggle={(key) => setOpen(open === key ? null : key)}
-            shape="pill"
-          />
-        </span>
       </div>
-    </div>
+    </Show>
   );
 }
 
 /** B: a vertical icon rail under the pane close button. */
-function Rail({
-  info,
-  initial = null,
-  extra,
-}: EntryProps & { extra?: ReactNode }) {
-  const [open, setOpen] = useState<SectionKey | null>(initial);
-  const ref = useRef<HTMLElement>(null);
-  useDismiss(ref, !!open, () => setOpen(null));
-  if (isEmpty(info)) return null;
+function Rail(props: EntryProps & { extra?: JSX.Element }) {
+  const [open, setOpen] = createSignal<SectionKey | null>(
+    untrack(() => props.initial ?? null),
+  );
+  const dismiss = useDismiss(
+    () => open() !== null,
+    () => setOpen(null),
+  );
   return (
-    <nav className="si-rail" ref={ref} aria-label="セッション情報">
-      <Counters
-        info={info}
-        keys={allSections}
-        open={open}
-        onToggle={(key) => setOpen(open === key ? null : key)}
-        shape="square"
-      />
-      {extra}
-      {open && (
-        <div className="si-flyout si-rail-flyout">
-          <Sections info={info} only={open} />
-        </div>
-      )}
-    </nav>
+    <Show when={!isEmpty(props.info)}>
+      <nav class="si-rail" ref={dismiss} aria-label="セッション情報">
+        <Counters
+          info={props.info}
+          keys={allSections}
+          open={open()}
+          onToggle={(key) =>
+            setOpen((current) => (current === key ? null : key))
+          }
+          shape="square"
+        />
+        {props.extra}
+        <Show when={open()}>
+          {(section) => (
+            <div class="si-flyout si-rail-flyout">
+              <Sections info={props.info} only={section()} />
+            </div>
+          )}
+        </Show>
+      </nav>
+    </Show>
   );
 }
 
 /** C: a floating pill at the top of the pane with the single most urgent item. */
-function Island({ info, initial }: EntryProps) {
-  const [open, setOpen] = useState(!!initial);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, open, () => setOpen(false));
-  const top = headline(info);
-  if (isEmpty(info) || !top) return null;
-  const live =
-    info.tasks.filter((task) => task.state === "running").length +
-    info.agents.filter((agent) => agent.state === "running").length;
-  const attention = [...info.tasks, ...info.agents].filter((run) =>
-    needsUser(run.state),
-  ).length;
+function Island(props: EntryProps) {
+  const [open, setOpen] = createSignal(untrack(() => !!props.initial));
+  const dismiss = useDismiss(open, () => setOpen(false));
+  const top = createMemo(() => headline(props.info));
+  const live = createMemo(
+    () =>
+      props.info.tasks.filter((task) => task.state === "running").length +
+      props.info.agents.filter((agent) => agent.state === "running").length,
+  );
+  const attention = createMemo(
+    () =>
+      [...props.info.tasks, ...props.info.agents].filter((run) =>
+        needsUser(run.state),
+      ).length,
+  );
   return (
-    <div className="si-island" ref={ref}>
-      <button
-        type="button"
-        className="si-island-pill"
-        data-state={top.state}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Dot state={top.state} />
-        <span className="si-island-text">{top.text}</span>
-        {live + attention > 1 && (
-          <span className="si-island-more">+{live + attention - 1}</span>
-        )}
-        <ChevronDown size={12} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="si-flyout si-island-flyout">
-          <Sections info={info} />
+    <Show when={!isEmpty(props.info) && top()}>
+      {(leadingItem) => (
+        <div class="si-island" ref={dismiss}>
+          <button
+            type="button"
+            class="si-island-pill"
+            data-state={leadingItem().state}
+            aria-expanded={attributeValue(open())}
+            onClick={() => setOpen((expanded) => !expanded)}
+          >
+            <Dot state={leadingItem().state} />
+            <span class="si-island-text">{leadingItem().text}</span>
+            {live() + attention() > 1 && (
+              <span class="si-island-more">+{live() + attention() - 1}</span>
+            )}
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+          <Show when={open()}>
+            <div class="si-flyout si-island-flyout">
+              <Sections info={props.info} />
+            </div>
+          </Show>
         </div>
       )}
-    </div>
+    </Show>
   );
 }
 
 /** D: counters inside the composer toolbar, opening like the model picker. */
-function InlineIndicators({ info, initial = null }: EntryProps) {
-  const [open, setOpen] = useState<SectionKey | null>(initial);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, !!open, () => setOpen(null));
-  if (isEmpty(info)) return <span className="si-inline" />;
+function InlineIndicators(props: EntryProps) {
+  const [open, setOpen] = createSignal<SectionKey | null>(
+    untrack(() => props.initial ?? null),
+  );
+  const dismiss = useDismiss(
+    () => open() !== null,
+    () => setOpen(null),
+  );
   return (
-    <div className="si-inline" ref={ref}>
-      <Counters
-        info={info}
-        keys={["tasks", "agents", "widgets", "status"]}
-        open={open}
-        onToggle={(key) => setOpen(open === key ? null : key)}
-        shape="pill"
-      />
-      {info.statuses.map((status) => (
-        <span
-          key={status.key}
-          className="si-status-text si-inline-status"
-          title={status.key}
-        >
-          {status.text}
-        </span>
-      ))}
-      {open && (
-        <div className="si-flyout si-inline-flyout">
-          <Sections info={info} only={open} />
-        </div>
-      )}
-    </div>
+    <Show when={!isEmpty(props.info)} fallback={<span class="si-inline" />}>
+      <div class="si-inline" ref={dismiss}>
+        <Counters
+          info={props.info}
+          keys={["tasks", "agents", "widgets", "status"]}
+          open={open()}
+          onToggle={(key) =>
+            setOpen((current) => (current === key ? null : key))
+          }
+          shape="pill"
+        />
+        <For each={props.info.statuses} keyed={(status) => status.key}>
+          {(status) => (
+            <span class="si-status-text si-inline-status" title={status().key}>
+              {status().text}
+            </span>
+          )}
+        </For>
+        <Show when={open()}>
+          {(section) => (
+            <div class="si-flyout si-inline-flyout">
+              <Sections info={props.info} only={section()} />
+            </div>
+          )}
+        </Show>
+      </div>
+    </Show>
   );
 }
 
 /** E: a collapsible inspector column for wide panes; falls back to the rail. */
-function Inspector({
-  info,
-  open,
-  onToggle,
-}: {
+function Inspector(props: {
   info: SessionInfo;
   open: boolean;
   onToggle(): void;
 }) {
   return (
-    <aside className="si-inspector" aria-label="セッション情報">
+    <aside class="si-inspector" aria-label="セッション情報">
       <header>
         <button
           type="button"
-          className="si-icon-button"
+          class="si-icon-button"
           aria-label="インスペクタを閉じる"
           title="インスペクタを閉じる"
-          aria-expanded={open}
-          onClick={onToggle}
+          aria-expanded={attributeValue(props.open)}
+          onClick={() => props.onToggle()}
         >
           <PanelRightClose size={15} />
         </button>
         <strong>セッション</strong>
       </header>
-      <div className="si-inspector-scroll">
-        <Sections info={info} />
+      <div class="si-inspector-scroll">
+        <Sections info={props.info} />
       </div>
     </aside>
   );
@@ -402,70 +452,76 @@ function Inspector({
 
 /* ---------------- pane stage ---------------- */
 
-function MockPane({
-  info,
-  variant,
-  closable,
-  style,
-  initial,
-}: {
+function MockPane(props: {
   info: SessionInfo;
   variant: IndicatorVariant;
   closable: boolean;
-  style: React.CSSProperties;
+  style: JSX.CSSProperties;
   initial?: SectionKey | null;
 }) {
-  const pane = useRef<HTMLElement>(null);
-  const width = useWidth(pane);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const wide = width >= 760;
-  const showInspector =
-    variant === "inspector" && wide && inspectorOpen && !isEmpty(info);
-  const railLike =
-    variant === "rail" || (variant === "inspector" && !showInspector);
+  const paneWidth = useWidth();
+  const [inspectorOpen, setInspectorOpen] = createSignal(true);
+  const wide = createMemo(() => paneWidth.width() >= 760);
+  const showInspector = createMemo(
+    () =>
+      props.variant === "inspector" &&
+      wide() &&
+      inspectorOpen() &&
+      !isEmpty(props.info),
+  );
+  const railLike = createMemo(
+    () =>
+      props.variant === "rail" ||
+      (props.variant === "inspector" && !showInspector()),
+  );
   return (
     <section
-      ref={pane}
-      className="pane-view si-pane"
-      data-variant={variant}
-      aria-label={info.title}
-      style={style}
+      ref={paneWidth.ref}
+      class="pane-view si-pane"
+      data-variant={props.variant}
+      aria-label={props.info.title}
+      style={props.style}
     >
-      <div className="si-pane-body">
-        <div className="si-chat" data-rail={railLike || undefined}>
+      <div class="si-pane-body">
+        <div
+          class="si-chat"
+          data-rail={attributeValue(railLike() || undefined)}
+        >
           <section
-            className="thread-scroll si-thread"
+            class="thread-scroll si-thread"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: Independently scrollable history must be keyboard-accessible.
-            tabIndex={0}
-            aria-label={`${info.title}の会話履歴`}
+            tabindex={0}
+            aria-label={`${props.info.title}の会話履歴`}
           >
-            {info.prompt ? (
-              <div className="transcript">
-                <div className="message user">
-                  <MessageBubble>{info.prompt}</MessageBubble>
+            {props.info.prompt ? (
+              <div class="transcript">
+                <div class="message user">
+                  <MessageBubble>{props.info.prompt}</MessageBubble>
                 </div>
-                <div className="message assistant">
-                  <p>{info.response}</p>
-                  <p className="muted">{info.model}</p>
+                <div class="message assistant">
+                  <p>{props.info.response}</p>
+                  <p class="muted">{props.info.model}</p>
                 </div>
               </div>
             ) : (
-              <div className="chat-empty">
+              <div class="chat-empty">
                 <h1>何を作りましょうか？</h1>
               </div>
             )}
           </section>
-          {variant === "island" && <Island info={info} initial={initial} />}
-          {railLike && (
+          {props.variant === "island" && (
+            <Island info={props.info} initial={props.initial} />
+          )}
+          {railLike() && (
             <Rail
-              info={info}
-              initial={initial}
+              info={props.info}
+              initial={props.initial}
               extra={
-                variant === "inspector" &&
-                wide && (
+                props.variant === "inspector" &&
+                wide() && (
                   <button
                     type="button"
-                    className="si-counter si-counter-square"
+                    class="si-counter si-counter-square"
                     aria-label="インスペクタを開く"
                     title="インスペクタを開く"
                     onClick={() => setInspectorOpen(true)}
@@ -476,24 +532,26 @@ function MockPane({
               }
             />
           )}
-          <div className="composer-dock si-composer-dock">
-            {variant === "dock" && <DockStrip info={info} initial={initial} />}
-            <div className="composer">
+          <div class="composer-dock si-composer-dock">
+            {props.variant === "dock" && (
+              <DockStrip info={props.info} initial={props.initial} />
+            )}
+            <div class="composer">
               <ChatTextArea
                 aria-label="メッセージ（プレビュー）"
                 placeholder="メッセージを入力…"
               />
-              <div className="composer-toolbar">
-                {variant === "inline" && (
-                  <InlineIndicators info={info} initial={initial} />
+              <div class="composer-toolbar">
+                {props.variant === "inline" && (
+                  <InlineIndicators info={props.info} initial={props.initial} />
                 )}
-                <span className="muted si-model">
-                  {info.model}
+                <span class="muted si-model">
+                  {props.info.model}
                   <ChevronDown size={12} aria-hidden="true" />
                 </span>
                 <button
                   type="button"
-                  className="send-button"
+                  class="send-button"
                   aria-label="送信（プレビューでは無効）"
                   disabled
                 >
@@ -503,18 +561,18 @@ function MockPane({
             </div>
           </div>
         </div>
-        {showInspector && (
+        {showInspector() && (
           <Inspector
-            info={info}
-            open={inspectorOpen}
+            info={props.info}
+            open={inspectorOpen()}
             onToggle={() => setInspectorOpen(false)}
           />
         )}
       </div>
-      {closable && (
+      {props.closable && (
         <button
           type="button"
-          className="pane-close"
+          class="pane-close"
           aria-label="paneを閉じる"
           title="paneを閉じる"
         >
@@ -545,14 +603,7 @@ const layouts: Record<
 };
 
 /** Story-only: three panes with rich, light and empty session info. */
-export function IndicatorStage({
-  variant,
-  title,
-  fit,
-  layout = "three",
-  attention = false,
-  expanded = false,
-}: {
+export function IndicatorStage(props: {
   variant: IndicatorVariant;
   title: string;
   fit: string;
@@ -561,50 +612,65 @@ export function IndicatorStage({
   /** Opens the first pane's task list, for reviewing the expanded surface. */
   expanded?: boolean;
 }) {
-  const fixtures = paneFixtures(attention);
-  const rects = layouts[layout];
-  const infos = rects.map((_, index) => fixtures[index % fixtures.length]);
+  const fixtures = createMemo(() => paneFixtures(props.attention ?? false));
+  const rectangles = createMemo(() => layouts[props.layout ?? "three"]);
+  const panes = createMemo(() => {
+    const layout = props.layout ?? "three";
+    const expanded = props.expanded ?? false;
+    const sessionFixtures = fixtures();
+    return rectangles().map((rectangle, index) => ({
+      identity: `${layout}-${index}-${expanded}`,
+      rectangle,
+      index,
+      info: sessionFixtures[index % sessionFixtures.length],
+    }));
+  });
   return (
-    <div className="si-window">
-      <header className="si-caption">
-        <strong>{title}</strong>
-        <span>{fit}</span>
+    <div class="si-window">
+      <header class="si-caption">
+        <strong>{props.title}</strong>
+        <span>{props.fit}</span>
       </header>
-      <div className="pane-workspace si-workspace">
-        {rects.map((rect, index) => (
-          <MockPane
-            // biome-ignore lint/suspicious/noArrayIndexKey: Fixed story layout.
-            key={`${layout}-${index}-${expanded}`}
-            info={infos[index]}
-            variant={variant}
-            closable={rects.length > 1}
-            initial={expanded && index === 0 ? "tasks" : null}
-            style={{
-              left: `${rect.x * 100}%`,
-              top: `${rect.y * 100}%`,
-              width: `${rect.w * 100}%`,
-              height: `${rect.h * 100}%`,
-            }}
-          />
-        ))}
-        {rects.slice(1).map((rect, index) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: Fixed story layout.
-            key={index}
-            className="si-divider"
-            aria-hidden="true"
-            style={
-              rect.x > 0 && rect.y === 0
-                ? { left: `${rect.x * 100}%`, top: 0, width: 1, height: "100%" }
-                : {
-                    left: `${rect.x * 100}%`,
-                    top: `${rect.y * 100}%`,
-                    width: `${rect.w * 100}%`,
-                    height: 1,
-                  }
-            }
-          />
-        ))}
+      <div class="pane-workspace si-workspace">
+        <For each={panes()} keyed={(pane) => pane.identity}>
+          {(pane) => (
+            <MockPane
+              info={pane().info}
+              variant={props.variant}
+              closable={rectangles().length > 1}
+              initial={props.expanded && pane().index === 0 ? "tasks" : null}
+              style={{
+                left: `${pane().rectangle.x * 100}%`,
+                top: `${pane().rectangle.y * 100}%`,
+                width: `${pane().rectangle.w * 100}%`,
+                height: `${pane().rectangle.h * 100}%`,
+              }}
+            />
+          )}
+        </For>
+        <For each={rectangles().slice(1)} keyed={false}>
+          {(rectangle) => (
+            <span
+              class="si-divider"
+              aria-hidden="true"
+              style={
+                rectangle().x > 0 && rectangle().y === 0
+                  ? {
+                      left: `${rectangle().x * 100}%`,
+                      top: 0,
+                      width: "1px",
+                      height: "100%",
+                    }
+                  : {
+                      left: `${rectangle().x * 100}%`,
+                      top: `${rectangle().y * 100}%`,
+                      width: `${rectangle().w * 100}%`,
+                      height: "1px",
+                    }
+              }
+            />
+          )}
+        </For>
       </div>
     </div>
   );

@@ -1,7 +1,12 @@
-import { ChartColumn, Puzzle, Settings, Settings2 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import appIcon from "../../../assets/icon.svg";
-import { useT } from "../../mainview/i18n";
+import { useTranslationDictionary } from "../../mainview/i18n";
+import {
+  ChartColumn,
+  Puzzle,
+  Settings,
+  Settings2,
+} from "../../mainview/lucide";
 import { MainViewport } from "../../mainview/MainViewport";
 import { NotificationCenter } from "../../mainview/NotificationCenter";
 import { Notifications } from "../../mainview/Notifications";
@@ -11,85 +16,84 @@ import { SidebarSessions } from "../../mainview/SidebarSessions";
 import { useStore } from "../../mainview/store";
 
 /** App's sidebar is inline today: compose its real children without moving production code. */
-export default function SidebarPreview({
-  extraIcon,
-  afterStatistics,
-  sessionsAfter,
-  main,
-}: {
-  extraIcon?: ReactNode;
-  afterStatistics?: ReactNode;
-  sessionsAfter?: ReactNode;
-  main?: ReactNode;
-} = {}) {
-  const t = useT();
+export default function SidebarPreview(
+  props: {
+    extraIcon?: JSX.Element;
+    afterStatistics?: JSX.Element;
+    sessionsAfter?: JSX.Element;
+    main?: JSX.Element;
+  } = {},
+) {
+  const translationDictionary = useTranslationDictionary();
   const page = useStore((state) => state.page);
   const connected = useStore((state) => state.bootstrap.models.length > 0);
   return (
-    <div className="app-shell current-ui-screen">
-      <aside id="app-sidebar" className="sidebar">
-        <header className="window-drag-region">
-          <strong className="sidebar-brand">
+    <div class="app-shell current-ui-screen">
+      <aside id="app-sidebar" class="sidebar">
+        <header class="window-drag-region">
+          <strong class="sidebar-brand">
             <img src={appIcon} alt="" width={20} height={20} />
             pig
           </strong>
         </header>
-        <SidebarSessions after={sessionsAfter} />
+        <SidebarSessions after={props.sessionsAfter} />
         <ProviderUsage />
-        <div className="sidebar-footer">
+        <div class="sidebar-footer">
           <button
             type="button"
-            className={`sidebar-icon ${page === "settings" ? "active" : ""}`}
-            aria-label={t.Settings}
-            title={t.Settings}
-            onClick={() => navigate(page === "settings" ? "chat" : "settings")}
+            class={`sidebar-icon ${page() === "settings" ? "active" : ""}`}
+            aria-label={translationDictionary().Settings}
+            title={translationDictionary().Settings}
+            onClick={() =>
+              navigate(page() === "settings" ? "chat" : "settings")
+            }
           >
             <Settings size={16} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className={`sidebar-icon ${page === "providers" ? "active" : ""}`}
-            aria-label={`${t.Providers}: ${connected ? t.Connected : t["Not connected"]}`}
-            title={`${t.Providers}: ${connected ? t.Connected : t["Not connected"]}`}
+            class={`sidebar-icon ${page() === "providers" ? "active" : ""}`}
+            aria-label={`${translationDictionary().Providers}: ${connected() ? translationDictionary().Connected : translationDictionary()["Not connected"]}`}
+            title={`${translationDictionary().Providers}: ${connected() ? translationDictionary().Connected : translationDictionary()["Not connected"]}`}
             onClick={() =>
-              navigate(page === "providers" ? "chat" : "providers")
+              navigate(page() === "providers" ? "chat" : "providers")
             }
           >
             <Settings2 size={16} aria-hidden="true" />
             <span
-              className={`sidebar-provider-dot ${connected ? "connected" : ""}`}
+              class={`sidebar-provider-dot ${connected() ? "connected" : ""}`}
               aria-hidden="true"
             />
           </button>
           <button
             type="button"
-            className={`sidebar-icon ${page === "extensions" ? "active" : ""}`}
-            aria-label={t.Extensions}
-            title={t.Extensions}
+            class={`sidebar-icon ${page() === "extensions" ? "active" : ""}`}
+            aria-label={translationDictionary().Extensions}
+            title={translationDictionary().Extensions}
             onClick={() =>
-              navigate(page === "extensions" ? "chat" : "extensions")
+              navigate(page() === "extensions" ? "chat" : "extensions")
             }
           >
             <Puzzle size={16} aria-hidden="true" />
           </button>
-          {extraIcon ?? (
+          {props.extraIcon ?? (
             <button
               type="button"
-              className={`sidebar-icon ${page === "statistics" ? "active" : ""}`}
-              aria-label={t.Statistics}
-              title={t.Statistics}
+              class={`sidebar-icon ${page() === "statistics" ? "active" : ""}`}
+              aria-label={translationDictionary().Statistics}
+              title={translationDictionary().Statistics}
               onClick={() =>
-                navigate(page === "statistics" ? "chat" : "statistics")
+                navigate(page() === "statistics" ? "chat" : "statistics")
               }
             >
               <ChartColumn size={16} aria-hidden="true" />
             </button>
           )}
-          {afterStatistics}
+          {props.afterStatistics}
           <NotificationCenter />
         </div>
       </aside>
-      {main && <MainViewport>{main}</MainViewport>}
+      {props.main && <MainViewport>{props.main}</MainViewport>}
       <Notifications />
     </div>
   );

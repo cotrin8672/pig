@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { FileIcon } from "../../mainview/primitives/FileIcon";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/FileIcon",
   component: FileIcon,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof FileIcon>;
-
 export const FileTypes = {
   name: "FileIcon",
   render: () => (
@@ -16,6 +17,11 @@ export const FileTypes = {
       intro="ファイル名の拡張子で種類を区別します。判別できない名前には汎用アイコンを使います。"
       context="ファイル添付"
       variants={[
+        "slides.pptx",
+        "report.docx",
+        "document.pdf",
+        "budget.xlsx",
+        "photo.png",
         "logs.zip",
         "voice.wav",
         "clip.mp4",
@@ -28,7 +34,7 @@ export const FileTypes = {
         sample: <FileIcon name={name} size={28} />,
       }))}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <FileIcon name="notes.md" size={28} />
         notes.md
       </div>

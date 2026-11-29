@@ -1,16 +1,17 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";
 import { Select } from "../../mainview/primitives/Select";
 import { Switch } from "../../mainview/primitives/Switch";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/SettingsCard",
   component: SettingsCard,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SettingsCard>;
-
 export const States = {
   name: "SettingsCard",
   render: () => (
@@ -36,7 +37,7 @@ export const States = {
     >
       <SettingsCard aria-label="一般">
         <SettingsRow label="言語">
-          <Select aria-label="言語" defaultValue="ja">
+          <Select aria-label="言語" value="ja">
             <option value="en">English</option>
             <option value="ja">日本語</option>
           </Select>

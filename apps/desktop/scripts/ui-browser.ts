@@ -1,5 +1,6 @@
 import { readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /** Node's Windows-aware recursive removal handles closed Edge profiles that
  * Bun's rm can keep reporting as EBUSY. Cleanup errors still fail the test. */
@@ -193,6 +194,7 @@ export async function fixtureBrowser(
   directory: string,
   url: string,
   viewport = { width: 600, height: 600 },
+  timezone?: string,
 ) {
   const shared = process.env.PIG_UI_BROWSER_ENDPOINT;
   const standalone = shared
@@ -200,6 +202,7 @@ export async function fixtureBrowser(
     : await startFixtureBrowser(binary, directory);
   let tools: Awaited<ReturnType<typeof devTools>> | undefined;
   let contextId: string | undefined;
+  let stopFiles: (() => void) | undefined;
   const close = async () => {
     try {
       if (contextId && tools?.socket.readyState === WebSocket.OPEN) {
@@ -211,10 +214,48 @@ export async function fixtureBrowser(
       }
     } finally {
       tools?.socket.close(); // Also disposes the context if setup/explicit disposal failed.
-      await standalone?.close();
+      try {
+        await standalone?.close();
+      } finally {
+        stopFiles?.();
+      }
     }
   };
   try {
+    // Browsers reject file-origin ES modules; serve only this fixture's files.
+    const requested = new URL(url);
+    if (requested.protocol === "file:") {
+      const root = resolve(directory);
+      const entry = relative(root, fileURLToPath(requested));
+      const outside = (path: string) =>
+        isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`);
+      if (outside(entry))
+        throw new Error("Fixture entry is outside its directory");
+      const files = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        async fetch(request) {
+          let pathname: string;
+          try {
+            pathname = decodeURIComponent(new URL(request.url).pathname);
+          } catch {
+            return new Response(null, { status: 400 });
+          }
+          const path = resolve(root, `.${pathname}`);
+          if (outside(relative(root, path)))
+            return new Response(null, { status: 404 });
+          const file = Bun.file(path);
+          return (await file.exists())
+            ? new Response(file)
+            : new Response(null, { status: 404 });
+        },
+      });
+      stopFiles = () => files.stop(true);
+      url =
+        new URL(entry.replaceAll("\\", "/"), files.url).href +
+        requested.search +
+        requested.hash;
+    }
     const connection = await devTools(shared ?? standalone?.endpoint ?? "");
     tools = connection;
     const { socket, command: browserCommand } = connection;
@@ -227,6 +268,7 @@ export async function fixtureBrowser(
       {
         url: "about:blank",
         browserContextId,
+        newWindow: true,
       },
     );
     const { sessionId } = await browserCommand<{ sessionId: string }>(
@@ -238,12 +280,23 @@ export async function fixtureBrowser(
     );
     const command = <T>(method: string, params = {}) =>
       browserCommand<T>(method, params, sessionId);
+    const { windowId } = await browserCommand<{ windowId: number }>(
+      "Browser.getWindowForTarget",
+      { targetId },
+    );
+    // Input hit testing uses the host window, not just the emulated viewport.
+    await browserCommand("Browser.setWindowBounds", {
+      windowId,
+      bounds: { width: viewport.width, height: viewport.height },
+    });
     // Avoid Edge's delayed automation infobar resizing the test viewport.
     await command("Emulation.setDeviceMetricsOverride", {
       ...viewport,
       deviceScaleFactor: 1,
       mobile: false,
     });
+    if (timezone)
+      await command("Emulation.setTimezoneOverride", { timezoneId: timezone });
     // Windows CI often reports reduced motion; animation fixtures assert the
     // shipped timings, so pin the preference instead of inheriting it.
     await command("Emulation.setEmulatedMedia", {

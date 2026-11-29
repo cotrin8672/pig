@@ -15,21 +15,20 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "type-to-compose",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
-      const {useState}=await import(${fixtureImport(import.meta.resolve("react"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,flush}=await import("solid-js");
       const {ComposerEditor}=await import(${local("./ComposerEditor.tsx")});
       const {initTypeToCompose}=await import(${local("./type-to-compose.ts")});
       const {useStore}=await import(${local("./store.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
-      function Editor(){const [value,setValue]=useState('');
-        return <ComposerEditor viewKey="type" value={value} onChange={e=>setValue(e.target.value)} onRestore={e=>setValue(e.text)}/>;}
-      flushSync(()=>useStore.setState({page:'chat',activePane:1}));
-      flushSync(()=>root.render(<section data-pane-id="1">
+      function Editor(){const [value,setValue]=createSignal('');
+        return <ComposerEditor viewKey="type" value={value()} onInput={event=>setValue(event.currentTarget.value)} onRestore={edit=>setValue(edit.text)}/>;}
+      useStore.setState({page:'chat',activePane:1});flush();
+      const disposeRoot=render(()=><section data-pane-id="1">
         <p id="text">transcript text</p><button id="plain" type="button">plain</button>
-        <input id="other"/><div className="composer"><Editor/></div></section>));
+        <input id="other"/><div class="composer"><Editor/></div></section>,document.getElementById('root'));
+      flush();
       await wait();
       const dispose=initTypeToCompose();
       const field=()=>document.querySelector('.composer textarea');
@@ -62,7 +61,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       document.getElementById('plain').focus();
       await key('d');
       check(field().value==='a','open dialogs keep the keyboard');
-      dialog.remove();dispose();root.unmount();
+      dialog.remove();dispose();disposeRoot();
       `,
     ),
   60_000,

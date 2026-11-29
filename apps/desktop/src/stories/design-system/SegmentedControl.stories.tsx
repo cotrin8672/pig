@@ -1,23 +1,30 @@
-import type { Meta } from "@storybook/react-vite";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
 import { SegmentedControl } from "../../mainview/primitives/SegmentedControl";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/SegmentedControl",
   component: SegmentedControl,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SegmentedControl>;
-
 const modes = [
-  { value: "remaining", label: "残り" },
-  { value: "used", label: "使用済み" },
+  {
+    value: "remaining",
+    label: "残り",
+  },
+  {
+    value: "used",
+    label: "使用済み",
+  },
 ] as const;
-
 export const States = {
   name: "SegmentedControl",
   render: function Example() {
-    const [backdrop, setBackdrop] = useState<"none" | "acrylic" | "mica">(
+    const [backdrop, setBackdrop] = createSignal<"none" | "acrylic" | "mica">(
       "acrylic",
     );
     return (
@@ -44,22 +51,37 @@ export const States = {
                 aria-label="一部無効"
                 value="remaining"
                 onChange={() => {}}
-                options={[modes[0], { ...modes[1], disabled: true }]}
+                options={[
+                  modes[0],
+                  {
+                    ...modes[1],
+                    disabled: true,
+                  },
+                ]}
               />
             ),
           },
         ]}
       >
-        <div className="ds-specimen-line">
+        <div class="ds-specimen-line">
           <span id="ds-backdrop">ウィンドウの背景</span>
           <SegmentedControl
             aria-labelledby="ds-backdrop"
-            value={backdrop}
+            value={backdrop()}
             onChange={setBackdrop}
             options={[
-              { value: "none", label: "なし" },
-              { value: "acrylic", label: "Acrylic" },
-              { value: "mica", label: "Mica" },
+              {
+                value: "none",
+                label: "なし",
+              },
+              {
+                value: "acrylic",
+                label: "Acrylic",
+              },
+              {
+                value: "mica",
+                label: "Mica",
+              },
             ]}
           />
         </div>

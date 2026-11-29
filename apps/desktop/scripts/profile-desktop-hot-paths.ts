@@ -1,25 +1,30 @@
 // Synthetic, offline, no user sessions/config/credentials are opened or changed.
+import assert from "node:assert/strict";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type {
   AgentSession,
   AgentSessionEvent,
   SessionEntry,
 } from "@earendil-works/pi-coding-agent";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
+import { isServer, renderToString } from "@solidjs/web";
+import { NoHydration } from "solid-js";
 import { AdapterRuntime } from "../src/bun/adapter-runtime";
 import { createAdapterSource } from "../src/bun/adapter-source";
 import { ComposerBridge } from "../src/bun/composer-bridge";
 import { packTranscript } from "../src/bun/transcript-wire";
-import { receiveRuntime } from "../src/mainview/runtime-events";
-import { useStore } from "../src/mainview/store";
-import { highlightCode } from "../src/mainview/syntax-highlighting";
-import { selectProjectActivity } from "../src/mainview/ui-selectors";
 import { emptyTranscript } from "../src/shared/transcript";
+import { solidBunPlugin } from "./solid-jsx";
+
+assert(isServer, "profile-desktop-hot-paths requires Solid's SSR runtime");
+Bun.plugin(solidBunPlugin("ssr"));
+const { receiveRuntime } = await import("../src/mainview/runtime-events");
+const { useStore } = await import("../src/mainview/store");
+const { highlightCode } = await import("../src/mainview/syntax-highlighting");
+const { selectProjectActivity } = await import("../src/mainview/ui-selectors");
+const { parseMarkdown } = await import("../src/mainview/markdown-engine");
+const { NativeMarkdownTree } = await import(
+  "../src/mainview/NativeMarkdownTree"
+);
 
 const address = {
   hostId: "synthetic-profile",
@@ -278,6 +283,7 @@ console.info(
     note: "same JS tokenizer as renderer; Bun timing, no DOM and no WebView trace",
   }),
 );
+const staticMarkup = process.argv.includes("--static-markup");
 for (const [kind, text] of [
   [
     "table",
@@ -287,24 +293,43 @@ for (const [kind, text] of [
   ["math", "$$ x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} $$\n\n".repeat(100)],
 ]) {
   const start = performance.now();
-  const output = renderToStaticMarkup(
-    createElement(
-      ReactMarkdown,
-      {
-        remarkPlugins: [remarkGfm, remarkMath],
-        rehypePlugins: [[rehypeKatex, { throwOnError: false }]],
-      },
-      text,
-    ),
+  const { tree } = parseMarkdown(text, false);
+  const view = () => NativeMarkdownTree({ tree });
+  const output = renderToString(
+    () =>
+      staticMarkup
+        ? NoHydration({
+            get children() {
+              return view();
+            },
+          })
+        : view(),
+    {
+      noScripts: true,
+    },
   );
+  const outputBytes = Buffer.byteLength(output);
+  const synchronousMs = performance.now() - start;
+  if (kind === "table") {
+    assert.equal(output.match(/<tr(?:\s|>)/g)?.length, 501);
+    assert.equal(output.match(/<th(?:\s|>)/g)?.length, 3);
+    assert.equal(output.match(/<td(?:\s|>)/g)?.length, 1500);
+  } else {
+    assert.equal(output.match(/class="katex"/g)?.length, 100);
+    assert.equal(output.match(/<math(?:\s|>)/g)?.length, 100);
+  }
+  assert.doesNotMatch(output, /katex-error|markdown-pending-source/);
+  if (staticMarkup) assert.doesNotMatch(output, /\s_hk=/);
   console.info(
     "markdown-pipeline",
     JSON.stringify({
       kind,
+      engine: "solid2-native-ssr",
+      variant: staticMarkup ? "static-markup" : "hydratable",
       characters: text.length,
-      outputBytes: Buffer.byteLength(output),
-      synchronousMs: performance.now() - start,
-      note: "server-render parser/KaTeX CPU; no DOM or browser layout",
+      outputBytes,
+      synchronousMs,
+      note: "production parser/KaTeX + bare native Solid SSR; includes byte count; raw SSR bytes; no DOM or browser layout",
     }),
   );
 }

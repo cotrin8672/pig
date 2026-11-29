@@ -1,11 +1,13 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { TextField } from "../../mainview/primitives/TextField";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/TextField",
   component: TextField,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof TextField>;
 export const States = {
   name: "TextField",
@@ -26,7 +28,7 @@ export const States = {
         {
           label: "読み取り専用",
           sample: (
-            <TextField aria-label="読み取り専用" defaultValue="会話" readOnly />
+            <TextField aria-label="読み取り専用" defaultValue="会話" readonly />
           ),
         },
         {

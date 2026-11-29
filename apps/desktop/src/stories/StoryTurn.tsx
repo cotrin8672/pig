@@ -1,15 +1,14 @@
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 
-export function StoryTurn({
-  speaker = "assistant",
-  children,
-}: {
+export function StoryTurn(props: {
   speaker?: "assistant" | "user";
-  children: ReactNode;
+  children: JSX.Element;
 }) {
   return (
-    <div className="response-turn">
-      <article className={`message ${speaker}`}>{children}</article>
+    <div class="response-turn">
+      <article class={`message ${props.speaker ?? "assistant"}`}>
+        {props.children}
+      </article>
     </div>
   );
 }

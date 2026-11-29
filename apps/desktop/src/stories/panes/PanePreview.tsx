@@ -1,3 +1,16 @@
+/** @jsxImportSource @solidjs/web */
+import { Dynamic } from "@solidjs/web";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
+import appIcon from "../../../assets/icon.svg";
+import { attributeValue } from "../../mainview/element-attributes";
+import { IndicatorDot } from "../../mainview/IndicatorDot";
 import {
   ArrowUp,
   Bell,
@@ -17,10 +30,7 @@ import {
   Settings,
   Settings2,
   X,
-} from "lucide-react";
-import { useRef, useState } from "react";
-import appIcon from "../../../assets/icon.svg";
-import { IndicatorDot } from "../../mainview/IndicatorDot";
+} from "../../mainview/lucide";
 import { ProviderUsageView } from "../../mainview/ProviderUsageView";
 import "../../mainview/notifications.css";
 import { usageFixtures, usageFixtureTime } from "../providers/usage-fixtures";
@@ -39,6 +49,16 @@ import { MessageBubble } from "../../mainview/patterns/MessageBubble";
 import { ResizeDivider } from "../../mainview/ResizeDivider";
 import "../../mainview/panes.css";
 import "../../mainview/patterns/chat-list-row.css";
+
+const layoutNames: readonly PaneLayout[] = [
+  "single",
+  "stacked",
+  "weighted",
+  "triple",
+  "columns",
+  "bottomSplit",
+  "grid",
+];
 
 export const paneLayouts = {
   single: {
@@ -126,160 +146,185 @@ const usage = usageFixtures.filter((entry) =>
 );
 
 /** Story-only state. No runtime, session persistence or desktop RPC is connected. */
-export function PanePreview({
-  initialLayout = "single",
-  sidebar = true,
-  inactiveComposer = "normal",
-}: {
+export function PanePreview(props: {
   initialLayout?: PaneLayout;
   sidebar?: boolean;
   /** "dimmed" recedes the composer of a pane without focus, as the app does; it stays typeable. */
   inactiveComposer?: "normal" | "dimmed";
 }) {
-  const [tree, setTree] = useState(() => initialPaneTree(initialLayout));
-  const { panes: geometry, dividers } = paneGeometry(tree);
-  const panes = geometry.map(({ id }) => sessions[id - 1]);
-  const [active, setActive] = useState(1);
-  const [zoomed, setZoomed] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(sidebar);
-  const menu = useRef<HTMLDetailsElement>(null);
-  const current = panes.find((pane) => pane.id === active) ?? panes[0];
+  const [tree, setTree] = createSignal(
+    untrack(() => initialPaneTree(props.initialLayout ?? "single")),
+  );
+  const geometry = createMemo(() => paneGeometry(tree()));
+  const panes = createMemo(() =>
+    geometry().panes.map((pane) => ({
+      ...pane,
+      session: sessions[pane.id - 1],
+    })),
+  );
+  const [active, setActive] = createSignal(1);
+  const [zoomed, setZoomed] = createSignal(false);
+  const [sidebarOpen, setSidebarOpen] = createSignal(
+    untrack(() => props.sidebar ?? true),
+  );
+  let menu: HTMLDetailsElement | undefined;
+  onCleanup(() => {
+    menu = undefined;
+  });
+  const current = createMemo(
+    () =>
+      panes().find((pane) => pane.id === active())?.session ??
+      panes()[0].session,
+  );
   function changeLayout(next: PaneLayout) {
     setTree(initialPaneTree(next));
     setActive(1);
     setZoomed(false);
-    if (menu.current) menu.current.open = false;
+    if (menu) menu.open = false;
   }
   function splitActive(axis: SplitAxis) {
     const next = sessions.find(
-      (session) => !panes.some((pane) => pane.id === session.id),
+      (session) => !panes().some((pane) => pane.id === session.id),
     );
     if (!next) return;
-    setTree(splitPane(tree, active, next.id, axis));
+    setTree(splitPane(tree(), active(), next.id, axis));
     setZoomed(false);
   }
   function selectSession(session: Session) {
-    if (!panes.some((pane) => pane.id === session.id))
-      setTree(replacePane(tree, active, session.id));
+    if (!panes().some((pane) => pane.id === session.id))
+      setTree(replacePane(tree(), active(), session.id));
     setActive(session.id);
   }
   function closePane(id: number) {
-    if (panes.length === 1) return;
-    const remaining = removePane(tree, id);
+    if (panes().length === 1) return;
+    const remaining = removePane(tree(), id);
     if (!remaining) return;
+    const firstRemainingPane = paneGeometry(remaining).panes[0];
+    if (!firstRemainingPane) return;
     setTree(remaining);
-    if (active === id) setActive(paneGeometry(remaining).panes[0].id);
+    if (active() === id) setActive(firstRemainingPane.id);
     setZoomed(false);
   }
   return (
     <div
-      className={`pane-preview-window${sidebarOpen ? "" : " sidebar-collapsed"}`}
+      class={`pane-preview-window${sidebarOpen() ? "" : " sidebar-collapsed"}`}
     >
       <button
         type="button"
-        className="sidebar-toggle"
+        class="sidebar-toggle"
         aria-label="サイドバーを切り替え"
-        aria-expanded={sidebarOpen}
-        onClick={() => setSidebarOpen(!sidebarOpen)}
+        aria-expanded={attributeValue(sidebarOpen())}
+        onClick={() => setSidebarOpen((open) => !open)}
       >
         <PanelLeft size={16} />
       </button>
-      <aside className="sidebar" inert={!sidebarOpen}>
+      <aside class="sidebar" inert={!sidebarOpen()}>
         <header>
-          <strong className="sidebar-brand">
+          <strong class="sidebar-brand">
             <img src={appIcon} alt="" width={20} height={20} />
             pig
           </strong>
         </header>
-        <div className="project-list">
-          <section className="sidebar-section">
-            <div className="sidebar-section-heading">
+        <div class="project-list">
+          <section class="sidebar-section">
+            <div class="sidebar-section-heading">
               <h2>チャット</h2>
               <Plus size={14} aria-hidden="true" />
             </div>
           </section>
-          <section className="sidebar-section">
-            <div className="sidebar-section-heading">
+          <section class="sidebar-section">
+            <div class="sidebar-section-heading">
               <h2>プロジェクト</h2>
               <Plus size={14} aria-hidden="true" />
             </div>
-            {["LLEs", "piris"].map((project) => (
-              <section className="project" key={project}>
-                <div className="project-heading">
-                  <ChevronDown size={12} />
-                  <Folder size={13} />
-                  {project}
-                </div>
-                <div className="project-threads">
-                  {sessions
-                    .filter((session) => session.project === project)
-                    .map((session) => (
-                      <button
-                        type="button"
-                        key={session.id}
-                        className={`thread${current.id === session.id ? " active" : ""}`}
-                        aria-pressed={current.id === session.id}
-                        onClick={() => selectSession(session)}
-                        title={session.title}
-                      >
-                        {session.title}
-                        <span className="pane-preview-open-mark">
-                          {panes.some((pane) => pane.id === session.id)
-                            ? "•"
-                            : ""}
-                        </span>
-                      </button>
-                    ))}
-                  <div className="thread muted">…</div>
-                </div>
-              </section>
-            ))}
+            <For each={["LLEs", "piris"]}>
+              {(project) => (
+                <section class="project">
+                  <div class="project-heading">
+                    <ChevronDown size={12} />
+                    <Folder size={13} />
+                    {project}
+                  </div>
+                  <div class="project-threads">
+                    <For
+                      each={sessions.filter(
+                        (session) => session.project === project,
+                      )}
+                    >
+                      {(session) => (
+                        <button
+                          type="button"
+                          class={`thread${current().id === session.id ? " active" : ""}`}
+                          aria-pressed={attributeValue(
+                            current().id === session.id,
+                          )}
+                          onClick={() => selectSession(session)}
+                          title={session.title}
+                        >
+                          {session.title}
+                          <span class="pane-preview-open-mark">
+                            {panes().some((pane) => pane.id === session.id)
+                              ? "•"
+                              : ""}
+                          </span>
+                        </button>
+                      )}
+                    </For>
+                    <div class="thread muted">…</div>
+                  </div>
+                </section>
+              )}
+            </For>
           </section>
         </div>
         <ProviderUsageView entries={usage} now={usageFixtureTime} />
-        <div className="sidebar-footer" aria-hidden="true">
-          {[Settings, Settings2, Puzzle, Bell].map((Icon) => (
-            <span className="sidebar-icon" key={Icon.displayName}>
-              <Icon size={16} />
-            </span>
-          ))}
+        <div class="sidebar-footer" aria-hidden="true">
+          <For each={[Settings, Settings2, Puzzle, Bell]}>
+            {(Icon) => (
+              <span class="sidebar-icon">
+                <Icon size={16} />
+              </span>
+            )}
+          </For>
         </div>
       </aside>
-      <div className="pane-preview-workspace">
-        <header className="pane-preview-toolbar">
-          <span className="pane-preview-location">
+      <div class="pane-preview-workspace">
+        <header class="pane-preview-toolbar">
+          <span class="pane-preview-location">
             <Folder size={14} />
-            {current.project}
+            {current().project}
             <ChevronRight size={12} />
-            <span>{current.title}</span>
+            <span>{current().title}</span>
           </span>
-          <div className="pane-preview-actions">
-            <span className="pane-preview-count">
-              {panes.length} pane{panes.length > 1 ? "s" : ""}
+          <div class="pane-preview-actions">
+            <span class="pane-preview-count">
+              {panes().length} pane{panes().length > 1 ? "s" : ""}
             </span>
             <button
               type="button"
-              className="pane-preview-icon"
+              class="pane-preview-icon"
               title="上下に分割"
               aria-label="上下に分割"
-              disabled={panes.length === sessions.length}
+              disabled={panes().length === sessions.length}
               onClick={() => splitActive("rows")}
             >
               <Rows2 size={16} />
             </button>
             <button
               type="button"
-              className="pane-preview-icon"
+              class="pane-preview-icon"
               title="左右に分割"
               aria-label="左右に分割"
-              disabled={panes.length === sessions.length}
+              disabled={panes().length === sessions.length}
               onClick={() => splitActive("columns")}
             >
               <Columns2 size={16} />
             </button>
             <details
-              className="pane-preview-layout-menu"
-              ref={menu}
+              class="pane-preview-layout-menu"
+              ref={(element) => {
+                menu = element;
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   event.currentTarget.open = false;
@@ -294,178 +339,207 @@ export function PanePreview({
                 <PanelsTopLeft size={16} />
                 <ChevronDown size={12} />
               </summary>
-              <div className="pane-preview-layout-options">
+              <div class="pane-preview-layout-options">
                 <strong>レイアウト</strong>
-                {(
-                  Object.entries(paneLayouts) as [
-                    PaneLayout,
-                    (typeof paneLayouts)[PaneLayout],
-                  ][]
-                ).map(([key, { label, icon: Icon }]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    aria-pressed={
-                      JSON.stringify(tree) ===
-                        JSON.stringify(initialPaneTree(key)) && !zoomed
-                    }
-                    onClick={() => changeLayout(key)}
-                  >
-                    <Icon size={16} />
-                    {label}
-                  </button>
-                ))}
+                <For each={layoutNames}>
+                  {(layoutName) => (
+                    <button
+                      type="button"
+                      aria-pressed={attributeValue(
+                        JSON.stringify(tree()) ===
+                          JSON.stringify(initialPaneTree(layoutName)) &&
+                          !zoomed(),
+                      )}
+                      onClick={() => changeLayout(layoutName)}
+                    >
+                      <Dynamic
+                        component={paneLayouts[layoutName].icon}
+                        size={16}
+                      />
+                      {paneLayouts[layoutName].label}
+                    </button>
+                  )}
+                </For>
               </div>
             </details>
           </div>
         </header>
         <div
-          className={`pane-preview-grid${zoomed ? " is-zoomed" : ""}`}
+          class={`pane-preview-grid${zoomed() ? " is-zoomed" : ""}`}
           data-inactive-composer={
-            inactiveComposer === "normal" ? undefined : inactiveComposer
+            (props.inactiveComposer ?? "normal") === "normal"
+              ? undefined
+              : props.inactiveComposer
           }
         >
-          {panes.map((session, index) => (
-            <section
-              key={session.id}
-              className="pane-preview-pane"
-              data-pane-id={session.id}
-              aria-label={`pane ${index + 1}: ${session.title}`}
-              data-active={active === session.id}
-              hidden={zoomed && active !== session.id}
-              onFocusCapture={() => setActive(session.id)}
-              onPointerDownCapture={() => setActive(session.id)}
-              style={{
-                left: `${(zoomed ? 0 : geometry[index].bounds.x) * 100}%`,
-                top: `${(zoomed ? 0 : geometry[index].bounds.y) * 100}%`,
-                width: `${(zoomed ? 1 : geometry[index].bounds.width) * 100}%`,
-                height: `${(zoomed ? 1 : geometry[index].bounds.height) * 100}%`,
-              }}
-            >
-              <header className="pane-preview-pane-header">
-                <button
-                  type="button"
-                  className="pane-preview-session"
-                  aria-label={`pane ${index + 1}を選択: ${session.title}`}
-                  aria-pressed={active === session.id}
-                  onClick={() => setActive(session.id)}
+          <For each={panes()} keyed={(pane) => pane.id}>
+            {(pane, index) => {
+              let section: HTMLElement | undefined;
+              const activate = () => setActive(pane().id);
+              onCleanup(() => {
+                section?.removeEventListener("focus", activate, true);
+                section?.removeEventListener("pointerdown", activate, true);
+              });
+              return (
+                <section
+                  class="pane-preview-pane"
+                  data-pane-id={pane().id}
+                  aria-label={`pane ${index() + 1}: ${pane().session.title}`}
+                  data-active={attributeValue(active() === pane().id)}
+                  hidden={zoomed() && active() !== pane().id}
+                  ref={(element) => {
+                    section = element;
+                    element.addEventListener("focus", activate, true);
+                    element.addEventListener("pointerdown", activate, true);
+                  }}
+                  style={{
+                    left: `${(zoomed() ? 0 : pane().bounds.x) * 100}%`,
+                    top: `${(zoomed() ? 0 : pane().bounds.y) * 100}%`,
+                    width: `${(zoomed() ? 1 : pane().bounds.width) * 100}%`,
+                    height: `${(zoomed() ? 1 : pane().bounds.height) * 100}%`,
+                  }}
                 >
-                  <span className="pane-preview-number">{index + 1}</span>
-                  <span className="pane-preview-session-project">
-                    {session.project}
-                  </span>
-                  <span
-                    className="pane-preview-session-title"
-                    title={session.title}
-                  >
-                    {session.title}
-                  </span>
-                  {session.status && (
-                    <IndicatorDot
-                      state={session.status}
-                      label={session.status === "running" ? "実行中" : "完了"}
-                    />
-                  )}
-                </button>
-                <div className="pane-preview-actions">
-                  <button
-                    type="button"
-                    className="pane-preview-icon"
-                    aria-label={
-                      zoomed ? "分割表示に戻す" : `pane ${index + 1}を拡大`
-                    }
-                    title={zoomed ? "分割表示に戻す" : "このpaneを拡大"}
-                    disabled={panes.length === 1}
-                    onClick={() => {
-                      setActive(session.id);
-                      setZoomed(!zoomed);
-                    }}
-                  >
-                    {zoomed ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="pane-preview-icon"
-                    aria-label={`pane ${index + 1}を閉じる`}
-                    title="paneを閉じる（セッションは削除しません）"
-                    disabled={panes.length === 1}
-                    onClick={() => closePane(session.id)}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              </header>
-              <section
-                className="pane-preview-history"
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: Independently scrollable history must be keyboard-accessible.
-                tabIndex={0}
-                aria-label={`${session.title}の会話履歴`}
-              >
-                {session.prompt ? (
-                  <div className="transcript">
-                    <div className="message user">
-                      <MessageBubble>{session.prompt}</MessageBubble>
-                    </div>
-                    <div className="message assistant">
-                      <p>{session.response}</p>
-                      <p className="muted">{session.model}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="chat-empty">
-                    <h1>何を作りましょうか？</h1>
-                    <p
-                      className="muted chat-empty-project"
-                      title="作業場所: piris"
-                    >
-                      <Folder size={14} aria-hidden="true" />
-                      <span>piris</span>
-                    </p>
-                    <p className="muted pane-preview-extension">
-                      Ponytail loaded: full
-                    </p>
-                  </div>
-                )}
-              </section>
-              <div className="pane-preview-composer">
-                <div className="composer">
-                  <ChatTextArea
-                    aria-label={`pane ${index + 1}へのメッセージ（プレビュー）`}
-                    placeholder="メッセージを入力…"
-                    defaultValue={
-                      session.id === 1
-                        ? "次はpane機能を実装したい。複数のセッションを一つのWindowで管理できるようなもの。"
-                        : ""
-                    }
-                  />
-                  <div className="composer-toolbar">
-                    <span className="muted pane-preview-model">
-                      ◯ {session.prompt ? "12" : "0"}%　{session.model}{" "}
-                      <small>High</small>
-                      <ChevronDown size={12} />
-                    </span>
+                  <header class="pane-preview-pane-header">
                     <button
                       type="button"
-                      className="send-button"
-                      aria-label="送信（プレビューでは無効）"
-                      disabled
+                      class="pane-preview-session"
+                      aria-label={`pane ${index() + 1}を選択: ${pane().session.title}`}
+                      aria-pressed={attributeValue(active() === pane().id)}
+                      onClick={() => setActive(pane().id)}
                     >
-                      <ArrowUp size={18} />
+                      <span class="pane-preview-number">{index() + 1}</span>
+                      <span class="pane-preview-session-project">
+                        {pane().session.project}
+                      </span>
+                      <span
+                        class="pane-preview-session-title"
+                        title={pane().session.title}
+                      >
+                        {pane().session.title}
+                      </span>
+                      <Show when={pane().session.status}>
+                        {(state) => (
+                          <IndicatorDot
+                            state={state()}
+                            label={state() === "running" ? "実行中" : "完了"}
+                          />
+                        )}
+                      </Show>
                     </button>
+                    <div class="pane-preview-actions">
+                      <button
+                        type="button"
+                        class="pane-preview-icon"
+                        aria-label={
+                          zoomed()
+                            ? "分割表示に戻す"
+                            : `pane ${index() + 1}を拡大`
+                        }
+                        title={zoomed() ? "分割表示に戻す" : "このpaneを拡大"}
+                        disabled={panes().length === 1}
+                        onClick={() => {
+                          setActive(pane().id);
+                          setZoomed((expanded) => !expanded);
+                        }}
+                      >
+                        {zoomed() ? (
+                          <Minimize2 size={14} />
+                        ) : (
+                          <Maximize2 size={14} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        class="pane-preview-icon"
+                        aria-label={`pane ${index() + 1}を閉じる`}
+                        title="paneを閉じる（セッションは削除しません）"
+                        disabled={panes().length === 1}
+                        onClick={() => closePane(pane().id)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </header>
+                  <section
+                    class="pane-preview-history"
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: Independently scrollable history must be keyboard-accessible.
+                    tabindex={0}
+                    aria-label={`${pane().session.title}の会話履歴`}
+                  >
+                    {pane().session.prompt ? (
+                      <div class="transcript">
+                        <div class="message user">
+                          <MessageBubble>{pane().session.prompt}</MessageBubble>
+                        </div>
+                        <div class="message assistant">
+                          <p>{pane().session.response}</p>
+                          <p class="muted">{pane().session.model}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div class="chat-empty">
+                        <h1>何を作りましょうか？</h1>
+                        <p
+                          class="muted chat-empty-project"
+                          title="作業場所: piris"
+                        >
+                          <Folder size={14} aria-hidden="true" />
+                          <span>piris</span>
+                        </p>
+                        <p class="muted pane-preview-extension">
+                          Ponytail loaded: full
+                        </p>
+                      </div>
+                    )}
+                  </section>
+                  <div class="pane-preview-composer">
+                    <div class="composer">
+                      <ChatTextArea
+                        aria-label={`pane ${index() + 1}へのメッセージ（プレビュー）`}
+                        placeholder="メッセージを入力…"
+                        ref={(element) => {
+                          element.defaultValue = untrack(() =>
+                            pane().id === 1
+                              ? "次はpane機能を実装したい。複数のセッションを一つのWindowで管理できるようなもの。"
+                              : "",
+                          );
+                        }}
+                      />
+                      <div class="composer-toolbar">
+                        <span class="muted pane-preview-model">
+                          ◯ {pane().session.prompt ? "12" : "0"}%　
+                          {pane().session.model} <small>High</small>
+                          <ChevronDown size={12} />
+                        </span>
+                        <button
+                          type="button"
+                          class="send-button"
+                          aria-label="送信（プレビューでは無効）"
+                          disabled
+                        >
+                          <ArrowUp size={18} />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </section>
-          ))}
-          {!zoomed &&
-            dividers.map((divider) => (
-              <ResizeDivider
-                key={`${divider.path.join(".")}:${divider.index}`}
-                divider={divider}
-                tree={tree}
-                onChange={setTree}
-              />
-            ))}
+                </section>
+              );
+            }}
+          </For>
+          <Show when={!zoomed()}>
+            <For
+              each={geometry().dividers}
+              keyed={(divider) => `${divider.path.join(".")}:${divider.index}`}
+            >
+              {(divider) => (
+                <ResizeDivider
+                  divider={divider()}
+                  tree={tree()}
+                  onChange={(nextTree) => setTree(nextTree)}
+                />
+              )}
+            </For>
+          </Show>
         </div>
       </div>
     </div>

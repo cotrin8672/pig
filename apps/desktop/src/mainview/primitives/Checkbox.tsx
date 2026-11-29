@@ -1,20 +1,20 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./checkbox.css";
 
-export function Checkbox({
-  mixed = false,
-  ...props
-}: Omit<ComponentPropsWithoutRef<"input">, "type" | "className"> & {
-  mixed?: boolean;
-}) {
+export function Checkbox(
+  props: Omit<
+    JSX.IntrinsicElements["input"],
+    "type" | "class" | "prop:indeterminate"
+  > & { mixed?: boolean },
+) {
+  const input = omit(props, "mixed");
   return (
     <input
-      {...props}
+      {...input}
       type="checkbox"
-      className="ui-checkbox"
-      ref={(node) => {
-        if (node) node.indeterminate = mixed;
-      }}
+      class="ui-checkbox"
+      prop:indeterminate={props.mixed ?? false}
     />
   );
 }

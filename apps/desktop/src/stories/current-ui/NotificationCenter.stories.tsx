@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { NotificationCenter } from "../../mainview/NotificationCenter";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import {
@@ -11,7 +12,9 @@ import { PreviewTheme } from "./Previews";
 
 const meta = {
   title: "Design System/Domain/NotificationCenter",
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
   args: previewDefaults,
   argTypes: previewArgTypes,
   beforeEach: ({ args }) => installPreview(args),
@@ -24,8 +27,8 @@ const meta = {
         intro="通知の履歴を開き、全件と未読を切り替えます。見本内で既読・消去後の空の状態も確認できます。"
         context="サイドバーの通知履歴"
       >
-        <aside className="sidebar current-ui-notification-anchor">
-          <div className="sidebar-footer">
+        <aside class="sidebar current-ui-notification-anchor">
+          <div class="sidebar-footer">
             <NotificationCenter />
           </div>
         </aside>
@@ -34,5 +37,6 @@ const meta = {
   ),
 } satisfies Meta<PreviewArgs>;
 export default meta;
-
-export const States: StoryObj<typeof meta> = { name: "NotificationCenter" };
+export const States: StoryObj<typeof meta> = {
+  name: "NotificationCenter",
+};

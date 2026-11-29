@@ -1,19 +1,21 @@
-import type { Meta } from "@storybook/react-vite";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
 import { Sheet } from "../../mainview/patterns/Sheet";
 import { Button } from "../../mainview/primitives/Button";
 import { TextField } from "../../mainview/primitives/TextField";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/Sheet",
   component: Sheet,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Sheet>;
-
 function SheetExample() {
-  const [open, setOpen] = useState(false);
-  const [wide, setWide] = useState(false);
+  const [open, setOpen] = createSignal(false);
+  const [wide, setWide] = createSignal(false);
   const show = (wide: boolean) => {
     setWide(wide);
     setOpen(true);
@@ -38,8 +40,8 @@ function SheetExample() {
     >
       <Button onClick={() => show(false)}>接続ダイアログを開く</Button>
       <Sheet
-        open={open}
-        wide={wide}
+        open={open()}
+        wide={wide()}
         title="PCに接続"
         onClose={close}
         footer={
@@ -53,5 +55,7 @@ function SheetExample() {
     </PrimitiveSpecimen>
   );
 }
-
-export const States = { name: "Sheet", render: () => <SheetExample /> };
+export const States = {
+  name: "Sheet",
+  render: () => <SheetExample />,
+};

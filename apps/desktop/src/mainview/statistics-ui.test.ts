@@ -6,10 +6,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
+import { solidJsx } from "../../scripts/solid-jsx";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
 } from "../../scripts/ui-browser";
+import { workerPlugins } from "../../scripts/worker-build";
 
 const edge =
   process.env.PIG_UI_BROWSER ??
@@ -28,7 +30,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await Bun.write(
         join(dir, "fixture.tsx"),
         `
-        import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
+        import {render} from "@solidjs/web";
+        import {flush} from "solid-js";
         import {App} from ${source("./App.tsx")};
         import {useStore} from ${source("./store.ts")};
         import {navigate} from ${source("./navigation.ts")};
@@ -37,8 +40,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         import {installPreview,previewDefaults} from ${source("../stories/current-ui/fixtures.ts")};
         import {statisticsFixture,emptyStatistics} from ${source("../stories/statistics/statistics-data.ts")};
         import ${source("./styles.css")};
-        installPreview(previewDefaults);
-        window.fixture = {useStore,navigate};
+        const restorePreview=installPreview(previewDefaults);
+        flush();
+        let dispose;
+        window.fixture = {useStore,navigate,flush};
+        window.__fixtureDispose=()=>{try{dispose?.();}finally{restorePreview();flush();}};
         rpc.request.listFontFamilies = async () => [];
         rpc.request.listInstalled = async () => [];
         rpc.request.searchPackages = async () => ({items:[],total:0});
@@ -50,13 +56,15 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             await new Promise(resolve=>window.releaseUsage=resolve);
             const {models,cost,coverage,collectingSince}=statisticsFixture;
             receiveStatisticsProgress({requestId,data:{models,cost,coverage,collectingSince}});
+            flush();
             await new Promise(resolve=>window.releaseDetails=resolve);
           }
           await new Promise(resolve => setTimeout(resolve,period === 'today' ? 200 : 20));
           if(period === 'today') return emptyStatistics;
           return statisticsFixture;
         };
-        createRoot(document.getElementById('root')).render(<App/>);
+        dispose=render(()=><App/>,document.getElementById('root'));
+        flush();
       `,
       );
       await Bun.write(
@@ -69,8 +77,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         root: dir,
         base: "/",
         logLevel: "silent",
-        plugins: [tailwindcss()],
-        esbuild: { jsx: "automatic" },
+        plugins: [solidJsx(), tailwindcss()],
         resolve: {
           alias: [
             {
@@ -79,20 +86,9 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
                 new URL("../stories/browser-rpc.ts", import.meta.url),
               ),
             },
-            {
-              find: "react/jsx-runtime",
-              replacement: fileURLToPath(
-                import.meta.resolve("react/jsx-runtime"),
-              ),
-            },
-            {
-              find: "react/jsx-dev-runtime",
-              replacement: fileURLToPath(
-                import.meta.resolve("react/jsx-dev-runtime"),
-              ),
-            },
           ],
         },
+        worker: { plugins: workerPlugins },
         build: { outDir: out },
       });
       const server = Bun.serve({
@@ -131,7 +127,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             "!!document.querySelector('.sidebar-footer button[aria-label=\"統計\"]')",
           );
           await browser.evaluate(
-            `document.querySelector('.sidebar-footer button[aria-label="統計"]').click()`,
+            `document.querySelector('.sidebar-footer button[aria-label="統計"]').click();window.fixture.flush()`,
           );
           await waitFor(
             "!!window.releaseUsage && !!document.querySelector('.stats-summary .stats-skeleton')",
@@ -150,7 +146,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           expect(await sizes()).toEqual(pendingSizes);
           const switchDetail = async (index: number, selector: string) => {
             await browser.evaluate(
-              `document.querySelectorAll('.stats-tabs button')[${index}].click()`,
+              `document.querySelectorAll('.stats-tabs button')[${index}].click();window.fixture.flush()`,
             );
             await waitFor(`!!document.querySelector('${selector}')`);
           };
@@ -206,11 +202,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             "({height:document.querySelector('.stats-tools').getBoundingClientRect().height})",
           );
           await browser.evaluate(
-            "document.querySelectorAll('.stats-tabs button')[3].click()",
+            "document.querySelectorAll('.stats-tabs button')[3].click();window.fixture.flush()",
           );
           await waitFor("!!document.querySelector('.stats-context')");
           await browser.evaluate(
-            "document.querySelector('.stats-context .stats-expand').click()",
+            "document.querySelector('.stats-context .stats-expand').click();window.fixture.flush()",
           );
           await waitFor(
             "!!document.querySelector('.stats-context .stats-nested')",
@@ -246,7 +242,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             ),
           ).toBeLessThanOrEqual(panel.height + 1);
           await browser.evaluate(
-            "document.querySelectorAll('.stats-tabs button')[0].click()",
+            "document.querySelectorAll('.stats-tabs button')[0].click();window.fixture.flush()",
           );
           for (const [width, height] of [
             [1600, 1000],
@@ -328,7 +324,9 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
               })()`);
             const statisticsHeader = await readHeader();
             for (const page of ["extensions", "settings", "providers"]) {
-              await browser.evaluate(`window.fixture.navigate('${page}')`);
+              await browser.evaluate(
+                `window.fixture.navigate('${page}');window.fixture.flush()`,
+              );
               await waitFor(
                 `!!document.querySelector('.${page}-page .content-page-header h1')`,
               );
@@ -343,7 +341,9 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
                 ).toBeLessThan(1);
               }
             }
-            await browser.evaluate("window.fixture.navigate('statistics')");
+            await browser.evaluate(
+              "window.fixture.navigate('statistics');window.fixture.flush()",
+            );
             await waitFor(
               "document.querySelector('.stats-models')?.textContent.includes('Claude Opus')",
             );
@@ -443,7 +443,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           await waitFor("!document.querySelector('.stats-tip:popover-open')");
           await browser.evaluate(`(() => {
             const buttons=[...document.querySelectorAll('.stats-periods button')];
-            buttons[0].click();buttons[2].click();
+            buttons[0].click();window.fixture.flush();buttons[2].click();window.fixture.flush();
           })()`);
           await Bun.sleep(300);
           expect(
@@ -452,7 +452,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             ),
           ).toBe(true);
           await browser.evaluate(
-            "document.querySelectorAll('.stats-periods button')[3].click()",
+            "document.querySelectorAll('.stats-periods button')[3].click();window.fixture.flush()",
           );
           await waitFor(
             "document.querySelector('.stats-header').textContent.includes('統計を取得できませんでした')",
@@ -463,13 +463,13 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             ),
           ).toBe(false);
           await browser.evaluate(
-            "window.fixture.useStore.setState(s=>({settings:{...s.settings,language:'en'}})); window.fixture.navigate('statistics')",
+            "window.fixture.useStore.setState(s=>({settings:{...s.settings,language:'en'}})); window.fixture.navigate('statistics');window.fixture.flush()",
           );
           await waitFor(
             "document.querySelector('.statistics-overview .content-page-header h1')?.textContent==='Statistics'",
           );
           await browser.evaluate(
-            `document.querySelector('.sidebar-footer button[aria-label="Statistics"]').click()`,
+            `document.querySelector('.sidebar-footer button[aria-label="Statistics"]').click();window.fixture.flush()`,
           );
           expect(
             await browser.evaluate<string>(
@@ -482,11 +482,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             ),
           ).toBe(false);
           await browser.evaluate(
-            `document.querySelector('.sidebar-footer button[aria-label="Statistics"]').click()`,
+            `document.querySelector('.sidebar-footer button[aria-label="Statistics"]').click();window.fixture.flush()`,
           );
           await waitFor("!!document.querySelector('.statistics-overview')");
           await browser.evaluate(
-            "document.querySelector('.statistics-overview .back-button').click()",
+            "document.querySelector('.statistics-overview .back-button').click();window.fixture.flush()",
           );
           expect(
             await browser.evaluate<string>(
@@ -500,7 +500,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           ).toBe(false);
           passed = true;
         } finally {
-          await browser.close();
+          try {
+            await browser.evaluate("window.__fixtureDispose?.()");
+          } finally {
+            await browser.close();
+          }
         }
       } finally {
         server.stop(true);

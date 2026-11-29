@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { PairingTable } from "../../mainview/PairingTable";
 import { installPreview, previewDefaults } from "../current-ui/fixtures";
 import { PreviewTheme } from "../current-ui/Previews";
@@ -49,31 +50,56 @@ const meta = {
       />
     </PreviewTheme>
   ),
-  args: { allow: true, devices: sampleDevices, hosts: [sampleHome] },
+  args: {
+    allow: true,
+    devices: sampleDevices,
+    hosts: [sampleHome],
+  },
 } satisfies Meta<PairingArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const firstRun = { allow: false, devices: [], hosts: [] };
-export const Table: Story = { name: "一覧" };
-export const FirstRun: Story = { name: "初回", args: firstRun };
+const firstRun = {
+  allow: false,
+  devices: [],
+  hosts: [],
+};
+export const Table: Story = {
+  name: "一覧",
+};
+export const FirstRun: Story = {
+  name: "初回",
+  args: firstRun,
+};
 export const InviteDialog: Story = {
   name: "PCを追加",
-  args: { dialog: "invite" },
+  args: {
+    dialog: "invite",
+  },
 };
 export const ConnectDialog: Story = {
   name: "PCに接続",
-  args: { ...firstRun, dialog: "connect" },
+  args: {
+    ...firstRun,
+    dialog: "connect",
+  },
 };
 export const ConnectError: Story = {
   name: "PCに接続（コードが無効）",
-  args: { ...firstRun, dialog: "connect", connectError: true },
+  args: {
+    ...firstRun,
+    dialog: "connect",
+    connectError: true,
+  },
 };
 export const AddProjects: Story = {
   name: "Projectを追加",
-  args: { dialog: "add" },
+  args: {
+    dialog: "add",
+  },
 };
 export const AddFolder: Story = {
   name: "フォルダーを選んで追加",
-  args: { dialog: "add-folder" },
+  args: {
+    dialog: "add-folder",
+  },
 };

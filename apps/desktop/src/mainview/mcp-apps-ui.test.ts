@@ -20,14 +20,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await runUiFixture(
       "mcp-apps",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render:mountView}=await import("@solidjs/web");
+      const {createSignal,flush}=await import("solid-js");
       const {ToolBlock}=await import(${local("./ToolBlock.tsx")});
       const {McpAppScope}=await import(${local("./McpAppPreview.tsx")});
       const {widgetScriptPolicy}=await import(${local("./widget-frame.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       let reads=0,ran=0,fail=false;
       addEventListener("message",e=>{if(e.data?.type==="mcp-script-ran")ran++});
       window.__requests={getMcpAppPreview:async input=>{
@@ -38,14 +37,17 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const ref={version:1,id:crypto.randomUUID(),title:"Forecast"};
       const state={status:"done",result:{content:[{type:"text",text:"Normal result retained"}],details:{mcpApp:ref}}};
       const call={id:"root",name:"mcp__fixture__forecast",arguments:{}};
-      const render=(owner=address,width=736)=>flushSync(()=>root.render(
-        <McpAppScope address={{...owner}}><div style={{width:width+"px"}}>
-        <div id="spacer"/><ToolBlock call={call} state={state} live={false}/></div></McpAppScope>));
+      const [view,setView]=createSignal({owner:address,width:736});
+      const render=(owner=address,width=736)=>{setView({owner:{...owner},width});flush();};
       // The fixture's file:// stylesheet is unreadable; the app's own sheet is same-origin.
       const readable=document.createElement("style");
       readable.textContent="*{--scrollbar-inset:4px}::-webkit-scrollbar-thumb{border-radius:9px}";
       document.head.append(readable);
       widgetScriptPolicy.requested=true;
+      const disposeRoot=mountView(()=>
+        <McpAppScope address={view().owner}><div style={{width:view().width+"px"}}>
+        <div id="spacer"/><ToolBlock call={call} state={state} live={false}/></div></McpAppScope>,
+        document.getElementById('root'));
       render();
       const frames=()=>[...document.querySelectorAll(".widget-frame iframe")];
       await until(()=>frames().length===1,"the visible preview loads");
@@ -81,7 +83,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(Math.abs(document.querySelector(".widget-frame").getBoundingClientRect().height-height)<1,"retry keeps the height");
       check(ran===0,"server scripts never ran");
       widgetScriptPolicy.requested=false;
-      flushSync(()=>root.unmount());
+      disposeRoot();
     `,
       { viewport: { width: 900, height: 1100 } },
     );

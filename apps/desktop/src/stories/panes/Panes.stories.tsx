@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { PanePreview } from "./PanePreview";
 
 const meta = {
@@ -14,50 +15,73 @@ const meta = {
     },
   },
   argTypes: {
-    initialLayout: { control: false },
+    initialLayout: {
+      control: false,
+    },
     inactiveComposer: {
       control: "inline-radio",
       options: ["normal", "dimmed"],
     },
-    sidebar: { control: false },
+    sidebar: {
+      control: false,
+    },
   },
 } satisfies Meta<typeof PanePreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
 export const Single: Story = {
   name: "01 · 分割前 / 操作ボタン",
-  args: { initialLayout: "single" },
+  args: {
+    initialLayout: "single",
+  },
 };
 export const TopBottom: Story = {
   name: "02 · 上下2分割 / 1:1",
-  args: { initialLayout: "stacked" },
+  args: {
+    initialLayout: "stacked",
+  },
 };
 export const MainAndSub: Story = {
   name: "03 · 上下2分割 / 2:1",
-  args: { initialLayout: "weighted" },
+  args: {
+    initialLayout: "weighted",
+  },
 };
 export const ThreeRows: Story = {
   name: "04 · 上下3分割",
-  args: { initialLayout: "triple" },
+  args: {
+    initialLayout: "triple",
+  },
 };
 export const SideBySide: Story = {
   name: "05 · 左右2分割",
-  args: { initialLayout: "columns" },
+  args: {
+    initialLayout: "columns",
+  },
 };
 export const BottomSplit: Story = {
   name: "06 · 上1枚＋下2枚",
-  args: { initialLayout: "bottomSplit" },
+  args: {
+    initialLayout: "bottomSplit",
+  },
 };
 export const FourPanes: Story = {
   name: "07 · 4分割",
-  args: { initialLayout: "grid" },
+  args: {
+    initialLayout: "grid",
+  },
 };
 export const WithoutSidebar: Story = {
   name: "08 · サイドバーを閉じた上下分割",
-  args: { initialLayout: "stacked", sidebar: false },
+  args: {
+    initialLayout: "stacked",
+    sidebar: false,
+  },
 };
 export const InactiveComposerDimmed: Story = {
   name: "09 · 非アクティブpaneのComposerを沈める（入力は可能）",
-  args: { initialLayout: "grid", inactiveComposer: "dimmed" },
+  args: {
+    initialLayout: "grid",
+    inactiveComposer: "dimmed",
+  },
 };

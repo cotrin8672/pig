@@ -1,20 +1,26 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { SessionList } from "../../mainview/SessionList";
 import { useStore } from "../../mainview/store";
 import { TooltipLayer } from "../../mainview/Tooltip";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { installPreview, previewDefaults } from "./fixtures";
-
 export default {
   title: "Design System/Domain/SessionList",
   component: SessionList,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
   beforeEach: () => {
     const cleanup = installPreview(previewDefaults);
     useStore.setState((state) => {
       const info = state.snapshots[state.active ?? ""].info;
       const { cwd } = info;
-      const archive = { ...info, id: "list-archived", title: "以前のレビュー" };
+      const archive = {
+        ...info,
+        id: "list-archived",
+        title: "以前のレビュー",
+      };
       return {
         sessions: {
           ...state.sessions,
@@ -41,8 +47,12 @@ export default {
           desktop: {
             ...state.bootstrap.desktop,
             sessions: {
-              [info.id]: { pinned: true },
-              [archive.id]: { archived: true },
+              [info.id]: {
+                pinned: true,
+              },
+              [archive.id]: {
+                archived: true,
+              },
             },
           },
         },
@@ -51,7 +61,6 @@ export default {
     return cleanup;
   },
 } satisfies Meta<typeof SessionList>;
-
 export const States = {
   name: "SessionList",
   render: () => {

@@ -5,15 +5,14 @@ const mode = process.argv[2] ?? "chat";
 if (!["chat", "stream", "ranges", "checkpoints"].includes(mode))
   throw new Error("Expected chat, stream, ranges or checkpoints");
 const common = `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
-  const {Fragment}=await import(${fixtureImport(import.meta.resolve("react"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show,For}=await import("solid-js");
   const {CodeText,SavedOutputContext}=await import(${fixtureImport(new URL("../src/mainview/HighlightedCode.tsx", import.meta.url))});
   const {SyntaxRangesContext}=await import(${fixtureImport(new URL("../src/mainview/SyntaxText.tsx", import.meta.url))});
   const {highlightCode}=await import(${fixtureImport(new URL("../src/mainview/syntax-highlighting.ts", import.meta.url))});
   await import(${fixtureImport(new URL("../src/mainview/styles.css", import.meta.url))});
   ${fixtureHelpers}
-  const root=createFixtureRoot(createRoot);
+  const root=document.getElementById('root');
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const stats=values=>{
     const sorted=[...values].sort((a,b)=>a-b);
@@ -60,7 +59,8 @@ const chat = (history: number, position: string) => `
   const snapshot=seq=>({...base,snapshotSeq:seq,transcript:{...base.transcript,records:[...records,
     {id:'live',parentId:records.at(-1)?.id??null,branchId:'branch',order:records.length,kind:'message',message:assistant(text)}]}});
   const mountStart=performance.now();
-  flushSync(()=>root.render(<Chat snapshot={snapshot(1)}/>));await wait();await sleep(180);
+  const [currentSnapshot,setSnapshot]=createSignal(snapshot(1));
+  const dispose=render(()=><Chat snapshot={currentSnapshot()}/>,root);await wait();await sleep(180);
   metrics.mountToSettledMs=performance.now()-mountStart;
   const thread=document.querySelector('.thread-scroll');
   check(thread&&document.querySelectorAll('.prose code').length===${history},'all saved code blocks must mount');
@@ -82,7 +82,7 @@ const chat = (history: number, position: string) => `
   for(let i=0;i<32;i++){
     text+=' More text.';
     const start=performance.now();
-    flushSync(()=>root.render(<Chat snapshot={snapshot(i+2)}/>));
+    setSnapshot(snapshot(i+2));flush();
     commits.push(performance.now()-start);
     await sleep(32);
   }
@@ -94,7 +94,7 @@ const chat = (history: number, position: string) => `
     commitIncludingLayout:stats(commits),scrollHeightReads:stats(reads),
     frames:stats(frames),longTasks:stats(longTasks),firstSavedCodeMutations:historyMutations.length});
   mutation.disconnect();Object.defineProperty(Element.prototype,'scrollHeight',descriptor);
-  alive=false;observer.disconnect();root.unmount();
+  alive=false;observer.disconnect();dispose();
 `;
 
 const stream = (lines: number, kind: string) => `
@@ -104,14 +104,13 @@ const stream = (lines: number, kind: string) => `
   const {markdownWorker}=await import(${fixtureImport(new URL("../src/mainview/markdown-worker-client.ts", import.meta.url))});
   const {syntaxWorker}=await import(${fixtureImport(new URL("../src/mainview/syntax-worker-client.ts", import.meta.url))});
   const base=Array.from({length:${lines}},(_,i)=>'  const value'+i+' = call('+i+');').join('\\n');
-  let code=base;
-  const source=()=>${kind === "markdown" ? "'~~~ts\\n'+code+'\\n~~~'" : "code"};
-  const render=()=>flushSync(()=>root.render(<div className="prose" style={{height:700,overflow:'auto'}}>
-    ${kind === "markdown" ? "<Markdown text={source()} streaming/>" : '<pre><CodeText text={code} language="ts"/></pre>'}
-  </div>));
-  await highlightCode(code+${kind === "markdown" ? "'\\n'" : "''"},'ts');
+  const [code,setCode]=createSignal(base);
+  const source=()=>${kind === "markdown" ? "'~~~ts\\n'+code()+'\\n~~~'" : "code()"};
+  await highlightCode(code()+${kind === "markdown" ? "'\\n'" : "''"},'ts');
   ${kind === "markdown" ? "await prepareMarkdown(source());" : ""}
-  render();await wait();await sleep(180);
+  const dispose=render(()=><div class="prose" style={{height:'700px',overflow:'auto'}}>
+    ${kind === "markdown" ? "<Markdown text={source()} streaming/>" : '<pre><CodeText text={code()} language="ts"/></pre>'}
+  </div>,root);await wait();await sleep(180);
   const posted=[],roundTrips={syntax:[],markdown:[]},inflight=new WeakMap();
   const post=Worker.prototype.postMessage;
   Worker.prototype.postMessage=function(value,...rest){
@@ -134,8 +133,8 @@ const stream = (lines: number, kind: string) => `
   const commits=[];
   measuring=true;previous=0;
   for(let i=0;i<32;i++){
-    code+='\\n// appended '+i;
-    const start=performance.now();render();commits.push(performance.now()-start);
+    const next=code()+'\\n// appended '+i;
+    const start=performance.now();setCode(next);flush();commits.push(performance.now()-start);
     await sleep(32);
   }
   const end=performance.now();
@@ -146,13 +145,13 @@ const stream = (lines: number, kind: string) => `
   await wait();measuring=false;
   const after={markdown:markdownWorker.stats(),syntax:syntaxWorker.stats()};
   const delta=key=>Object.fromEntries(['posted','completed','cancelled'].map(k=>[k,after[key][k]-before[key][k]]));
-  Object.assign(metrics,{kind:${JSON.stringify(kind)},lines:${lines},baseChars:base.length,appendedChars:code.length-base.length,
+  Object.assign(metrics,{kind:${JSON.stringify(kind)},lines:${lines},baseChars:base.length,appendedChars:code().length-base.length,
     updates:32,commitIncludingLayout:stats(commits),frames:stats(frames),longTasks:stats(longTasks),
     settlementWaitMs:performance.now()-end,workers:{markdown:delta('markdown'),syntax:delta('syntax')},
     workerRoundTripIncludingDeliveryMs:{markdown:stats(roundTrips.markdown),syntax:stats(roundTrips.syntax)},
     posted:posted.reduce((totals,p)=>({...totals,[p.kind]:(totals[p.kind]??0)+p.chars}),{})});
-  check(document.querySelector('pre').textContent===code+${kind === "markdown" ? "'\\n'" : "''"},'exact final source');
-  Worker.prototype.postMessage=post;alive=false;observer.disconnect();root.unmount();
+  check(document.querySelector('pre').textContent===code()+${kind === "markdown" ? "'\\n'" : "''"},'exact final source');
+  Worker.prototype.postMessage=post;alive=false;observer.disconnect();dispose();
 `;
 
 // Deliberate isolated prototype, NOT an app renderer. Colors only: reject fonts/backgrounds.
@@ -168,12 +167,14 @@ const ranges = (blocks: number, representation: string) => `
   const legacy=${representation === "legacy"};
   const lines=text.split('\\n');
   const start=performance.now();
-  flushSync(()=>root.render(<div style={{height:700,overflow:'auto'}} data-scroller>{
-    Array.from({length:${blocks}},(_,i)=><pre className="tool-code" key={i}>{
-      prototype?lines.map((line,index)=><Fragment key={index}>{line+(index<lines.length-1?'\\n':'')}</Fragment>):
-      <SyntaxRangesContext.Provider value={${representation === "native"}}><SavedOutputContext.Provider value={!legacy}><CodeText text={text} language="ts"/></SavedOutputContext.Provider></SyntaxRangesContext.Provider>
-    }</pre>)
-  }</div>));
+  const dispose=render(()=><div style={{height:'700px',overflow:'auto'}} data-scroller="true">
+    <For each={Array.from({length:${blocks}},(_,i)=>i)}>{i=><Show when={prototype} fallback={
+      <pre class="tool-code"><SyntaxRangesContext value={()=>${representation === "native"}}><SavedOutputContext value={()=>!legacy}><CodeText text={text} language="ts"/></SavedOutputContext></SyntaxRangesContext></pre>
+    }>
+      <pre class="tool-code" ref={element=>element.append(...lines.map((line,index)=>
+        document.createTextNode(line+(index<lines.length-1?'\\n':''))))}/>
+    </Show>}</For>
+  </div>,root);
   metrics.mountCommitMs=performance.now()-start;
   const groups=new Map();let rangeCount=0;const rangeUpdates=[];
   const register=performance.now();
@@ -271,7 +272,7 @@ const ranges = (blocks: number, representation: string) => `
   measuring=false;
   metrics.scrollOnly={sync:stats(scrolling),frames:stats(frames),longTasks:stats(longTasks)};
   if(prototype)for(let i=0;i<groups.size;i++)CSS.highlights.delete('probe-code-'+i);
-  alive=false;observer.disconnect();root.unmount();
+  alive=false;observer.disconnect();dispose();
 `;
 
 const checkpoints = (language: "typescript" | "html" | "python") => `
@@ -306,7 +307,7 @@ const checkpoints = (language: "typescript" | "html" | "python") => `
   Object.assign(metrics,{language,prefixLines:1500,oracleUpdates:16,
     fullTokenizationMs:stats(fullTimes.slice(2)),checkpointSuffixMs:stats(suffixTimes.slice(2)),
     note:'Fixed unchanged prefix only; initial state creation excluded; no production queue/IPC/incremental editor implementation'});
-  engine.dispose();alive=false;observer.disconnect();root.unmount();
+  engine.dispose();alive=false;observer.disconnect();
 `;
 
 const cases =
@@ -343,7 +344,7 @@ const cases =
             })),
           );
 console.info(
-  "Synthetic Edge / GPU disabled / warm shared parse inputs. No IPC, no real-session memory or input-latency claim.",
+  "Synthetic Edge / GPU disabled / warm shared parse inputs. No IPC, no real-session memory or input-latency claim. Chat cases measure the complete, unvirtualized history DOM.",
 );
 // Reversing independently-started cases helps spot warmup/order artifacts.
 if (process.argv.includes("--reverse")) cases.reverse();
@@ -357,4 +358,6 @@ for (const probe of cases.filter(
 ))
   await runUiFixture(probe.name, probe.source, {
     viewport: { width: 1100, height: 800 },
+    // This workload asserts that every historical code block is mounted.
+    ...(mode === "chat" ? { virtualTurns: false } : {}),
   });

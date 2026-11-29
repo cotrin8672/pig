@@ -5,7 +5,7 @@
 pigは **表示に必要な意味構造と操作の接続契約** を持つ。実際のTODO、実行、停止、予定の発火、権限、Goal評価の正本はPi Extensionに残す。
 
 ```
-Pi SDK / Extension → sources → ユーザーTS Adapter → 表示モデル → React
+Pi SDK / Extension → sources → ユーザーTS Adapter → 表示モデル → Solid 2 UI
 Pi SDK / Extension ← 正式なコマンド / EventBus ← Adapter ← 操作ID
 ```
 

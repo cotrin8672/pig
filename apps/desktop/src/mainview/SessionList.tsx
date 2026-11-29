@@ -1,4 +1,22 @@
 import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  merge,
+  onCleanup,
+  onSettled,
+  Show,
+} from "solid-js";
+import type { SessionFlags } from "../shared/desktop-state";
+import type { SessionInfo } from "../shared/rpc-schema";
+import { sessionLink } from "../shared/session-links";
+import { ArchiveToggle } from "./ArchiveToggle";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { IndicatorDot } from "./IndicatorDot";
+import { useTranslationDictionary } from "./i18n";
+import {
   Archive,
   Check,
   ChevronUp,
@@ -9,15 +27,7 @@ import {
   PinOff,
   RotateCcw,
   Trash2,
-} from "lucide-react";
-import { memo, useLayoutEffect, useRef, useState } from "react";
-import { useShallow } from "zustand/react/shallow";
-import type { SessionFlags } from "../shared/desktop-state";
-import type { SessionInfo } from "../shared/rpc-schema";
-import { sessionLink } from "../shared/session-links";
-import { ArchiveToggle } from "./ArchiveToggle";
-import { IndicatorDot } from "./IndicatorDot";
-import { useT } from "./i18n";
+} from "./lucide";
 import { navigate } from "./navigation";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ChatListRow } from "./patterns/ChatListRow";
@@ -42,7 +52,6 @@ import {
 
 const basename = (path: string) =>
   path.split(/[\\/]/).filter(Boolean).pop() || path;
-
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 86_400_000],
   ["month", 30 * 86_400_000],
@@ -52,7 +61,9 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 /** `3 days ago` / `3日前`; under a minute reads as "now". */
 export function relativeTime(time: number, language: string, now = Date.now()) {
-  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  const format = new Intl.RelativeTimeFormat(language, {
+    numeric: "auto",
+  });
   const elapsed = Math.max(0, now - time);
   for (const [unit, size] of units)
     if (elapsed >= size)
@@ -62,228 +73,339 @@ export function relativeTime(time: number, language: string, now = Date.now()) {
 
 /** Rows revealed by "show older chats" grow in like an opening project list. */
 function revealRow(node: HTMLElement | null) {
-  if (!node || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  node.animate(
-    [
-      { height: "0px", overflow: "clip" },
-      { height: `${node.offsetHeight}px`, overflow: "clip" },
-    ],
-    { duration: 120, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-  );
+  if (!node) return;
+  onSettled(() => {
+    if (
+      !node.isConnected ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const animation = node.animate(
+      [
+        {
+          height: "0px",
+          overflow: "clip",
+        },
+        {
+          height: `${node.offsetHeight}px`,
+          overflow: "clip",
+        },
+      ],
+      {
+        duration: 120,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+    );
+    return () => animation.cancel();
+  });
 }
 
 /** Unpinned chats, including the selected chat, shown before expanding. */
 export const RECENT_CHAT_LIMIT = 5;
-
-export const SessionList = memo(function SessionList({
-  cwd,
-  expanded = true,
-}: {
+export const SessionList = function SessionList(_props: {
   cwd: string;
   expanded?: boolean;
 }) {
-  const t = useT();
-  const listed = useStore((s) => s.sessions[cwd]);
-  const live = useStore(useShallow((s) => selectLiveSessions(s, cwd)));
+  _props = merge(
+    {
+      expanded: true,
+    },
+    _props,
+  );
+  const translationDictionary = useTranslationDictionary();
+  const listed = useStore((s) => s.sessions[_props.cwd]);
+  const live = useStore((s) => selectLiveSessions(s, _props.cwd));
   const deleting = useStore((s) => s.deletingSessions);
-  const starting = useStore(
-    useShallow((s) => selectStartingChats(s, cwd, t["New chat"])),
+  const starting = useStore((s) =>
+    selectStartingChats(s, _props.cwd, translationDictionary()["New chat"]),
   );
   const desktop = useStore((s) => s.bootstrap.desktop);
   const activeId = useStore((s) => (s.page === "chat" ? s.active : undefined));
-  const [archived, setArchived] = useState(false);
-  const [extra, setExtra] = useState(0);
+  const [archived, setArchived] = createSignal(false);
+  const [extra, setExtra] = createSignal(0);
   // Rows on screen before "show older chats"; only rows outside it animate in.
-  const before = useRef<Set<string> | undefined>(undefined);
-  useLayoutEffect(() => {
-    before.current = undefined;
-  });
-  if (!expanded) return null;
-  const sessions = mergeLiveSessions(cwd, listed, live, deleting);
-  const startingRows: { openId: string; title: string }[] = [];
-  for (let index = 0; index < starting.length; index += 3) {
-    const sessionId = starting[index + 2];
-    // Once the host lists the session, its real row replaces the placeholder.
-    if (sessionId && sessions.some((session) => session.id === sessionId))
-      continue;
-    const title = starting[index + 1];
-    if (!archived) startingRows.push({ openId: starting[index], title });
-  }
-  const archivedCount = (sessions ?? []).filter(
-    (session) => desktop.sessions[session.id]?.archived,
-  ).length;
-  const visible = (sessions ?? [])
-    .filter(
-      (session) => Boolean(desktop.sessions[session.id]?.archived) === archived,
-    )
-    .sort(
-      (a, b) =>
-        Number(!!desktop.sessions[b.id]?.pinned) -
-          Number(!!desktop.sessions[a.id]?.pinned) || b.modified - a.modified,
-    );
-  // Selection uses a recent slot, never an extra row that resizes the sidebar.
-  const unpinned = visible.filter(
-    (session) => !desktop.sessions[session.id]?.pinned,
-  );
-  const recentLimit = Math.max(0, RECENT_CHAT_LIMIT - startingRows.length);
-  const recent = unpinned.slice(0, recentLimit + extra);
-  const selected = unpinned.find((session) => session.id === activeId);
-  if (selected && recent.length && !recent.includes(selected))
-    recent[recent.length - 1] = selected;
-  const recentIds = new Set(recent.map((session) => session.id));
-  const rows = visible.filter(
-    (session) =>
-      desktop.sessions[session.id]?.pinned || recentIds.has(session.id),
-  );
-  const hasMore = recent.length < unpinned.length;
-  const showingExtra = recent.length > recentLimit;
+  let previousVisibleSessionIds: Set<string> | undefined;
   return (
-    <>
-      {startingRows.map((row) => (
-        <StartingRow key={row.openId} {...row} />
-      ))}
-      {rows.map((session) => (
-        <SessionRow
-          key={session.id}
-          session={session}
-          cwd={cwd}
-          reveal={!!before.current && !before.current.has(session.id)}
-        />
-      ))}
-      {(hasMore || showingExtra) && (
-        <button
-          type="button"
-          className="thread more-chats"
-          aria-expanded={showingExtra}
-          aria-label={hasMore ? t["Show older chats"] : t["Show fewer chats"]}
-          onClick={() => {
-            if (hasMore) before.current = new Set(rows.map((row) => row.id));
-            setExtra((count) => (hasMore ? count + RECENT_CHAT_LIMIT : 0));
-          }}
-        >
-          {hasMore ? (
-            <MoreHorizontal size={14} aria-hidden="true" />
-          ) : (
-            <ChevronUp size={14} aria-hidden="true" />
-          )}
-        </button>
-      )}
-      <ArchiveToggle
-        active={archived}
-        count={archivedCount}
-        archiveLabel={t["Archived chats"]}
-        backLabel={t["Back to chats"]}
-        onToggle={() => {
-          setArchived(!archived);
-          setExtra(0);
-        }}
-      />
-    </>
+    <Show when={_props.expanded}>
+      {(_visible) => {
+        const sessions = createMemo(() =>
+          mergeLiveSessions(_props.cwd, listed(), live(), deleting()),
+        );
+        onCleanup(() => {
+          previousVisibleSessionIds = undefined;
+        });
+        const startingRows = createMemo(() => {
+          const pendingSessionRows: { openId: string; title: string }[] = [];
+          if (archived()) return pendingSessionRows;
+          const startingChatFields = starting(),
+            listedSessions = sessions();
+          for (let index = 0; index < startingChatFields.length; index += 3) {
+            const sessionId = startingChatFields[index + 2];
+            if (
+              sessionId &&
+              listedSessions.some((session) => session.id === sessionId)
+            )
+              continue;
+            pendingSessionRows.push({
+              openId: startingChatFields[index],
+              title: startingChatFields[index + 1],
+            });
+          }
+          return pendingSessionRows;
+        });
+        const archivedCount = createMemo(
+          () =>
+            sessions().filter(
+              (session) => desktop().sessions[session.id]?.archived,
+            ).length,
+        );
+        const visible = createMemo(() =>
+          sessions()
+            .filter(
+              (session) =>
+                Boolean(desktop().sessions[session.id]?.archived) ===
+                archived(),
+            )
+            .sort(
+              (a, b) =>
+                Number(!!desktop().sessions[b.id]?.pinned) -
+                  Number(!!desktop().sessions[a.id]?.pinned) ||
+                b.modified - a.modified,
+            ),
+        );
+        // Selection uses a recent slot, never an extra row that resizes the sidebar.
+        const unpinned = createMemo(() =>
+          visible().filter(
+            (session) => !desktop().sessions[session.id]?.pinned,
+          ),
+        );
+        const recentLimit = createMemo(() =>
+          Math.max(0, RECENT_CHAT_LIMIT - startingRows().length),
+        );
+        const recent = createMemo(() => {
+          const recentSessions = unpinned().slice(0, recentLimit() + extra());
+          const selectedSession = unpinned().find(
+            (session) => session.id === activeId(),
+          );
+          if (
+            selectedSession &&
+            recentSessions.length &&
+            !recentSessions.includes(selectedSession)
+          )
+            recentSessions[recentSessions.length - 1] = selectedSession;
+          return recentSessions;
+        });
+        const recentIds = createMemo(
+          () => new Set(recent().map((session) => session.id)),
+        );
+        const rows = createMemo(() =>
+          visible().filter(
+            (session) =>
+              desktop().sessions[session.id]?.pinned ||
+              recentIds().has(session.id),
+          ),
+        );
+        const hasMore = createMemo(() => recent().length < unpinned().length);
+        const showingExtra = createMemo(() => recent().length > recentLimit());
+        createEffect(rows, () => {
+          previousVisibleSessionIds = undefined;
+        });
+        return (
+          <>
+            {
+              <For each={startingRows()} keyed={(row) => row.openId}>
+                {(_item, _index) => <StartingRow {..._item()} />}
+              </For>
+            }
+            {
+              <For each={rows()} keyed={(session) => session.id}>
+                {(_item2, _index2) => (
+                  <SessionRow
+                    session={_item2()}
+                    cwd={_props.cwd}
+                    reveal={
+                      !!previousVisibleSessionIds &&
+                      !previousVisibleSessionIds.has(_item2().id)
+                    }
+                  />
+                )}
+              </For>
+            }
+            {(hasMore() || showingExtra()) && (
+              <button
+                type="button"
+                class="thread more-chats"
+                aria-expanded={attributeValue(showingExtra())}
+                aria-label={attributeValue(
+                  hasMore()
+                    ? translationDictionary()["Show older chats"]
+                    : translationDictionary()["Show fewer chats"],
+                )}
+                onClick={() => {
+                  const showMore = hasMore();
+                  if (showMore)
+                    previousVisibleSessionIds = new Set(
+                      rows().map((row) => row.id),
+                    );
+                  setExtra((count) =>
+                    showMore ? count + RECENT_CHAT_LIMIT : 0,
+                  );
+                }}
+              >
+                {hasMore() ? (
+                  <MoreHorizontal size={14} aria-hidden="true" />
+                ) : (
+                  <ChevronUp size={14} aria-hidden="true" />
+                )}
+              </button>
+            )}
+            <ArchiveToggle
+              active={archived()}
+              count={archivedCount()}
+              archiveLabel={translationDictionary()["Archived chats"]}
+              backLabel={translationDictionary()["Back to chats"]}
+              onToggle={() => {
+                setArchived((current) => !current);
+                setExtra(0);
+              }}
+            />
+          </>
+        );
+      }}
+    </Show>
   );
-});
+};
 
 /** A new chat still starting: selectable at once, actions wait for its ID. */
-function StartingRow({ openId, title }: { openId: string; title: string }) {
-  const t = useT();
+function StartingRow(_props2: { openId: string; title: string }) {
+  const translationDictionary = useTranslationDictionary();
   const active = useStore(
-    (s) => s.page === "chat" && s.opening && s.openId === openId,
+    (s) => s.page === "chat" && s.opening && s.openId === _props2.openId,
   );
   const tooltip = useTooltip();
   return (
     <ChatListRow
-      label={title}
-      active={active}
-      onClick={() => showPendingOpen(openId)}
-      {...tooltip({
+      label={_props2.title}
+      active={active()}
+      onClick={() => showPendingOpen(_props2.openId)}
+      {...tooltip(() => ({
         tier: "detail",
         side: "right",
-        label: clipTooltipText(title),
-      })}
+        label: clipTooltipText(_props2.title),
+      }))}
       actions={
-        <ActionsMenu label={`${t["Chat actions"]}: ${title}`} disabled>
+        <ActionsMenu
+          label={`${translationDictionary()["Chat actions"]}: ${_props2.title}`}
+          disabled
+        >
           {() => null}
         </ActionsMenu>
       }
     />
   );
 }
-
-function SessionRow({
-  session,
-  cwd,
-  reveal,
-}: {
+function SessionRow(_props3: {
   session: SessionInfo;
   cwd: string;
   reveal?: boolean;
 }) {
-  const t = useT();
-  const active = useStore((s) => s.active === session.id && s.page === "chat");
-  const flags = useStore((s) => s.bootstrap.desktop.sessions[session.id]);
-  const status = useStore((s) => selectSessionStatus(s, session.id));
+  const translationDictionary = useTranslationDictionary();
+  const active = useStore(
+    (s) => s.active === _props3.session.id && s.page === "chat",
+  );
+  const flags = useStore(
+    (s) => s.bootstrap.desktop.sessions[_props3.session.id],
+  );
+  const status = useStore((s) => selectSessionStatus(s, _props3.session.id));
   const project = useStore((s) =>
-    cwd === s.bootstrap.generalCwd
+    _props3.cwd === s.bootstrap.generalCwd
       ? undefined
-      : s.bootstrap.desktop.projects?.[cwd]?.name || basename(cwd),
+      : s.bootstrap.desktop.projects?.[_props3.cwd]?.name ||
+        basename(_props3.cwd),
   );
   const language = useStore((s) => s.settings.language);
   const tooltip = useTooltip();
   // Computed at hover time so "3 days ago" never goes stale.
   const details = (): TooltipAnchor => {
     const rows: [string, string][] = [];
-    if (session.modified > 0)
+    if (_props3.session.modified > 0)
       rows.push([
-        t["Last activity"],
-        `${relativeTime(session.modified, language)} · ${new Date(
-          session.modified,
-        ).toLocaleString(language, {
+        translationDictionary()["Last activity"],
+        `${relativeTime(_props3.session.modified, language())} · ${new Date(
+          _props3.session.modified,
+        ).toLocaleString(language(), {
           month: "numeric",
           day: "numeric",
           hour: "2-digit",
           minute: "2-digit",
         })}`,
       ]);
-    if (project) rows.push([t.Project, project]);
-    if (status) rows.push([t.Status, t[sessionStatusLabels[status]]]);
+    const projectName = project(),
+      currentStatus = status();
+    if (projectName) rows.push([translationDictionary().Project, projectName]);
+    if (currentStatus)
+      rows.push([
+        translationDictionary().Status,
+        translationDictionary()[sessionStatusLabels[currentStatus]],
+      ]);
     return {
       tier: "rich",
       side: "right",
-      label: clipTooltipText(session.title),
+      label: clipTooltipText(_props3.session.title),
       rows,
     };
   };
-  const [copied, setCopied] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const target = { cwd, id: session.id };
+  const [copied, setCopied] = createSignal(false);
+  const [renaming, setRenaming] = createSignal(false);
+  const target = createMemo(() => ({
+    cwd: _props3.cwd,
+    id: _props3.session.id,
+  }));
   function setFlags(patch: SessionFlags) {
+    const sessionTarget = target();
     for (const field of ["pinned", "archived"] as const) {
       const value = patch[field];
       if (value !== undefined)
-        void updateFlag("sessions", session.id, field, value, () =>
-          rpc.request.setSessionState({ ...target, [field]: value }),
+        void updateFlag("sessions", sessionTarget.id, field, value, () =>
+          rpc.request.setSessionState({
+            ...sessionTarget,
+            [field]: value,
+          }),
         );
     }
   }
   function rename(title: string) {
+    const sessionTarget = target(),
+      previousTitle = _props3.session.title;
     void sessionNames.change(
-      session.id,
-      session.title,
+      sessionTarget.id,
+      previousTitle,
       title,
-      (value) => publishSessionName(session.id, value),
+      (value) => publishSessionName(sessionTarget.id, value),
       async () =>
-        (await rpc.request.renameSession({ ...target, name: title })).title,
+        (
+          await rpc.request.renameSession({
+            ...sessionTarget,
+            name: title,
+          })
+        ).title,
     );
   }
   async function remove() {
-    const id = session.id;
+    const sessionTarget = target(),
+      id = sessionTarget.id;
     if (useStore.getState().deletingSessions[id]) return;
     // Hide at once; the row comes back only if the host refuses the deletion.
     const setDeleting = (deleting: boolean) =>
       useStore.setState((s) => {
-        const deletingSessions = { ...s.deletingSessions };
+        const deletingSessions = {
+          ...s.deletingSessions,
+        };
         if (deleting) deletingSessions[id] = true;
         else delete deletingSessions[id];
-        return { deletingSessions };
+        return {
+          deletingSessions,
+        };
       });
     setDeleting(true);
     const state = useStore.getState();
@@ -291,20 +413,28 @@ function SessionRow({
       navigate("chat", null);
     try {
       await waitPreferenceWrites("sessions", id);
-      await rpc.request.deleteSession(target);
+      await rpc.request.deleteSession(sessionTarget);
       useStore.setState((s) => {
-        const snapshots = { ...s.snapshots };
+        const snapshots = {
+          ...s.snapshots,
+        };
         delete snapshots[id];
         return {
           snapshots,
           sessions: {
             ...s.sessions,
-            [cwd]: (s.sessions[cwd] ?? []).filter((item) => item.id !== id),
+            [sessionTarget.cwd]: (s.sessions[sessionTarget.cwd] ?? []).filter(
+              (item) => item.id !== id,
+            ),
           },
-          ...(s.active === id ? { active: undefined } : {}),
+          ...(s.active === id
+            ? {
+                active: undefined,
+              }
+            : {}),
         };
       });
-      void refreshSessions(cwd).catch(showError);
+      void refreshSessions(sessionTarget.cwd).catch(showError);
     } catch (error) {
       showError(error);
     } finally {
@@ -313,7 +443,7 @@ function SessionRow({
   }
   const actions = (
     <ActionsMenu
-      label={`${t["Chat actions"]}: ${session.title}`}
+      label={`${translationDictionary()["Chat actions"]}: ${_props3.session.title}`}
       onOpen={() => setCopied(false)}
     >
       {(closeMenu) => (
@@ -327,63 +457,84 @@ function SessionRow({
             }}
           >
             <Pencil size={13} />
-            {t.Rename}
+            {translationDictionary().Rename}
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={() => {
               closeMenu();
-              void setFlags({ pinned: !flags?.pinned });
+              void setFlags({
+                pinned: !flags()?.pinned,
+              });
             }}
           >
-            {flags?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-            {flags?.pinned ? t.Unpin : t.Pin}
+            {flags()?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
+            {flags()?.pinned
+              ? translationDictionary().Unpin
+              : translationDictionary().Pin}
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={() => {
               closeMenu();
-              void setFlags({ archived: !flags?.archived });
+              void setFlags({
+                archived: !flags()?.archived,
+              });
             }}
           >
-            {flags?.archived ? <RotateCcw size={13} /> : <Archive size={13} />}
-            {flags?.archived ? t["Restore chat"] : t.Archive}
+            {flags()?.archived ? (
+              <RotateCcw size={13} />
+            ) : (
+              <Archive size={13} />
+            )}
+            {flags()?.archived
+              ? translationDictionary()["Restore chat"]
+              : translationDictionary().Archive}
           </button>
           <button
             type="button"
             role="menuitem"
-            aria-description={
-              t["Paste in pig outside a text field to open this local link."]
-            }
+            aria-description={attributeValue(
+              translationDictionary()[
+                "Paste in pig outside a text field to open this local link."
+              ],
+            )}
             onClick={() => {
               if (!navigator.clipboard) {
-                showError(t["Clipboard is unavailable."]);
+                showError(translationDictionary()["Clipboard is unavailable."]);
                 return;
               }
+              const sessionId = _props3.session.id;
               void navigator.clipboard
-                .writeText(sessionLink(session.id))
-                .then(() => setCopied(true))
+                .writeText(sessionLink(sessionId))
+                .then(() => {
+                  if (_props3.session.id === sessionId) setCopied(true);
+                })
                 .catch(showError);
             }}
           >
-            {copied ? <Check size={13} /> : <Link2 size={13} />}
-            {copied ? t.Copied : t["Copy link"]}
+            {copied() ? <Check size={13} /> : <Link2 size={13} />}
+            {copied()
+              ? translationDictionary().Copied
+              : translationDictionary()["Copy link"]}
           </button>
           <ConfirmButton
             role="menuitem"
-            className="session-menu-delete"
-            aria-description={
-              t["This permanently deletes this chat’s local history."]
-            }
+            class="session-menu-delete"
+            aria-description={attributeValue(
+              translationDictionary()[
+                "This permanently deletes this chat’s local history."
+              ],
+            )}
             onConfirm={() => {
               closeMenu();
               void remove();
             }}
           >
             <Trash2 size={13} />
-            {t.Delete}
+            {translationDictionary().Delete}
           </ConfirmButton>
         </>
       )}
@@ -391,22 +542,36 @@ function SessionRow({
   );
   return (
     <ChatListRow
-      label={session.title}
-      active={active}
-      rowRef={reveal ? revealRow : undefined}
-      onClick={() => void openChat(cwd, session.id)}
+      label={_props3.session.title}
+      active={active()}
+      rowRef={_props3.reveal ? revealRow : undefined}
+      onClick={() => void openChat(_props3.cwd, _props3.session.id)}
       {...tooltip(details)}
       indicator={
-        status && (
-          <IndicatorDot state={status} label={t[sessionStatusLabels[status]]} />
+        <Show when={status()}>
+          {(currentStatus) => (
+            <IndicatorDot
+              state={currentStatus()}
+              label={
+                translationDictionary()[sessionStatusLabels[currentStatus()]]
+              }
+            />
+          )}
+        </Show>
+      }
+      trailing={
+        flags()?.pinned && (
+          <Pin
+            size={11}
+            aria-label={attributeValue(translationDictionary().Pin)}
+          />
         )
       }
-      trailing={flags?.pinned && <Pin size={11} aria-label={t.Pin} />}
       editor={
-        renaming ? (
+        renaming() ? (
           <InlineRename
-            value={session.title}
-            label={t["Chat name"]}
+            value={_props3.session.title}
+            label={translationDictionary()["Chat name"]}
             onCommit={rename}
             onDone={() => setRenaming(false)}
           />

@@ -1,11 +1,13 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { Switch } from "../../mainview/primitives/Switch";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/Switch",
   component: Switch,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Switch>;
 export const States = {
   name: "Switch",
@@ -49,7 +51,7 @@ export const States = {
         },
       ]}
     >
-      <label className="ds-specimen-line">
+      <label class="ds-specimen-line">
         <Switch defaultChecked />
         画像入力を許可
       </label>

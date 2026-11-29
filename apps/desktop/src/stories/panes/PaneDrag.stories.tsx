@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { PaneDragPreview } from "./PaneDragPreview";
 
 const meta = {
@@ -13,20 +14,29 @@ const meta = {
       },
     },
   },
-  argTypes: { initialLayout: { control: false } },
+  argTypes: {
+    initialLayout: {
+      control: false,
+    },
+  },
 } satisfies Meta<typeof PaneDragPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
 export const Columns: Story = {
   name: "01 · 左右2分割から",
-  args: { initialLayout: "columns" },
+  args: {
+    initialLayout: "columns",
+  },
 };
 export const BottomSplit: Story = {
   name: "02 · 上1枚＋下2枚から",
-  args: { initialLayout: "bottomSplit" },
+  args: {
+    initialLayout: "bottomSplit",
+  },
 };
 export const Grid: Story = {
   name: "03 · 4分割から",
-  args: { initialLayout: "grid" },
+  args: {
+    initialLayout: "grid",
+  },
 };

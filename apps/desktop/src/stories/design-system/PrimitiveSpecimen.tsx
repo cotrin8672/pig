@@ -1,45 +1,45 @@
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
 import "./specimen.css";
 
-export function PrimitiveSpecimen({
-  layer = "Primitives",
-  wide,
-  title,
-  intro,
-  context,
-  children,
-  variants = [],
-}: {
+export function PrimitiveSpecimen(props: {
   layer?: "Primitives" | "Patterns" | "Domain" | "ChatRenderer";
   wide?: boolean;
   title: string;
   intro: string;
   context: string;
-  children: ReactNode;
-  variants?: readonly { label: string; sample: ReactNode }[];
+  children: JSX.Element;
+  variants?: readonly { label: string; sample: JSX.Element }[];
 }) {
-  const renderer = layer === "ChatRenderer";
+  const layer = createMemo(() => props.layer ?? "Primitives");
+  const renderer = createMemo(() => layer() === "ChatRenderer");
+  const variants = createMemo(() => props.variants ?? []);
   return (
-    <main className="ds-specimen" data-wide={wide || renderer || undefined}>
+    <main
+      class="ds-specimen"
+      data-wide={props.wide || renderer() ? "true" : undefined}
+    >
       <header>
-        <small>{renderer ? layer : `Design system / ${layer}`}</small>
-        <h1>{title}</h1>
-        <p>{intro}</p>
+        <small>{renderer() ? layer() : `Design system / ${layer()}`}</small>
+        <h1>{props.title}</h1>
+        <p>{props.intro}</p>
       </header>
-      <figure className="ds-specimen-stage">
-        <figcaption>{context}</figcaption>
-        <div className="ds-specimen-example">{children}</div>
+      <figure class="ds-specimen-stage">
+        <figcaption>{props.context}</figcaption>
+        <div class="ds-specimen-example">{props.children}</div>
       </figure>
-      {variants.length > 0 && (
+      {variants().length > 0 && (
         <section aria-label="バリエーション">
           <h2>バリエーション</h2>
-          <div className="ds-specimen-variants">
-            {variants.map(({ label, sample }) => (
-              <figure key={label}>
-                <div className="ds-specimen-sample">{sample}</div>
-                <figcaption>{label}</figcaption>
-              </figure>
-            ))}
+          <div class="ds-specimen-variants">
+            <For each={variants()} keyed={(variant) => variant.label}>
+              {(variant) => (
+                <figure>
+                  <div class="ds-specimen-sample">{variant().sample}</div>
+                  <figcaption>{variant().label}</figcaption>
+                </figure>
+              )}
+            </For>
           </div>
         </section>
       )}

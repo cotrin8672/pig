@@ -1,14 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ApplyPatchRenderer } from "../../mainview/ApplyPatchRenderer";
 import { ToolSpecimen } from "./ToolSpecimen";
 import { atPhase, type ToolFixture } from "./tool-fixture";
-
 export default {
   title: "ChatRenderer/Extensions/ApplyPatchRenderer",
   component: ApplyPatchRenderer,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ApplyPatchRenderer>;
-
 const patch = [
   "*** Begin Patch",
   "*** Update File: src/i18n/greeting.ts",
@@ -37,24 +38,31 @@ const patch = [
   "*** Delete File: src/i18n/old-greeting.ts",
   "*** End Patch",
 ].join("\n");
-
 const fixture = (text: string): ToolFixture => ({
   tool: {
     call: {
       id: "apply_patch",
       name: "apply_patch",
-      arguments: { patch: text },
+      arguments: {
+        patch: text,
+      },
     },
     live: false,
     state: {
       status: "done",
-      result: { content: [{ type: "text", text: "Applied patch" }] },
+      result: {
+        content: [
+          {
+            type: "text",
+            text: "Applied patch",
+          },
+        ],
+      },
     },
   },
   error:
     "Failed to find expected lines in src/i18n/greeting.ts:\n  const template = templates[locale] ?? templates.en;",
 });
-
 export const States = {
   name: "ApplyPatchRenderer",
   render: () => (
@@ -75,7 +83,10 @@ export const States = {
             "running",
           ),
         },
-        { label: "適用失敗", tool: atPhase(fixture(patch), "error") },
+        {
+          label: "適用失敗",
+          tool: atPhase(fixture(patch), "error"),
+        },
       ]}
     />
   ),

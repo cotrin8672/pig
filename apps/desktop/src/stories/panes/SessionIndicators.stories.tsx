@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import {
   type IndicatorLayout,
   IndicatorStage,
@@ -10,7 +11,6 @@ type Args = {
   attention: boolean;
   expanded: boolean;
 };
-
 const meta = {
   title: "Window/Session Indicators",
   parameters: {
@@ -22,7 +22,11 @@ const meta = {
       },
     },
   },
-  args: { layout: "three", attention: false, expanded: false },
+  args: {
+    layout: "three",
+    attention: false,
+    expanded: false,
+  },
   argTypes: {
     layout: {
       control: "inline-radio",
@@ -41,19 +45,23 @@ const meta = {
 } satisfies Meta<Args>;
 export default meta;
 type Story = StoryObj<Args>;
-
 const proposal = (
   variant: IndicatorVariant,
   name: string,
   fit: string,
 ): Story => ({
   name,
-  parameters: { docs: { description: { story: fit } } },
+  parameters: {
+    docs: {
+      description: {
+        story: fit,
+      },
+    },
+  },
   render: (args) => (
     <IndicatorStage variant={variant} title={name} fit={fit} {...args} />
   ),
 });
-
 export const Dock = proposal(
   "dock",
   "A · Composer上のドック",

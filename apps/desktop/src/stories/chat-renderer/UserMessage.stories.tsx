@@ -1,4 +1,5 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { UserMessage } from "../../mainview/MessageContent";
 import { scheduledMarker } from "../../mainview/scheduled-prompt-model";
 import { TooltipLayer } from "../../mainview/Tooltip";
@@ -7,25 +8,28 @@ import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { firedMarker, scheduledPrompt } from "./agent-data";
 import { designData } from "./response-data";
-
 export default {
   title: "ChatRenderer/Messages/UserMessage",
   component: UserMessage,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof UserMessage>;
-
 const draw = (entryId: string, content: string, scheduled?: string) => (
   <StoryTurn speaker="user">
     <UserMessage
       sessionId="preview"
       entryId={entryId}
       disabled={false}
-      message={{ role: "user", timestamp: Date.UTC(2026, 0, 1, 12), content }}
+      message={{
+        role: "user",
+        timestamp: Date.UTC(2026, 0, 1, 12),
+        content,
+      }}
       scheduled={scheduled}
     />
   </StoryTurn>
 );
-
 export const States = {
   name: "UserMessage",
   render: () => (

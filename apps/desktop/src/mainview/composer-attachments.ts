@@ -4,14 +4,14 @@ import {
   imageSizeMessage,
 } from "./attachment-reads";
 import { drafts } from "./draft-store";
-import { getT } from "./i18n";
+import { getTranslationDictionary } from "./i18n";
 import { subscribeOwnership } from "./runtime-events";
 import { showError } from "./store";
 
 export const attachmentReads = new AttachmentReads(drafts, (message) =>
   showError(
     message === imageLimitMessage || message === imageSizeMessage
-      ? getT()[message]
+      ? getTranslationDictionary()[message]
       : message,
   ),
 );

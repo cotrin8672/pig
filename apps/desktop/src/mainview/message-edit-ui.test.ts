@@ -15,16 +15,16 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "message-edit",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {UserMessage}=await import(${local("./MessageContent.tsx")});
       const {useStore}=await import(${local("./store.ts")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const message={role:"user",content:"before",timestamp:0};
       const sends=[];
       window.__requests={regenerate:(session,user,entry)=>sends.push({session,user,entry})};
-      flushSync(()=>root.render(<UserMessage message={message} sessionId="chat" entryId="entry" disabled={false}/>));
+      const disposeRoot=render(()=><UserMessage message={message} sessionId="chat" entryId="entry" disabled={false}/>,document.getElementById('root'));
+      flush();
       const edit=async()=>{
         document.querySelector(".user-actions button:last-child").click();await wait();
         return document.querySelector(".user-edit textarea");
@@ -46,9 +46,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       field=await edit();
       await press("Enter",{ctrlKey:true});
       check(sends.length===2,"Ctrl+Enter also resends");
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,keybindings:{
+      useStore.setState(state=>({settings:{...state.settings,keybindings:{
         "composer.queue":null,"composer.steer":"Ctrl+S","composer.newline":"Ctrl+J",
-      }}})));
+      }}}));flush();
       field=await edit();
       check(!(await press("Enter",{shiftKey:true})).defaultPrevented,"disabled queue binding is not intercepted");
       check(!(await press("Enter",{ctrlKey:true})).defaultPrevented,"old send binding is not intercepted");
@@ -57,7 +57,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(field.value==="before\\n" && sends.length===2,"custom newline inserts text without resending");
       await press("s",{ctrlKey:true});
       check(sends.length===3 && sends[2].user.content==="before\\n","custom send resends");
-      root.unmount();
+      disposeRoot();
       `,
     ),
   60_000,

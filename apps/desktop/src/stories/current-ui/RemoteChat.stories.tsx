@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { remoteDraftKey } from "../../mainview/remote-workspace";
 import { useStore } from "../../mainview/store";
 import type { RemoteTranscript } from "../../shared/remote-workspace";
@@ -12,13 +13,20 @@ import {
 import { DesktopPreview, PreviewTheme } from "./Previews";
 
 const host = "storybook-chat-ui";
-const project = { id: "preview-project", name: "作業メモ" };
-const chat = { chat: "preview-chat", title: "接続先のチャット" };
+const project = {
+  id: "preview-project",
+  name: "作業メモ",
+};
+const chat = {
+  chat: "preview-chat",
+  title: "接続先のチャット",
+};
 const view = "preview-view";
-
 const meta = {
   title: "Design System/Screens/RemoteChat",
-  parameters: { appPreview: true },
+  parameters: {
+    appPreview: true,
+  },
   args: previewDefaults,
   argTypes: previewArgTypes,
   beforeEach: ({ args }) => {
@@ -28,7 +36,11 @@ const meta = {
       running: false,
       truncated: false,
       messages: [
-        { id: "sample-1", role: "user", text: "変更点を確認してください。" },
+        {
+          id: "sample-1",
+          role: "user",
+          text: "変更点を確認してください。",
+        },
         {
           id: "sample-2",
           role: "assistant",
@@ -46,16 +58,32 @@ const meta = {
       remoteWorkspace({ query, id }) {
         if (id === host) {
           if (query.op === "list" && query.project === project.id)
-            return { chats: [chat], total: 1 };
+            return {
+              chats: [chat],
+              total: 1,
+            };
           if (query.op === "open" && query.chat === chat.chat)
-            return { ...initial, chat: chat.chat, view };
-          if (query.op === "read" && query.view === view) return { ...initial };
+            return {
+              ...initial,
+              chat: chat.chat,
+              view,
+            };
+          if (query.op === "read" && query.view === view)
+            return {
+              ...initial,
+            };
           if (query.op === "send" && query.view === view) {
             initial.messages = [
               ...initial.messages,
-              { id: query.id, role: "user", text: query.text },
+              {
+                id: query.id,
+                role: "user",
+                text: query.text,
+              },
             ];
-            return { disposition: "started" };
+            return {
+              disposition: "started",
+            };
           }
         }
         throw new Error("この操作は見本では利用できません。");
@@ -65,7 +93,12 @@ const meta = {
     useStore.setState({
       page: "remoteChat",
       remoteHosts: [
-        { id: host, name: "作業用PC", online: true, projects: [project] },
+        {
+          id: host,
+          name: "作業用PC",
+          online: true,
+          projects: [project],
+        },
       ],
       remoteThread: {
         ...chat,
@@ -89,5 +122,6 @@ const meta = {
   ),
 } satisfies Meta<PreviewArgs>;
 export default meta;
-
-export const States: StoryObj<typeof meta> = { name: "RemoteChat" };
+export const States: StoryObj<typeof meta> = {
+  name: "RemoteChat",
+};

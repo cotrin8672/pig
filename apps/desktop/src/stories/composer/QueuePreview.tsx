@@ -1,7 +1,13 @@
-import { ArrowUp } from "lucide-react";
-import { useRef, useState } from "react";
+import { createMemo, createSignal } from "solid-js";
+import type { SessionUIState } from "../../../../../packages/config/src";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
+import {
+  ComposerTrayScope,
+  ComposerTraySlot,
+} from "../../mainview/ComposerTray";
+import { ArrowUp } from "../../mainview/lucide";
 import { MessageQueue } from "../../mainview/MessageQueue";
+import { SessionPanel } from "../../mainview/SessionPanel";
 import { unfoldPastes } from "../../shared/paste";
 import type { DraftContent } from "../../shared/runtime-contract";
 import "../../mainview/composer.css";
@@ -87,98 +93,180 @@ const steerFixtures: Item[] = [
   },
   { id: "s2", content: content("fr のケースも一緒に見て") },
 ];
+/** Session activity whose counters open in the same tray, under the queue. */
+const source = {
+  label: "preview",
+  scope: { kind: "session" as const, id: "preview" },
+  freshness: "live" as const,
+};
+const sessionUI: SessionUIState = {
+  generation: "preview",
+  commands: [],
+  keymaps: [],
+  diagnostics: [],
+  views: [
+    {
+      adapterId: "preview",
+      revision: 1,
+      view: {
+        kind: "todo",
+        id: "todo",
+        title: "Todo",
+        source,
+        items: [
+          {
+            id: "t1",
+            identity: "native",
+            title: "greeting のテストを直す",
+            state: "completed",
+          },
+          {
+            id: "t2",
+            identity: "native",
+            title: "fr の複数形を確認する",
+            state: "active",
+          },
+          {
+            id: "t3",
+            identity: "native",
+            title: "README を更新する",
+            state: "pending",
+          },
+        ],
+      },
+    },
+    {
+      adapterId: "pig:native-subagents",
+      revision: 1,
+      view: {
+        kind: "agents",
+        id: "subagents",
+        title: "Subagents",
+        source,
+        runs: [
+          {
+            id: "r1",
+            title: "i18n キーの棚卸し",
+            state: { phase: "running" },
+            startedAt: new Date().toISOString(),
+          },
+          {
+            id: "r2",
+            title: "README の使用例を確認",
+            state: { phase: "finished", outcome: "success" },
+            output: { text: "使用例は新しいシグネチャと一致しています。" },
+          },
+        ],
+      },
+    },
+  ],
+};
 const initial = (count: number, steering: number) => ({
   key: `${count}/${steering}`,
   items: fixtures.slice(0, count),
   steering: steerFixtures.slice(0, steering),
 });
 
-export function QueuePreview({ count, steering, sending }: QueueArgs) {
-  const [state, setState] = useState(() => initial(count, steering));
-  const [draft, setDraft] = useState("");
-  const serial = useRef(0);
-  if (state.key !== `${count}/${steering}`) setState(initial(count, steering));
-  const items = state.items;
+export function QueuePreview(props: QueueArgs) {
+  const defaults = createMemo(() => initial(props.count, props.steering), {
+    equals: (previous, next) => previous.key === next.key,
+  });
+  const [state, setState] = createSignal(() => defaults());
+  const [draft, setDraft] = createSignal("");
+  let serial = 0;
+  const items = createMemo(() => state().items);
   const setItems = (next: Item[], steered?: Item) =>
-    setState({
-      ...state,
+    setState((current) => ({
+      ...current,
       items: next,
-      steering: steered ? [...state.steering, steered] : state.steering,
-    });
+      steering: steered ? [...current.steering, steered] : current.steering,
+    }));
   const take = (id: string, steer = false) => {
-    if (sending && items[0]?.id === id) return;
-    const item = items.find((item) => item.id === id);
+    const current = items();
+    if (props.sending && current[0]?.id === id) return;
+    const item = current.find((item) => item.id === id);
     setItems(
-      items.filter((item) => item.id !== id),
+      current.filter((item) => item.id !== id),
       steer ? item : undefined,
     );
     return item;
   };
   const send = () => {
-    if (!draft.trim()) return;
-    serial.current += 1;
-    setItems([
-      ...items,
-      { id: `new${serial.current}`, content: content(draft.trim()) },
-    ]);
+    const text = draft().trim();
+    if (!text) return;
+    serial += 1;
+    setItems([...items(), { id: `new${serial}`, content: content(text) }]);
     setDraft("");
   };
   return (
-    <div className="queue-preview">
-      <div className="queue-preview-response">
+    <div class="queue-preview">
+      <div class="queue-preview-response">
         <Spinner size={12} />
         テストを実行しています…
         <button
           type="button"
-          onClick={() => setState(initial(count, steering))}
+          onClick={() => setState(initial(props.count, props.steering))}
         >
           元に戻す
         </button>
       </div>
-      <MessageQueue
-        steering={state.steering}
-        items={items.map((item, index) => ({
-          ...item,
-          locked: sending && index === 0,
-        }))}
-        onEdit={(id) => {
-          const item = take(id);
-          if (item)
-            setDraft(unfoldPastes(item.content.text, item.content.pastes));
-        }}
-        onDelete={(id) => void take(id)}
-        onMove={(ids) => {
-          setItems(ids.flatMap((id) => items.filter((item) => item.id === id)));
-        }}
-        onSteer={(id) => void take(id, true)}
-      />
-      <div className="composer">
-        <ChatTextArea
-          aria-label="メッセージ"
-          value={draft}
-          placeholder="次のメッセージ（送ると応答後に届きます）"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey) return;
-            if (event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            send();
+      <ComposerTrayScope>
+        <MessageQueue
+          steering={state().steering}
+          items={items().map((item, index) => ({
+            ...item,
+            locked: props.sending && index === 0,
+          }))}
+          onEdit={(id) => {
+            const item = take(id);
+            if (item)
+              setDraft(unfoldPastes(item.content.text, item.content.pastes));
           }}
+          onDelete={(id) => void take(id)}
+          onMove={(ids) => {
+            const current = items();
+            setItems(
+              ids.flatMap((id) => current.filter((item) => item.id === id)),
+            );
+          }}
+          onSteer={(id) => void take(id, true)}
         />
-        <div className="composer-toolbar">
-          <div className="send-controls">
-            <button
-              type="button"
-              className="send-button"
-              aria-label="キューに追加"
-              disabled={!draft.trim()}
-              onClick={send}
-            >
-              <ArrowUp size={16} aria-hidden="true" />
-            </button>
+        <ComposerTraySlot />
+        <div class="composer">
+          <ChatTextArea
+            aria-label="メッセージ"
+            value={draft()}
+            placeholder="次のメッセージ（送ると応答後に届きます）"
+            onInput={(event) => setDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey) return;
+              if (event.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              send();
+            }}
+          />
+          <div class="composer-toolbar">
+            <div class="composer-session">
+              <SessionPanel
+                state={sessionUI}
+                onAction={async () => {}}
+                onReload={async () => {}}
+              />
+            </div>
+            <div class="send-controls">
+              <button
+                type="button"
+                class="send-button"
+                aria-label="キューに追加"
+                disabled={!draft().trim()}
+                onClick={send}
+              >
+                <ArrowUp size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </ComposerTrayScope>
     </div>
   );
 }

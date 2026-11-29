@@ -1,3 +1,7 @@
+/** @jsxImportSource @solidjs/web */
+
+import { For } from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import {
   ArrowUp,
   Bell,
@@ -11,7 +15,7 @@ import {
   RefreshCw,
   Settings,
   SquarePen,
-} from "lucide-react";
+} from "../../mainview/lucide";
 import {
   type TipContent,
   type TooltipAnchor,
@@ -25,8 +29,9 @@ import "./tooltips.css";
 
 /** Storybook preview of the shared Tooltip (mainview/Tooltip.tsx). */
 export type Backdrop = "text" | "code" | "image" | "plain";
-type Anchor = TooltipAnchor & { icon: LucideIcon };
-
+type Anchor = TooltipAnchor & {
+  icon: LucideIcon;
+};
 export const tierNames: Record<TooltipTier, string> = {
   label: "1行",
   shortcut: "1行（キー付き）",
@@ -35,8 +40,15 @@ export const tierNames: Record<TooltipTier, string> = {
 };
 const allTiers = Object.keys(tierNames) as TooltipTier[];
 export const samples: Record<TooltipTier, TipContent> = {
-  label: { tier: "label", label: "拡張機能" },
-  shortcut: { tier: "shortcut", label: "新しいチャット", keys: ["Ctrl", "N"] },
+  label: {
+    tier: "label",
+    label: "拡張機能",
+  },
+  shortcut: {
+    tier: "shortcut",
+    label: "新しいチャット",
+    keys: ["Ctrl", "N"],
+  },
   detail: {
     tier: "detail",
     label: "新しいチャットに分岐",
@@ -52,7 +64,6 @@ export const samples: Record<TooltipTier, TipContent> = {
     ],
   },
 };
-
 const titlebar: Anchor[] = [
   {
     icon: PanelLeft,
@@ -75,8 +86,16 @@ const titlebar: Anchor[] = [
   },
 ];
 const rail: Anchor[] = [
-  { icon: SquarePen, side: "right", ...samples.shortcut },
-  { icon: Puzzle, side: "right", ...samples.label },
+  {
+    icon: SquarePen,
+    side: "right",
+    ...samples.shortcut,
+  },
+  {
+    icon: Puzzle,
+    side: "right",
+    ...samples.label,
+  },
   {
     icon: Settings,
     side: "right",
@@ -93,8 +112,17 @@ const footer: Anchor[] = [
     label: "応答をコピー",
     keys: ["Ctrl", "Shift", "C"],
   },
-  { icon: GitBranch, side: "top", ...samples.detail },
-  { icon: RefreshCw, side: "top", tier: "label", label: "再生成" },
+  {
+    icon: GitBranch,
+    side: "top",
+    ...samples.detail,
+  },
+  {
+    icon: RefreshCw,
+    side: "top",
+    tier: "label",
+    label: "再生成",
+  },
 ];
 const composer: Anchor[] = [
   {
@@ -114,20 +142,21 @@ const composer: Anchor[] = [
 ];
 
 /** Busy content to judge translucency and blur against. */
-function BackdropFill({ backdrop }: { backdrop: Backdrop }) {
-  if (backdrop === "plain") return null;
-  if (backdrop === "image")
-    return <div className="tt-bg tt-bg-image" aria-hidden="true" />;
-  if (backdrop === "code")
-    return (
-      <pre className="tt-bg tt-bg-code" aria-hidden="true">
-        {codeSample}
-      </pre>
-    );
+function BackdropFill(_props: { backdrop: Backdrop }) {
   return (
-    <p className="tt-bg tt-bg-text" aria-hidden="true">
-      {textSample}
-    </p>
+    <>
+      {_props.backdrop === "plain" ? null : _props.backdrop === "image" ? (
+        <div class="tt-bg tt-bg-image" aria-hidden="true" />
+      ) : _props.backdrop === "code" ? (
+        <pre class="tt-bg tt-bg-code" aria-hidden="true">
+          {codeSample}
+        </pre>
+      ) : (
+        <p class="tt-bg tt-bg-text" aria-hidden="true">
+          {textSample}
+        </p>
+      )}
+    </>
   );
 }
 const textSample =
@@ -146,61 +175,69 @@ setStatus: (key, text) => {
 },`;
 
 /** Every content shape, statically open over the chosen backdrop. */
-export function TooltipShapes({ backdrop }: { backdrop: Backdrop }) {
+export function TooltipShapes(_props2: { backdrop: Backdrop }) {
   return (
-    <div className="tt-matrix">
-      {allTiers.map((tier) => (
-        <figure key={tier}>
-          <figcaption className="tt-matrix-head">{tierNames[tier]}</figcaption>
-          <div className="tt-cell">
-            <BackdropFill backdrop={backdrop} />
-            <div className={tooltipClass(tier)}>
-              <TooltipBody content={samples[tier]} />
-            </div>
-          </div>
-        </figure>
-      ))}
+    <div class="tt-matrix">
+      {
+        <For each={allTiers} keyed={(tier) => tier}>
+          {(_item, _index) => (
+            <figure>
+              <figcaption class="tt-matrix-head">
+                {tierNames[_item()]}
+              </figcaption>
+              <div class="tt-cell">
+                <BackdropFill backdrop={_props2.backdrop} />
+                <div class={tooltipClass(_item())}>
+                  <TooltipBody content={samples[_item()]} />
+                </div>
+              </div>
+            </figure>
+          )}
+        </For>
+      }
     </div>
   );
 }
 
 /** A miniature window to hover tooltips in place. */
-export function TooltipStage({ backdrop }: { backdrop: Backdrop }) {
+export function TooltipStage(_props3: { backdrop: Backdrop }) {
   return (
     <TooltipLayer>
-      <Stage backdrop={backdrop} />
+      <Stage backdrop={_props3.backdrop} />
     </TooltipLayer>
   );
 }
-
-function Stage({ backdrop }: { backdrop: Backdrop }) {
+function Stage(_props4: { backdrop: Backdrop }) {
   const tooltip = useTooltip();
   const button = (anchor: Anchor, size = 15) => {
     const { icon: Icon, ...content } = anchor;
     return (
-      <button
-        key={anchor.label}
-        type="button"
-        className="tt-icon"
-        aria-label={anchor.label}
-        {...tooltip(content)}
-      >
-        <Icon size={size} />
-      </button>
+      <For each={[anchor.label]}>
+        {() => (
+          <button
+            type="button"
+            class="tt-icon"
+            aria-label={attributeValue(anchor.label)}
+            {...tooltip(content)}
+          >
+            <Icon size={size} />
+          </button>
+        )}
+      </For>
     );
   };
   return (
-    <div className="tt-app">
-      <div className="tt-titlebar">{titlebar.map((a) => button(a, 14))}</div>
-      <aside className="tt-rail">{rail.map((a) => button(a))}</aside>
-      <main className="tt-chat">
-        <div className="tt-chat-body">
-          <BackdropFill backdrop={backdrop} />
+    <div class="tt-app">
+      <div class="tt-titlebar">{titlebar.map((a) => button(a, 14))}</div>
+      <aside class="tt-rail">{rail.map((a) => button(a))}</aside>
+      <main class="tt-chat">
+        <div class="tt-chat-body">
+          <BackdropFill backdrop={_props4.backdrop} />
         </div>
-        <div className="tt-row">{footer.map((a) => button(a, 14))}</div>
-        <div className="tt-composer">
-          <span className="tt-placeholder">メッセージを入力</span>
-          <span className="tt-row">{composer.map((a) => button(a, 14))}</span>
+        <div class="tt-row">{footer.map((a) => button(a, 14))}</div>
+        <div class="tt-composer">
+          <span class="tt-placeholder">メッセージを入力</span>
+          <span class="tt-row">{composer.map((a) => button(a, 14))}</span>
         </div>
       </main>
     </div>

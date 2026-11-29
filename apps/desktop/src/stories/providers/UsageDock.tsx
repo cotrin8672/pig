@@ -1,3 +1,16 @@
+/** @jsxImportSource @solidjs/web */
+
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import {
   Bell,
   ChevronDown,
@@ -6,8 +19,7 @@ import {
   RefreshCw,
   Settings2,
   Settings as SettingsIcon,
-} from "lucide-react";
-import { type CSSProperties, useState } from "react";
+} from "../../mainview/lucide";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";
@@ -101,158 +113,176 @@ function windowsOf(metrics: UsageMetric[]): Window[] {
     .slice(0, 2);
 }
 
-function Ring({
-  remaining,
-  time,
-  display,
-}: Window & { display: UsageDisplay }) {
-  const quota = shown(remaining, display);
+function Ring(props: Window & { display: UsageDisplay }) {
+  const quota = createMemo(() => shown(props.remaining, props.display));
   return (
     <svg
-      className="ud-ring"
-      data-level={levelOf(remaining)}
+      class="ud-ring"
+      data-level={levelOf(props.remaining)}
       width="13"
       height="13"
       viewBox="0 0 13 13"
       aria-hidden="true"
     >
-      <circle className="ud-ring-track" cx="6.5" cy="6.5" r="5.5" />
-      {time !== undefined && (
+      <circle class="ud-ring-track" cx="6.5" cy="6.5" r="5.5" />
+      {props.time !== undefined && (
         <circle
-          className="ud-ring-time"
+          class="ud-ring-time"
           cx="6.5"
           cy="6.5"
           r="5.5"
           pathLength="100"
-          strokeDasharray={`${time} 100`}
+          stroke-dasharray={`${props.time} 100`}
           transform="rotate(-90 6.5 6.5)"
         />
       )}
-      <circle className="ud-ring-track" cx="6.5" cy="6.5" r="2.75" data-inner />
       <circle
-        className="ud-ring-quota"
+        class="ud-ring-track"
+        cx="6.5"
+        cy="6.5"
+        r="2.75"
+        data-inner="true"
+      />
+      <circle
+        class="ud-ring-quota"
         cx="6.5"
         cy="6.5"
         r="2.75"
         pathLength="100"
-        strokeDasharray={`${quota} 100`}
+        stroke-dasharray={`${quota()} 100`}
         transform="rotate(-90 6.5 6.5)"
       />
     </svg>
   );
 }
 
-function Bars({
-  metrics,
-  display,
-  variant = "bars",
-}: {
+function Bars(props: {
   metrics: UsageMetric[];
   display: UsageDisplay;
   variant?: DockVariant;
 }) {
-  const windows = windowsOf(metrics);
-  if (variant === "ring")
-    return (
-      <span className="ud-bars" data-variant="ring" aria-hidden="true">
-        {windows.map((w, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions
-          <Ring key={index} {...w} display={display} />
-        ))}
-      </span>
-    );
+  const windows = createMemo(() => windowsOf(props.metrics));
+  const variant = createMemo(() => props.variant ?? "bars");
   return (
-    <span className="ud-bars" data-variant={variant} aria-hidden="true">
-      {windows.map(({ remaining, time }, index) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions
-          key={index}
-          className="ud-bar"
-          data-level={levelOf(remaining)}
-        >
-          {variant === "nested" && time !== undefined && (
-            <span className="ud-bar-time" style={{ width: `${time}%` }} />
+    <span class="ud-bars" data-variant={variant()} aria-hidden="true">
+      <Show
+        when={variant() === "ring"}
+        fallback={
+          <For each={windows()} keyed={false}>
+            {(window) => (
+              <span class="ud-bar" data-level={levelOf(window().remaining)}>
+                {variant() === "nested" && window().time !== undefined && (
+                  <span
+                    class="ud-bar-time"
+                    style={{ width: `${window().time}%` }}
+                  />
+                )}
+                <span
+                  class="ud-bar-quota"
+                  style={{
+                    width: `${shown(window().remaining, props.display)}%`,
+                  }}
+                />
+                {variant() === "tick" && window().time !== undefined && (
+                  <span
+                    class="ud-bar-tick"
+                    style={{ left: `${window().time}%` }}
+                  />
+                )}
+              </span>
+            )}
+          </For>
+        }
+      >
+        <For each={windows()} keyed={false}>
+          {(window) => (
+            <Ring
+              remaining={window().remaining}
+              time={window().time}
+              display={props.display}
+            />
           )}
-          <span
-            className="ud-bar-quota"
-            style={{ width: `${shown(remaining, display)}%` }}
-          />
-          {variant === "tick" && time !== undefined && (
-            <span className="ud-bar-tick" style={{ left: `${time}%` }} />
-          )}
-        </span>
-      ))}
+        </For>
+      </Show>
     </span>
   );
 }
 
 /** Value + reset columns. Windows show the lowest share; balances show the amount. */
-function Figures({
-  entry,
-  display,
-}: {
-  entry: UsageEntry;
-  display: UsageDisplay;
-}) {
-  if (entry.status === "loading")
-    return (
-      <span className="ud-value" data-muted>
-        <Spinner size={11} label="取得中" />
-      </span>
-    );
-  if (entry.status === "error")
-    return (
-      <span className="ud-value" data-level="critical">
-        <CircleAlert size={11} aria-label="取得エラー" />
-      </span>
-    );
-  if (entry.status !== "ok") return null;
-  const balance = balanceOnly(entry);
-  if (balance)
-    return (
-      <span
-        className="ud-value"
-        data-wide
-        data-level={balance.low ? "critical" : undefined}
-      >
-        {balance.amount}
-      </span>
-    );
-  const lowest = entry.metrics
-    .filter((m) => share(m) !== undefined)
-    .sort((a, b) => (share(a) ?? 0) - (share(b) ?? 0))[0];
-  if (!lowest) return null;
-  const remaining = share(lowest) ?? 0;
-  const resetsAt = "resetsAt" in lowest ? lowest.resetsAt : undefined;
+function Figures(props: { entry: UsageEntry; display: UsageDisplay }) {
+  const balance = createMemo(() => balanceOnly(props.entry));
+  const lowest = createMemo(() => {
+    const entry = props.entry;
+    if (entry.status !== "ok") return undefined;
+    const metric = entry.metrics
+      .filter((metric) => share(metric) !== undefined)
+      .sort((left, right) => (share(left) ?? 0) - (share(right) ?? 0))[0];
+    if (!metric) return undefined;
+    const resetsAt = "resetsAt" in metric ? metric.resetsAt : undefined;
+    return {
+      remaining: share(metric) ?? 0,
+      reset: resetsAt ? formatReset(resetsAt) : "",
+    };
+  });
   return (
-    <>
-      <span className="ud-value" data-level={levelOf(remaining)}>
-        {shown(remaining, display)}%
-      </span>
-      <span className="ud-reset">{resetsAt ? formatReset(resetsAt) : ""}</span>
-    </>
+    <Switch>
+      <Match when={props.entry.status === "loading"}>
+        <span class="ud-value" data-muted="true">
+          <Spinner size={11} label="取得中" />
+        </span>
+      </Match>
+      <Match when={props.entry.status === "error"}>
+        <span class="ud-value" data-level="critical">
+          <CircleAlert size={11} aria-label="取得エラー" />
+        </span>
+      </Match>
+      <Match when={balance()}>
+        {(amount) => (
+          <span
+            class="ud-value"
+            data-wide="true"
+            data-level={amount().low ? "critical" : undefined}
+          >
+            {amount().amount}
+          </span>
+        )}
+      </Match>
+      <Match when={lowest()}>
+        {(metric) => (
+          <>
+            <span class="ud-value" data-level={levelOf(metric().remaining)}>
+              {shown(metric().remaining, props.display)}%
+            </span>
+            <span class="ud-reset">{metric().reset}</span>
+          </>
+        )}
+      </Match>
+    </Switch>
   );
 }
 
-function Row({
-  entry,
-  display,
-  variant,
-}: {
+function Row(props: {
   entry: UsageEntry;
   display: UsageDisplay;
   variant: DockVariant;
 }) {
   return (
-    <li className="ud-row" title={describe(entry, display)}>
-      <ProviderIcon provider={entry.provider} size={12} />
-      <span className="ud-name">{entry.short}</span>
-      {entry.status === "ok" ? (
-        <Bars metrics={entry.metrics} display={display} variant={variant} />
-      ) : (
-        <span className="ud-bars" />
-      )}
-      <Figures entry={entry} display={display} />
+    <li class="ud-row" title={describe(props.entry, props.display)}>
+      <ProviderIcon provider={props.entry.provider} size={12} />
+      <span class="ud-name">{props.entry.short}</span>
+      <Show
+        when={props.entry.status === "ok" && props.entry}
+        fallback={<span class="ud-bars" />}
+      >
+        {(entry) => (
+          <Bars
+            metrics={entry().metrics}
+            display={props.display}
+            variant={props.variant}
+          />
+        )}
+      </Show>
+      <Figures entry={props.entry} display={props.display} />
     </li>
   );
 }
@@ -262,13 +292,7 @@ function Row({
  * Rows are fixed-height, so refreshing never moves the sidebar.
  * Providers without a way to fetch usage are left out.
  */
-export function UsageDock({
-  entries = usage,
-  collapsed: initiallyCollapsed = false,
-  display = "remaining",
-  variant = "bars",
-  ringSize = 13,
-}: {
+export function UsageDock(props: {
   entries?: UsageEntry[];
   collapsed?: boolean;
   display?: UsageDisplay;
@@ -276,60 +300,78 @@ export function UsageDock({
   /** Ring diameter in px; the bar column and row height follow it. */
   ringSize?: number;
 }) {
-  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
-  const [busy, setBusy] = useState(false);
-  const sorted = byUrgency(fetchable(entries));
-  const top = sorted[0];
-  const topShare = top && lowestRemaining(top);
-  const topBalance = top && balanceOnly(top);
+  const [collapsed, setCollapsed] = createSignal(
+    untrack(() => props.collapsed ?? false),
+  );
+  const [busy, setBusy] = createSignal(false);
+  const display = createMemo<UsageDisplay>(() => props.display ?? "remaining");
+  const variant = createMemo<DockVariant>(() => props.variant ?? "bars");
+  const sorted = createMemo(() => byUrgency(fetchable(props.entries ?? usage)));
+  const summary = createMemo(() => {
+    const top = sorted()[0];
+    if (!top) return undefined;
+    const remaining = lowestRemaining(top);
+    if (remaining === undefined) return undefined;
+    const balance = balanceOnly(top);
+    return {
+      name: top.short,
+      remaining,
+      value: balance ? balance.amount : `${shown(remaining, display())}%`,
+    };
+  });
+  createEffect(busy, (refreshing) => {
+    if (!refreshing) return;
+    const timer = setTimeout(() => setBusy(false), 1200);
+    return () => clearTimeout(timer);
+  });
   return (
     <section
-      className="ud"
+      class="ud"
       aria-label="使用量"
-      data-variant={variant}
-      style={{ "--ud-ring": `${ringSize}px` } as CSSProperties}
+      data-variant={variant()}
+      style={{ "--ud-ring": `${props.ringSize ?? 13}px` }}
     >
-      <div className="ud-heading">
+      <div class="ud-heading">
         <button
           type="button"
-          className="ud-toggle"
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
+          class="ud-toggle"
+          aria-expanded={attributeValue(!collapsed())}
+          onClick={() => setCollapsed((previous) => !previous)}
         >
-          <ChevronDown size={11} className="ud-chevron" aria-hidden="true" />
+          <ChevronDown size={11} class="ud-chevron" aria-hidden="true" />
           使用量
-          {collapsed && top && topShare !== undefined && (
-            <span className="ud-summary" data-level={levelOf(topShare)}>
-              {top.short}{" "}
-              {topBalance ? topBalance.amount : `${shown(topShare, display)}%`}
-            </span>
+          {collapsed() && (
+            <Show when={summary()}>
+              {(value) => (
+                <span
+                  class="ud-summary"
+                  data-level={levelOf(value().remaining)}
+                >
+                  {value().name} {value().value}
+                </span>
+              )}
+            </Show>
           )}
         </button>
-        <small className="ud-updated">{busy ? "更新中" : "1m"}</small>
+        <small class="ud-updated">{busy() ? "更新中" : "1m"}</small>
         <button
           type="button"
-          className="ud-refresh"
+          class="ud-refresh"
           aria-label="使用量を更新"
           title="使用量を更新"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setTimeout(() => setBusy(false), 1200);
-          }}
+          disabled={busy()}
+          onClick={() => setBusy(true)}
         >
-          <RefreshCw size={11} className={busy ? "spinner" : undefined} />
+          <RefreshCw size={11} class={busy() ? "spinner" : undefined} />
         </button>
       </div>
-      {!collapsed && (
-        <ul className="ud-list">
-          {sorted.map((entry) => (
-            <Row
-              key={entry.key}
-              entry={entry}
-              display={display}
-              variant={variant}
-            />
-          ))}
+      {!collapsed() && (
+        <ul class="ud-list">
+          <For each={sorted()} keyed={(entry) => entry.key}>
+            {(entry) => (
+              <Row entry={entry()} display={display()} variant={variant()} />
+            )}
+          </For>
         </ul>
       )}
     </section>
@@ -337,20 +379,17 @@ export function UsageDock({
 }
 
 /** Settings → 一般 row, same segmented control as "コンテキストの表示". */
-export function UsageDisplaySetting({
-  value,
-  onChange,
-}: {
+export function UsageDisplaySetting(props: {
   value: UsageDisplay;
   onChange: (value: UsageDisplay) => void;
 }) {
   return (
-    <SettingsCard className="ud-settings">
+    <SettingsCard class="ud-settings">
       <SettingsRow label={<span id="usage-display-label">使用量の表示</span>}>
         <SegmentedControl
           aria-labelledby="usage-display-label"
-          value={value}
-          onChange={onChange}
+          value={props.value}
+          onChange={props.onChange}
           options={[
             { value: "remaining", label: "残り" },
             { value: "used", label: "使用済み" },
@@ -379,47 +418,40 @@ const threads = [
 ];
 
 /** A slice of the real sidebar (production classes) with the dock above the footer. */
-export function SidebarWithDock({
-  entries,
-  collapsed,
-  display,
-  variant,
-}: {
+export function SidebarWithDock(props: {
   entries?: UsageEntry[];
   collapsed?: boolean;
   display?: UsageDisplay;
   variant?: DockVariant;
 }) {
   return (
-    <aside className="sidebar ud-sidebar">
+    <aside class="sidebar ud-sidebar">
       <header>
-        <strong className="sidebar-brand">pig</strong>
+        <strong class="sidebar-brand">pig</strong>
       </header>
-      <div className="ud-threads">
-        {threads.map((title) => (
-          <div key={title} className="ud-thread">
-            {title}
-          </div>
-        ))}
+      <div class="ud-threads">
+        <For each={threads} keyed={(title) => title}>
+          {(title) => <div class="ud-thread">{title()}</div>}
+        </For>
       </div>
       <UsageDock
-        entries={entries}
-        collapsed={collapsed}
-        display={display}
-        variant={variant}
+        entries={props.entries}
+        collapsed={props.collapsed}
+        display={props.display}
+        variant={props.variant}
       />
-      <div className="sidebar-footer">
-        <button type="button" className="sidebar-icon" aria-label="設定">
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-icon" aria-label="設定">
           <SettingsIcon size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="sidebar-icon" aria-label="Providers">
+        <button type="button" class="sidebar-icon" aria-label="Providers">
           <Settings2 size={16} aria-hidden="true" />
-          <span className="sidebar-provider-dot connected" aria-hidden="true" />
+          <span class="sidebar-provider-dot connected" aria-hidden="true" />
         </button>
-        <button type="button" className="sidebar-icon" aria-label="拡張機能">
+        <button type="button" class="sidebar-icon" aria-label="拡張機能">
           <Puzzle size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="sidebar-icon" aria-label="通知">
+        <button type="button" class="sidebar-icon" aria-label="通知">
           <Bell size={16} aria-hidden="true" />
         </button>
       </div>

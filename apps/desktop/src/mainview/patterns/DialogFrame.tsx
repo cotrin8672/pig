@@ -1,44 +1,46 @@
-import { type ComponentPropsWithRef, type ReactNode, useId } from "react";
+import type { JSX } from "@solidjs/web";
+import { createUniqueId, omit } from "solid-js";
 import "./dialog-frame.css";
 
-/** Non-modal chrome; callers own opening the dialog and managing focus. */
-export function DialogFrame({
-  title,
-  closeAction,
-  onDismiss,
-  footer,
-  className,
-  children,
-  ...dialog
-}: Pick<
-  ComponentPropsWithRef<"dialog">,
-  "ref" | "onCancel" | "className" | "children"
+type DialogFrameProps = Pick<
+  JSX.IntrinsicElements["dialog"],
+  "ref" | "onCancel" | "class" | "children" | `data-${string}`
 > & {
-  title: ReactNode;
-  closeAction: ReactNode;
+  title: JSX.Element;
+  closeAction: JSX.Element;
   onDismiss: () => void;
-  footer?: ReactNode;
-}) {
-  const heading = useId();
+  footer?: JSX.Element;
+};
+export function DialogFrame(props: DialogFrameProps) {
+  const heading = createUniqueId();
+  const dialog = omit(
+    props,
+    "title",
+    "closeAction",
+    "onDismiss",
+    "footer",
+    "class",
+    "children",
+  );
   return (
     <dialog
       {...dialog}
-      className={className ? `dialog-frame ${className}` : "dialog-frame"}
+      class={["dialog-frame", props.class]}
       aria-modal="false"
       aria-labelledby={heading}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (event.key !== "Escape" || event.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
-        onDismiss();
+        props.onDismiss();
       }}
     >
-      <div className="dialog-heading">
-        <h2 id={heading}>{title}</h2>
-        {closeAction}
+      <div class="dialog-heading">
+        <h2 id={heading}>{props.title}</h2>
+        {props.closeAction}
       </div>
-      {children}
-      {footer && <div className="dialog-actions">{footer}</div>}
+      {props.children}
+      {props.footer && <div class="dialog-actions">{props.footer}</div>}
     </dialog>
   );
 }

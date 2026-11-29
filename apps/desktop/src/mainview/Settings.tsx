@@ -1,13 +1,7 @@
-import {
-  Import,
-  Info,
-  Keyboard,
-  Palette,
-  RotateCcw,
-  Settings2,
-  X,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { Dynamic } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   type ActionId,
   actionIds,
@@ -22,8 +16,18 @@ import { ChatRendererSettings } from "./ChatRendererSettings";
 import { ColorPicker } from "./ColorPicker";
 import { ContentPage } from "./ContentPage";
 import { DefaultModelSettings } from "./DefaultModelSettings";
+import { attributeValue } from "./element-attributes";
 import { FontSettings } from "./FontSettings";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import {
+  Import,
+  Info,
+  Keyboard,
+  Palette,
+  RotateCcw,
+  Settings2,
+  X,
+} from "./lucide";
 import { PiDataSettings } from "./PiDataSettings";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
@@ -39,21 +43,35 @@ import { revealTarget } from "./search-target";
 import { actionLabels, settingsCategories } from "./settings-search";
 import { type SettingsCategory, useStore } from "./store";
 import "./settings.css";
-
 export function Settings() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const settings = useStore((s) => s.settings);
   const category = useStore((s) => s.settingsCategory);
   const focus = useStore((s) => s.settingsFocus);
   const setCategory = (settingsCategory: SettingsCategory) =>
-    useStore.setState({ settingsCategory });
-  useEffect(() => {
-    if (!focus) return;
-    return revealTarget(
-      () => document.querySelector(`[data-setting="${CSS.escape(focus)}"]`),
-      () => useStore.setState({ settingsFocus: undefined }),
-    );
-  }, [focus]);
+    useStore.setState({
+      settingsCategory,
+    });
+  let content: HTMLElement | undefined;
+  createEffect(
+    () => category(),
+    () => {
+      content?.scrollTo(0, 0);
+    },
+  );
+  createEffect(
+    () => focus(),
+    (target) => {
+      if (!target) return;
+      return revealTarget(
+        () => document.querySelector(`[data-setting="${CSS.escape(target)}"]`),
+        () =>
+          useStore.setState((state) =>
+            state.settingsFocus === target ? { settingsFocus: undefined } : {},
+          ),
+      );
+    },
+  );
   const icons = {
     general: Settings2,
     appearance: Palette,
@@ -61,72 +79,96 @@ export function Settings() {
     import: Import,
     updates: Info,
   };
-  const categories = settingsCategories.map(({ id, label }) => ({
-    id,
-    label: t[label],
-    icon: icons[id],
-  }));
+  const categories = createMemo(() =>
+    settingsCategories.map(({ id, label }) => ({
+      id,
+      label: translationDictionary()[label],
+      icon: icons[id],
+    })),
+  );
   return (
-    <ContentPage className="settings-page" title={t.Settings}>
-      <div className="settings-layout">
-        <nav className="settings-nav" aria-label={t.Settings}>
-          {categories.map(({ id, label, icon: Icon }, index) => (
-            <button
-              key={id}
-              id={`settings-category-${id}`}
-              type="button"
-              aria-current={category === id ? "page" : undefined}
-              aria-controls="settings-content"
-              tabIndex={category === id ? 0 : -1}
-              onClick={() => setCategory(id)}
-              onKeyDown={(event) => {
-                let next = index;
-                if (["ArrowDown", "ArrowRight"].includes(event.key))
-                  next = (index + 1) % categories.length;
-                else if (["ArrowUp", "ArrowLeft"].includes(event.key))
-                  next = (index + categories.length - 1) % categories.length;
-                else if (event.key === "Home") next = 0;
-                else if (event.key === "End") next = categories.length - 1;
-                else return;
-                event.preventDefault();
-                event.stopPropagation();
-                setCategory(categories[next].id);
-                document
-                  .getElementById(`settings-category-${categories[next].id}`)
-                  ?.focus();
-              }}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+    <ContentPage class="settings-page" title={translationDictionary().Settings}>
+      <div class="settings-layout">
+        <nav
+          class="settings-nav"
+          aria-label={attributeValue(translationDictionary().Settings)}
+        >
+          {
+            <For each={categories()} keyed={({ id, label, icon: Icon }) => id}>
+              {(_item, _index) => (
+                <button
+                  id={`settings-category-${_item().id}`}
+                  type="button"
+                  aria-current={attributeValue(
+                    category() === _item().id ? "page" : undefined,
+                  )}
+                  aria-controls="settings-content"
+                  tabindex={category() === _item().id ? 0 : -1}
+                  onClick={() => setCategory(_item().id)}
+                  onKeyDown={(event) => {
+                    let next = _index();
+                    if (["ArrowDown", "ArrowRight"].includes(event.key))
+                      next = (_index() + 1) % categories().length;
+                    else if (["ArrowUp", "ArrowLeft"].includes(event.key))
+                      next =
+                        (_index() + categories().length - 1) %
+                        categories().length;
+                    else if (event.key === "Home") next = 0;
+                    else if (event.key === "End")
+                      next = categories().length - 1;
+                    else return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setCategory(categories()[next].id);
+                    document
+                      .getElementById(
+                        `settings-category-${categories()[next].id}`,
+                      )
+                      ?.focus();
+                  }}
+                >
+                  <Dynamic
+                    component={_item().icon}
+                    size={16}
+                    aria-hidden="true"
+                  />
+                  {_item().label}
+                </button>
+              )}
+            </For>
+          }
         </nav>
         <section
           id="settings-content"
-          className="settings-content"
-          aria-labelledby={`settings-category-${category}`}
+          class="settings-content"
+          ref={(element) => (content = element)}
+          aria-labelledby={attributeValue(`settings-category-${category()}`)}
         >
-          <h2>{categories.find(({ id }) => id === category)?.label}</h2>
-          {category === "general" && (
+          <h2>{categories().find(({ id }) => id === category())?.label}</h2>
+          {category() === "general" && (
             <>
               <DefaultModelSettings />
               <SessionTitleSettings />
             </>
           )}
-          {category === "general" && (
+          {category() === "general" && (
             <SettingsCard>
               <SettingsRow
                 setting="language"
-                label={<label htmlFor="settings-language">{t.Language}</label>}
+                label={
+                  <label for="settings-language">
+                    {translationDictionary().Language}
+                  </label>
+                }
               >
                 <Select
                   id="settings-language"
-                  value={settings.language}
-                  onChange={(e) =>
-                    updateSettings({
-                      language: e.target.value as "en" | "ja",
-                    })
-                  }
+                  value={settings().language}
+                  onChange={(event) => {
+                    const language = event.currentTarget.value;
+                    if (language === "en" || language === "ja")
+                      updateSettings({ language });
+                  }}
                 >
                   <option value="en">English</option>
                   <option value="ja">日本語</option>
@@ -135,82 +177,114 @@ export function Settings() {
               <SettingsRow
                 setting="agent-shell"
                 label={
-                  <label htmlFor="settings-agent-shell">
-                    {t["Agent shell"]}
+                  <label for="settings-agent-shell">
+                    {translationDictionary()["Agent shell"]}
                   </label>
                 }
               >
                 <Select
                   id="settings-agent-shell"
-                  value={settings.shell}
-                  onChange={(event) =>
-                    updateSettings({
-                      shell: event.target.value as "git-bash" | "powershell",
-                    })
-                  }
+                  value={settings().shell}
+                  onChange={(event) => {
+                    const shell = event.currentTarget.value;
+                    if (shell === "git-bash" || shell === "powershell")
+                      updateSettings({ shell });
+                  }}
                 >
-                  <option value="git-bash">{t["Git Bash"]}</option>
-                  <option value="powershell">{t.PowerShell}</option>
+                  <option value="git-bash">
+                    {translationDictionary()["Git Bash"]}
+                  </option>
+                  <option value="powershell">
+                    {translationDictionary().PowerShell}
+                  </option>
                 </Select>
               </SettingsRow>
               <SettingsRow
                 setting="block-images"
                 label={
-                  <label htmlFor="settings-block-images">
-                    {t["Block images"]}
+                  <label for="settings-block-images">
+                    {translationDictionary()["Block images"]}
                   </label>
                 }
               >
                 <Checkbox
                   id="settings-block-images"
-                  checked={settings.blockImages}
+                  checked={settings().blockImages}
                   onChange={(event) =>
-                    updateSettings({ blockImages: event.target.checked })
+                    updateSettings({
+                      blockImages: event.currentTarget.checked,
+                    })
                   }
                 />
               </SettingsRow>
               <SettingsRow
                 setting="context-display"
                 label={
-                  <span id="context-display-label">{t["Context display"]}</span>
+                  <span id="context-display-label">
+                    {translationDictionary()["Context display"]}
+                  </span>
                 }
               >
                 <SegmentedControl
                   aria-labelledby="context-display-label"
-                  value={settings.contextDisplay}
-                  onChange={(mode) => updateSettings({ contextDisplay: mode })}
+                  value={settings().contextDisplay}
+                  onChange={(mode) =>
+                    updateSettings({
+                      contextDisplay: mode,
+                    })
+                  }
                   options={[
-                    { value: "remaining", label: t.Remaining },
-                    { value: "used", label: t.Used },
+                    {
+                      value: "remaining",
+                      label: translationDictionary().Remaining,
+                    },
+                    {
+                      value: "used",
+                      label: translationDictionary().Used,
+                    },
                   ]}
                 />
               </SettingsRow>
               <SettingsRow
                 setting="usage-display"
-                label={<span id="usage-display-label">{t.usageDisplay}</span>}
+                label={
+                  <span id="usage-display-label">
+                    {translationDictionary().usageDisplay}
+                  </span>
+                }
               >
                 <SegmentedControl
                   aria-labelledby="usage-display-label"
-                  value={settings.usageDisplay}
-                  onChange={(mode) => updateSettings({ usageDisplay: mode })}
+                  value={settings().usageDisplay}
+                  onChange={(mode) =>
+                    updateSettings({
+                      usageDisplay: mode,
+                    })
+                  }
                   options={[
-                    { value: "remaining", label: t.Remaining },
-                    { value: "used", label: t.Used },
+                    {
+                      value: "remaining",
+                      label: translationDictionary().Remaining,
+                    },
+                    {
+                      value: "used",
+                      label: translationDictionary().Used,
+                    },
                   ]}
                 />
               </SettingsRow>
             </SettingsCard>
           )}
-          {category === "appearance" && (
+          {category() === "appearance" && (
             <>
               <AppearanceSettings />
               <FontSettings />
               <ChatRendererSettings />
             </>
           )}
-          {category === "keyboard" && <KeyboardSettings />}
-          {category === "import" && <ChatHistoryImport />}
-          {category === "updates" && (
+          {category() === "keyboard" && <KeyboardSettings />}
+          {category() === "import" && <ChatHistoryImport />}
+          {category() === "updates" && (
             <>
               <AppUpdateSettings />
               <PiDataSettings />
@@ -221,22 +295,29 @@ export function Settings() {
     </ContentPage>
   );
 }
-
 function KeyboardSettings() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const settings = useStore((s) => s.settings);
-  const [capture, setCapture] = useState<ActionId>();
-  const [query, setQuery] = useState("");
-  const [conflict, setConflict] = useState<{
+  const [capture, setCapture] = createSignal<ActionId>();
+  const [query, setQuery] = createSignal("");
+  const [conflict, setConflict] = createSignal<{
     action: ActionId;
     other: ActionId;
   }>();
-  const bindings = resolveBindings(settings.keybindings);
-  const labels = Object.fromEntries(
-    actionIds.map((action) => [action, t[actionLabels[action]]]),
-  ) as Record<ActionId, string>;
+  const bindings = createMemo(() => resolveBindings(settings().keybindings));
+  const labels = createMemo(
+    () =>
+      Object.fromEntries(
+        actionIds.map((action) => [
+          action,
+          translationDictionary()[actionLabels[action]],
+        ]),
+      ) as Record<ActionId, string>,
+  );
   function bind(action: ActionId, combo: string | null | undefined) {
-    const keybindings = { ...useStore.getState().settings.keybindings };
+    const keybindings = {
+      ...useStore.getState().settings.keybindings,
+    };
     const current = resolveBindings(keybindings);
     const candidate = combo === undefined ? defaultBindings[action] : combo;
     const other =
@@ -248,150 +329,197 @@ function KeyboardSettings() {
           normalizeCombo(current[id]) === normalizeCombo(candidate),
       );
     if (other) {
-      setConflict({ action, other });
+      setConflict({
+        action,
+        other,
+      });
       return;
     }
     if (combo === undefined) delete keybindings[action];
     else keybindings[action] = combo;
-    updateSettings({ keybindings });
+    updateSettings({
+      keybindings,
+    });
     setConflict(undefined);
     setCapture(undefined);
   }
-  const filtered = actionIds.filter((action) =>
-    `${labels[action]} ${bindings[action] ?? t.Unbound}`
-      .toLocaleLowerCase()
-      .includes(query.trim().toLocaleLowerCase()),
+  const filtered = createMemo(() =>
+    actionIds.filter((action) =>
+      `${labels()[action]} ${bindings()[action] ?? translationDictionary().Unbound}`
+        .toLocaleLowerCase()
+        .includes(query().trim().toLocaleLowerCase()),
+    ),
   );
   return (
     <>
       <SearchField
-        className="settings-search"
+        class="settings-search"
         type="search"
-        aria-label={t["Search shortcuts"]}
-        placeholder={t["Search shortcuts"]}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        aria-label={attributeValue(translationDictionary()["Search shortcuts"])}
+        placeholder={translationDictionary()["Search shortcuts"]}
+        value={query()}
+        onInput={(event) => setQuery(event.currentTarget.value)}
       />
       <SettingsCard>
-        {filtered.map((action) => (
-          <SettingsRow
-            key={action}
-            setting={`shortcut-${action}`}
-            label={labels[action]}
-          >
-            <div className="settings-binding">
-              <div className="settings-binding-controls">
-                <button
-                  type="button"
-                  className="settings-recorder"
-                  data-recording={capture === action}
-                  aria-label={`${labels[action]}: ${capture === action ? t["Press keys…"] : (bindings[action] ?? t.Unbound)}`}
-                  aria-describedby={
-                    conflict?.action === action
-                      ? `conflict-${action}`
-                      : undefined
-                  }
-                  onClick={() => {
-                    setCapture(action);
-                    setConflict(undefined);
-                  }}
-                  onBlur={() => setCapture(undefined)}
-                  onKeyDown={(event) => {
-                    if (capture !== action) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (event.key === "Escape") {
-                      setCapture(undefined);
-                      setConflict(undefined);
-                      return;
-                    }
-                    if (
-                      event.repeat ||
-                      event.nativeEvent.isComposing ||
-                      event.keyCode === 229
-                    )
-                      return;
-                    const combo = comboFromEvent(event);
-                    if (combo) bind(action, combo);
-                  }}
-                >
-                  {capture === action ? (
-                    t["Press keys…"]
-                  ) : bindings[action] ? (
-                    bindings[action].split("+").flatMap((key, index) => [
-                      index ? (
-                        <span
-                          key={`${key}-separator`}
-                          className="settings-key-separator"
-                          aria-hidden="true"
+        {
+          <For each={filtered()} keyed={(action) => action}>
+            {(_item2, _index2) => (
+              <SettingsRow
+                setting={`shortcut-${_item2()}`}
+                label={labels()[_item2()]}
+              >
+                <div class="settings-binding">
+                  <div class="settings-binding-controls">
+                    <button
+                      type="button"
+                      class="settings-recorder"
+                      data-recording={attributeValue(capture() === _item2())}
+                      aria-label={attributeValue(
+                        `${labels()[_item2()]}: ${capture() === _item2() ? translationDictionary()["Press keys…"] : (bindings()[_item2()] ?? translationDictionary().Unbound)}`,
+                      )}
+                      aria-describedby={attributeValue(
+                        conflict()?.action === _item2()
+                          ? `conflict-${_item2()}`
+                          : undefined,
+                      )}
+                      onClick={() => {
+                        setCapture(_item2());
+                        setConflict(undefined);
+                      }}
+                      onBlur={() => setCapture(undefined)}
+                      onKeyDown={(event) => {
+                        if (capture() !== _item2()) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (event.key === "Escape") {
+                          setCapture(undefined);
+                          setConflict(undefined);
+                          return;
+                        }
+                        if (
+                          event.repeat ||
+                          event.isComposing ||
+                          event.keyCode === 229
+                        )
+                          return;
+                        const combo = comboFromEvent(event);
+                        if (combo) bind(_item2(), combo);
+                      }}
+                    >
+                      {capture() === _item2() ? (
+                        translationDictionary()["Press keys…"]
+                      ) : (
+                        <Show
+                          when={bindings()[_item2()]}
+                          fallback={
+                            <span class="settings-unbound">
+                              {translationDictionary().Unbound}
+                            </span>
+                          }
                         >
-                          +
-                        </span>
-                      ) : null,
-                      <Keycap key={key}>{key}</Keycap>,
-                    ])
-                  ) : (
-                    <span className="settings-unbound">{t.Unbound}</span>
-                  )}
-                </button>
-                <IconButton
-                  aria-label={`${labels[action]}: ${t.Reset}`}
-                  disabled={!Object.hasOwn(settings.keybindings, action)}
-                  onClick={() => bind(action, undefined)}
-                >
-                  <RotateCcw size={14} aria-hidden="true" />
-                </IconButton>
-                <IconButton
-                  aria-label={`${labels[action]}: ${t.Clear}`}
-                  disabled={!bindings[action]}
-                  onClick={() => bind(action, null)}
-                >
-                  <X size={14} aria-hidden="true" />
-                </IconButton>
-              </div>
-              {conflict?.action === action && (
-                <small
-                  id={`conflict-${action}`}
-                  className="settings-conflict"
-                  role="status"
-                >
-                  {t.shortcutConflict(labels[conflict.other])}
-                </small>
-              )}
-            </div>
-          </SettingsRow>
-        ))}
-        {filtered.length === 0 && (
-          <p className="settings-empty">{t["No matching shortcuts"]}</p>
+                          {(combo) => (
+                            <For each={combo().split("+")} keyed={false}>
+                              {(key, index) => (
+                                <>
+                                  {index > 0 && (
+                                    <span
+                                      class="settings-key-separator"
+                                      aria-hidden="true"
+                                    >
+                                      +
+                                    </span>
+                                  )}
+                                  <Keycap>{key()}</Keycap>
+                                </>
+                              )}
+                            </For>
+                          )}
+                        </Show>
+                      )}
+                    </button>
+                    <IconButton
+                      aria-label={attributeValue(
+                        `${labels()[_item2()]}: ${translationDictionary().Reset}`,
+                      )}
+                      disabled={
+                        !Object.hasOwn(settings().keybindings, _item2())
+                      }
+                      onClick={() => bind(_item2(), undefined)}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                    </IconButton>
+                    <IconButton
+                      aria-label={attributeValue(
+                        `${labels()[_item2()]}: ${translationDictionary().Clear}`,
+                      )}
+                      disabled={!bindings()[_item2()]}
+                      onClick={() => bind(_item2(), null)}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </IconButton>
+                  </div>
+                  <Show when={conflict()?.action === _item2() && conflict()}>
+                    {(current) => (
+                      <small
+                        id={`conflict-${_item2()}`}
+                        class="settings-conflict"
+                        role="status"
+                      >
+                        {translationDictionary().shortcutConflict(
+                          labels()[current().other],
+                        )}
+                      </small>
+                    )}
+                  </Show>
+                </div>
+              </SettingsRow>
+            )}
+          </For>
+        }
+        {filtered().length === 0 && (
+          <p class="settings-empty">
+            {translationDictionary()["No matching shortcuts"]}
+          </p>
         )}
       </SettingsCard>
     </>
   );
 }
-
 export function AppearanceSettings() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const appearance = useStore((s) => s.appearance);
-  const alpha = Math.round(appearance.opacity[appearance.backdrop] * 100);
+  const alpha = createMemo(() =>
+    Math.round(appearance().opacity[appearance().backdrop] * 100),
+  );
   return (
     <>
       <SettingsCard>
-        <SettingsRow setting="theme-color" label={t.themeColor}>
+        <SettingsRow
+          setting="theme-color"
+          label={translationDictionary().themeColor}
+        >
           <ColorPicker
-            label={t.themeColor}
-            value={appearance.themeColor}
+            label={translationDictionary().themeColor}
+            value={appearance().themeColor}
             onChange={(themeColor) =>
-              updateAppearance((current) => ({ ...current, themeColor }))
+              updateAppearance((current) => ({
+                ...current,
+                themeColor,
+              }))
             }
           />
         </SettingsRow>
         <SettingsRow
           setting="backdrop"
-          label={<span id="backdrop-label">{t["Window backdrop"]}</span>}
+          label={
+            <span id="backdrop-label">
+              {translationDictionary()["Window backdrop"]}
+            </span>
+          }
         >
           <SegmentedControl
             aria-labelledby="backdrop-label"
-            value={appearance.backdrop}
+            value={appearance().backdrop}
             onChange={(backdrop) =>
               updateAppearance((current) => ({
                 ...current,
@@ -400,38 +528,54 @@ export function AppearanceSettings() {
               }))
             }
             options={[
-              { value: "none", label: t.None },
-              { value: "acrylic", label: t.Acrylic },
-              { value: "mica", label: t.Mica },
+              {
+                value: "none",
+                label: translationDictionary().None,
+              },
+              {
+                value: "acrylic",
+                label: translationDictionary().Acrylic,
+              },
+              {
+                value: "mica",
+                label: translationDictionary().Mica,
+              },
             ]}
           />
         </SettingsRow>
         <SettingsRow
           setting="window-opacity"
-          label={<label htmlFor="window-opacity">{t["Window opacity"]}</label>}
+          label={
+            <label for="window-opacity">
+              {translationDictionary()["Window opacity"]}
+            </label>
+          }
         >
-          <div className="settings-opacity">
+          <div class="settings-opacity">
             <input
               id="window-opacity"
               type="range"
               min="0"
               max="100"
               step="1"
-              value={alpha}
-              onChange={(event) => {
-                const alpha = Number(event.target.value) / 100;
+              value={alpha()}
+              onInput={(event) => {
+                const alpha = Number(event.currentTarget.value) / 100;
                 updateAppearance((current) => ({
                   ...current,
-                  opacity: { ...current.opacity, [current.backdrop]: alpha },
+                  opacity: {
+                    ...current.opacity,
+                    [current.backdrop]: alpha,
+                  },
                 }));
               }}
             />
-            <output htmlFor="window-opacity">{alpha}%</output>
+            <output for="window-opacity">{alpha()}%</output>
           </div>
         </SettingsRow>
       </SettingsCard>
-      <p className="settings-hint">
-        {t["Acrylic and Mica require Windows 11."]}
+      <p class="settings-hint">
+        {translationDictionary()["Acrylic and Mica require Windows 11."]}
       </p>
     </>
   );

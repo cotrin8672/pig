@@ -1,36 +1,37 @@
-import type { Meta } from "@storybook/react-vite";
-import { Laptop, Monitor } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
+import { Laptop, Monitor } from "../../mainview/lucide";
 import { PickerOption } from "../../mainview/patterns/PickerOption";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/PickerOption",
   component: PickerOption,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof PickerOption>;
-
 function OptionsExample() {
-  const [local, setLocal] = useState(true);
+  const [local, setLocal] = createSignal(true);
   return (
     <div role="listbox" aria-label="接続先のPC">
       <PickerOption
         label="このPC"
         icon={<Laptop size={13} aria-hidden="true" />}
-        selected={local}
+        selected={local()}
         onClick={() => setLocal(true)}
       />
       <PickerOption
         label="作業用PC"
         icon={<Monitor size={13} aria-hidden="true" />}
         detail={<small>接続済み</small>}
-        selected={!local}
+        selected={!local()}
         onClick={() => setLocal(false)}
       />
     </div>
   );
 }
-
 export const States = {
   name: "PickerOption",
   render: () => (

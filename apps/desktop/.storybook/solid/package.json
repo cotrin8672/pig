@@ -1,0 +1,8 @@
+{
+  "name": "@pig/storybook-solid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./preset.js",
+  "types": "./types.ts"
+}

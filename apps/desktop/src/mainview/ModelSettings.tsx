@@ -1,10 +1,14 @@
-import { RotateCcw } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+
+import { createMemo, For } from "solid-js";
 import { displayedEffort, effortLabels } from "../shared/effort";
 import type { ModelOverride } from "../shared/model-overrides";
 import { modelKey } from "../shared/models";
 import type { Effort, ModelInfo } from "../shared/rpc-schema";
 import { EffortSlider } from "./EffortSlider";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { RotateCcw } from "./lucide";
 import { Chip } from "./primitives/Chip";
 import { Select } from "./primitives/Select";
 import { Switch } from "./primitives/Switch";
@@ -22,28 +26,20 @@ export const formatTokens = (n: number) =>
     : n >= 1000
       ? `${+(n / 1000).toFixed(1)}k`
       : `${n}`;
-
-function Reset({ onClick }: { onClick: () => void }) {
-  const t = useT();
+function Reset(_props: { onClick: () => void }) {
+  const translationDictionary = useTranslationDictionary();
   return (
     <button
       type="button"
-      className="model-setting-reset"
-      aria-label={t["Reset to default"]}
-      onClick={onClick}
+      class="model-setting-reset"
+      aria-label={attributeValue(translationDictionary()["Reset to default"])}
+      onClick={() => _props.onClick()}
     >
       <RotateCcw size={12} />
     </button>
   );
 }
-
-function TokenField({
-  label,
-  value,
-  presets,
-  overridden,
-  onChange,
-}: {
+function TokenField(_props2: {
   label: string;
   value?: number;
   presets: number[];
@@ -51,81 +47,96 @@ function TokenField({
   onChange: (value: number | undefined) => void;
 }) {
   return (
-    <fieldset className="model-setting">
+    <fieldset class="model-setting">
       <legend>
-        {label}
-        {overridden && <Reset onClick={() => onChange(undefined)} />}
+        {_props2.label}
+        {_props2.overridden && (
+          <Reset onClick={() => _props2.onChange(undefined)} />
+        )}
       </legend>
-      <div className="model-setting-chips">
-        {presets.map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            aria-pressed={value === preset}
-            onClick={() => onChange(preset)}
-          >
-            {formatTokens(preset)}
-          </button>
-        ))}
+      <div class="model-setting-chips">
+        {
+          <For each={_props2.presets} keyed={(preset) => preset}>
+            {(_item, _index) => (
+              <button
+                type="button"
+                aria-pressed={attributeValue(_props2.value === _item())}
+                onClick={() => _props2.onChange(_item())}
+              >
+                {formatTokens(_item())}
+              </button>
+            )}
+          </For>
+        }
       </div>
-      <TextField
-        key={value}
-        type="number"
-        min={1}
-        step={1}
-        aria-label={label}
-        defaultValue={value}
-        onBlur={(event) => {
-          const next = Number(event.target.value);
-          if (Number.isInteger(next) && next > 0 && next !== value)
-            onChange(next);
-          else event.target.value = value === undefined ? "" : String(value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-      />
+      <For each={[_props2.value]}>
+        {(initial) => (
+          <TextField
+            type="number"
+            min={1}
+            step={1}
+            aria-label={attributeValue(_props2.label)}
+            ref={(input) => {
+              if (initial !== undefined) input.defaultValue = String(initial);
+            }}
+            onBlur={(event) => {
+              const next = Number(event.currentTarget.value);
+              if (Number.isInteger(next) && next > 0 && next !== _props2.value)
+                _props2.onChange(next);
+              else
+                event.currentTarget.value =
+                  _props2.value === undefined ? "" : String(_props2.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+        )}
+      </For>
     </fieldset>
   );
 }
-
-export function ModelSettings({ model }: { model: ModelInfo }) {
-  const t = useT();
-  const override =
-    useStore((s) => s.bootstrap.modelOverrides[modelKey(model)]) ?? {};
+export function ModelSettings(_props3: { model: ModelInfo }) {
+  const translationDictionary = useTranslationDictionary();
+  const override = useStore<ModelOverride>(
+    (s) => s.bootstrap.modelOverrides[modelKey(_props3.model)] ?? {},
+  );
   function save(patch: Partial<ModelOverride>, replace = false) {
-    const next = (replace ? patch : { ...override, ...patch }) as Record<
-      string,
-      unknown
-    >;
-    for (const key of Object.keys(next))
-      if (next[key] === undefined) delete next[key];
-    const key = modelKey(model);
+    const { provider, id } = _props3.model;
+    const key = modelKey({ provider, id });
     const confirmed = useStore.getState().bootstrap.modelOverrides[key] ?? {};
+    const next: ModelOverride = { ...(replace ? {} : confirmed), ...patch };
+    for (const [field, value] of Object.entries(next))
+      if (value === undefined) Reflect.deleteProperty(next, field);
     // Shown at once; the derived model fields catch up after the write.
     void modelOverrides.change(
       key,
       confirmed,
-      next as ModelOverride,
+      next,
       (value) =>
         useStore.setState((state) => ({
           bootstrap: {
             ...state.bootstrap,
-            modelOverrides: { ...state.bootstrap.modelOverrides, [key]: value },
+            modelOverrides: {
+              ...state.bootstrap.modelOverrides,
+              [key]: value,
+            },
           },
         })),
       async () => {
         await rpc.request.setModelOverride({
-          provider: model.provider,
-          id: model.id,
-          override: next as ModelOverride,
+          provider,
+          id,
+          override: next,
         });
         void refresh().catch(showError);
-        return next as ModelOverride;
+        return next;
       },
     );
   }
   function setDefaultEffort(effort: Effort | null) {
+    const model = _props3.model,
+      { provider, id } = model;
     const key = modelKey(model);
     const confirmed = model.defaultEffort ?? null;
     const original = {
@@ -140,9 +151,15 @@ export function ModelSettings({ model }: { model: ModelInfo }) {
             modelKey(item) !== key
               ? item
               : value === confirmed
-                ? { ...item, ...original }
+                ? {
+                    ...item,
+                    ...original,
+                  }
                 : value === null
-                  ? { ...item, defaultEffort: undefined }
+                  ? {
+                      ...item,
+                      defaultEffort: undefined,
+                    }
                   : {
                       ...item,
                       defaultEffort: value,
@@ -153,8 +170,8 @@ export function ModelSettings({ model }: { model: ModelInfo }) {
       }));
     return defaultEfforts.change(key, confirmed, effort, publish, async () => {
       await rpc.request.setDefaultEffort({
-        provider: model.provider,
-        id: model.id,
+        provider,
+        id,
         effort,
       });
       // The inherited level after a reset is recomputed by the host.
@@ -162,133 +179,189 @@ export function ModelSettings({ model }: { model: ModelInfo }) {
       return effort;
     });
   }
-  const contextWindow = override.contextWindow ?? model.contextWindow;
-  const maxTokens = override.maxTokens ?? model.maxTokens;
-  const vision = override.input
-    ? override.input.includes("image")
-    : !!model.vision;
-  const effortLevels = model.effortLevels ?? [];
-  const adaptive =
-    override.compat?.forceAdaptiveThinking ?? model.adaptiveThinking;
+  const contextWindow = createMemo(
+    () => override().contextWindow ?? _props3.model.contextWindow,
+  );
+  const maxTokens = createMemo(
+    () => override().maxTokens ?? _props3.model.maxTokens,
+  );
+  const vision = createMemo(() => {
+    const input = override().input;
+    return input ? input.includes("image") : !!_props3.model.vision;
+  });
+  const effortLevels = createMemo(() => _props3.model.effortLevels ?? []);
+  const adaptive = createMemo(
+    () =>
+      override().compat?.forceAdaptiveThinking ??
+      _props3.model.adaptiveThinking,
+  );
   return (
-    <div className="model-settings">
-      <label className="model-setting">
-        <span className="model-setting-label">
-          {t.Alias}
-          {override.name && <Reset onClick={() => save({ name: undefined })} />}
+    <div class="model-settings">
+      {/* biome-ignore lint/a11y/noLabelWithoutControl: The native For owns the nested TextField input. */}
+      <label class="model-setting">
+        <span class="model-setting-label">
+          {translationDictionary().Alias}
+          {override().name && (
+            <Reset
+              onClick={() =>
+                save({
+                  name: undefined,
+                })
+              }
+            />
+          )}
         </span>
-        <TextField
-          key={override.name}
-          defaultValue={override.name}
-          placeholder={model.id}
-          maxLength={60}
-          onBlur={(event) => {
-            const name = event.target.value.trim();
-            if (name !== (override.name ?? ""))
-              save({ name: name || undefined });
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-        />
+        <For each={[override().name]}>
+          {(initial) => (
+            <TextField
+              ref={(input) => {
+                if (initial !== undefined) input.defaultValue = initial;
+              }}
+              placeholder={_props3.model.id}
+              maxlength={60}
+              onBlur={(event) => {
+                const name = event.currentTarget.value.trim();
+                if (name !== (override().name ?? ""))
+                  save({
+                    name: name || undefined,
+                  });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+          )}
+        </For>
       </label>
-      <div className="model-setting-pair">
+      <div class="model-setting-pair">
         <TokenField
-          label={t["Context window"]}
-          value={contextWindow}
+          label={translationDictionary()["Context window"]}
+          value={contextWindow()}
           presets={contextPresets}
-          overridden={override.contextWindow !== undefined}
-          onChange={(contextWindow) => save({ contextWindow })}
+          overridden={override().contextWindow !== undefined}
+          onChange={(contextWindow) =>
+            save({
+              contextWindow,
+            })
+          }
         />
         <TokenField
-          label={t["Max output"]}
-          value={maxTokens}
+          label={translationDictionary()["Max output"]}
+          value={maxTokens()}
           presets={outputPresets}
-          overridden={override.maxTokens !== undefined}
-          onChange={(maxTokens) => save({ maxTokens })}
+          overridden={override().maxTokens !== undefined}
+          onChange={(maxTokens) =>
+            save({
+              maxTokens,
+            })
+          }
         />
       </div>
-      {effortLevels.length > 0 && (
-        <fieldset className="model-setting">
+      {effortLevels().length > 0 && (
+        <fieldset class="model-setting">
           <legend>
-            {t["Thinking levels"]}
-            {override.thinkingLevelMap && (
-              <Reset onClick={() => save({ thinkingLevelMap: undefined })} />
+            {translationDictionary()["Thinking levels"]}
+            {override().thinkingLevelMap && (
+              <Reset
+                onClick={() =>
+                  save({
+                    thinkingLevelMap: undefined,
+                  })
+                }
+              />
             )}
           </legend>
-          <div className="model-setting-chips">
-            {effortLevels.map((level) => (
-              <Chip variant="tag" key={level}>
-                {effortLabels[level]}
-              </Chip>
-            ))}
+          <div class="model-setting-chips">
+            {
+              <For each={effortLevels()} keyed={(level) => level}>
+                {(_item2, _index2) => (
+                  <Chip variant="tag">{effortLabels[_item2()]}</Chip>
+                )}
+              </For>
+            }
           </div>
         </fieldset>
       )}
-      {effortLevels.length > 1 && (
-        <div className="model-setting">
-          <span className="model-setting-label">
-            {t["Default reasoning effort"]}
-            {model.defaultEffort ? (
+      {effortLevels().length > 1 && (
+        <div class="model-setting">
+          <span class="model-setting-label">
+            {translationDictionary()["Default reasoning effort"]}
+            {_props3.model.defaultEffort ? (
               <Reset onClick={() => void setDefaultEffort(null)} />
             ) : (
-              <small className="muted">{t.Inherited}</small>
+              <small class="muted">{translationDictionary().Inherited}</small>
             )}
           </span>
           <EffortSlider
-            levels={effortLevels}
+            levels={effortLevels()}
             value={displayedEffort(
-              model.effectiveDefaultEffort ?? effortLevels[0],
-              effortLevels,
+              _props3.model.effectiveDefaultEffort ?? effortLevels()[0],
+              effortLevels(),
             )}
             onCommit={(effort) => setDefaultEffort(effort)}
           />
         </div>
       )}
-      {adaptive !== undefined && (
-        <label className="model-setting model-setting-inline">
-          <span className="model-setting-label">
-            {t["Thinking protocol"]}
-            {override.compat && (
-              <Reset onClick={() => save({ compat: undefined })} />
+      {adaptive() !== undefined && (
+        <label class="model-setting model-setting-inline">
+          <span class="model-setting-label">
+            {translationDictionary()["Thinking protocol"]}
+            {override().compat && (
+              <Reset
+                onClick={() =>
+                  save({
+                    compat: undefined,
+                  })
+                }
+              />
             )}
           </span>
           <Select
-            value={adaptive ? "adaptive" : "standard"}
+            value={adaptive() ? "adaptive" : "standard"}
             onChange={(event) =>
               save({
                 compat: {
-                  forceAdaptiveThinking: event.target.value === "adaptive",
+                  forceAdaptiveThinking:
+                    event.currentTarget.value === "adaptive",
                 },
               })
             }
           >
-            <option value="standard">{t.Standard}</option>
-            <option value="adaptive">{t.Adaptive}</option>
+            <option value="standard">{translationDictionary().Standard}</option>
+            <option value="adaptive">{translationDictionary().Adaptive}</option>
           </Select>
         </label>
       )}
-      <label className="provider-model-row model-setting-inline">
-        <span className="provider-model-name">
-          {t.Images}
-          {override.input && (
-            <Reset onClick={() => save({ input: undefined })} />
+      <label class="provider-model-row model-setting-inline">
+        <span class="provider-model-name">
+          {translationDictionary().Images}
+          {override().input && (
+            <Reset
+              onClick={() =>
+                save({
+                  input: undefined,
+                })
+              }
+            />
           )}
         </span>
         <Switch
-          checked={vision}
+          checked={vision()}
           onChange={(event) =>
-            save({ input: event.target.checked ? ["text", "image"] : ["text"] })
+            save({
+              input: event.currentTarget.checked ? ["text", "image"] : ["text"],
+            })
           }
         />
       </label>
-      {Object.keys(override).length > 0 && (
+      {Object.keys(override()).length > 0 && (
         <button
           type="button"
-          className="model-settings-reset-all"
+          class="model-settings-reset-all"
           onClick={() => save({}, true)}
         >
-          <RotateCcw size={12} /> {t["Reset all settings"]}
+          <RotateCcw size={12} />{" "}
+          {translationDictionary()["Reset all settings"]}
         </button>
       )}
     </div>

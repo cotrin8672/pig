@@ -1,17 +1,19 @@
+import type { JSX } from "@solidjs/web";
 import {
+  type Accessor,
   createContext,
-  type FocusEvent,
-  type PointerEvent,
-  type ReactNode,
-  useCallback,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  Show,
   useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
 import { Keycap } from "./primitives/Keycap";
 
 /**
@@ -31,18 +33,26 @@ export type TipContent = {
   description?: string;
   /** Full monospace text (e.g. a clipped shell command), up to 8 lines. */
   code?: string;
-  rows?: [string, ReactNode][];
+  rows?: [string, JSX.Element][];
   /** One small command inside the surface. Makes this tooltip hoverable: it
    * stays open while the pointer crosses the gap into it. Keep a keyboard
    * route elsewhere, since the anchor itself need not be focusable. */
-  action?: { label: string; run: () => void; disabled?: boolean };
+  action?: {
+    label: string;
+    run: () => void;
+    disabled?: boolean;
+  };
 };
-export type TooltipAnchor = TipContent & { side: TooltipSide };
-type Source = TooltipAnchor | (() => TooltipAnchor);
+export type TooltipAnchor = TipContent & {
+  side: TooltipSide;
+};
+type Source = TooltipAnchor | (() => TooltipAnchor | undefined);
 /** `shown` re-keys the content so a switch replays its cross-fade. */
-type ShownTip = TooltipAnchor & { shown: number };
+type ShownTip = TooltipAnchor & {
+  shown: number;
+};
+type TipModel = { element: HTMLElement; source: Source; shown: number };
 type Schedule = (el: HTMLElement, source: Source) => void;
-
 const OPEN_DELAY = 500;
 const WARM_FOR = 400;
 /** Time to cross the gap from an anchor into a hoverable tooltip. */
@@ -50,219 +60,302 @@ const LEAVE_GRACE = 200;
 const GAP = 6;
 /** Long titles must not grow the tooltip into a wall of text. */
 export const TOOLTIP_TEXT_LIMIT = 80;
-
 export const clipTooltipText = (text: string, limit = TOOLTIP_TEXT_LIMIT) => {
   const chars = [...text.replace(/\s+/g, " ").trim()];
   return chars.length > limit
     ? `${chars.slice(0, limit - 1).join("")}…`
     : chars.join("");
 };
-
-const TooltipContext = createContext<{
-  schedule: Schedule;
-  close: () => void;
-  leave: () => void;
-} | null>(null);
-
-function Keys({ keys }: { keys?: string[] }) {
-  if (!keys) return null;
-  return (
-    <span className="tooltip-keys">
-      {keys.map((key) => (
-        <Keycap key={key}>{key}</Keycap>
-      ))}
-    </span>
-  );
-}
-
-export function TooltipBody({ content }: { content: TipContent }) {
-  const { tier, label, keys, description, code, rows, action } = content;
-  if (tier === "label")
-    return <span className="tooltip-label ui-tooltip-title">{label}</span>;
-  if (tier === "shortcut")
-    return (
-      <>
-        <span className="tooltip-label ui-tooltip-title">{label}</span>
-        <Keys keys={keys} />
-      </>
-    );
+const TooltipContext = createContext<
+  Accessor<{
+    schedule: Schedule;
+    close: () => void;
+    leave: () => void;
+  } | null>
+>(() => null);
+function Keys(_props: { keys?: string[] }) {
   return (
     <>
-      {(label || keys) && (
-        <span className="tooltip-head ui-tooltip-title">
-          <span className="tooltip-label">{label}</span>
-          <Keys keys={keys} />
+      {!_props.keys ? null : (
+        <span class="tooltip-keys">
+          {
+            <For each={_props.keys} keyed={(key) => key}>
+              {(_item, _index) => <Keycap>{_item()}</Keycap>}
+            </For>
+          }
         </span>
-      )}
-      {description && <span className="tooltip-desc">{description}</span>}
-      {code && <code className="tooltip-code">{code}</code>}
-      {rows && (
-        <dl className="tooltip-rows">
-          {rows.map(([key, value]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {action && (
-        <button
-          type="button"
-          className="tooltip-action"
-          disabled={action.disabled}
-          onClick={action.run}
-        >
-          {action.label}
-        </button>
       )}
     </>
   );
 }
-
+export function TooltipBody(_props2: { content: TipContent }) {
+  const _value = createMemo(() => _props2.content);
+  const action = createMemo(() => _value().action);
+  return (
+    <>
+      {_value().tier === "label" ? (
+        <span class="tooltip-label ui-tooltip-title">{_value().label}</span>
+      ) : _value().tier === "shortcut" ? (
+        <>
+          <span class="tooltip-label ui-tooltip-title">{_value().label}</span>
+          <Keys keys={_value().keys} />
+        </>
+      ) : (
+        <>
+          {(_value().label || _value().keys) && (
+            <span class="tooltip-head ui-tooltip-title">
+              <span class="tooltip-label">{_value().label}</span>
+              <Keys keys={_value().keys} />
+            </span>
+          )}
+          {_value().description && (
+            <span class="tooltip-desc">{_value().description}</span>
+          )}
+          {_value().code && <code class="tooltip-code">{_value().code}</code>}
+          {_value().rows && (
+            <dl class="tooltip-rows">
+              {
+                <For each={_value().rows} keyed={([key, value]) => key}>
+                  {(_item2, _index2) => (
+                    <div>
+                      <dt>{_item2()[0]}</dt>
+                      <dd>{_item2()[1]}</dd>
+                    </div>
+                  )}
+                </For>
+              }
+            </dl>
+          )}
+          <Show when={action()}>
+            {(current) => (
+              <button
+                type="button"
+                class="tooltip-action"
+                disabled={current().disabled}
+                onClick={() => {
+                  const selectedAction = current();
+                  if (!selectedAction.disabled) selectedAction.run();
+                }}
+              >
+                {current().label}
+              </button>
+            )}
+          </Show>
+        </>
+      )}
+    </>
+  );
+}
 export const tooltipClass = (tier: TooltipTier) =>
   `tooltip ui-tooltip tooltip-tier-${tier}`;
 
 /** Provides the single tooltip popover for everything rendered inside. */
-export function TooltipLayer({ children }: { children: ReactNode }) {
-  const id = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  const anchor = useRef<HTMLElement | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const closedAt = useRef(0);
-  const shown = useRef(0);
-  const [tip, setTip] = useState<ShownTip>();
-  const interactive = useRef(false);
-  interactive.current = !!tip?.action;
-  const close = useCallback(() => {
+export function TooltipLayer(_props3: { children: JSX.Element }) {
+  const id = createUniqueId();
+  const panel: { current: HTMLDivElement | null } = {
+    current: null,
+  };
+  const anchor: { current: HTMLElement | null } = {
+    current: null,
+  };
+  const timer: { current: ReturnType<typeof setTimeout> | undefined } = {
+    current: undefined,
+  };
+  const closedAt = {
+    current: 0,
+  };
+  const shown = {
+    current: 0,
+  };
+  let disposed = false;
+  const [model, setModel] = createSignal<TipModel>();
+  const tip = createMemo<ShownTip | undefined>(() => {
+    const selected = model();
+    if (!selected || !selected.element.isConnected) return undefined;
+    const content =
+      typeof selected.source === "function"
+        ? selected.source()
+        : selected.source;
+    return content && { ...content, shown: selected.shown };
+  });
+  const close = () => {
     clearTimeout(timer.current);
     if (anchor.current) closedAt.current = Date.now();
     anchor.current = null;
-    setTip(undefined);
-  }, []);
-  const leave = useCallback(() => {
-    if (!interactive.current) return close();
+    setModel(undefined);
+  };
+  const leave = () => {
+    if (!tip()?.action) return close();
     clearTimeout(timer.current);
     timer.current = setTimeout(close, LEAVE_GRACE);
-  }, [close]);
-  const schedule = useCallback<Schedule>((el, source) => {
+  };
+  const schedule: Schedule = (el, source) => {
+    if (disposed) return;
     clearTimeout(timer.current);
     // Back from a hoverable tooltip to its own anchor: keep it as it is.
     if (anchor.current === el) return;
     // An open menu/popover already explains itself; don't cover it.
     if (el.matches('[aria-expanded="true"], details[open] > summary')) return;
     const show = () => {
-      if (!el.isConnected) return;
+      if (disposed || !el.isConnected) return;
       anchor.current = el;
-      const content = typeof source === "function" ? source() : source;
-      setTip({ ...content, shown: ++shown.current });
+      setModel({
+        element: el,
+        source,
+        shown: ++shown.current,
+      });
     };
     if (anchor.current || Date.now() - closedAt.current < WARM_FOR) show();
     else timer.current = setTimeout(show, OPEN_DELAY);
-  }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useLayoutEffect(() => {
-    const popup = panel.current;
-    const el = anchor.current;
-    if (!tip || !popup || !el) return;
-    if (!popup.matches(":popover-open")) popup.showPopover();
-    const box = el.getBoundingClientRect();
-    const { width, height } = popup.getBoundingClientRect();
-    let side: TooltipSide | "left" = tip.side;
-    let left = box.left + box.width / 2 - width / 2;
-    let top: number;
-    if (side === "right") {
-      left = box.right + GAP;
-      top = box.top + box.height / 2 - height / 2;
-      if (left + width > innerWidth - GAP) {
-        left = box.left - width - GAP;
-        side = "left";
+  };
+  onCleanup(() => {
+    disposed = true;
+    clearTimeout(timer.current);
+    anchor.current = null;
+  });
+  createEffect(
+    createMemo(() => [tip(), model()?.element] as const, {
+      equals: shallow,
+    }),
+    ([_current, el]) => {
+      if (el && !el.isConnected) {
+        close();
+        return;
       }
-    } else if (side === "top") {
-      top = box.top - height - GAP;
-      if (top < GAP) [top, side] = [box.bottom + GAP, "bottom"];
-    } else {
-      top = box.bottom + GAP;
-      if (top + height > innerHeight - GAP)
-        [top, side] = [box.top - height - GAP, "top"];
-    }
-    popup.style.left = `${Math.max(GAP, Math.min(left, innerWidth - width - GAP))}px`;
-    popup.style.top = `${Math.max(GAP, Math.min(top, innerHeight - height - GAP))}px`;
-    popup.dataset.side = side;
-    const described = el.getAttribute("aria-describedby");
-    el.setAttribute("aria-describedby", id);
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    // Only scrolling that moves the anchor closes it (not a streaming chat).
-    const scroll = (event: Event) => {
-      if (event.target instanceof Node && event.target.contains(el)) close();
-    };
-    // A tool can collapse under a stationary pointer without a leave event.
-    const visibility = new IntersectionObserver(([entry]) => {
-      if (anchor.current === el && !entry.isIntersecting) close();
-    });
-    visibility.observe(el);
-    // An anchor removed before its first intersection check may never be reported.
-    const removal = new MutationObserver(() => {
-      if (anchor.current === el && !el.isConnected) close();
-    });
-    removal.observe(document.body, { childList: true, subtree: true });
-    document.addEventListener("keydown", dismiss);
-    document.addEventListener("scroll", scroll, true);
-    window.addEventListener("resize", close);
-    return () => {
-      visibility.disconnect();
-      removal.disconnect();
-      if (described === null) el.removeAttribute("aria-describedby");
-      else el.setAttribute("aria-describedby", described);
-      document.removeEventListener("keydown", dismiss);
-      document.removeEventListener("scroll", scroll, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [tip, close, id]);
-  const api = useMemo(
-    () => ({ schedule, close, leave }),
-    [schedule, close, leave],
+      const popup = panel.current;
+      if (!_current || !popup || !el) return;
+      if (!popup.matches(":popover-open")) popup.showPopover();
+      const box = el.getBoundingClientRect();
+      const { width, height } = popup.getBoundingClientRect();
+      let side: TooltipSide | "left" = _current.side;
+      let left = box.left + box.width / 2 - width / 2;
+      let top: number;
+      if (side === "right") {
+        left = box.right + GAP;
+        top = box.top + box.height / 2 - height / 2;
+        if (left + width > innerWidth - GAP) {
+          left = box.left - width - GAP;
+          side = "left";
+        }
+      } else if (side === "top") {
+        top = box.top - height - GAP;
+        if (top < GAP) [top, side] = [box.bottom + GAP, "bottom"];
+      } else {
+        top = box.bottom + GAP;
+        if (top + height > innerHeight - GAP)
+          [top, side] = [box.top - height - GAP, "top"];
+      }
+      popup.style.left = `${Math.max(GAP, Math.min(left, innerWidth - width - GAP))}px`;
+      popup.style.top = `${Math.max(GAP, Math.min(top, innerHeight - height - GAP))}px`;
+      popup.dataset.side = side;
+      const described = el.getAttribute("aria-describedby");
+      el.setAttribute("aria-describedby", id);
+      const dismiss = (event: KeyboardEvent) => {
+        if (event.key === "Escape") close();
+      };
+      // Only scrolling that moves the anchor closes it (not a streaming chat).
+      const scroll = (event: Event) => {
+        if (event.target instanceof Node && event.target.contains(el)) close();
+      };
+      // A tool can collapse under a stationary pointer without a leave event.
+      const visibility = new IntersectionObserver(([entry]) => {
+        if (anchor.current === el && entry && !entry.isIntersecting) close();
+      });
+      visibility.observe(el);
+      // An anchor removed before its first intersection check may never be reported.
+      const removal = new MutationObserver(() => {
+        if (anchor.current === el && !el.isConnected) close();
+      });
+      removal.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+      document.addEventListener("keydown", dismiss);
+      document.addEventListener("scroll", scroll, true);
+      window.addEventListener("resize", close);
+      return () => {
+        visibility.disconnect();
+        removal.disconnect();
+        if (el.getAttribute("aria-describedby") === id) {
+          if (described === null) el.removeAttribute("aria-describedby");
+          else el.setAttribute("aria-describedby", described);
+        }
+        document.removeEventListener("keydown", dismiss);
+        document.removeEventListener("scroll", scroll, true);
+        window.removeEventListener("resize", close);
+        if (!anchor.current && popup.matches(":popover-open"))
+          popup.hidePopover();
+      };
+    },
   );
-  const action = tip?.action;
+  const api = createMemo(() => ({
+    schedule,
+    close,
+    leave,
+  }));
+  const withAction = (content: TipContent): TipContent => {
+    const action = content.action;
+    return action
+      ? {
+          ...content,
+          action: {
+            ...action,
+            run: () => {
+              const run = action.run;
+              close();
+              run();
+            },
+          },
+        }
+      : content;
+  };
   return (
-    <TooltipContext.Provider value={api}>
-      {children}
-      {tip && (
-        <div
-          ref={panel}
-          id={id}
-          // A tooltip may not hold controls; a hoverable one is a plain group.
-          role={action ? "group" : "tooltip"}
-          popover="manual"
-          className={`${tooltipClass(tip.tier)} ui-tooltip-follow`}
-          data-interactive={action ? "" : undefined}
-          onPointerEnter={() => clearTimeout(timer.current)}
-          onPointerLeave={action ? leave : undefined}
-        >
-          <div key={tip.shown} className="tooltip-content ui-tooltip-swap">
-            <TooltipBody
-              content={
-                action
-                  ? {
-                      ...tip,
-                      action: {
-                        ...action,
-                        run: () => {
-                          close();
-                          action.run();
-                        },
-                      },
-                    }
-                  : tip
-              }
-            />
+    <TooltipContext value={() => api()}>
+      {_props3.children}
+      <Show when={tip()}>
+        {(currentTip) => (
+          <div
+            ref={(_element) => (panel.current = _element)}
+            id={id}
+            // A tooltip may not hold controls; a hoverable one is a plain group.
+            role={currentTip().action ? "group" : "tooltip"}
+            popover="manual"
+            class={`${tooltipClass(currentTip().tier)} ui-tooltip-follow`}
+            data-interactive={currentTip().action ? "" : undefined}
+            onPointerEnter={() => clearTimeout(timer.current)}
+            onPointerLeave={currentTip().action ? leave : undefined}
+          >
+            <For
+              each={[
+                {
+                  key: currentTip().shown,
+                },
+              ]}
+              keyed={(_identity) => _identity.key}
+            >
+              {() => (
+                <div class="tooltip-content ui-tooltip-swap">
+                  <TooltipBody content={withAction(currentTip())} />
+                </div>
+              )}
+            </For>
           </div>
-        </div>
-      )}
-    </TooltipContext.Provider>
+        )}
+      </Show>
+    </TooltipContext>
   );
+}
+
+/** Full path of a project/folder, so same-named ones can be told apart. Nothing shows without a path. */
+export function usePathTooltip(side: TooltipSide = "bottom") {
+  const tooltip = useTooltip();
+  return (path: () => string | undefined) =>
+    tooltip(() => {
+      const fullPath = path();
+      return fullPath
+        ? { tier: "detail", label: "", code: fullPath, side }
+        : undefined;
+    });
 }
 
 /**
@@ -273,18 +366,25 @@ export function TooltipLayer({ children }: { children: ReactNode }) {
 export function useTooltip() {
   const layer = useContext(TooltipContext);
   return (source: Source) =>
-    layer
+    layer()
       ? {
-          "data-tooltip-anchor": "",
-          onPointerEnter: (event: PointerEvent<HTMLElement>) =>
-            layer.schedule(event.currentTarget, source),
-          onPointerLeave: layer.leave,
-          onPointerDown: layer.close,
-          onFocus: (event: FocusEvent<HTMLElement>) => {
+          "data-tooltip-anchor": attributeValue(""),
+          onPointerEnter: (
+            event: PointerEvent & {
+              currentTarget: HTMLElement;
+            },
+          ) => layer()?.schedule(event.currentTarget, source),
+          onPointerLeave: () => layer()?.leave(),
+          onPointerDown: () => layer()?.close(),
+          onFocus: (
+            event: FocusEvent & {
+              currentTarget: HTMLElement;
+            },
+          ) => {
             if (event.currentTarget.matches(":focus-visible"))
-              layer.schedule(event.currentTarget, source);
+              layer()?.schedule(event.currentTarget, source);
           },
-          onBlur: layer.close,
+          onBlur: () => layer()?.close(),
         }
       : {};
 }

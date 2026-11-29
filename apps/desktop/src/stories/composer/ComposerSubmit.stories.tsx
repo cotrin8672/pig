@@ -1,17 +1,30 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { For, omit } from "solid-js";
 import { ComposerSubmit } from "../../mainview/ComposerSubmit";
 import { CatalogPage } from "../design-system/ReviewPage";
 import "../../mainview/composer.css";
-
 export default {
   id: "design-system-features-composer-submit",
   title: "Design System/Domain/ComposerSubmit",
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta;
-
 const states = [
-  { title: "送信", busy: false, hasContent: true, disabled: false },
-  { title: "空入力", busy: false, hasContent: false, disabled: true },
+  {
+    title: "送信",
+    busy: false,
+    hasContent: true,
+    disabled: false,
+  },
+  {
+    title: "空入力",
+    busy: false,
+    hasContent: false,
+    disabled: true,
+  },
   {
     title: "応答中・空入力 → 停止",
     busy: true,
@@ -46,7 +59,6 @@ const states = [
     resumable: true,
   },
 ] as const;
-
 export const ComposerActions = {
   name: "ComposerSubmit",
   render: () => (
@@ -54,18 +66,25 @@ export const ComposerActions = {
       title="ComposerSubmit"
       intro="ComposerSubmitの本番実装を、状態ごとに直接表示します。実Composerや通信は起動せず、送信・停止の操作は接続しません。"
     >
-      <div className="ds-review-grid">
-        {states.map(({ title, ...state }) => (
-          <section key={title}>
-            <h3>{title}</h3>
-            <form
-              className="ds-review-submit"
-              onSubmit={(event) => event.preventDefault()}
-            >
-              <ComposerSubmit {...state} onStop={() => {}} />
-            </form>
-          </section>
-        ))}
+      <div class="ds-review-grid">
+        {
+          <For each={states} keyed={(state) => state.title}>
+            {(_item, _index) => (
+              <section>
+                <h3>{_item().title}</h3>
+                <form
+                  class="ds-review-submit"
+                  onSubmit={(event) => event.preventDefault()}
+                >
+                  <ComposerSubmit
+                    {...omit(_item(), "title")}
+                    onStop={() => {}}
+                  />
+                </form>
+              </section>
+            )}
+          </For>
+        }
       </div>
     </CatalogPage>
   ),

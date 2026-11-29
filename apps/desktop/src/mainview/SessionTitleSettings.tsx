@@ -1,7 +1,10 @@
+import { createMemo, Show } from "solid-js";
 import { defaultAccountModels, modelKey } from "../shared/models";
 import { npmName } from "../shared/packages";
 import { ARCHIMEDES_SESSION_NAME } from "../shared/supported-extensions";
-import { useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { rpc } from "./rpc";
 import { useStore } from "./store";
@@ -9,9 +12,8 @@ import { ModelSelect } from "./UtilityModelSettings";
 import { sessionTitlePreference } from "./ui-mutations";
 
 const setting = "session-title-model";
-
 export function SessionTitleSettings() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const bootstrap = useStore((s) => s.bootstrap);
   const installed = useStore((s) =>
     s.installed.some(
@@ -21,51 +23,74 @@ export function SessionTitleSettings() {
           npmName(pkg.source) === ARCHIMEDES_SESSION_NAME),
     ),
   );
-  if (!installed)
-    return (
-      <SettingsCard
-        className="utility-model-select"
-        data-setting={setting}
-        tabIndex={-1}
-        aria-labelledby={`${setting}-label`}
-        aria-describedby={`${setting}-hint`}
-      >
-        <strong id={`${setting}-label`}>{t.sessionTitleModel}</strong>
-        <p id={`${setting}-hint`} className="settings-hint">
-          {t.sessionTitleInstall}
-        </p>
-      </SettingsCard>
-    );
-
-  const models = defaultAccountModels(bootstrap);
-  const reference = bootstrap.sessionTitleModel ?? null;
-  const value = reference
-    ? (models.find(
-        (model) => modelKey(model).toLowerCase() === reference.toLowerCase(),
-      ) ?? reference)
-    : null;
   return (
-    <>
-      <ModelSelect
-        label={t.sessionTitleModel}
-        setting={setting}
-        models={models}
-        value={value}
-        emptyLabel={t.sessionTitleChatModel}
-        onChange={(model) => {
-          void sessionTitlePreference.change(
-            setting,
-            useStore.getState().bootstrap.sessionTitleModel ?? null,
-            model ? modelKey(model) : null,
-            (sessionTitleModel) =>
-              useStore.setState((s) => ({
-                bootstrap: { ...s.bootstrap, sessionTitleModel },
-              })),
-            () => rpc.request.setSessionTitleModel({ model }),
-          );
-        }}
-      />
-      <p className="settings-hint">{t.sessionTitleDisclosure}</p>
-    </>
+    <Show
+      when={installed()}
+      fallback={
+        <SettingsCard
+          class="utility-model-select"
+          data-setting={attributeValue(setting)}
+          tabindex={-1}
+          aria-labelledby={attributeValue(`${setting}-label`)}
+          aria-describedby={attributeValue(`${setting}-hint`)}
+        >
+          <strong id={`${setting}-label`}>
+            {translationDictionary().sessionTitleModel}
+          </strong>
+          <p id={`${setting}-hint`} class="settings-hint">
+            {translationDictionary().sessionTitleInstall}
+          </p>
+        </SettingsCard>
+      }
+    >
+      {(_visible) => {
+        const models = createMemo(() => defaultAccountModels(bootstrap()));
+        const reference = createMemo(
+          () => bootstrap().sessionTitleModel ?? null,
+        );
+        const value = createMemo(() => {
+          const configuredModel = reference();
+          return configuredModel
+            ? (models().find(
+                (model) =>
+                  modelKey(model).toLowerCase() ===
+                  configuredModel.toLowerCase(),
+              ) ?? configuredModel)
+            : null;
+        });
+        return (
+          <>
+            <ModelSelect
+              label={translationDictionary().sessionTitleModel}
+              setting={setting}
+              models={models()}
+              value={value()}
+              emptyLabel={translationDictionary().sessionTitleChatModel}
+              onChange={(model) => {
+                void sessionTitlePreference.change(
+                  setting,
+                  useStore.getState().bootstrap.sessionTitleModel ?? null,
+                  model ? modelKey(model) : null,
+                  (sessionTitleModel) =>
+                    useStore.setState((s) => ({
+                      bootstrap: {
+                        ...s.bootstrap,
+                        sessionTitleModel,
+                      },
+                    })),
+                  () =>
+                    rpc.request.setSessionTitleModel({
+                      model,
+                    }),
+                );
+              }}
+            />
+            <p class="settings-hint">
+              {translationDictionary().sessionTitleDisclosure}
+            </p>
+          </>
+        );
+      }}
+    </Show>
   );
 }

@@ -1,14 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { RetryNotice } from "../../mainview/ResponseError";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
-
 export default {
   title: "ChatRenderer/Activity/RetryNotice",
   component: RetryNotice,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof RetryNotice>;
-
 export const States = {
   name: "RetryNotice",
   render: () => (
@@ -32,7 +33,10 @@ export const States = {
         <RetryNotice
           attempt={2}
           message="WebSocket closed 1012"
-          waiting={{ maxAttempts: 3, retryAt: Date.now() + 8000 }}
+          waiting={{
+            maxAttempts: 3,
+            retryAt: Date.now() + 8000,
+          }}
         />
       </StoryTurn>
     </PrimitiveSpecimen>

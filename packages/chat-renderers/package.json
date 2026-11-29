@@ -16,9 +16,6 @@
     "@pig/config": "workspace:*"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
-  },
-  "devDependencies": {
-    "@types/react": "^19.0.0"
+    "solid-js": "2.0.4"
   }
 }

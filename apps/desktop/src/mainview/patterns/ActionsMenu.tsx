@@ -1,60 +1,81 @@
-import { MoreHorizontal } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { JSX } from "@solidjs/web";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "../element-attributes";
+import { MoreHorizontal } from "../lucide";
 import "./actions-menu.css";
 
 /** Shared native popover, positioning and keyboard behavior for sidebar actions. */
-export function ActionsMenu({
-  label,
-  disabled,
-  children,
-  onOpen,
-}: {
+export function ActionsMenu(_props: {
   label: string;
   disabled?: boolean;
-  children: (close: () => void) => ReactNode;
+  children: (close: () => void) => JSX.Element;
   onOpen?: () => void;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const id = useId();
-  const [open, setOpen] = useState(false);
+  const trigger = {
+    current: null,
+  } as {
+    current: HTMLButtonElement | null;
+  };
+  const menu = {
+    current: null,
+  } as {
+    current: HTMLDivElement | null;
+  };
+  const id = createUniqueId();
+  const [open, setOpen] = createSignal(false);
   function close() {
     if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
   }
-  useEffect(() => {
-    if (!open) return;
-    const close = () => {
-      if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
-    };
-    const list = trigger.current?.closest(".project-list");
-    list?.addEventListener("scroll", close);
-    window.addEventListener("resize", close);
-    return () => {
-      list?.removeEventListener("scroll", close);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
+  createEffect(
+    createMemo(() => [open()], {
+      equals: shallow,
+    }),
+    () => {
+      const _current = open();
+      if (!_current) return;
+      const close = () => {
+        if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
+      };
+      const list = trigger.current?.closest(".project-list");
+      list?.addEventListener("scroll", close);
+      window.addEventListener("resize", close);
+      return () => {
+        list?.removeEventListener("scroll", close);
+        window.removeEventListener("resize", close);
+      };
+    },
+  );
   return (
     <>
       <button
-        ref={trigger}
+        ref={(_element) => (trigger.current = _element)}
         type="button"
-        className="thread-more"
-        popoverTarget={id}
+        class="thread-more"
+        popovertarget={id}
         aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={label}
-        disabled={disabled}
+        aria-expanded={attributeValue(open())}
+        aria-label={attributeValue(_props.label)}
+        disabled={_props.disabled}
         onClick={() => {
           if (menu.current?.matches(":popover-open")) return;
-          onOpen?.();
+          _props.onOpen?.();
           requestAnimationFrame(() => {
             const popup = menu.current,
               button = trigger.current;
             if (!popup?.matches(":popover-open") || !button) return;
             // offset* ignores the opening scale, so the menu lands at its full size.
             const anchor = button.getBoundingClientRect(),
-              panel = { width: popup.offsetWidth, height: popup.offsetHeight },
+              panel = {
+                width: popup.offsetWidth,
+                height: popup.offsetHeight,
+              },
               below = anchor.bottom + panel.height + 4 <= innerHeight - 8;
             popup.style.left = `${Math.max(8, Math.min(innerWidth - panel.width - 8, anchor.right - panel.width))}px`;
             popup.style.top = `${Math.max(8, Math.min(innerHeight - panel.height - 8, below ? anchor.bottom + 4 : anchor.top - panel.height - 4))}px`;
@@ -68,12 +89,12 @@ export function ActionsMenu({
         <MoreHorizontal size={15} />
       </button>
       <div
-        ref={menu}
+        ref={(_element2) => (menu.current = _element2)}
         id={id}
         popover="auto"
-        className="session-menu"
+        class="session-menu"
         role="menu"
-        aria-label={label}
+        aria-label={attributeValue(_props.label)}
         onToggle={() => setOpen(!!menu.current?.matches(":popover-open"))}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -106,7 +127,7 @@ export function ActionsMenu({
           buttons[next]?.focus();
         }}
       >
-        {children(close)}
+        {_props.children(close)}
       </div>
     </>
   );

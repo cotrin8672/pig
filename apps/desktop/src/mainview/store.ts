@@ -1,5 +1,8 @@
 import type { AuthEvent, AuthPrompt } from "@earendil-works/pi-ai";
-import { create } from "zustand";
+import { isServer } from "@solidjs/web";
+import { createMemo, createSignal } from "solid-js";
+import { createStore } from "zustand/vanilla";
+import { shallow } from "zustand/vanilla/shallow";
 import type { ActionKeymap } from "../../../../packages/config/src";
 import type { AppUpdateState } from "../shared/app-update";
 import { defaultAppearance } from "../shared/appearance";
@@ -17,6 +20,7 @@ import {
 import type { PairingHost } from "../shared/pairing";
 import type { AccountTarget } from "../shared/provider-accounts";
 import type { ProviderUsage } from "../shared/provider-usage";
+import type { RemoteProject } from "../shared/remote-workspace";
 import type {
   Appearance,
   AuthMethod,
@@ -92,7 +96,7 @@ export interface PendingOpen extends OpeningTarget {
   address?: SessionAddress;
   message?: string;
 }
-export const useStore = create<{
+const store = createStore<{
   bootstrap: Bootstrap;
   providerUsage: ProviderUsage[];
   initialized: boolean;
@@ -114,6 +118,8 @@ export const useStore = create<{
     | "pairing"
     | "remoteChat";
   remoteHosts: PairingHost[];
+  /** Last fetched remote project/folder lists, keyed by `remoteListKey`. */
+  remoteLists: Record<string, RemoteProject[]>;
   pairingConnectRequested?: boolean;
   remoteThread?: {
     chat: string;
@@ -201,6 +207,7 @@ export const useStore = create<{
   capabilities: {},
   page: "chat",
   remoteHosts: [],
+  remoteLists: {},
   searchOpen: false,
   settingsCategory: "general",
   chatHistoryImporting: false,
@@ -219,6 +226,17 @@ export const useStore = create<{
   settings: defaultSettings,
   actionKeymaps: [],
 }));
+const [viewState, publishView] = createSignal(store.getState());
+store.subscribe((state) => publishView(() => state));
+
+export const useStore = Object.assign(
+  <T>(select: (state: ReturnType<typeof store.getState>) => T) =>
+    isServer
+      ? () => select(store.getState())
+      : createMemo(() => select(viewState()), { equals: shallow }),
+  store,
+);
+
 useStore.subscribe((state, previous) => {
   if (
     state.initialized &&

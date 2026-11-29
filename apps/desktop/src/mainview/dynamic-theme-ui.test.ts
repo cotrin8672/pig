@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
 import { renderWorkerFixturePlugin } from "../../scripts/render-worker-fixture";
+import { solidBunPlugin } from "../../scripts/solid-jsx";
 import { syntaxFixture } from "../../scripts/syntax-fixture";
 import {
   fixtureBrowser,
@@ -32,8 +33,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await Bun.write(
         entry,
         `
-        import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
-        import {flushSync} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom")))};
+        import {render} from "@solidjs/web";
+        import {createSignal,Show,flush} from "solid-js";
         import {AppearanceSettings} from ${source("./Settings.tsx")};
         import {DynamicTheme} from ${source("./DynamicTheme.tsx")};
         import {CodeText,TerminalOutput} from ${source("./HighlightedCode.tsx")};
@@ -43,10 +44,12 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         import ${source("./styles.css")};
         ${syntaxFixture}
         const text='const greeting: string = "Hello"; // theme-aware code';
-        useStore.setState(s=>({settings:{...s.settings,language:'en'}}));
-        const root=createRoot(document.getElementById('root'));
-        flushSync(()=>root.render(<><DynamicTheme/><div className="app-shell"><main className="content-page"><div className="content-page-shell"><h1>Appearance</h1><AppearanceSettings/><pre id="syntax"><CodeText text={text} language="ts"/></pre><pre id="ansi"><TerminalOutput text={'\\u001b[38;2;12;34;56mExplicit ANSI color\\u001b[0m'}/></pre><button id="outside" type="button">Outside</button></div></main></div></>));
-        window.fixture={store:useStore,defaultThemeColor,seed:color=>flushSync(()=>useStore.setState(s=>({appearance:{...s.appearance,themeColor:color}}))),cached:()=>cachedHighlight(text,'ts'),color:element=>syntaxStyle(element.firstChild,0).color,ready:syntaxReady,unmount:()=>flushSync(()=>root.unmount())};
+        useStore.setState(s=>({settings:{...s.settings,language:'en'}}));flush();
+        const root=document.getElementById('root');
+        const [mounted,setMounted]=createSignal(true);
+        render(()=><Show when={mounted()}><DynamicTheme/><div class="app-shell"><main class="content-page"><div class="content-page-shell"><h1>Appearance</h1><AppearanceSettings/><pre id="syntax"><CodeText text={text} language="ts"/></pre><pre id="ansi"><TerminalOutput text={'\\u001b[38;2;12;34;56mExplicit ANSI color\\u001b[0m'}/></pre><button id="outside" type="button">Outside</button></div></main></div></Show>,root);
+        flush();
+        window.fixture={store:useStore,defaultThemeColor,flush,seed:color=>{useStore.setState(s=>({appearance:{...s.appearance,themeColor:color}}));flush();},cached:()=>cachedHighlight(text,'ts'),color:element=>syntaxStyle(element.firstChild,0).color,ready:syntaxReady,unmount:()=>{setMounted(false);flush();}};
         window.__ready=true;
       `,
       );
@@ -54,16 +57,15 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const compiled = await Bun.build({
         entrypoints: [entry],
         target: "browser",
+        format: "esm",
         minify: true,
         define: { "process.env.NODE_ENV": '"production"' },
         plugins: [
+          solidBunPlugin(),
           await renderWorkerFixturePlugin(),
           {
             name: "isolated-theme-settings",
             setup(builder) {
-              builder.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({
-                path: fileURLToPath(import.meta.resolve("react/jsx-runtime")),
-              }));
               builder.onLoad({ filter: /\.css$/ }, ({ path }) => {
                 cssFiles.add(path);
                 return { loader: "js", contents: "" };
@@ -118,7 +120,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const html = join(directory, "index.html");
       await Bun.write(
         html,
-        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>',
+        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script type="module" src="fixture.js"></script>',
       );
       const browser = await fixtureBrowser(
         edge,
@@ -244,7 +246,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         // Extreme seeds and backdrop/opacity modes keep normal Cards translucent.
         await evaluate(`
           for(const seed of ['#000000','#ffffff','#ff0000','#00ff00','#0000ff'])for(const backdrop of ['none','acrylic','mica'])for(const opacity of [0,.4,1]){
-            fixture.seed(seed);fixture.store.setState(s=>({appearance:{...s.appearance,backdrop,opacity:{...s.appearance.opacity,[backdrop]:opacity}}}));await wait();
+            fixture.seed(seed);fixture.store.setState(s=>({appearance:{...s.appearance,backdrop,opacity:{...s.appearance.opacity,[backdrop]:opacity}}}));fixture.flush();await wait();
             const card=document.querySelector('.settings-card'),style=getComputedStyle(card);
             const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle=style.backgroundColor;ctx.fillRect(0,0,1,1);const alpha=ctx.getImageData(0,0,1,1).data[3];
             check(alpha>0&&alpha<255&&style.opacity==='1','all seeds/modes preserve translucent Cards');

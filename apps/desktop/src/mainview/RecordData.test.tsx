@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type { TranscriptRecord } from "../shared/transcript";
 import { customImageSources, isVisibleRecord } from "./custom-data";
 import { RecordData } from "./RecordData";
@@ -23,11 +23,13 @@ test("saved/live messages retain their body but not debug metadata in the standa
         customType: "opaque",
         content: "<script>alert('no')</script>",
         display: true,
-        details: { customDetails: "retained" },
+        details: {
+          customDetails: "retained",
+        },
         timestamp: 1,
       },
     };
-    const absent = renderToStaticMarkup(<RecordData record={record} />);
+    const absent = renderMarkup(() => <RecordData record={record} />);
     expect(absent).not.toContain("customDetails");
     expect(absent).not.toMatch(/Raw record|Details|>saved<|>live</);
     expect(record.message.role === "custom" && record.message.details).toEqual({
@@ -42,22 +44,26 @@ test("custom-entry content is retained without exposing raw records or hidden se
     ...entry,
     kind: "custom-entry",
     customType: "not-a-plan",
-    data: { unknownField: ["opaque", 42] },
+    data: {
+      unknownField: ["opaque", 42],
+    },
   };
-  const html = renderToStaticMarkup(<RecordData record={record} />);
+  const html = renderMarkup(() => <RecordData record={record} />);
   expect(html).toContain("unknownField");
   expect(html).toContain("42");
   expect(html).not.toContain("Raw record");
-  const metadata = renderToStaticMarkup(
+  const metadata = renderMarkup(() => (
     <RecordData
       record={{
         ...entry,
         kind: "session-entry",
         entryType: "future",
-        data: { retained: true },
+        data: {
+          retained: true,
+        },
       }}
-    />,
-  );
+    />
+  ));
   expect(metadata).toBe("");
 });
 test("cancelled queued messages are excluded from the conversation without leaving text, attachments or empty cards", () => {
@@ -73,31 +79,53 @@ test("cancelled queued messages are excluded from the conversation without leavi
       display: true,
       timestamp: 1,
       content: [
-        { type: "text", text: "楽観的UIの観点も含めて\n<script>" },
-        { type: "image", mimeType: "image/png", data: "YWJj" },
+        {
+          type: "text",
+          text: "楽観的UIの観点も含めて\n<script>",
+        },
+        {
+          type: "image",
+          mimeType: "image/png",
+          data: "YWJj",
+        },
       ],
-      details: { requestId: "internal-request" },
+      details: {
+        requestId: "internal-request",
+      },
     },
   };
   for (const entryId of ["saved", undefined]) {
-    const message = { ...record, entryId };
+    const message = {
+      ...record,
+      entryId,
+    };
     expect(isVisibleRecord(message)).toBe(false);
     expect(
-      renderToStaticMarkup(
+      renderMarkup(() => (
         <RecordData
           record={message}
           images={<img src="data:image/png;base64,YWJj" alt="" />}
-        />,
-      ),
+        />
+      )),
     ).toBe("");
   }
 });
 test("nested custom images use inert approved raster MIME data URLs only", () => {
   const images = customImageSources({
     nested: [
-      { type: "image", mimeType: "image/png", data: "YWJj" },
-      { type: "image", mimeType: "image/svg+xml", data: "bad" },
-      { unknown: "retained" },
+      {
+        type: "image",
+        mimeType: "image/png",
+        data: "YWJj",
+      },
+      {
+        type: "image",
+        mimeType: "image/svg+xml",
+        data: "bad",
+      },
+      {
+        unknown: "retained",
+      },
     ],
   });
   expect(images).toEqual(["data:image/png;base64,YWJj"]);

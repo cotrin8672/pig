@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { lazy } from "react";
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import { lazy, Show } from "solid-js";
 import { useStore } from "../../mainview/store";
 import type { TranscriptRecord } from "../../shared/transcript";
 import {
@@ -22,7 +22,7 @@ const exchanges: [string, string][] = [
   ],
   [
     "検索パレットのジャンプはどう実装されてる？",
-    "`useStore` の `jump` に `entryId` を入れると、Chat が該当レコードまで読み込みを続け、見つかったら `revealTarget` で中央に表示してハイライトします。\n\n左端の目次からのジャンプも同じ経路を使えます。",
+    "`useStore` の `jump` に `entryId` を入れると、Chat が該当レコードまで読み込みを続け、見つかったら `revealTarget` で中央に表示してハイライトします。\n\n右端の目次からのジャンプも同じ経路を使えます。",
   ],
   [
     "履歴が長いと古いページは読み込まれていないよね？",
@@ -121,7 +121,15 @@ type Args = PreviewArgs & { rounds: number };
 
 function TurnRailScreen() {
   const snapshot = useStore((state) => state.snapshots[state.active ?? ""]);
-  return <SidebarPreview main={<Chat snapshot={snapshot} />} />;
+  return (
+    <SidebarPreview
+      main={
+        <Show when={snapshot()}>
+          {(currentSnapshot) => <Chat snapshot={currentSnapshot()} />}
+        </Show>
+      }
+    />
+  );
 }
 
 const meta = {
@@ -131,7 +139,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "本番の Chat に組み込まれたターンの目盛り。左端に近づくと現れ、長い場合はホイールでスクロールする。ホバー／フォーカスで質問と応答の要約を出し、クリックでそのターンへ移動（検索パレットと同じ jump）。カードの分岐ボタンで、そのターンの応答の直後から新しいチャットとして再開する（応答フッターの forkChat と同じ。Storybook では何もしない）。",
+          "本番の Chat に組み込まれたターンの目盛り。右端のスクロールバーの内側に近づくと現れ、長い場合はホイールでスクロールする。ホバー／フォーカスで左向きに質問と応答の要約を出し、クリックでそのターンへ移動（検索パレットと同じ jump）。カードの分岐ボタンで、そのターンの応答の直後から新しいチャットとして再開する（応答フッターの forkChat と同じ。Storybook では何もしない）。",
       },
     },
   },

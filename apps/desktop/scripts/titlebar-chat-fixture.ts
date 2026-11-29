@@ -1,10 +1,11 @@
 /** Runs inside the native titlebar fixture with the real Chat/MainViewport.
+ * The caller owns one fixed JSX tree and supplies data-only showTitlebarChat(collapsed).
  * Keep all positions, frame samples and hover-retention waits unchanged. */
 export const titlebarChatFixture = `
       metrics.stage="titlebar-clipping";
       metrics.titlebarClipping=[];
       for(const collapsed of [false,true]){
-        await render(<div className={"app-shell"+(collapsed?" sidebar-collapsed":"")}><aside className="sidebar"/><MainViewport><Chat snapshot={{...base,transcript:transcript(Array.from({length:40},(_,i)=>user(i)))}}/></MainViewport><WindowTitlebar maximized={false} onAction={()=>{}}/></div>);
+        showTitlebarChat(collapsed);flush();await wait();
         const bar=document.querySelector('.window-titlebar'),clip=document.querySelector('.main-clip'),thread=document.querySelector('.thread-scroll');
         await pause(220);
         const measure=()=>{

@@ -18,8 +18,8 @@ for (const action of ["fork", "rewind"]) {
       runUiFixture(
         `unknown-send-${action}`,
         `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render:mountView}=await import("@solidjs/web");
+    const {createSignal,Show,flush}=await import("solid-js");
     const {fauxAssistantMessage}=await import(${fixtureImport(import.meta.resolve("@earendil-works/pi-ai"))});
     const {Chat}=await import(${local("./App.tsx")});
     const {ResponseFooter}=await import(${local("./ResponseFooter.tsx")});
@@ -28,7 +28,7 @@ for (const action of ["fork", "rewind"]) {
     const {sends,regenerate}=await import(${local("./rpc.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),requests=[],events=[],stopped=Promise.withResolvers();
+    const requests=[],events=[],stopped=Promise.withResolvers();
     const address={hostId:'recovery',sessionId:'${action}-chat',epoch:1};
     const nextAddress=${JSON.stringify(action)}==='fork'?{...address,sessionId:'branch',epoch:2}:address;
     const model={provider:'fixture',id:'fixture',name:'Fixture'};
@@ -51,10 +51,12 @@ for (const action of ["fork", "rewind"]) {
     useStore.setState(s=>({hostId:address.hostId,addresses:{[address.sessionId]:address},snapshots:{[address.sessionId]:snapshot},active:address.sessionId,page:'chat',
       settings:{...s.settings,language:'en'},bootstrap:{...s.bootstrap,models:[model],disabledModels:[]}}));
     const isFork=${JSON.stringify(action)}==='fork';
-    const render=async()=>{flushSync(()=>{sends.reconcile(snapshot);root.render(<>
-      <Chat snapshot={snapshot}/>
-      {isFork&&snapshot.address===address&&<ResponseFooter sessionId={address.sessionId} entryId="answer-entry" stats={{stopReason:"stop",durationMs:10,endedAt:2,timestamp:1,tools:0,totalTokens:0,model:"Fixture",text:"previous answer"}}/>}
-    </>);});await wait();};
+    const [view,setView]=createSignal(snapshot);
+    const disposeRoot=mountView(()=><>
+      <Chat snapshot={view()}/>
+      <Show when={isFork&&view().address===address}><ResponseFooter sessionId={address.sessionId} entryId="answer-entry" stats={{stopReason:"stop",durationMs:10,endedAt:2,timestamp:1,tools:0,totalTokens:0,model:"Fixture",text:"previous answer"}}/></Show>
+    </>,document.getElementById('root'));
+    const render=async()=>{sends.reconcile(snapshot);setView(snapshot);flush();await wait();};
     await render();
     drafts.edit(address,content=>({...content,text:'failed steering'}));await sends.send(address);
     await sends.lookup(address);await sends.lookup(address);await sends.lookup(address);
@@ -85,7 +87,7 @@ for (const action of ["fork", "rewind"]) {
     check(!document.querySelector('.message-queue-steer')&&!document.querySelector('.send-button.waiting'),'recovered chat must have no stuck steering or send spinner');
     check(document.querySelector('.send-button').getAttribute('aria-label')==='Send','recovered chat must be usable for the next send');
     check(requests.length===4,'history recovery must never replay the failed input');
-    root.unmount();
+    disposeRoot();
   `,
         { realRpc: true },
       ),
@@ -99,15 +101,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "failed-steering",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render:mountView}=await import("@solidjs/web");
+    const {createSignal,flush}=await import("solid-js");
     const {Chat}=await import(${local("./App.tsx")});
     const {useStore}=await import(${local("./store.ts")});
     const {drafts}=await import(${local("./draft-store.ts")});
     const {sends}=await import(${local("./rpc.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),requests=[],pending=[];
+    const requests=[],pending=[];
     const address={hostId:'failed-steering',sessionId:'chat',epoch:1};
     const model={provider:'fixture',id:'fixture',name:'Fixture'};
     window.__requests={
@@ -121,7 +123,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       settings:{...s.settings,language:'en'},bootstrap:{...s.bootstrap,models:[model],disabledModels:[]}}));
     let snapshot={address,info:{id:'chat',cwd:'fixture',title:'Fixture',modified:1},model,effort:'off',effortLevels:[],
       transcript:{records:[],tools:{},running:true,current:null,liveToEntry:{}}};
-    const render=async()=>{flushSync(()=>{sends.reconcile(snapshot);root.render(<Chat snapshot={snapshot}/>);});await wait();};
+    const [view,setView]=createSignal(snapshot);
+    const disposeRoot=mountView(()=><Chat snapshot={view()}/>,document.getElementById('root'));
+    const render=async()=>{sends.reconcile(snapshot);setView(snapshot);flush();await wait();};
     const button=()=>document.querySelector('.send-button');
     await render();
     drafts.edit(address,content=>({...content,text:'Keep this instruction'}));
@@ -158,7 +162,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     }]}};
     await render();await until(()=>button().getAttribute('aria-label')==='Stop'&&!button().disabled,'resumed chat must restore Stop');
     check(requests.length===3&&!document.querySelector('.message-queue-steer'),'resuming must not resurrect failed steering');
-    root.unmount();
+    disposeRoot();
   `,
       { realRpc: true },
     ),
@@ -171,15 +175,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "unconfirmed-send",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render:mountView}=await import("@solidjs/web");
+    const {createSignal,flush}=await import("solid-js");
     const {Chat}=await import(${local("./App.tsx")});
     const {useStore}=await import(${local("./store.ts")});
     const {drafts}=await import(${local("./draft-store.ts")});
     const {sends}=await import(${local("./rpc.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),gate=Promise.withResolvers(),requests=[];
+    const gate=Promise.withResolvers(),requests=[];
     let checks=0,confirmed=false,mirrors=0;
     const address={hostId:'unconfirmed',sessionId:'chat',epoch:1};
     window.__requests={
@@ -195,7 +199,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     useStore.setState(s=>({hostId:address.hostId,addresses:{[address.sessionId]:address},settings:{...s.settings,language:'en'}}));
     let snapshot={address,info:{id:'chat',cwd:'fixture',title:'Fixture',modified:1},effort:'off',effortLevels:[],
       transcript:{records:[],tools:{},running:true,current:null,liveToEntry:{}}};
-    const render=async()=>{flushSync(()=>root.render(<Chat snapshot={snapshot}/>));await wait();};
+    const [view,setView]=createSignal(snapshot);
+    const disposeRoot=mountView(()=><Chat snapshot={view()}/>,document.getElementById('root'));
+    const render=async()=>{setView(snapshot);flush();await wait();};
     await render();
     drafts.edit(address,content=>({...content,text:'作業を続けて'}));
     await until(()=>mirrors===1,'background sync was attempted');
@@ -230,7 +236,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await sends.wait(address);
     check(document.querySelectorAll('.message.user').length===1&&document.querySelector('.user-bubble').textContent==='作業を続けて','confirmed history must remain visible exactly once');
     check(requests.length===3,'history reconciliation must not replay input');
-    root.unmount();
+    disposeRoot();
   `,
       { realRpc: true },
     ),
@@ -243,8 +249,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "session-resume",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render:mountView}=await import("@solidjs/web");
+    const {createSignal,flush}=await import("solid-js");
     const {fauxAssistantMessage}=await import(${fixtureImport(import.meta.resolve("@earendil-works/pi-ai"))});
     const {Chat}=await import(${local("./App.tsx")});
     const {SidebarSessions}=await import(${local("./SidebarSessions.tsx")});
@@ -253,7 +259,6 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const {sends}=await import(${local("./rpc.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
     const model={provider:'fixture',id:'fixture',name:'Fixture'};
     const address={hostId:'fixture',sessionId:'failed-chat',epoch:1};
     const info={id:address.sessionId,cwd:'project',title:'Failed chat',modified:2};
@@ -271,12 +276,11 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     useStore.setState(s=>({initialized:true,hostId:address.hostId,addresses:{[address.sessionId]:address,[other.address.sessionId]:other.address},active:address.sessionId,page:'chat',
       settings:{...s.settings,language:'en'},sessions:{project:[info,other.info]},
       bootstrap:{...s.bootstrap,projects:['project'],generalCwd:'',models:[model],disabledModels:[],desktop:{sessions:{[info.id]:{completion:{id:'error',outcome:'error'}}}}}}));
+    const [view,setView]=createSignal(snapshot);
+    const disposeRoot=mountView(()=><div style={{display:'flex',height:'600px'}}><aside class="sidebar" style={{width:'260px'}}><SidebarSessions/></aside><div class="chat-shell" style={{width:'640px'}}><Chat snapshot={view()}/></div></div>,document.getElementById('root'));
     const render=async()=>{
-      flushSync(()=>{
-        useStore.setState({snapshots:{[info.id]:snapshot,working:other}});
-        sends.reconcile(snapshot);
-        root.render(<div style={{display:'flex',height:600}}><aside className="sidebar" style={{width:260}}><SidebarSessions/></aside><div className="chat-shell" style={{width:640}}><Chat snapshot={snapshot}/></div></div>);
-      });await wait();
+      useStore.setState({snapshots:{[info.id]:snapshot,working:other}});
+      sends.reconcile(snapshot);setView(snapshot);flush();await wait();
     };
     const button=()=>document.querySelector('.send-button');
     const checkRed=()=>{
@@ -290,9 +294,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(button().getAttribute('aria-label')==='Resume'&&!button().disabled&&button().querySelector('.lucide-play'),'legacy error must offer an enabled Resume icon');
     const bounds=element=>{const r=element.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
     const initial=JSON.stringify([bounds(button()),bounds(document.querySelector('.composer')),bounds(document.querySelector('.thread-row.active'))]);
-    flushSync(()=>useStore.setState(s=>({bootstrap:{...s.bootstrap,desktop:{...s.bootstrap.desktop,sessions:{}}}})));
+    useStore.setState(s=>({bootstrap:{...s.bootstrap,desktop:{...s.bootstrap.desktop,sessions:{}}}}));flush();
     await wait();checkRed();
-    flushSync(()=>useStore.setState(s=>({bootstrap:{...s.bootstrap,desktop:{...s.bootstrap.desktop,sessions:{[info.id]:{completion:{id:'error',outcome:'error'},readCompletionId:'error'}}}}})));
+    useStore.setState(s=>({bootstrap:{...s.bootstrap,desktop:{...s.bootstrap.desktop,sessions:{[info.id]:{completion:{id:'error',outcome:'error'},readCompletionId:'error'}}}}}));flush();
     await wait();checkRed();
     check(initial===JSON.stringify([bounds(button()),bounds(document.querySelector('.composer')),bounds(document.querySelector('.thread-row.active'))]),'reading must not shift row, composer or action');
     button().click();button().click();
@@ -316,12 +320,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(JSON.stringify(bounds(button()))===JSON.stringify(JSON.parse(initial)[0]),'Resume, waiting and Stop must share the same action slot');
     const actionBounds=JSON.stringify(bounds(button()));
     const pickerBounds=JSON.stringify(bounds(document.querySelector('.composer-pickers')));
-    flushSync(()=>drafts.edit(address,content=>({...content,text:'While responding'})));await wait();
+    drafts.edit(address,content=>({...content,text:'While responding'}));flush();await wait();
     check(document.querySelectorAll('.send-controls button').length===1&&button().getAttribute('aria-label')==='Send','typing during a response must replace Stop with one Send');
     check(JSON.stringify(bounds(button()))===actionBounds&&JSON.stringify(bounds(document.querySelector('.composer-pickers')))===pickerBounds,'typing must not shift the action or pickers');
-    flushSync(()=>drafts.edit(address,content=>({...content,text:''})));await wait();
+    drafts.edit(address,content=>({...content,text:''}));flush();await wait();
     check(document.querySelectorAll('.send-controls button').length===1&&button().getAttribute('aria-label')==='Stop','clearing input must restore only Stop');
-    flushSync(()=>drafts.edit(address,content=>({...content,text:'While responding'})));await wait();
+    drafts.edit(address,content=>({...content,text:'While responding'}));flush();await wait();
     button().click();await until(()=>requests.length===2,'running response must allow the next message');
     check(requests[1].text==='While responding','Send must capture the next message');
     check(document.querySelectorAll('.send-controls button').length===1&&button().getAttribute('aria-busy')==='true'&&button().disabled,'sending during a response must show one disabled spinner');
@@ -331,9 +335,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await until(()=>button().getAttribute('aria-label')==='Stop'&&!button().disabled,'queued steering must restore an enabled Stop before entering history');
     check(document.querySelector('.message-queue-steer')?.textContent.includes('While responding'),'accepted steering must remain visible while queued');
     check(JSON.stringify(bounds(button()))===actionBounds&&JSON.stringify(bounds(document.querySelector('.composer-pickers')))===pickerBounds,'queue acceptance must not shift the action or pickers');
-    flushSync(()=>drafts.edit(address,content=>({...content,text:'Another instruction'})));await wait();
+    drafts.edit(address,content=>({...content,text:'Another instruction'}));flush();await wait();
     check(button().getAttribute('aria-label')==='Send'&&!button().disabled,'queued steering must not block the next instruction');
-    flushSync(()=>drafts.edit(address,content=>({...content,text:''})));await wait();
+    drafts.edit(address,content=>({...content,text:''}));flush();await wait();
     check(button().getAttribute('aria-label')==='Stop'&&!button().disabled,'clearing the next draft must restore Stop while steering is queued');
     snapshot={...snapshot,transcript:{...snapshot.transcript,records:[...snapshot.transcript.records,{id:'follow-up',requestId:requests[1].requestId,parentId:null,branchId:'root',order:3,kind:'message',message:{role:'user',content:requests[1].text,timestamp:2}}]}};
     await render();await until(()=>button().getAttribute('aria-label')==='Stop','acknowledged next message must restore Stop');
@@ -346,7 +350,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     snapshot={...snapshot,modelCatalog:[]};await render();
     check(button().getAttribute('aria-label')==='Resume'&&button().disabled,'Resume must preserve model validation');
     snapshot={...snapshot,modelCatalog:[model]};await render();
-    flushSync(()=>drafts.edit(address,content=>({...content,text:'A new instruction'})));await wait();
+    drafts.edit(address,content=>({...content,text:'A new instruction'}));flush();await wait();
     check(button().getAttribute('aria-label')==='Send','typed instruction must take priority over Resume');
     button().click();await until(()=>requests.length===3,'typed instruction must send');
     check(requests[2].text==='A new instruction','Resume must not overwrite typed instructions');
@@ -356,6 +360,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     snapshot={...snapshot,aborted:false,transcript:{...snapshot.transcript,running:false,records:[{id:'typed-continue',parentId:null,branchId:'root',order:1,kind:'message',message:{role:'user',content:'continue',timestamp:3}}]}};
     await render();
     check(document.querySelector('.user-bubble')?.textContent==='continue','manually typed continue must remain visible');
+    disposeRoot();
   `,
       { realRpc: true },
     ),

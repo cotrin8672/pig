@@ -1,23 +1,38 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Child runs, options and jobs keep their order and may repeat.
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import {
+  type Accessor,
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  useContext,
+} from "solid-js";
+import type { AgentRun, SessionUIState } from "../../../../packages/config/src";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import {
   Bot,
   CalendarClock,
   Check,
   ChevronRight,
   CornerDownRight,
   MessageCircleQuestion,
+  MessageSquareText,
   Repeat,
-} from "lucide-react";
-import { useState } from "react";
-import { useT } from "./i18n";
+} from "./lucide";
 import { ToolResultContent } from "./MessageContent";
+import { createCollapse } from "./patterns/Collapse";
 import { Spinner } from "./primitives/Spinner";
-import { ToolRow, toolTone } from "./ToolBlock";
+import { ThinkingBlock, ToolBlock, ToolRow, toolTone } from "./ToolBlock";
 import "./agent-tools.css";
-
 type Tool = ChatRendererProps<"tool">["data"];
-type Dict = ReturnType<typeof useT>["agentTools"];
+type Dict = ReturnType<
+  ReturnType<typeof useTranslationDictionary>
+>["agentTools"];
 type Value = Record<string, unknown>;
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const obj = (value: unknown): Value =>
@@ -42,10 +57,20 @@ function status(tool: Tool) {
 
 /* ---------------- ask_user (pi-ask-user) ---------------- */
 
-type Option = { title: string; description?: string };
+type Option = {
+  title: string;
+  description?: string;
+};
 type Response =
-  | { kind: "selection"; selections: string[]; comment?: string }
-  | { kind: "freeform"; text: string };
+  | {
+      kind: "selection";
+      selections: string[];
+      comment?: string;
+    }
+  | {
+      kind: "freeform";
+      text: string;
+    };
 type Question = {
   question: string;
   context: string;
@@ -57,7 +82,11 @@ const options = (value: unknown): Option[] =>
   Array.isArray(value)
     ? value.flatMap((option) =>
         typeof option === "string"
-          ? [{ title: option }]
+          ? [
+              {
+                title: option,
+              },
+            ]
           : str(obj(option).title)
             ? [
                 {
@@ -70,7 +99,11 @@ const options = (value: unknown): Option[] =>
     : [];
 const response = (value: unknown): Response | null => {
   const r = obj(value);
-  if (r.kind === "freeform") return { kind: "freeform", text: str(r.text) };
+  if (r.kind === "freeform")
+    return {
+      kind: "freeform",
+      text: str(r.text),
+    };
   if (r.kind === "selection" && Array.isArray(r.selections))
     return {
       kind: "selection",
@@ -109,79 +142,112 @@ function questionsOf(tool: Tool): Question[] {
     },
   ];
 }
-
-function QuestionBlock({ item, t }: { item: Question; t: Dict }) {
-  const chosen =
-    item.response?.kind === "selection" ? item.response.selections : [];
-  const reply =
-    item.response?.kind === "freeform"
-      ? item.response.text
-      : item.response?.comment;
+function QuestionBlock(_props: {
+  item: Question;
+  agentToolTranslations: Dict;
+}) {
+  const chosen = createMemo(() =>
+    _props.item.response?.kind === "selection"
+      ? _props.item.response.selections
+      : [],
+  );
+  const reply = createMemo(() =>
+    _props.item.response?.kind === "freeform"
+      ? _props.item.response.text
+      : _props.item.response?.comment,
+  );
   return (
-    <section className="agent-question">
-      <h4>{item.question}</h4>
-      {item.context && <p className="agent-context">{item.context}</p>}
-      {item.options.length > 0 && (
-        <ul className="agent-options">
-          {item.options.map((option, i) => {
-            const picked = chosen.includes(option.title);
-            return (
-              <li key={i} data-picked={picked}>
-                <span className="agent-key" aria-hidden="true">
-                  {picked ? <Check size={12} /> : i + 1}
-                </span>
-                <span>
-                  <strong>{option.title}</strong>
-                  {option.description && <small>{option.description}</small>}
-                </span>
-              </li>
-            );
-          })}
+    <section class="agent-question">
+      <h4>{_props.item.question}</h4>
+      {_props.item.context && (
+        <p class="agent-context">{_props.item.context}</p>
+      )}
+      {_props.item.options.length > 0 && (
+        <ul class="agent-options">
+          {
+            <For each={_props.item.options} keyed={false}>
+              {(_item, _index) => {
+                const picked = createMemo(() =>
+                  chosen().includes(_item().title),
+                );
+                return (
+                  <li data-picked={attributeValue(picked())}>
+                    <span class="agent-key" aria-hidden="true">
+                      {picked() ? <Check size={12} /> : _index + 1}
+                    </span>
+                    <span>
+                      <strong>{_item().title}</strong>
+                      {_item().description && (
+                        <small>{_item().description}</small>
+                      )}
+                    </span>
+                  </li>
+                );
+              }}
+            </For>
+          }
         </ul>
       )}
-      {reply && (
-        <p className="agent-reply">
+      {reply() && (
+        <p class="agent-reply">
           <CornerDownRight size={13} aria-hidden="true" />
-          {reply}
+          {reply()}
         </p>
       )}
-      {item.skipped && <p className="agent-context">{t.skipped}</p>}
+      {_props.item.skipped && (
+        <p class="agent-context">{_props.agentToolTranslations.skipped}</p>
+      )}
     </section>
   );
 }
-
 const summary = (item: Question) =>
   item.response?.kind === "freeform"
     ? item.response.text
     : (item.response?.selections.join(", ") ?? "");
 
 /** A regular tool row: the question and answer in the summary; every option, and which one won, inside. */
-export function AskUserRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT().agentTools;
-  const tone = status(data);
-  const questions = questionsOf(data);
-  const cancelled = details(data).cancelled === true;
-  const single = questions.length === 1 ? questions[0] : undefined;
+export function AskUserRenderer(_props2: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
+  );
+  const tone = createMemo(() => status(_props2.data));
+  const questions = createMemo(() => questionsOf(_props2.data));
+  const cancelled = createMemo(() => details(_props2.data).cancelled === true);
+  const heading = createMemo(() => {
+    const items = questions(),
+      single = items.length === 1 ? items[0] : undefined,
+      dictionary = agentToolTranslations();
+    return {
+      target: single ? single.question : dictionary.questions(items.length),
+      meta: cancelled()
+        ? dictionary.cancelled
+        : single
+          ? summary(single) || dictionary.answered
+          : dictionary.answered,
+    };
+  });
   return (
     <ToolRow
-      defaultOpen={tone === "done" && !cancelled}
+      defaultOpen={tone() === "done" && !cancelled()}
       icon={<MessageCircleQuestion size={14} />}
-      verb={t.question}
-      target={single ? single.question : t.questions(questions.length)}
-      meta={
-        cancelled
-          ? t.cancelled
-          : single
-            ? summary(single) || t.answered
-            : t.answered
-      }
-      state={data.state}
-      status={tone}
+      verb={agentToolTranslations().question}
+      target={heading().target}
+      meta={heading().meta}
+      state={_props2.data.state}
+      status={tone()}
     >
-      {tone === "error" ? (
-        <ToolResultContent result={data.state?.result} />
+      {tone() === "error" ? (
+        <ToolResultContent result={_props2.data.state?.result} />
       ) : (
-        questions.map((item, i) => <QuestionBlock key={i} item={item} t={t} />)
+        <For each={questions()} keyed={false}>
+          {(_item2, _index2) => (
+            <QuestionBlock
+              item={_item2()}
+              agentToolTranslations={agentToolTranslations()}
+            />
+          )}
+        </For>
       )}
     </ToolRow>
   );
@@ -204,7 +270,6 @@ function modelRef(model: unknown, provider: unknown) {
     ? `${source}/${id}`
     : id || source;
 }
-
 function lastAssistantText(messages: unknown): string {
   if (!Array.isArray(messages)) return "";
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -259,88 +324,227 @@ function lanesOf(tool: Tool, tone: string): Lane[] {
 }
 const duration = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m${seconds % 60}s`;
-
-function Lanes({ lanes, t }: { lanes: Lane[]; t: Dict }) {
-  const [open, setOpen] = useState<number | null>(null);
+function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
+  let open: ReturnType<typeof createCollapse> | undefined;
   return (
-    <ol className="agent-lanes">
-      {lanes.map((lane, i) => (
-        <li key={i} data-state={lane.state}>
-          <button
-            type="button"
-            aria-expanded={open === i}
-            disabled={!lane.output}
-            onClick={() => setOpen(open === i ? null : i)}
-          >
-            <span className="agent-state" aria-hidden="true">
-              {lane.state === "running" ? <Spinner size={11} /> : <i />}
-            </span>
-            <span className="agent-name">@{lane.agent}</span>
-            <span className="agent-task">{lane.task}</span>
-            {lane.model && <span className="agent-model">{lane.model}</span>}
-            <span className="agent-meta">
-              {lane.state === "running"
-                ? t.running
+    <ol class="agent-lanes">
+      {
+        <For each={_props3.lanes} keyed={false}>
+          {(_item3) => {
+            const meta = createMemo(() => {
+              const lane = _item3();
+              return lane.state === "running"
+                ? _props3.agentToolTranslations.running
                 : lane.state === "error"
-                  ? t.failed
+                  ? _props3.agentToolTranslations.failed
                   : lane.seconds !== undefined
                     ? duration(lane.seconds)
-                    : ""}
-            </span>
-            <ChevronRight
-              size={13}
-              className="agent-chevron"
-              aria-hidden="true"
-            />
-          </button>
-          {open === i && lane.output && (
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll long child output.
-            <pre className="agent-output" tabIndex={0}>
-              {lane.output}
-            </pre>
-          )}
-        </li>
-      ))}
+                    : "";
+            });
+            const output = createCollapse(false);
+            return (
+              <li data-state={attributeValue(_item3().state)}>
+                <button
+                  type="button"
+                  aria-expanded={attributeValue(output.expanded())}
+                  disabled={!_item3().output}
+                  onClick={() => {
+                    // One output at a time: opening a lane closes the previous one.
+                    const next = !output.expanded();
+                    if (next && open !== output) open?.expand(false);
+                    output.expand(next);
+                    open = next ? output : undefined;
+                  }}
+                >
+                  <span class="agent-state" aria-hidden="true">
+                    {_item3().state === "running" ? (
+                      <Spinner size={11} />
+                    ) : (
+                      <i />
+                    )}
+                  </span>
+                  <span class="agent-name">@{_item3().agent}</span>
+                  <span class="agent-task">{_item3().task}</span>
+                  {_item3().model && (
+                    <span class="agent-model">{_item3().model}</span>
+                  )}
+                  <span class="agent-meta">{meta()}</span>
+                  <ChevronRight
+                    size={13}
+                    class="agent-chevron"
+                    aria-hidden="true"
+                  />
+                </button>
+                <div
+                  class="ui-collapse"
+                  data-motion={attributeValue(output.motion())}
+                  inert={!output.expanded()}
+                  onTransitionEnd={output.settle}
+                >
+                  <div>
+                    {output.shown() && _item3().output && (
+                      // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll long child output.
+                      <pre class="agent-output" tabindex={0}>
+                        {_item3().output}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          }}
+        </For>
+      }
     </ol>
   );
 }
 
 /** One row per child run: state dot, agent, task and time; output on demand. */
-export function SubagentRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT().agentTools;
-  const tone = status(data);
-  const a = args(data);
+export function SubagentRenderer(_props4: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
+  );
+  const tone = createMemo(() => status(_props4.data));
+  const a = createMemo(() => args(_props4.data));
   // Management calls (status, stop, …) have no child runs to show.
-  if (str(a.action))
-    return (
-      <ToolRow
-        icon={<Bot size={14} />}
-        verb={t.subagent}
-        target={[str(a.action), str(a.agent)].filter(Boolean).join(" ")}
-        state={data.state}
-        status={tone}
-      >
-        <ToolResultContent result={data.state?.result} />
-      </ToolRow>
-    );
-  const lanes = lanesOf(data, tone);
-  const failed = lanes.filter((lane) => lane.state === "error").length;
   return (
-    <ToolRow
-      defaultOpen
-      icon={<Bot size={14} />}
-      verb={t.subagent}
-      target={lanes.map((lane) => `@${lane.agent}`).join(" · ")}
-      meta={
-        failed
-          ? t.succeeded(lanes.length - failed, lanes.length)
-          : t.allDone(lanes.length)
+    <Show
+      when={!str(a().action)}
+      fallback={
+        <ToolRow
+          icon={<Bot size={14} />}
+          verb={agentToolTranslations().subagent}
+          target={[str(a().action), str(a().agent)].filter(Boolean).join(" ")}
+          state={_props4.data.state}
+          status={tone()}
+        >
+          <ToolResultContent result={_props4.data.state?.result} />
+        </ToolRow>
       }
-      state={data.state}
-      status={tone}
     >
-      <Lanes lanes={lanes} t={t} />
-    </ToolRow>
+      {(_visible) => {
+        const lanes = createMemo(() => lanesOf(_props4.data, tone()));
+        const failed = createMemo(
+          () => lanes().filter((lane) => lane.state === "error").length,
+        );
+        return (
+          <ToolRow
+            defaultOpen
+            icon={<Bot size={14} />}
+            verb={agentToolTranslations().subagent}
+            target={lanes()
+              .map((lane) => `@${lane.agent}`)
+              .join(" · ")}
+            meta={
+              failed()
+                ? agentToolTranslations().succeeded(
+                    lanes().length - failed(),
+                    lanes().length,
+                  )
+                : agentToolTranslations().allDone(lanes().length)
+            }
+            state={_props4.data.state}
+            status={tone()}
+          >
+            <Lanes
+              lanes={lanes()}
+              agentToolTranslations={agentToolTranslations()}
+            />
+          </ToolRow>
+        );
+      }}
+    </Show>
+  );
+}
+
+/* ---------------- live child activity (pig-subagent) ---------------- */
+
+/** The chat's session views, so agent tool rows can follow their child run live. */
+export const SessionUIContext = createContext<
+  Accessor<SessionUIState | undefined>
+>(() => undefined);
+type Activity = NonNullable<AgentRun["activity"]>;
+const activityKey = (activity?: Activity) =>
+  activity ? `${activity.kind}:${activity.id}` : "";
+function runActivity(state: SessionUIState | undefined, runId: string) {
+  if (!runId) return undefined;
+  for (const { view } of state?.views ?? [])
+    if (view.kind === "agents")
+      for (const run of view.runs)
+        if (run.id === runId && run.state.phase === "running")
+          return run.activity;
+}
+
+/**
+ * The child's current step, drawn with the regular chat renderers. A new step
+ * slides in from below while the previous one leaves upward, in the same cell.
+ */
+export function AgentActivity(props: { activity?: Activity }) {
+  const translationDictionary = useTranslationDictionary();
+  const current = createMemo(() => props.activity, {
+    equals: (a, b) => activityKey(a) === activityKey(b),
+  });
+  const [items, setItems] = createSignal<
+    { key: string; activity: Activity; leaving: boolean }[]
+  >([]);
+  createEffect(current, (next) => {
+    const key = activityKey(next);
+    setItems((previous) => [
+      // Keep at most one leaving step; reduced motion never fires animationend.
+      ...previous
+        .filter((item) => !item.leaving && item.key !== key)
+        .map((item) => ({ ...item, leaving: true })),
+      ...(next ? [{ key, activity: next, leaving: false }] : []),
+    ]);
+  });
+  return (
+    <Show when={items().length}>
+      <div class="tool-group-body agent-activity" inert>
+        <For each={items()} keyed={(item) => item.key}>
+          {(item) => (
+            <div
+              class="agent-activity-step"
+              data-leaving={attributeValue(item().leaving)}
+              onAnimationEnd={(event) => {
+                if (event.target !== event.currentTarget || !item().leaving)
+                  return;
+                const key = item().key;
+                // A successor's enter delay hangs on this sibling; it goes at the next change.
+                setItems((all) =>
+                  all.at(-1)?.key === key
+                    ? all.filter((other) => other.key !== key)
+                    : all,
+                );
+              }}
+            >
+              {(() => {
+                const step = item().activity;
+                return step.kind === "tool" ? (
+                  <ToolBlock
+                    call={{
+                      id: step.id,
+                      name: step.name,
+                      arguments: step.arguments,
+                    }}
+                    live
+                  />
+                ) : step.kind === "thinking" ? (
+                  <ThinkingBlock text="" label="" active />
+                ) : (
+                  <div class="thinking active">
+                    <MessageSquareText size={14} />
+                    <span class="thinking-shimmer">
+                      {translationDictionary()["Responding…"]}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }
 
@@ -386,84 +590,122 @@ const targets = (value: unknown) =>
   Array.isArray(value) ? value.map(mention).filter(Boolean).join(" · ") : "";
 
 /** Codex-style agent tools: one row each, child results as agent lanes. */
-export function CodexAgentRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT().agentTools;
-  const tone = status(data);
-  const a = args(data);
-  const d = details(data);
-  const name = data.call.name;
-  const done = tone === "done";
-  let target = mention(a.target);
-  let meta = "";
-  let lanes: Lane[] = [];
-  let prompt = "";
-  if (name === "spawn_agent") {
-    target = [
-      mention(a.task_name || d.task_name),
-      modelRef(d.modelId, d.provider) || str(a.model),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    meta = [str(a.agent_type), str(d.thinking) || str(a.thinking)]
-      .filter(Boolean)
-      .join(" · ");
-    prompt = str(a.message);
-  } else if (name === "send_message") {
-    meta = d.delivery === "steer" ? t.steered : d.delivery ? t.newTurn : "";
-    prompt = str(a.message);
-  } else if (name === "interrupt_agent") {
-    meta = t.statuses[str(d.previous_status)] ?? str(d.previous_status);
-  } else if (name === "wait_agent") {
-    target = targets(a.targets) || t.anyAgent;
-    const event = d.run_id ? d : outputJson(data).event;
-    if (event) lanes = [agentLane(event)];
-    else if (Array.isArray(d.agents)) lanes = d.agents.map(agentLane);
-  } else if (name === "wait_all_agents") {
-    target = targets(a.targets) || t.allAgents;
-    const responses = outputJson(data).responses;
-    if (Array.isArray(responses)) lanes = responses.map(agentLane);
-  } else if (name === "read_agent_response") {
-    const response = outputJson(data);
-    if (response.agent_name) lanes = [agentLane(response)];
-  } else if (name === "list_agents") {
-    const rows = obj(data.state?.result).details;
-    if (Array.isArray(rows)) lanes = rows.map(agentLane);
-    else if (Array.isArray(d.agents)) lanes = d.agents.map(agentLane);
-    if (typeof d.total === "number") meta = t.agents(d.total);
-  }
+export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
+  );
+  const tone = createMemo(() => status(_props5.data));
+  const a = createMemo(() => args(_props5.data));
+  const d = createMemo(() => details(_props5.data));
+  const name = createMemo(() => _props5.data.call.name);
+  const done = createMemo(() => tone() === "done");
+  const sessionUI = useContext(SessionUIContext);
+  const activity = createMemo(() =>
+    name() === "spawn_agent" || name() === "send_message"
+      ? runActivity(sessionUI(), str(d().run_id))
+      : undefined,
+  );
+  const view = createMemo(() => {
+    const input = a(),
+      info = d(),
+      tool = _props5.data,
+      dictionary = agentToolTranslations();
+    let target = mention(input.target),
+      meta = "",
+      prompt = "";
+    let lanes: Lane[] = [];
+    if (name() === "spawn_agent") {
+      target = [
+        mention(input.task_name || info.task_name),
+        modelRef(info.modelId, info.provider) || str(input.model),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      meta = [str(input.agent_type), str(info.thinking) || str(input.thinking)]
+        .filter(Boolean)
+        .join(" · ");
+      prompt = str(input.message);
+    } else if (name() === "send_message") {
+      meta =
+        info.delivery === "steer"
+          ? dictionary.steered
+          : info.delivery
+            ? dictionary.newTurn
+            : "";
+      prompt = str(input.message);
+    } else if (name() === "interrupt_agent") {
+      meta =
+        dictionary.statuses[str(info.previous_status)] ??
+        str(info.previous_status);
+    } else if (name() === "wait_agent") {
+      target = targets(input.targets) || dictionary.anyAgent;
+      const event = info.run_id ? info : outputJson(tool).event,
+        agents = info.agents;
+      if (event) lanes = [agentLane(event)];
+      else if (Array.isArray(agents)) lanes = agents.map(agentLane);
+    } else if (name() === "wait_all_agents") {
+      target = targets(input.targets) || dictionary.allAgents;
+      const responses = outputJson(tool).responses;
+      if (Array.isArray(responses)) lanes = responses.map(agentLane);
+    } else if (name() === "read_agent_response") {
+      const response = outputJson(tool);
+      if (response.agent_name) lanes = [agentLane(response)];
+    } else if (name() === "list_agents") {
+      const rows = obj(tool.state?.result).details,
+        agents = info.agents,
+        total = info.total;
+      if (Array.isArray(rows)) lanes = rows.map(agentLane);
+      else if (Array.isArray(agents)) lanes = agents.map(agentLane);
+      if (typeof total === "number") meta = dictionary.agents(total);
+    }
+    return { target, meta, lanes, prompt };
+  });
   return (
-    <ToolRow
-      defaultOpen={done && lanes.length > 0}
-      icon={<Bot size={14} />}
-      verb={t.agentVerbs[name] ?? name}
-      target={target}
-      meta={meta}
-      state={data.state}
-      status={tone}
-    >
-      {done && lanes.length ? (
-        <Lanes lanes={lanes} t={t} />
-      ) : done && prompt ? (
-        <blockquote className="agent-prompt">{prompt}</blockquote>
-      ) : (
-        <ToolResultContent result={data.state?.result} />
-      )}
-    </ToolRow>
+    <>
+      <ToolRow
+        defaultOpen={done() && view().lanes.length > 0}
+        icon={<Bot size={14} />}
+        verb={agentToolTranslations().agentVerbs[name()] ?? name()}
+        target={view().target}
+        meta={view().meta}
+        state={_props5.data.state}
+        status={tone()}
+      >
+        {done() && view().lanes.length ? (
+          <Lanes
+            lanes={view().lanes}
+            agentToolTranslations={agentToolTranslations()}
+          />
+        ) : done() && view().prompt ? (
+          <blockquote class="agent-prompt">{view().prompt}</blockquote>
+        ) : (
+          <ToolResultContent result={_props5.data.state?.result} />
+        )}
+      </ToolRow>
+      <AgentActivity activity={activity()} />
+    </>
   );
 }
 
 /* ---------------- schedule_prompt (pi-schedule-prompt) ---------------- */
 
 /** Common cron shapes in plain words; anything else stays the expression. */
-export function cadence(type: string, schedule: string, t: Dict): string {
+export function cadence(
+  type: string,
+  schedule: string,
+  agentToolTranslations: Dict,
+): string {
   if (!schedule) return "";
-  if (type === "interval") return t.every(schedule);
-  if (type === "once") return t.once(schedule);
+  if (type === "interval") return agentToolTranslations.every(schedule);
+  if (type === "once") return agentToolTranslations.once(schedule);
   const daily = /^(?:0 )?(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(schedule);
-  if (daily) return t.daily(`${daily[2]}:${String(daily[1]).padStart(2, "0")}`);
+  if (daily)
+    return agentToolTranslations.daily(
+      `${daily[2]}:${String(daily[1]).padStart(2, "0")}`,
+    );
   return schedule;
 }
-
 type Job = {
   enabled: boolean;
   name: string;
@@ -508,72 +750,97 @@ export function parseJobs(output: string): Job[] {
   }
   return jobs;
 }
-
-function JobList({ jobs, t }: { jobs: Job[]; t: Dict }) {
+function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
   return (
-    <ul className="agent-jobs">
-      {jobs.map((job) => (
-        <li key={job.id} data-enabled={job.enabled} data-status={job.status}>
-          {job.type === "interval" ? (
-            <Repeat size={13} aria-hidden="true" />
-          ) : (
-            <CalendarClock size={13} aria-hidden="true" />
-          )}
-          <span className="agent-job-name">{job.name}</span>
-          <code className="agent-cadence">
-            {cadence(job.type, job.schedule, t)}
-          </code>
-          <span className="agent-meta">
-            {!job.enabled
-              ? t.paused
-              : job.status === "error"
-                ? t.failed
-                : job.next
-                  ? t.next(job.next)
-                  : ""}
-          </span>
-          <small className="agent-job-prompt">{job.prompt}</small>
-        </li>
-      ))}
+    <ul class="agent-jobs">
+      {
+        <For each={_props6.jobs} keyed={(job) => job.id}>
+          {(_item4, _index4) => {
+            const meta = createMemo(() => {
+              const job = _item4();
+              return !job.enabled
+                ? _props6.agentToolTranslations.paused
+                : job.status === "error"
+                  ? _props6.agentToolTranslations.failed
+                  : job.next
+                    ? _props6.agentToolTranslations.next(job.next)
+                    : "";
+            });
+            return (
+              <li
+                data-enabled={attributeValue(_item4().enabled)}
+                data-status={attributeValue(_item4().status)}
+              >
+                {_item4().type === "interval" ? (
+                  <Repeat size={13} aria-hidden="true" />
+                ) : (
+                  <CalendarClock size={13} aria-hidden="true" />
+                )}
+                <span class="agent-job-name">{_item4().name}</span>
+                <code class="agent-cadence">
+                  {cadence(
+                    _item4().type,
+                    _item4().schedule,
+                    _props6.agentToolTranslations,
+                  )}
+                </code>
+                <span class="agent-meta">{meta()}</span>
+                <small class="agent-job-prompt">{_item4().prompt}</small>
+              </li>
+            );
+          }}
+        </For>
+      }
     </ul>
   );
 }
 
 /** A regular tool row: the action and cadence in the summary, prompt inside. */
-export function SchedulePromptRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT().agentTools;
-  const tone = status(data);
-  const a = args(data);
-  const action = str(a.action) || "add";
-  const jobs = action === "list" ? parseJobs(outputText(data)) : [];
-  const prompt = str(a.prompt);
+export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
+  );
+  const tone = createMemo(() => status(_props7.data));
+  const a = createMemo(() => args(_props7.data));
+  const action = createMemo(() => str(a().action) || "add");
+  const jobs = createMemo(() =>
+    action() === "list" ? parseJobs(outputText(_props7.data)) : [],
+  );
+  const prompt = createMemo(() => str(a().prompt));
   return (
     <ToolRow
-      defaultOpen={tone === "done" && (jobs.length > 0 || !!prompt)}
+      defaultOpen={tone() === "done" && (jobs().length > 0 || !!prompt())}
       icon={<CalendarClock size={14} />}
-      verb={t.actions[action] ?? action}
-      target={action === "list" ? "" : str(a.name) || str(a.jobId)}
+      verb={agentToolTranslations().actions[action()] ?? action()}
+      target={action() === "list" ? "" : str(a().name) || str(a().jobId)}
       meta={
-        action === "list"
-          ? t.jobs(jobs.length)
-          : cadence(str(a.type) || "cron", str(a.schedule), t)
+        action() === "list"
+          ? agentToolTranslations().jobs(jobs().length)
+          : cadence(
+              str(a().type) || "cron",
+              str(a().schedule),
+              agentToolTranslations(),
+            )
       }
-      state={data.state}
-      status={tone}
+      state={_props7.data.state}
+      status={tone()}
     >
-      {tone !== "done" ? (
-        <ToolResultContent result={data.state?.result} />
-      ) : action === "list" && jobs.length ? (
-        <JobList jobs={jobs} t={t} />
-      ) : prompt ? (
-        <blockquote className="agent-prompt">{prompt}</blockquote>
+      {tone() !== "done" ? (
+        <ToolResultContent result={_props7.data.state?.result} />
+      ) : action() === "list" && jobs().length ? (
+        <JobList
+          jobs={jobs()}
+          agentToolTranslations={agentToolTranslations()}
+        />
+      ) : prompt() ? (
+        <blockquote class="agent-prompt">{prompt()}</blockquote>
       ) : (
-        <ToolResultContent result={data.state?.result} />
+        <ToolResultContent result={_props7.data.state?.result} />
       )}
     </ToolRow>
   );
 }
-
 const named =
   (name: string) =>
   (data: Tool): boolean =>

@@ -1,10 +1,9 @@
-import {
-  type ButtonHTMLAttributes,
-  type ReactNode,
-  useEffect,
-  useState,
-} from "react";
-import { useT } from "../i18n";
+/** @jsxImportSource @solidjs/web */
+
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, omit } from "solid-js";
+import { attributeValue } from "../element-attributes";
+import { useTranslationDictionary } from "../i18n";
 import "./confirm-button.css";
 
 /** How long the armed state waits for the second press. Matches the ring animation. */
@@ -16,56 +15,69 @@ const ARMED_MS = 3000;
  * runs `onConfirm`. Timeout, Escape or losing focus disarms it. Both labels
  * share one grid cell, so the button never changes width.
  */
-export function ConfirmButton({
-  onConfirm,
-  children,
-  className = "",
-  ...rest
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type"> & {
-  onConfirm: () => void;
-  children: ReactNode;
-}) {
-  const t = useT();
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
+export function ConfirmButton(
+  props: Omit<JSX.IntrinsicElements["button"], "onClick" | "type" | "class"> & {
+    class?: string;
+    onConfirm: () => void;
+    children: JSX.Element;
+    /** Shown while armed; defaults to the "Confirm" label. */
+    armedLabel?: JSX.Element;
+  },
+) {
+  const rest = omit(
+    props,
+    "onConfirm",
+    "children",
+    "armedLabel",
+    "class",
+    "onBlur",
+    "onKeyDown",
+  );
+  const translationDictionary = useTranslationDictionary();
+  const [armed, setArmed] = createSignal(false);
+  createEffect(armed, (isArmed) => {
+    if (!isArmed) return;
     const timer = setTimeout(() => setArmed(false), ARMED_MS);
     return () => clearTimeout(timer);
-  }, [armed]);
+  });
   return (
     <button
       {...rest}
       type="button"
-      className={`confirm-button ${className} ${armed ? "armed" : ""}`}
+      class={`confirm-button ${props.class ?? ""} ${armed() ? "armed" : ""}`}
       onClick={() => {
-        if (!armed) return setArmed(true);
+        if (!armed()) return setArmed(true);
         setArmed(false);
-        onConfirm();
+        props.onConfirm();
       }}
       onBlur={(event) => {
         setArmed(false);
-        rest.onBlur?.(event);
+        const handler = props.onBlur;
+        if (typeof handler === "function") handler(event);
+        else handler?.[0](handler[1], event);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && armed) {
+        if (event.key === "Escape" && armed()) {
           event.preventDefault();
           event.stopPropagation();
           setArmed(false);
           return;
         }
-        rest.onKeyDown?.(event);
+        const handler = props.onKeyDown;
+        if (typeof handler === "function") handler(event);
+        else handler?.[0](handler[1], event);
       }}
     >
-      <span className="confirm-label">
-        <span className="confirm-idle" aria-hidden={armed}>
-          {children}
+      <span class="confirm-label">
+        <span class="confirm-idle" aria-hidden={attributeValue(armed())}>
+          {props.children}
         </span>
-        <span className="confirm-armed" aria-hidden={!armed}>
-          {t.Confirm}
+        <span class="confirm-armed" aria-hidden={attributeValue(!armed())}>
+          {props.armedLabel ?? translationDictionary().Confirm}
         </span>
       </span>
-      <span className="sr-only" aria-live="polite">
-        {armed ? t["Press again to confirm"] : ""}
+      <span class="sr-only" aria-live="polite">
+        {armed() ? translationDictionary()["Press again to confirm"] : ""}
       </span>
     </button>
   );

@@ -1,25 +1,32 @@
-import type { FormEventHandler, ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import "./message-bubble.css";
-
-export function MessageBubble({
-  children,
-  sender,
-  onSubmit,
-}: {
-  children: ReactNode;
-  sender?: ReactNode;
-  onSubmit?: FormEventHandler<HTMLFormElement>;
+export function MessageBubble(props: {
+  children: JSX.Element;
+  sender?: JSX.Element;
+  onSubmit?: JSX.EventHandler<HTMLFormElement, SubmitEvent>;
 }) {
-  if (onSubmit)
-    return (
-      <form className="user-edit user-bubble" onSubmit={onSubmit}>
-        {children}
-      </form>
-    );
   return (
-    <div className={sender ? "user-bubble sender-bubble" : "user-bubble"}>
-      {sender}
-      {children}
-    </div>
+    <>
+      {props.onSubmit ? (
+        <form
+          class="user-edit user-bubble"
+          onSubmit={(event) => props.onSubmit?.(event)}
+        >
+          {props.children}
+        </form>
+      ) : (
+        <div
+          class={[
+            "user-bubble",
+            {
+              "sender-bubble": !!props.sender,
+            },
+          ]}
+        >
+          {props.sender}
+          {props.children}
+        </div>
+      )}
+    </>
   );
 }

@@ -1,80 +1,113 @@
-import { AppWindow, type LucideIcon, Tag } from "lucide-react";
+import { Dynamic } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
 import type { ExtensionStatus } from "../shared/extension-ui";
 import type { SessionAddress } from "../shared/runtime-contract";
 import { ComposerCountButton } from "./ComposerCountButton";
+import { useComposerTray } from "./ComposerTray";
 import { addressKey } from "./chat-snapshot";
-import { useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { AppWindow, type LucideIcon, Tag } from "./lucide";
 import { useStore } from "./store";
-import { useComposerPopover } from "./useComposerPopover";
 import "./session-indicators.css";
-
 type Section = "status" | "widgets";
-const icons: Record<Section, LucideIcon> = { status: Tag, widgets: AppWindow };
+const icons: Record<Section, LucideIcon> = {
+  status: Tag,
+  widgets: AppWindow,
+};
 const count = (status: ExtensionStatus | undefined, section: Section) =>
   (section === "status" ? status?.statuses : status?.widgets)?.length ?? 0;
 
 /**
  * Session-wide extension state (`setStatus` / `setWidget`) as counters in the
- * composer toolbar. Contents open in one shared top-layer panel above the
- * composer, so their presence never moves the composer or the conversation.
+ * composer toolbar. Contents open in the composer tray, under waiting messages.
  */
-export function SessionIndicators({ address }: { address: SessionAddress }) {
-  const t = useT();
-  const status = useStore((s) => s.extensionStatuses[addressKey(address)]);
-  const sections = (["status", "widgets"] as const).filter(
-    (key) => count(status, key) > 0,
+export function SessionIndicators(_props: { address: SessionAddress }) {
+  const translationDictionary = useTranslationDictionary();
+  const status = useStore(
+    (s) => s.extensionStatuses[addressKey(_props.address)],
   );
-  const { shown, trigger, panel } = useComposerPopover(sections, 360);
-  const ActiveIcon = shown ? icons[shown] : null;
-  if (!sections.length) return null;
-  const labels: Record<Section, string> = {
-    status: t.sessionStatuses,
-    widgets: t.sessionWidgets,
-  };
+  const sections = createMemo(() =>
+    (["status", "widgets"] as const).filter((key) => count(status(), key) > 0),
+  );
+  const { shown, trigger, Panel } = useComposerTray(sections);
   return (
-    <div className="session-indicators">
-      {sections.map((key) => (
-        <ComposerCountButton
-          {...trigger(key)}
-          key={key}
-          icon={icons[key]}
-          count={count(status, key)}
-          aria-label={t.sessionIndicator(labels[key], count(status, key))}
-        />
-      ))}
-      <div
-        {...panel}
-        className="session-indicator-panel"
-        role="dialog"
-        aria-label={labels[shown ?? sections[0]]}
-      >
-        {shown && (
-          <section>
-            <h3>
-              {ActiveIcon && <ActiveIcon size={13} aria-hidden="true" />}
-              {labels[shown]}
-              <span>{count(status, shown)}</span>
-            </h3>
-            {shown === "status" ? (
-              <dl className="session-indicator-statuses">
-                {status?.statuses.map((item) => (
-                  <div key={item.key}>
-                    <dt>{item.key}</dt>
-                    <dd>{item.text}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              status?.widgets.map((widget) => (
-                <figure key={widget.key} className="session-indicator-widget">
-                  <figcaption>{widget.key}</figcaption>
-                  <pre>{widget.lines.join("\n")}</pre>
-                </figure>
-              ))
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+    <Show when={sections().length}>
+      {(_visible) => {
+        const labels = createMemo<Record<Section, string>>(() => ({
+          status: translationDictionary().sessionStatuses,
+          widgets: translationDictionary().sessionWidgets,
+        }));
+        return (
+          <div class="session-indicators">
+            {
+              <For each={sections()} keyed={(key) => key}>
+                {(_item, _index) => (
+                  <ComposerCountButton
+                    {...trigger(_item())}
+                    icon={icons[_item()]}
+                    count={count(status(), _item())}
+                    aria-label={attributeValue(
+                      translationDictionary().sessionIndicator(
+                        labels()[_item()],
+                        count(status(), _item()),
+                      ),
+                    )}
+                  />
+                )}
+              </For>
+            }
+            <Panel
+              class="session-indicator-panel"
+              aria-label={labels()[shown() ?? sections()[0]]}
+            >
+              <Show when={shown()}>
+                {(section) => (
+                  <section>
+                    <h3>
+                      <Dynamic
+                        component={icons[section()]}
+                        size={13}
+                        aria-hidden="true"
+                      />
+                      {labels()[section()]}
+                      <span>{count(status(), section())}</span>
+                    </h3>
+                    {section() === "status" ? (
+                      <dl class="session-indicator-statuses">
+                        <For
+                          each={status()?.statuses ?? []}
+                          keyed={(item) => item.key}
+                        >
+                          {(item) => (
+                            <div>
+                              <dt>{item().key}</dt>
+                              <dd>{item().text}</dd>
+                            </div>
+                          )}
+                        </For>
+                      </dl>
+                    ) : (
+                      <For
+                        each={status()?.widgets ?? []}
+                        keyed={(widget) => widget.key}
+                      >
+                        {(widget) => (
+                          <figure class="session-indicator-widget">
+                            <figcaption>{widget().key}</figcaption>
+                            <pre>{widget().lines.join("\n")}</pre>
+                          </figure>
+                        )}
+                      </For>
+                    )}
+                  </section>
+                )}
+              </Show>
+            </Panel>
+          </div>
+        );
+      }}
+    </Show>
   );
 }

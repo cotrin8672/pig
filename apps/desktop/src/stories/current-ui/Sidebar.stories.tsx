@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import {
   installPreview,
   type PreviewArgs,
@@ -10,7 +11,9 @@ import { PreviewTheme, SidebarPreview } from "./Previews";
 const meta = {
   id: "domain-sidebar",
   title: "Design System/Domain/Sidebar",
-  parameters: { appPreview: true },
+  parameters: {
+    appPreview: true,
+  },
   args: previewDefaults,
   argTypes: previewArgTypes,
   beforeEach: ({ args }) => installPreview(args),
@@ -22,5 +25,4 @@ const meta = {
 } satisfies Meta<PreviewArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
 export const Default: Story = {};

@@ -1,16 +1,17 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import {
   DisclosureScope,
   LazyDetails,
 } from "../../mainview/patterns/LazyDetails";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/LazyDetails",
   component: LazyDetails,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof LazyDetails>;
-
 export const States = {
   name: "LazyDetails",
   render: () => (

@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { ChatHistoryImport } from "../../mainview/ChatHistoryImportSettings";
 import { useStore } from "../../mainview/store";
 import "../../mainview/settings.css";
@@ -10,25 +11,30 @@ interface Args {
   phase: Phase;
   language: "ja" | "en";
 }
-
 function ImportStory(_: Args) {
   return (
     <div
-      className="settings-page"
-      style={{ width: 860, padding: 24, containerType: "inline-size" }}
+      class="settings-page"
+      style={{
+        width: `${860}px`,
+        padding: `${24}px`,
+        "container-type": "inline-size",
+      }}
     >
-      <section className="settings-content">
+      <section class="settings-content">
         <h2>チャットのインポート</h2>
         <ChatHistoryImport />
       </section>
     </div>
   );
 }
-
 function fileEvent(phase: Phase): ChatHistoryFileEvent | undefined {
   switch (phase) {
     case "loading":
-      return { requestId: "story", source: "codex" };
+      return {
+        requestId: "story",
+        source: "codex",
+      };
     case "codex":
     case "importing":
       return {
@@ -43,12 +49,14 @@ function fileEvent(phase: Phase): ChatHistoryFileEvent | undefined {
         preview: localPreview("claude-code"),
       };
     case "file":
-      return { requestId: "story", preview: filePreview };
+      return {
+        requestId: "story",
+        preview: filePreview,
+      };
     default:
       return undefined;
   }
 }
-
 const meta = {
   title: "Settings/Chat History Import",
   component: ImportStory,
@@ -61,13 +69,19 @@ const meta = {
       },
     },
   },
-  args: { phase: "codex", language: "ja" },
+  args: {
+    phase: "codex",
+    language: "ja",
+  },
   argTypes: {
     phase: {
       control: "select",
       options: ["loading", "codex", "claude-code", "file", "importing"],
     },
-    language: { control: "inline-radio", options: ["ja", "en"] },
+    language: {
+      control: "inline-radio",
+      options: ["ja", "en"],
+    },
   },
   loaders: [
     async ({ args }) => {
@@ -83,7 +97,10 @@ const meta = {
             "C:\\Users\\gummy\\ghq\\github.com\\cotrin8672\\url-product-compare",
           ],
         },
-        settings: { ...state.settings, language: args.language },
+        settings: {
+          ...state.settings,
+          language: args.language,
+        },
       }));
       return {};
     },
@@ -91,25 +108,37 @@ const meta = {
 } satisfies Meta<typeof ImportStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-export const Codex: Story = { name: "01 · Codex（248件）" };
+export const Codex: Story = {
+  name: "01 · Codex（248件）",
+};
 export const ClaudeCode: Story = {
   name: "02 · Claude Code（98件）",
-  args: { phase: "claude-code" },
+  args: {
+    phase: "claude-code",
+  },
 };
 export const Loading: Story = {
   name: "03 · 履歴を読み込み中",
-  args: { phase: "loading" },
+  args: {
+    phase: "loading",
+  },
 };
 export const Importing: Story = {
   name: "04 · 取り込み中（操作ロック）",
-  args: { phase: "importing" },
+  args: {
+    phase: "importing",
+  },
 };
 export const ExportFile: Story = {
   name: "05 · エクスポートファイル",
-  args: { phase: "file" },
+  args: {
+    phase: "file",
+  },
 };
 export const English: Story = {
   name: "06 · English UI",
-  args: { phase: "codex", language: "en" },
+  args: {
+    phase: "codex",
+    language: "en",
+  },
 };

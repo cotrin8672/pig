@@ -48,7 +48,7 @@ export function reportRendererError(
   generation = state.generation,
 ) {
   const message = `${id}: ${String(error)}`;
-  // Predicates run during React render; diagnostics publish outside that render.
+  // Publish diagnostics after predicate evaluation, outside rendering.
   queueMicrotask(() => {
     if (generation !== state.generation || state.diagnostics.includes(message))
       return;
@@ -87,14 +87,8 @@ export function installChatRenderers(value: unknown, file = "") {
     )
       throw new Error(`Unknown renderer kind: ${entry.kind}`);
     const component = entry.component;
-    const exotic =
-      component &&
-      typeof component === "object" &&
-      [Symbol.for("react.memo"), Symbol.for("react.forward_ref")].includes(
-        component.$$typeof,
-      );
-    if (typeof component !== "function" && !exotic)
-      throw new Error(`${entry.id}: component must be a React component`);
+    if (typeof component !== "function")
+      throw new Error(`${entry.id}: component must be a Solid component`);
     if (entry.match !== undefined && typeof entry.match !== "function")
       throw new Error(`${entry.id}: match must be a function`);
     ids.add(entry.id);

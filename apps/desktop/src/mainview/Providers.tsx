@@ -1,12 +1,17 @@
-import { LogIn, LogOut } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
   type AccountSource,
   providerAccountSources,
 } from "../shared/account-models";
+import type { AccountTarget } from "../shared/provider-accounts";
 import type { ProviderInfo } from "../shared/rpc-schema";
 import { ContentPage } from "./ContentPage";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { LogIn, LogOut } from "./lucide";
 import { ProviderAccounts } from "./ProviderAccounts";
 import { ProviderIcon } from "./ProviderIcon";
 import { ProviderModels } from "./ProviderModels";
@@ -25,76 +30,103 @@ import {
 
 const filters = ["all", "connected", "oauth", "api_key", "extension"] as const;
 type Filter = (typeof filters)[number];
-const matchesFilter = (p: ProviderInfo, filter: Filter) =>
+const matchesFilter = (p: ProviderInfo, filter: Filter): boolean =>
   filter === "all" ||
   (filter === "connected"
-    ? p.configured || p.accounts?.some((account) => account.configured)
+    ? p.configured || !!p.accounts?.some((account) => account.configured)
     : filter === "oauth"
       ? !!p.oauth
       : filter === "api_key"
         ? p.apiKey
         : p.extension);
-
 export function Providers() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const providers = useStore((s) => s.bootstrap.providers);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = createSignal("");
+  const [filter, setFilter] = createSignal<Filter>("all");
   const selected = useStore((s) => s.providerSelection);
-  const select = (target: NonNullable<typeof selected>) =>
-    useStore.setState({ providerSelection: target });
-  const [category, setCategory] = useState("chat");
-  const q = query.trim().toLowerCase();
-  const matches = providers.filter(
-    (p) =>
-      matchesFilter(p, filter) &&
-      (!q ||
-        `${p.name} ${p.id} ${providerAccountSources(p)
-          .map((account) => account.label)
-          .join(" ")}`
-          .toLowerCase()
-          .includes(q)),
+  const select = (target: AccountTarget) =>
+    useStore.setState({
+      providerSelection: target,
+    });
+  const [category, setCategory] = createSignal("chat");
+  const q = createMemo(() => query().trim().toLowerCase());
+  const matches = createMemo(() =>
+    providers().filter(
+      (p) =>
+        matchesFilter(p, filter()) &&
+        (!q() ||
+          `${p.name} ${p.id} ${providerAccountSources(p)
+            .map((account) => account.label)
+            .join(" ")}`
+            .toLowerCase()
+            .includes(q())),
+    ),
   );
-  const groups = [
-    {
-      label: t.Connected,
-      items: matches.filter((p) => matchesFilter(p, "connected")),
-    },
-    {
-      label: t.Providers,
-      items: matches.filter((p) => !matchesFilter(p, "connected")),
-    },
-  ].filter((group) => group.items.length);
-  const current =
-    matches.find((p) => p.id === selected?.provider) ?? groups[0]?.items[0];
-  const account =
-    current &&
-    providerAccountSources(current).find(
-      (entry) =>
-        entry.accountId ===
-        (current.id === selected?.provider ? selected.accountId : undefined),
+  const groups = createMemo(() =>
+    [
+      {
+        label: translationDictionary().Connected,
+        items: matches().filter((p) => matchesFilter(p, "connected")),
+      },
+      {
+        label: translationDictionary().Providers,
+        items: matches().filter((p) => !matchesFilter(p, "connected")),
+      },
+    ].filter((group) => group.items.length),
+  );
+  const current = createMemo(
+    () =>
+      matches().find((p) => p.id === selected()?.provider) ??
+      groups()[0]?.items[0],
+  );
+  const account = createMemo(() => {
+    const provider = current();
+    if (!provider) return undefined;
+    const target = selected(),
+      accountId =
+        target && target.provider === provider.id
+          ? target.accountId
+          : undefined;
+    return providerAccountSources(provider).find(
+      (entry) => entry.accountId === accountId,
     );
-  const filterLabels: Record<Filter, string> = {
-    all: t.All,
-    connected: t.Connected,
-    oauth: t["Sign in"],
-    api_key: t["API key"],
-    extension: t.Extension,
-  };
+  });
+  const activeTarget = createMemo<AccountTarget | undefined>(() => {
+    const provider = current();
+    if (!provider) return undefined;
+    const target = selected();
+    return target?.provider === provider.id
+      ? target
+      : { provider: provider.id };
+  });
+  const detail = createMemo(() => {
+    const provider = current();
+    if (!provider) return [];
+    const source = account();
+    return [{ key: source?.key ?? provider.id, provider, account: source }];
+  });
+  const filterLabels = createMemo<Record<Filter, string>>(() => ({
+    all: translationDictionary().All,
+    connected: translationDictionary().Connected,
+    oauth: translationDictionary()["Sign in"],
+    api_key: translationDictionary()["API key"],
+    extension: translationDictionary().Extension,
+  }));
   return (
     <ContentPage
-      className="providers-page"
-      title={t.Providers}
+      class="providers-page"
+      title={translationDictionary().Providers}
       description={
-        t[
+        translationDictionary()[
           "Connect a subscription or API key. Providers can also use credentials from the environment."
         ]
       }
     >
       <SegmentedControl
-        className="provider-categories"
-        aria-label={t.Providers}
-        value={category}
+        class="provider-categories"
+        aria-label={attributeValue(translationDictionary().Providers)}
+        value={category()}
         onChange={setCategory}
         options={(
           [
@@ -108,204 +140,256 @@ export function Providers() {
           label,
         }))}
       />
-      {category === "images" ? (
-        <div className="provider-utility-panel">
+      {category() === "images" ? (
+        <div class="provider-utility-panel">
           <ImageModelSettings onConnect={() => setCategory("chat")} />
         </div>
-      ) : category === "classification" ? (
-        <div className="provider-utility-panel">
+      ) : category() === "classification" ? (
+        <div class="provider-utility-panel">
           <ClassificationSettings />
         </div>
-      ) : !providers.length ? (
-        <p className="model-list-empty">{t["No matching providers"]}</p>
+      ) : !providers().length ? (
+        <p class="model-list-empty">
+          {translationDictionary()["No matching providers"]}
+        </p>
       ) : (
-        <div className="providers-layout">
-          <div className="provider-browser">
+        <div class="providers-layout">
+          <div class="provider-browser">
             <SearchField
-              aria-label={t["Search providers"]}
-              placeholder={t["Search providers"]}
-              spellCheck={false}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              aria-label={attributeValue(
+                translationDictionary()["Search providers"],
+              )}
+              placeholder={translationDictionary()["Search providers"]}
+              spellcheck="false"
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
               onClear={() => setQuery("")}
-              clearLabel={t["Clear provider search"]}
+              clearLabel={translationDictionary()["Clear provider search"]}
             />
             <fieldset
-              className="provider-filters"
-              aria-label={t["Provider filters"]}
+              class="provider-filters"
+              aria-label={attributeValue(
+                translationDictionary()["Provider filters"],
+              )}
             >
-              {filters.map((id) => {
-                const count = providers.filter((p) =>
-                  matchesFilter(p, id),
-                ).length;
-                if (id === "extension" && !count) return null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={filter === id}
-                    onClick={() => setFilter(id)}
-                  >
-                    {filterLabels[id]}
-                    {id !== "all" && <small>{count}</small>}
-                  </button>
-                );
-              })}
+              {
+                <For each={filters} keyed={(id) => id}>
+                  {(_item, _index) => {
+                    const count = createMemo(
+                      () =>
+                        providers().filter((p) => matchesFilter(p, _item()))
+                          .length,
+                    );
+                    return (
+                      <>
+                        {_item() === "extension" && !count() ? null : (
+                          <button
+                            type="button"
+                            aria-pressed={attributeValue(filter() === _item())}
+                            onClick={() => setFilter(_item())}
+                          >
+                            {filterLabels()[_item()]}
+                            {_item() !== "all" && <small>{count()}</small>}
+                          </button>
+                        )}
+                      </>
+                    );
+                  }}
+                </For>
+              }
             </fieldset>
-            <div className="provider-groups">
-              {groups.map((group) => (
-                <section key={group.label} aria-label={group.label}>
-                  <h2 className="provider-group-title">{group.label}</h2>
-                  {group.items.map((p) => (
-                    <ProviderAccounts
-                      key={p.id}
-                      provider={p}
-                      selected={
-                        current?.id === selected?.provider
-                          ? selected
-                          : { provider: current?.id ?? "" }
+            <div class="provider-groups">
+              {
+                <For each={groups()} keyed={(group) => group.label}>
+                  {(_item3, _index3) => (
+                    <section aria-label={attributeValue(_item3().label)}>
+                      <h2 class="provider-group-title">{_item3().label}</h2>
+                      {
+                        <For each={_item3().items} keyed={(p) => p.id}>
+                          {(_item2, _index2) => (
+                            <ProviderAccounts
+                              provider={_item2()}
+                              selected={activeTarget()}
+                              query={q()}
+                              onSelect={select}
+                            />
+                          )}
+                        </For>
                       }
-                      query={q}
-                      onSelect={select}
-                    />
-                  ))}
-                </section>
-              ))}
-              {!groups.length && (
-                <p className="model-list-empty">{t["No matching providers"]}</p>
+                    </section>
+                  )}
+                </For>
+              }
+              {!groups().length && (
+                <p class="model-list-empty">
+                  {translationDictionary()["No matching providers"]}
+                </p>
               )}
             </div>
           </div>
-          {current && (
-            <ProviderDetail
-              key={account?.key ?? current.id}
-              provider={current}
-              account={account}
-            />
-          )}
+          <For each={detail()} keyed={(entry) => entry.key}>
+            {(entry) => (
+              <ProviderDetail
+                provider={entry().provider}
+                account={entry().account}
+              />
+            )}
+          </For>
         </div>
       )}
     </ContentPage>
   );
 }
-
-export function ProviderDetail({
-  provider,
-  account,
-  children,
-}: {
+export function ProviderDetail(_props: {
   provider: ProviderInfo;
   account?: AccountSource;
-  children?: ReactNode;
+  children?: JSX.Element;
 }) {
-  const target = { provider: provider.id, accountId: account?.accountId };
-  const p = account?.accountId
-    ? {
-        ...provider,
-        name: account.label,
-        configured: account.configured,
-        stored: account.configured,
-        source: account.configured ? "OAuth" : undefined,
-        apiKey: false,
-      }
-    : { ...provider, name: account?.label ?? provider.name };
-  const titleId = useId();
-  const t = useT();
+  const target = createMemo(() => ({
+    provider: _props.provider.id,
+    accountId: _props.account?.accountId,
+  }));
+  const p = createMemo<ProviderInfo>(() => {
+    const provider = _props.provider,
+      account = _props.account;
+    return account?.accountId
+      ? {
+          ...provider,
+          name: account.label,
+          configured: account.configured,
+          stored: account.configured,
+          source: account.configured ? "OAuth" : undefined,
+          apiKey: false,
+        }
+      : { ...provider, name: account?.label ?? provider.name };
+  });
+  const titleId = createUniqueId();
+  const translationDictionary = useTranslationDictionary();
   const login = useStore((s) => s.login);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const mine =
-    login?.provider === p.id &&
-    login.accountId === account?.accountId &&
-    !login.addAccount;
-  const error = mine ? login?.error : undefined;
-  const busy = mine && !error;
-  const state = error
-    ? "error"
-    : busy
-      ? "busy"
-      : p.configured
-        ? "online"
-        : "offline";
+  const [loggingOut, setLoggingOut] = createSignal(false);
+  const mine = createMemo(() => {
+    const current = login();
+    return (
+      !!current &&
+      current.provider === p().id &&
+      current.accountId === _props.account?.accountId &&
+      !current.addAccount
+    );
+  });
+  const error = createMemo(() => (mine() ? login()?.error : undefined));
+  const busy = createMemo(() => mine() && !error());
+  const state = createMemo(() =>
+    error() ? "error" : busy() ? "busy" : p().configured ? "online" : "offline",
+  );
   // "stored"/"runtime" are pi-internal; other sources are env vars or file labels.
-  const via =
-    p.configured && p.source && p.source !== "stored" && p.source !== "runtime"
-      ? p.source
-      : undefined;
-  const status =
-    error ||
-    (busy
-      ? t["Signing in"]
-      : p.configured
-        ? via
-          ? `${t.Connected} · ${via}`
-          : t.Connected
-        : t["Not connected"]);
+  const via = createMemo(() =>
+    p().configured &&
+    p().source &&
+    p().source !== "stored" &&
+    p().source !== "runtime"
+      ? p().source
+      : undefined,
+  );
+  const viaDescription = createMemo(() => {
+    const source = via();
+    return source ? translationDictionary().connectedVia(source) : undefined;
+  });
+  const status = createMemo(
+    () =>
+      error() ||
+      (busy()
+        ? translationDictionary()["Signing in"]
+        : p().configured
+          ? via()
+            ? `${translationDictionary().Connected} · ${via()}`
+            : translationDictionary().Connected
+          : translationDictionary()["Not connected"]),
+  );
   return (
-    <section className="provider-detail" aria-labelledby={titleId}>
-      <header className="provider-detail-header">
-        <ProviderIcon provider={p.id} size={28} />
+    <section class="provider-detail" aria-labelledby={attributeValue(titleId)}>
+      <header class="provider-detail-header">
+        <ProviderIcon provider={p().id} size={28} />
         <div>
-          <h2 id={titleId}>{p.name}</h2>
-          <code>{p.id}</code>
+          <h2 id={titleId}>{p().name}</h2>
+          <code>{p().id}</code>
         </div>
         <span
-          className="provider-status"
-          data-state={state}
+          class="provider-status"
+          data-state={attributeValue(state())}
           role="status"
-          aria-description={via && t.connectedVia(via)}
+          aria-description={attributeValue(viaDescription())}
         >
-          {busy && <Spinner size={11} />}
-          <span>{status}</span>
+          {busy() && <Spinner size={11} />}
+          <span>{status()}</span>
         </span>
-        <div className="inline-actions">
-          {p.stored ? (
+        <div class="inline-actions">
+          {p().stored ? (
             <ConfirmButton
-              disabled={loggingOut}
+              disabled={loggingOut()}
               onConfirm={() => {
+                const requested = target();
                 const current = useStore.getState().login;
-                if (mine && current) {
-                  rpc.send.cancelLogin({ loginId: current.loginId });
-                  useStore.setState({ login: undefined });
+                if (
+                  current &&
+                  current.provider === requested.provider &&
+                  current.accountId === requested.accountId &&
+                  !current.addAccount
+                ) {
+                  rpc.send.cancelLogin({
+                    loginId: current.loginId,
+                  });
+                  useStore.setState({
+                    login: undefined,
+                  });
                 }
                 setLoggingOut(true);
                 void rpc.request
-                  .logout(target)
+                  .logout(requested)
                   .then(refresh)
                   .catch(showError)
                   .finally(() => setLoggingOut(false));
               }}
             >
-              <LogOut size={14} /> {t["Sign out"]}
+              <LogOut size={14} /> {translationDictionary()["Sign out"]}
             </ConfirmButton>
           ) : (
             <>
-              {p.oauth && (
-                <Button
-                  variant="primary"
-                  onClick={() => startProviderLogin(target, "oauth")}
-                >
-                  <LogIn size={14} /> {p.oauth.label ?? t["Sign in"]}
-                </Button>
-              )}
-              {p.apiKey && (
+              <Show when={p().oauth}>
+                {(oauth) => (
+                  <Button
+                    variant="primary"
+                    onClick={() => startProviderLogin(target(), "oauth")}
+                  >
+                    <LogIn size={14} />{" "}
+                    {oauth().label ?? translationDictionary()["Sign in"]}
+                  </Button>
+                )}
+              </Show>
+              {p().apiKey && (
                 <button
                   type="button"
-                  className={p.oauth ? undefined : "primary"}
-                  onClick={() => startProviderLogin(target, "api_key")}
+                  class={p().oauth ? undefined : "primary"}
+                  onClick={() => startProviderLogin(target(), "api_key")}
                 >
-                  {t["API key"]}
+                  {translationDictionary()["API key"]}
                 </button>
               )}
             </>
           )}
         </div>
       </header>
-      {!p.configured && !p.oauth && !p.apiKey && (
-        <p className="provider-hint muted">
-          {t["This provider uses environment variables or cloud credentials."]}
+      {!p().configured && !p().oauth && !p().apiKey && (
+        <p class="provider-hint muted">
+          {
+            translationDictionary()[
+              "This provider uses environment variables or cloud credentials."
+            ]
+          }
         </p>
       )}
-      {children ?? <ProviderModels provider={p.id} connected={p.configured} />}
+      {_props.children ?? (
+        <ProviderModels provider={p().id} connected={p().configured} />
+      )}
     </section>
   );
 }

@@ -1,15 +1,16 @@
-import {
-  createContext,
-  Fragment,
-  memo,
-  type ReactNode,
-  startTransition,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import type { JSX } from "@solidjs/web";
 import type { ThemedToken } from "shiki/core";
+import {
+  type Accessor,
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  untrack,
+  useContext,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import {
   type HighlightSnapshot,
   retainedHighlight,
@@ -29,182 +30,219 @@ import {
 } from "./syntax-highlighting";
 import { codeRuns, sameTokens, terminalRuns, tokenRuns } from "./token-runs";
 
-export const SavedOutputContext = createContext(false);
+export const SavedOutputContext = createContext<Accessor<boolean>>(() => false);
+type TokenStyle = Pick<ThemedToken, "color" | "bgColor" | "fontStyle">;
+type HighlightedLines = (ThemedToken[] | undefined)[];
 
-function renderToken(
-  key: string | number,
-  token: Pick<ThemedToken, "color" | "bgColor" | "fontStyle">,
-  children: ReactNode,
-  plain = false,
-) {
-  if (plain) return <Fragment key={key}>{children}</Fragment>;
+function TokenRun(props: {
+  token: TokenStyle;
+  children: JSX.Element;
+  plain?: boolean;
+}) {
   return (
-    <span
-      key={key}
-      className={[
-        "syntax-token",
-        token.fontStyle && token.fontStyle & 1 ? "syntax-italic" : "",
-        token.fontStyle && token.fontStyle & 2 ? "syntax-bold" : "",
-        token.fontStyle && token.fontStyle & 4 ? "syntax-underline" : "",
-        token.fontStyle && token.fontStyle & 8 ? "syntax-strike" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      style={{ color: token.color, backgroundColor: token.bgColor }}
-    >
-      {children}
-    </span>
+    <>
+      {props.plain ? (
+        props.children
+      ) : (
+        <span
+          class={[
+            "syntax-token",
+            {
+              "syntax-italic": !!((props.token.fontStyle ?? 0) & 1),
+              "syntax-bold": !!((props.token.fontStyle ?? 0) & 2),
+              "syntax-underline": !!((props.token.fontStyle ?? 0) & 4),
+              "syntax-strike": !!((props.token.fontStyle ?? 0) & 8),
+            },
+          ]}
+          style={{
+            color: props.token.color,
+            "background-color": props.token.bgColor,
+          }}
+        >
+          {props.children}
+        </span>
+      )}
+    </>
   );
 }
-
-function plainToken(
-  token: Pick<ThemedToken, "color" | "bgColor" | "fontStyle">,
-  whitespace: boolean,
-) {
+function plainToken(token: TokenStyle, whitespace: boolean) {
   return !token.bgColor && !token.fontStyle && (!token.color || whitespace);
 }
 
-function useHighlightedLines(text: string, language?: string) {
+function useHighlightedLines(
+  text: Accessor<string>,
+  language: Accessor<string | undefined> = () => undefined,
+): Accessor<HighlightedLines | undefined> {
   const saved = useContext(SavedOutputContext);
-  const [result, setResult] = useState<HighlightSnapshot | undefined>(() => {
-    const tokens = cachedHighlight(text, language, saved);
-    return tokens ? { text, language, tokens } : undefined;
+  const input = createMemo(() => [text(), language(), saved()] as const, {
+    equals: shallow,
   });
-  useEffect(() => {
+  const [result, setResult] = createSignal<HighlightSnapshot>();
+  createEffect(input, ([source, currentLanguage, currentSaved]) => {
     const controller = new AbortController();
-    void highlightCode(text, language, controller.signal, saved).then(
-      (tokens) => {
-        if (!controller.signal.aborted && tokens)
-          startTransition(() => setResult({ text, language, tokens }));
-      },
-    );
+    void highlightCode(
+      source,
+      currentLanguage,
+      controller.signal,
+      currentSaved,
+    ).then((tokens) => {
+      if (!controller.signal.aborted && tokens)
+        setResult({ text: source, language: currentLanguage, tokens });
+    });
     return () => controller.abort();
-  }, [text, language, saved]);
-  // Prefer exact tokens; while loading, retain only text that is still unchanged.
+  });
+  // A pending request or cache eviction must not erase the last exact snapshot.
+  const snapshot = createMemo<HighlightSnapshot | undefined>((previous) => {
+    const [source, currentLanguage, currentSaved] = input(),
+      completed = result();
+    const cached = cachedHighlight(source, currentLanguage, currentSaved);
+    if (cached)
+      return { text: source, language: currentLanguage, tokens: cached };
+    if (completed?.text === source && completed.language === currentLanguage)
+      return completed;
+    return previous ?? completed;
+  });
+  return createMemo(() => {
+    const [source, currentLanguage] = input(),
+      previous = snapshot();
+    return previous?.text === source && previous.language === currentLanguage
+      ? previous.tokens
+      : retainedHighlight(source, currentLanguage, previous);
+  });
+}
+
+function TokenLine(props: {
+  tokens?: ThemedToken[];
+  text: string;
+  compact?: boolean;
+}) {
+  const tokens = createMemo(() => props.tokens, { equals: sameTokens });
+  const runs = createMemo(() => {
+    const line = tokens();
+    return line ? tokenRuns(line) : undefined;
+  });
   return (
-    cachedHighlight(text, language, saved) ??
-    (result?.text === text && result.language === language
-      ? result.tokens
-      : retainedHighlight(text, language, result))
+    <>
+      {runs() === undefined ? (
+        props.text
+      ) : (
+        <For each={runs()} keyed={false}>
+          {(token) => (
+            <TokenRun
+              token={token()}
+              plain={
+                !!props.compact && plainToken(token(), !token().content.trim())
+              }
+            >
+              {token().content}
+            </TokenRun>
+          )}
+        </For>
+      )}
+    </>
   );
 }
 
-const TokenLine = memo(
-  function TokenLine({
-    tokens,
-    text,
-    compact = false,
-  }: {
-    tokens?: ThemedToken[];
-    text: string;
-    compact?: boolean;
-  }) {
-    if (!tokens) return text;
-    return tokenRuns(tokens).map((token, index) =>
-      renderToken(
-        index,
-        token,
-        token.content,
-        compact && plainToken(token, !token.content.trim()),
-      ),
-    );
-  },
-  (previous, next) =>
-    previous.text === next.text &&
-    previous.compact === next.compact &&
-    sameTokens(previous.tokens, next.tokens),
-);
-
-/** Inline contents only: callers keep their original pre/code and scrolling. */
-export const CodeText = memo(function CodeText({
-  text,
-  language,
-}: {
-  text: string;
-  language?: string;
-}) {
-  const saved = useContext(SavedOutputContext);
-  const enabled = useContext(SyntaxRangesContext);
-  const [ranges] = useState(
+/** Callers retain their pre/code and scrolling containers. */
+export function CodeText(props: { text: string; language?: string }) {
+  const saved = useContext(SavedOutputContext),
+    enabled = useContext(SyntaxRangesContext);
+  // Fix the representation at mount to retain native Range endpoints.
+  const ranges = untrack(
     () =>
-      enabled &&
-      !!codeLanguage(language) &&
-      canHighlight(text) &&
+      enabled() &&
+      !!codeLanguage(props.language) &&
+      canHighlight(props.text) &&
       syntaxRangesAvailable(),
   );
-  // Never switch a mounted streaming output to a different DOM representation.
-  const [compact] = useState(saved);
-  const tokens = useHighlightedLines(text, language);
-  if (ranges)
-    return (
-      <SyntaxText
-        text={codeLanguage(language) === "ansi" ? terminalText(text) : text}
-        tokens={tokens}
-      />
-    );
-  if (!tokens) return text;
-  if (compact)
-    return codeRuns(text, tokens).map((run) =>
-      renderToken(
-        run.key,
-        run,
-        run.parts.map((part) => (
-          <Fragment key={part.key}>{part.text}</Fragment>
-        )),
-        plainToken(
-          run,
-          run.parts.every((part) => !part.text.trim()),
-        ),
-      ),
-    );
-  return text.split("\n").map((line, index, lines) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: Source lines are ordered.
-    <Fragment key={index}>
-      <TokenLine tokens={tokens[index]} text={line} />
-      {index < lines.length - 1 ? "\n" : ""}
-    </Fragment>
-  ));
-});
+  const compact = untrack(() => saved());
+  const tokens = useHighlightedLines(
+    () => props.text,
+    () => props.language,
+  );
+  const hasTokens = createMemo(() => !!tokens(), { lazy: true });
+  const lines = createMemo(() => props.text.split("\n"));
+  const runs = createMemo(() => {
+    const current = tokens();
+    return current ? codeRuns(props.text, current) : undefined;
+  });
+  return (
+    <>
+      {ranges ? (
+        <SyntaxText
+          text={
+            codeLanguage(props.language) === "ansi"
+              ? terminalText(props.text)
+              : props.text
+          }
+          tokens={tokens()}
+        />
+      ) : !hasTokens() ? (
+        props.text
+      ) : compact ? (
+        <For each={runs()} keyed={(run) => run.key}>
+          {(run) => (
+            <TokenRun
+              token={run()}
+              plain={plainToken(
+                run(),
+                run().parts.every((part) => !part.text.trim()),
+              )}
+            >
+              <For each={run().parts} keyed={(part) => part.key}>
+                {(part) => <>{part().text}</>}
+              </For>
+            </TokenRun>
+          )}
+        </For>
+      ) : (
+        <For each={lines()} keyed={false}>
+          {(line, index) => (
+            <>
+              <TokenLine tokens={tokens()?.[index]} text={line()} />
+              {index < lines().length - 1 ? "\n" : ""}
+            </>
+          )}
+        </For>
+      )}
+    </>
+  );
+}
 
-/** Colours only the lines the tool already prefixed with a verdict glyph. */
 function lineTone(line: string) {
   const head = line.trimStart()[0];
   if (head === "✓" || head === "✔") return "ok";
   if (head === "✗" || head === "✘" || head === "×") return "bad";
   return undefined;
 }
-
-export const TerminalOutput = memo(function TerminalOutput({
-  text,
-}: {
-  text: string;
-}) {
-  const colored = useMemo(() => terminalText(text, true), [text]);
-  const plain = useMemo(() => terminalText(colored), [colored]);
+export function TerminalOutput(props: { text: string }) {
+  const colored = createMemo(() => terminalText(props.text, true));
+  const plain = createMemo(() => terminalText(colored()));
   const tokens = useHighlightedLines(
-    text,
-    colored !== plain ? "ansi" : undefined,
+    () => props.text,
+    () => (colored() !== plain() ? "ansi" : undefined),
   );
-  const lines = useMemo(() => plain.split("\n"), [plain]);
-  // No pending ANSI enhancement can replace these plain log nodes. Preserve
-  // every byte/line while avoiding thousands of unstyled wrapper spans.
-  if (colored === plain && lines.length > 200)
-    return terminalRuns(lines).map((run) => (
-      <span key={run.start} className={run.tone}>
-        {run.text}
-      </span>
-    ));
-  return lines.map((line, index, lines) => (
-    <span
-      // biome-ignore lint/suspicious/noArrayIndexKey: Output lines retain source order.
-      key={index}
-      className={lineTone(line)}
-    >
-      <TokenLine tokens={tokens?.[index]} text={line} />
-      {index < lines.length - 1 ? "\n" : ""}
-    </span>
-  ));
-});
+  const lines = createMemo(() => plain().split("\n")),
+    runs = createMemo(() => terminalRuns(lines()));
+  return (
+    <>
+      {colored() === plain() && lines().length > 200 ? (
+        <For each={runs()} keyed={(run) => run.start}>
+          {(run) => <span class={run().tone}>{run().text}</span>}
+        </For>
+      ) : (
+        <For each={lines()} keyed={false}>
+          {(line, index) => (
+            <span class={lineTone(line())}>
+              <TokenLine tokens={tokens()?.[index]} text={line()} />
+              {index < lines().length - 1 ? "\n" : ""}
+            </span>
+          )}
+        </For>
+      )}
+    </>
+  );
+}
 
 type DiffLine = {
   prefix: string;
@@ -212,7 +250,6 @@ type DiffLine = {
   tone?: "add" | "del";
   code: boolean;
 };
-/** Separate gaps/headers so lexical state never leaks between unrelated hunks. */
 export function diffHunks(text: string, numbered = false): DiffLine[][] {
   const groups: DiffLine[][] = [];
   let hunk: DiffLine[] = [];
@@ -235,126 +272,130 @@ export function diffHunks(text: string, numbered = false): DiffLine[][] {
   return groups;
 }
 
-const DiffRow = memo(
-  function DiffRow({
-    line,
-    tokens,
-    newline,
-    compact,
-    highlighted,
-  }: {
-    line: DiffLine;
-    tokens?: ThemedToken[];
-    newline: boolean;
-    compact: boolean;
-    highlighted: boolean;
-  }) {
-    const enabled = useContext(SyntaxRangesContext);
-    const [ranges] = useState(
-      () => enabled && highlighted && syntaxRangesAvailable(),
-    );
-    return (
-      <>
-        <span className={line.tone ?? ""}>
-          {line.prefix}
-          {ranges ? (
-            <SyntaxText
-              text={line.text}
-              tokens={tokens ? [tokens] : undefined}
-            />
-          ) : (
-            <TokenLine tokens={tokens} text={line.text} compact={compact} />
-          )}
-        </span>
-        {newline ? "\n" : ""}
-      </>
-    );
-  },
-  (a, b) =>
-    a.line.prefix === b.line.prefix &&
-    a.line.text === b.line.text &&
-    a.line.tone === b.line.tone &&
-    a.newline === b.newline &&
-    a.compact === b.compact &&
-    a.highlighted === b.highlighted &&
-    sameTokens(a.tokens, b.tokens),
-);
-
-function DiffHunk({
-  lines,
-  language,
-  last,
-}: {
+function DiffRow(props: {
+  line: DiffLine;
+  tokens?: ThemedToken[];
+  newline: boolean;
+  compact: boolean;
+  highlighted: boolean;
+}) {
+  const enabled = useContext(SyntaxRangesContext);
+  const ranges = untrack(
+    () => enabled() && props.highlighted && syntaxRangesAvailable(),
+  );
+  const tokens = createMemo(() => props.tokens, { equals: sameTokens });
+  const rangeTokens = createMemo(() => {
+    const current = tokens();
+    return current ? [current] : undefined;
+  });
+  return (
+    <>
+      <span class={props.line.tone ?? ""}>
+        {props.line.prefix}
+        {ranges ? (
+          <SyntaxText text={props.line.text} tokens={rangeTokens()} />
+        ) : (
+          <TokenLine
+            tokens={tokens()}
+            text={props.line.text}
+            compact={props.compact}
+          />
+        )}
+      </span>
+      {props.newline ? "\n" : ""}
+    </>
+  );
+}
+type ProjectedDiffRow = {
+  line: DiffLine;
+  side: "before" | "after" | undefined;
+  tokenIndex: number;
+};
+function DiffChunk(props: {
   lines: DiffLine[];
   language?: string;
   last: boolean;
 }) {
-  const saved = useContext(SavedOutputContext);
-  const [compact] = useState(saved);
-  const [beforeText, afterText] = useMemo(
-    () =>
-      !language
-        ? ["", ""]
-        : [
-            lines
-              .filter((line) => line.code && line.tone !== "add")
-              .map((line) => line.text)
-              .join("\n"),
-            lines
-              .filter((line) => line.code && line.tone !== "del")
-              .map((line) => line.text)
-              .join("\n"),
-          ],
-    [lines, language],
-  );
-  const before = useHighlightedLines(beforeText, language);
-  const after = useHighlightedLines(afterText, language);
-  let oldIndex = 0;
-  let newIndex = 0;
-  return lines.map((line, index) => {
-    const tokens = line.code
-      ? line.tone === "del"
-        ? before?.[oldIndex]
-        : after?.[newIndex]
-      : undefined;
-    if (line.code && line.tone !== "add") oldIndex++;
-    if (line.code && line.tone !== "del") newIndex++;
-    return (
-      <DiffRow
-        // biome-ignore lint/suspicious/noArrayIndexKey: Diff lines retain source order.
-        key={index}
-        line={line}
-        tokens={tokens}
-        compact={compact}
-        highlighted={!!language}
-        newline={!last || index < lines.length - 1}
-      />
-    );
+  const saved = useContext(SavedOutputContext),
+    compact = untrack(() => saved());
+  // Source and token offsets are one pure projection, never rendering counters.
+  const projection = createMemo(() => {
+    const before: string[] = [],
+      after: string[] = [];
+    const rows = props.lines.map((line): ProjectedDiffRow => {
+      const side = !line.code
+        ? undefined
+        : line.tone === "del"
+          ? "before"
+          : "after";
+      const tokenIndex = side === "before" ? before.length : after.length;
+      if (line.code && line.tone !== "add") before.push(line.text);
+      if (line.code && line.tone !== "del") after.push(line.text);
+      return { line, side, tokenIndex };
+    });
+    return {
+      rows,
+      before: props.language ? before.join("\n") : "",
+      after: props.language ? after.join("\n") : "",
+    };
   });
+  const before = useHighlightedLines(
+    () => projection().before,
+    () => props.language,
+  );
+  const after = useHighlightedLines(
+    () => projection().after,
+    () => props.language,
+  );
+  return (
+    <For each={projection().rows} keyed={false}>
+      {(row, index) => {
+        const tokens = createMemo(
+          () => {
+            const current = row();
+            return current.side === "before"
+              ? before()?.[current.tokenIndex]
+              : current.side === "after"
+                ? after()?.[current.tokenIndex]
+                : undefined;
+          },
+          { equals: sameTokens },
+        );
+        return (
+          <DiffRow
+            line={row().line}
+            tokens={tokens()}
+            compact={compact}
+            highlighted={!!props.language}
+            newline={!props.last || index < projection().rows.length - 1}
+          />
+        );
+      }}
+    </For>
+  );
 }
-
-export function HighlightedDiff({
-  text,
-  path = "",
-  numbered = false,
-}: {
+export function HighlightedDiff(props: {
   text: string;
   path?: string;
   numbered?: boolean;
 }) {
-  const groups = useMemo(() => diffHunks(text, numbered), [text, numbered]);
-  const language = canHighlight(text) ? languageFromPath(path) : undefined;
+  const groups = createMemo(() =>
+    diffHunks(props.text, props.numbered ?? false),
+  );
+  const language = createMemo(() =>
+    canHighlight(props.text) ? languageFromPath(props.path ?? "") : undefined,
+  );
   return (
-    <pre className="tool-diff">
-      {groups.map((lines, index) => (
-        <DiffHunk
-          // biome-ignore lint/suspicious/noArrayIndexKey: Hunks retain source order.
-          key={index}
-          lines={lines}
-          language={language}
-          last={index === groups.length - 1}
-        />
-      ))}
+    <pre class="tool-diff">
+      <For each={groups()} keyed={false}>
+        {(group, index) => (
+          <DiffChunk
+            lines={group()}
+            language={language()}
+            last={index === groups().length - 1}
+          />
+        )}
+      </For>
     </pre>
   );
 }

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
+import { solidBunPlugin } from "../../scripts/solid-jsx";
 import { fixtureBrowser } from "../../scripts/ui-browser";
 import { codexUsage } from "../bun/usage/adapters/subscriptions";
 import { usageFromHeaders } from "../bun/usage/observation";
@@ -27,19 +28,22 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await Bun.write(
         entry,
         `
-      import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
-      import {flushSync} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom")))};
+      import {render} from "@solidjs/web";
+      import {createSignal,flush} from "solid-js";
       import {ProviderUsageView} from ${source("./ProviderUsageView.tsx")};
       import {useStore} from ${source("./store.ts")};
       import {usageFixtures,usageFixtureTime} from ${source("../stories/providers/usage-fixtures.ts")};
       import ${source("./styles.css")};
       (async () => { try {
         const check=(ok,message)=>{if(!ok)throw Error(message)};
-        const root=createRoot(document.getElementById('root'));
-        const render=(entries,display,width,refreshing=false,onRefresh=undefined)=>flushSync(()=>root.render(<div style={{width}}><ProviderUsageView entries={entries} display={display} now={usageFixtureTime} refreshing={refreshing} onRefresh={onRefresh}/></div>));
+        const root=document.getElementById('root');
+        const [view,setView]=createSignal({entries:usageFixtures,display:'remaining',width:156,refreshing:false,onRefresh:undefined});
+        render(()=><div style={{width:view().width+'px'}}><ProviderUsageView entries={view().entries} display={view().display} now={usageFixtureTime} refreshing={view().refreshing} onRefresh={view().onRefresh}/></div>,root);
+        flush();
+        const updateUsage=(entries,display,width,refreshing=false,onRefresh=undefined)=>{setView({entries,display,width,refreshing,onRefresh});flush();};
         for(const language of ['en','ja'])for(const width of [156,240,210,320]){
-          useStore.setState(s=>({settings:{...s.settings,language}}));
-          render(usageFixtures,'remaining',width);
+          useStore.setState(s=>({settings:{...s.settings,language}}));flush();
+          updateUsage(usageFixtures,'remaining',width);
           const card=document.querySelector('.provider-usage-card');
           check(card.getBoundingClientRect().width===width,'dock must follow sidebar width');
           const viewport=card.querySelector('.provider-usage-list');
@@ -77,24 +81,24 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           const ctx=canvas.getContext('2d');ctx.fillStyle=getComputedStyle(card).backgroundColor;ctx.fillRect(0,0,1,1);
           const alpha=ctx.getImageData(0,0,1,1).data[3];
           check(alpha>0&&alpha<255&&getComputedStyle(card).opacity==='1','translucent card, opaque content');
-          render(usageFixtures,'used',width);
+          updateUsage(usageFixtures,'used',width);
           check(labels().includes('88%'),'used preference');
           const stale=usageFixtures.map(e=>({...e,status:'error',problem:'network'}));
-          render(stale,'used',width);
+          updateUsage(stale,'used',width);
           check(labels().includes('88%'),'failed refresh retains last value');
-          render(Array.from({length:40},(_,i)=>({...usageFixtures[0],key:'account-'+i})),'remaining',width);
+          updateUsage(Array.from({length:40},(_,i)=>({...usageFixtures[0],key:'account-'+i})),'remaining',width);
           const list=document.querySelector('.provider-usage-list');
           check(list.scrollHeight>list.clientHeight,'accounts must scroll in dock');
           list.scrollTop=list.scrollHeight;
           check(list.lastElementChild.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1,'last account reachable');
         }
-        render(usageFixtures,'remaining',240);
+        updateUsage(usageFixtures,'remaining',240);
         const mistralRow=[...document.querySelectorAll('.provider-usage-row')].find(r=>r.querySelector('.provider-usage-name').textContent==='Mistral Vibe');
         const mistral=usageFixtures.find(e=>e.provider==='mistral');
         const monthly=mistral.data.windows[0];
         const mistralTime=parseFloat(mistralRow.querySelector('.usage-meter').style.getPropertyValue('--usage-time'));
         check(Math.abs(mistralTime-(monthly.resetsAt-usageFixtureTime)/monthly.durationMs*100)<0.001,'Mistral frame shows remaining monthly time');
-        render(usageFixtures,'used',240);
+        updateUsage(usageFixtures,'used',240);
         const usedRow=[...document.querySelectorAll('.provider-usage-row')].find(r=>r.querySelector('.provider-usage-name').textContent==='Mistral Vibe');
         check(parseFloat(usedRow.querySelector('.usage-meter').style.getPropertyValue('--usage-time'))===mistralTime,'quota preference must not reverse time');
         check(usedRow.querySelector('.provider-usage-percent').textContent==='52%','used preference flips the percentage in the row');
@@ -102,7 +106,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const work=usageFixtures.find(e=>e.label==='OpenAI Work');
         const longReset={...work,data:{...work.data,windows:work.data.windows.map(w=>({...w,resetsAt:usageFixtureTime+(18*60+44)*60000}))}};
         for(const width of [156,210,240,320]){
-          render([longReset,...usageFixtures.filter(e=>e!==work)],'remaining',width);
+          updateUsage([longReset,...usageFixtures.filter(e=>e!==work)],'remaining',width);
           const list=document.querySelector('.provider-usage-list');
           check(list.scrollWidth<=list.clientWidth+1,'long resets must fit without horizontal scrolling');
           const times=[...list.querySelectorAll('.usage-meter')].map(w=>parseFloat(w.style.getPropertyValue('--usage-time')));
@@ -136,41 +140,41 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           ),
         ])};
         for(const data of codexSources){
-          render([{...work,data}],'remaining',240);
+          updateUsage([{...work,data}],'remaining',240);
           const row=document.querySelector('.provider-usage-row');
           check(row.querySelectorAll('.provider-usage-window').length===1,'absent Codex window must not create a second bar');
           check(row.querySelector('.provider-usage-percent').textContent==='21%','valid weekly quota stays visible');
           check(!row.getAttribute('aria-label').includes('secondary'),'absent slot must not leak into the tooltip label');
           await new Promise(resolve=>setTimeout(resolve,30));
-          flushSync(()=>row.dispatchEvent(new PointerEvent('pointerover',{bubbles:true})));
+          row.dispatchEvent(new PointerEvent('pointerenter',{bubbles:true}));flush();
           await new Promise(resolve=>setTimeout(resolve,30));
           const popup=document.querySelector('.usage-popover');
           check(popup?.querySelectorAll('.usage-popover-window').length===1 && !popup.textContent.includes('secondary'),'popover must also omit the placeholder: '+(popup?.textContent??'not open'));
-          document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+          document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));flush();
           await new Promise(resolve=>setTimeout(resolve,30));
         }
         let refreshes=0;
         const refresh=()=>{refreshes++};
-        render(usageFixtures,'remaining',240,false,refresh);
+        updateUsage(usageFixtures,'remaining',240,false,refresh);
         const button=document.querySelector('.provider-usage-refresh');
         const before=button.getBoundingClientRect();
         check(!button.disabled,'refresh initially available');
-        flushSync(()=>button.click());
+        button.click();flush();
         check(refreshes===1&&button.disabled,'refresh click enters cooldown');
-        button.click();
+        button.click();flush();
         check(refreshes===1,'cooldown blocks repeated refresh');
-        render(usageFixtures,'remaining',240,true,refresh);
+        updateUsage(usageFixtures,'remaining',240,true,refresh);
         check(button.disabled&&button.querySelector('.spinner'),'refresh spins only while fetching');
-        render(usageFixtures,'remaining',240,false,refresh);
+        updateUsage(usageFixtures,'remaining',240,false,refresh);
         check(button.disabled&&!button.querySelector('.spinner'),'cooldown disables without spinning');
         await new Promise(resolve=>setTimeout(resolve,10100));
         check(!button.disabled,'refresh re-enabled after cooldown');
         const after=button.getBoundingClientRect();
         check(before.x===after.x&&before.y===after.y&&before.width===after.width,'refresh state must not move layout');
-        flushSync(()=>document.querySelector('.provider-usage-toggle').click());
+        document.querySelector('.provider-usage-toggle').click();flush();
         check(!document.querySelector('.provider-usage-list'),'collapse hides list');
         check(document.querySelector('.provider-usage-toggle').textContent==='使用量','collapsed heading has no summary');
-        flushSync(()=>document.querySelector('.provider-usage-toggle').click());
+        document.querySelector('.provider-usage-toggle').click();flush();
         document.body.dataset.usageResult='pass';
       } catch(error) {document.body.dataset.usageResult='fail';document.body.dataset.usageError=String(error);} })();
     `,
@@ -182,12 +186,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         minify: true,
         define: { "process.env.NODE_ENV": '"production"' },
         plugins: [
+          solidBunPlugin(),
           {
             name: "styles",
             setup(b) {
-              b.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({
-                path: fileURLToPath(import.meta.resolve("react/jsx-runtime")),
-              }));
               b.onLoad({ filter: /\.css$/ }, ({ path }) => {
                 cssFiles.add(path);
                 return { loader: "js", contents: "" };
@@ -231,7 +233,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const html = join(dir, "index.html");
       await Bun.write(
         html,
-        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>',
+        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script type="module" src="fixture.js"></script>',
       );
       const browser = await fixtureBrowser(edge, dir, pathToFileURL(html).href);
       try {

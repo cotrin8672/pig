@@ -13,14 +13,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "history-paging",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {For,Show,createMemo,getOwner,isDisposed,onCleanup,flush}=await import("solid-js");
     const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
+    const {useHistoryPaging}=await import(${fixtureImport(new URL("./use-history-paging.ts", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     const {addressKey}=await import(${fixtureImport(new URL("./chat-snapshot.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),calls=[];
+    const calls=[];
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};};
     const first=deferred(),second=deferred(),stale=deferred(),oldEpoch=deferred();
@@ -43,10 +44,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       if(calls.length===3)return second.promise;
       throw Error('Unexpected duplicate request '+JSON.stringify(request));
     }};
-    const publish=next=>flushSync(()=>useStore.setState(s=>({snapshots:{...s.snapshots,chat:next}})));
-    flushSync(()=>useStore.setState(s=>({snapshots:{chat:snapshot()},notices:[],settings:{...s.settings,language:'en'}})));
-    function StoredChat(){const value=useStore(s=>s.snapshots.chat);return <Chat key={addressKey(value.address)} snapshot={value}/>;}
-    flushSync(()=>root.render(<div style={{height:600}}><StoredChat/></div>));
+    const publish=next=>{useStore.setState(s=>({snapshots:{...s.snapshots,chat:next}}));flush();};
+    useStore.setState(s=>({snapshots:{chat:snapshot()},notices:[],settings:{...s.settings,language:'en'}}));flush();
+    function StoredChat(){const value=useStore(s=>s.snapshots.chat);return <For each={[value()]} keyed={snapshot=>addressKey(snapshot.address)}>{snapshot=><Chat snapshot={snapshot()}/>}</For>;}
+    const disposeRoot=render(()=><div style={{height:'600px'}}><StoredChat/></div>,document.getElementById('root'));flush();
     await until(()=>document.querySelector('textarea'),'editor must mount');await wait();
     let thread=document.querySelector('.thread-scroll');
     check(thread.scrollTop>thread.clientHeight*3&&calls.length===0,'opening the recent tail must not eagerly load the entire conversation');
@@ -151,7 +152,54 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     loaf.disconnect();
     window.__fixtureMetrics={initialRows:100,finalLoadedRows:200,requests:calls.length,inputWhilePendingMs:inputMs,pageApplyMs,maxAdded,partialFrames,prependFrameGapMs,maxFrameGapMs:maxFrameGap,frames,longestFrame,
       note:'Synthetic Edge fixture; input includes runner polling, not physical key latency; frame gaps are observations, not a real-session guarantee'};
-    root.unmount();
+    disposeRoot();
+
+    // Match PaneChat's keyed Show: its computation owner survives replacement.
+    const abaOld=deferred(),abaFresh=deferred(),abaRequests=[],abaInstances=[];
+    const abaA=snapshot('aba',4);
+    const abaB={...abaA,address:{...abaA.address,sessionId:'other'},info:{...abaA.info,id:'other'}};
+    window.__requests.getSessionHistory=request=>{
+      abaRequests.push(request);
+      check(abaRequests.length<=2,'ABA must not issue duplicate history requests');
+      return abaRequests.length===1?abaOld.promise:abaFresh.promise;
+    };
+    useStore.setState({active:'chat',snapshots:{chat:abaA,other:abaB}});flush();
+    function PagingInstance(props){
+      const instance={owner:getOwner(),disposed:false,prepares:0};
+      instance.paging=useHistoryPaging(()=>props.snapshot,()=>null,()=>{instance.prepares++;});
+      onCleanup(()=>{instance.disposed=true;});
+      abaInstances.push(instance);
+      return <span data-paging-owner="true">{props.snapshot.info.id}</span>;
+    }
+    function PagingOwners(){
+      const current=useStore(s=>s.snapshots[s.active]);
+      const identity=createMemo(()=>addressKey(current().address));
+      return <Show when={identity()} keyed>{_identity=><PagingInstance snapshot={current()}/>}</Show>;
+    }
+    const disposeAba=render(()=><PagingOwners/>,document.getElementById('root'));flush();
+    const retiredFlight=abaInstances[0].paging.loadEarlier();
+    await until(()=>abaRequests.length===1,'first A history request must be pending');
+    useStore.setState({active:'other'});flush();
+    useStore.setState({active:'chat'});flush();
+    check(abaInstances.length===3&&abaInstances[0].disposed&&abaInstances[1].disposed,
+      'A to B to A must replace both abandoned instances');
+    check(abaInstances.every(instance=>instance.owner===abaInstances[0].owner)&&!isDisposed(abaInstances[0].owner),
+      'the regression fixture must reuse a still-live Show owner');
+    const currentFlight=abaInstances[2].paging.loadEarlier();
+    check(abaInstances[2].paging.loadEarlier()===currentFlight,'the new A must deduplicate its own cursor request');
+    await until(()=>abaRequests.length===2,'new A must own a separate pending request');
+    abaOld.resolve({...page(50,'aba'),records:[user(50)]});
+    await retiredFlight;flush();
+    check(useStore.getState().snapshots.chat===abaA&&abaInstances[0].prepares===0,
+      'retired A response must not publish or prepare a prepend after A is revisited');
+    check(abaInstances[2].paging.loadingHistory,'retired completion must not clear the new A request');
+    abaFresh.resolve({...page(0,'aba'),records:[user(0)]});
+    await currentFlight;flush();
+    check(useStore.getState().snapshots.chat.transcript.records.length===101&&
+      useStore.getState().snapshots.chat.transcript.records[0].id==='r0'&&abaInstances[2].prepares===1,
+      'only the current A response may prepend history');
+    window.__fixtureMetrics.ownerAba={requests:abaRequests.length,retiredResponseRejected:true};
+    disposeAba();
   `,
       { virtualTurns: false },
     ),

@@ -1,40 +1,47 @@
-import { Search, X } from "lucide-react";
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { Search, X } from "../lucide";
 import "./search-field.css";
 
-/**
- * Search icon + input in one field. `field` is a standalone box; `inline` sits
- * in a popover or toolbar that already draws the frame. `className` is for
- * placement only. Extra trailing actions (filters) go in `children`.
- */
-export function SearchField({
-  variant = "field",
-  className,
-  onClear,
-  clearLabel,
-  children,
-  ...props
-}: Omit<ComponentPropsWithRef<"input">, "className" | "children"> & {
+type SearchFieldProps = Omit<
+  JSX.IntrinsicElements["input"],
+  "class" | "children"
+> & {
   variant?: "field" | "inline";
-  className?: string;
-  children?: ReactNode;
+  class?: JSX.IntrinsicElements["div"]["class"];
+  children?: JSX.Element;
 } & (
     | { onClear?: undefined; clearLabel?: undefined }
     | { onClear: () => void; clearLabel: string }
-  )) {
+  );
+
+/** Shared search field; trailing actions remain in the same wrapper. */
+export function SearchField(props: SearchFieldProps) {
+  const input = omit(
+    props,
+    "variant",
+    "class",
+    "onClear",
+    "clearLabel",
+    "children",
+  );
   return (
     <div
-      className={className ? `ui-search-field ${className}` : "ui-search-field"}
-      data-variant={variant}
+      class={["ui-search-field", props.class]}
+      data-variant={props.variant ?? "field"}
     >
-      <Search size={variant === "field" ? 16 : 14} aria-hidden="true" />
-      <input {...props} />
-      {onClear && props.value ? (
-        <button type="button" aria-label={clearLabel} onClick={onClear}>
+      <Search size={props.variant === "inline" ? 14 : 16} aria-hidden="true" />
+      <input {...input} />
+      {props.onClear && props.value ? (
+        <button
+          type="button"
+          aria-label={props.clearLabel}
+          onClick={() => props.onClear?.()}
+        >
           <X size={12} aria-hidden="true" />
         </button>
       ) : null}
-      {children}
+      {props.children}
     </div>
   );
 }

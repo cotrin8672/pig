@@ -8,29 +8,33 @@ import {
 } from "../../scripts/ui-fixture";
 
 test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
-  "turn rail stays out of text selection and its right-biased ticks animate together",
+  "right-edge turn rail stays out of text selection and its inward-biased ticks animate together",
   () =>
     runUiFixture(
       "turn-rail",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {onCleanup,flush}=await import("solid-js");
       const {TurnRail}=await import(${fixtureImport(new URL("./TurnRail.tsx", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
       const records=Array.from({length:60},(_,i)=>({id:String(i),kind:"message",message:{role:"user",content:"Turn "+i}}));
-      const root=createFixtureRoot(createRoot);
       const thread={current:null};
-      flushSync(()=>root.render(
-        <div style={{position:"relative",marginLeft:32,height:560,background:"#000","--chat-width":"480px","--ds-text-faint":"#aaa","--ds-text-secondary":"#aaa","--ds-accent":"#62e5ff"}}>
-          <section ref={thread} style={{height:"100%",display:"grid",placeItems:"center"}}>
+      const disposeRoot=render(()=>
+        <div style={{position:"relative","margin-inline":"32px","container-type":"inline-size",height:"560px",background:"#000","--chat-width":"480px","--ds-text-faint":"#aaa","--ds-text-secondary":"#aaa","--ds-accent":"#62e5ff"}}>
+          <section ref={element=>{
+            thread.current=element;
+            onCleanup(()=>{if(thread.current===element)thread.current=null;});
+          }} style={{height:"100%",display:"grid","place-items":"center"}}>
             <p>Select this text without opening the conversation turns.</p>
           </section>
           <TurnRail sessionId="test" records={records} thread={thread}/>
         </div>
-      ));
+      ,document.getElementById('root'));flush();
       const rail=document.querySelector(".turn-rail");
       const ticks=rail.firstElementChild;
+      const shell=rail.parentElement;
+      check(Math.abs(rail.getBoundingClientRect().right-(shell.getBoundingClientRect().right-8))<1,"the rail sits on the right without covering the thread scrollbar");
       const input=async (type,point,extra={})=>{
         window.__fixtureInput={method:"Input.dispatchMouseEvent",params:{type,...point,...extra}};
         await until(()=>!window.__fixtureInput,"input "+type);
@@ -45,13 +49,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const open=()=>ticks.querySelector("[data-open]");
       await input("mouseMoved",point);
       check(open()===ticks.children[14]&&hit(),"hover opens the turn under the pointer");
+      const card=()=>rail.querySelector(".turn-rail-card");
+      check(card().dataset.side==="left"&&card().getBoundingClientRect().right<ticks.getBoundingClientRect().left,"the preview opens inward, to the left of the ticks");
       check(ticks.scrollHeight>ticks.clientHeight&&ticks.clientWidth===ticks.offsetWidth&&getComputedStyle(ticks).scrollbarWidth==="none","overflow has no visible scrollbar or gutter, even on hover");
       await until(()=>!ticks.getAnimations({subtree:true}).length,"tick transitions settle");
 
       const pixels=await capturePixels();
       const line=(i,sample=pixels)=>{
         const tick=ticks.children[i];
-        const {left}=tick.getBoundingClientRect(),{right}=ticks.getBoundingClientRect();
+        const {left}=ticks.getBoundingClientRect(),{right}=tick.getBoundingClientRect();
         const {y}=center(tick);
         const painted=[];
         for(let x=Math.ceil(left);x<right;x++) if(sample(x,y)[0]>30) painted.push(x);
@@ -61,7 +67,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(peak.length>near.length&&near.length-far.length>=7,"the mound falls off steeply");
       const rest=line(9);
       const leftGrowth=rest.left-peak.left,rightGrowth=peak.right-rest.right;
-      check(leftGrowth>=5&&rightGrowth-leftGrowth>=8,"the peak extends a little to the left and farther to the right");
+      check(rightGrowth>=5&&leftGrowth-rightGrowth>=8,"the peak extends a little to the right and farther inward to the left");
       const tinted=i=>{
         const {left,right}=line(i),{y}=center(ticks.children[i]);
         const [r,,b]=pixels((left+right)/2,y);
@@ -79,19 +85,19 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const narrowPixels=await capturePixels();
       const narrowPeak=line(14,narrowPixels),narrowRest=line(9,narrowPixels);
       const narrowLeft=narrowRest.left-narrowPeak.left,narrowRight=narrowPeak.right-narrowRest.right;
-      check(narrowLeft>=5&&narrowRight-narrowLeft>=8,"the narrow peak still extends on both sides without clipping");
+      check(narrowRight>=5&&narrowLeft-narrowRight>=8,"the narrow peak still extends on both sides without clipping");
       rail.style.removeProperty("--chat-width");
       await input("mouseMoved",point);
       await until(()=>!ticks.getAnimations({subtree:true}).length,"restored tick transitions settle");
 
       const before=open();
-      window.__fixtureInput={method:"Input.dispatchMouseEvent",params:{type:"mouseWheel",x:ticks.getBoundingClientRect().left-8,y:point.y,deltaX:0,deltaY:50}};
+      window.__fixtureInput={method:"Input.dispatchMouseEvent",params:{type:"mouseWheel",x:ticks.getBoundingClientRect().right+8,y:point.y,deltaX:0,deltaY:50}};
       await until(()=>{
         const after=open();
         if(!after||after===before)return false;
         const transitions=[before,after].flatMap(tick=>{
           const animations=tick.getAnimations({subtree:true});
-          return ["width","left","background-color"].map(property=>animations.find(animation=>animation.transitionProperty===property));
+          return ["width","right","background-color"].map(property=>animations.find(animation=>animation.transitionProperty===property));
         });
         return transitions.every(animation=>animation&&animation.startTime===transitions[0]?.startTime&&animation.effect.getTiming().duration===transitions[0].effect.getTiming().duration);
       },"the previous and next preview tick animate color, width and offset together");
@@ -100,8 +106,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
 
       const text=thread.current.querySelector("p");
       const from=center(text);
+      check(!rail.contains(document.elementFromPoint(ticks.getBoundingClientRect().left+2,from.y)),"the inward paint margin does not capture text clicks");
       await input("mousePressed",from,{button:"left",buttons:1,clickCount:1});
-      await input("mouseMoved",{x:from.x-100,y:from.y},{button:"left",buttons:1});
+      await input("mouseMoved",{x:from.x+100,y:from.y},{button:"left",buttons:1});
       await input("mouseMoved",point,{button:"left",buttons:1});
       check(!hit()&&!open()&&getComputedStyle(rail).visibility==="hidden","dragging into the rail does not reveal or hit it");
       await input("mouseReleased",point,{button:"left",buttons:0,clickCount:1});
@@ -110,6 +117,11 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await until(hit,"the rail is interactive again");
       await input("mouseMoved",point);
       check(open(),"preview returns after clearing selection");
+      shell.style.width="320px";
+      await input("mouseMoved",center(open()));
+      const narrowCard=card().getBoundingClientRect(),narrowShell=shell.getBoundingClientRect();
+      check(narrowCard.left>=narrowShell.left&&narrowCard.right<=narrowShell.right,"the preview stays inside a narrow pane");
+      disposeRoot();
       `,
     ),
   60_000,

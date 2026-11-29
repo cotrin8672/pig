@@ -1,128 +1,165 @@
-import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { useT } from "./i18n";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { Check, ChevronDown } from "./lucide";
 import { usePicker } from "./Picker";
 import { SearchField } from "./primitives/SearchField";
-
-export function FontPicker({
-  label,
-  value,
-  fonts,
-  onChange,
-}: {
+export function FontPicker(_props: {
   label: string;
   value: string;
   fonts: string[];
   onChange: (family: string) => void;
 }) {
-  const t = useT();
-  const { ref, close } = usePicker();
-  const id = useId();
-  const search = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const [open, setOpen] = useState(false);
-  const options = ["", ...fonts].filter((family) =>
-    (family || t["System default"])
-      .toLocaleLowerCase()
-      .includes(query.trim().toLocaleLowerCase()),
+  const translationDictionary = useTranslationDictionary();
+  const { ref, element, close } = usePicker();
+  const id = createUniqueId();
+  const search = {
+    current: null,
+  } as {
+    current: HTMLInputElement | null;
+  };
+  const list = {
+    current: null,
+  } as {
+    current: HTMLDivElement | null;
+  };
+  const [query, setQuery] = createSignal("");
+  const [active, setActive] = createSignal(0);
+  const [open, setOpen] = createSignal(false);
+  const options = createMemo(() =>
+    ["", ..._props.fonts].filter((family) =>
+      (family || translationDictionary()["System default"])
+        .toLocaleLowerCase()
+        .includes(query().trim().toLocaleLowerCase()),
+    ),
   );
-  useEffect(() => {
-    if (open)
-      list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+  createEffect(
+    createMemo(() => [open(), active()], {
+      equals: shallow,
+    }),
+    () => {
+      const _current = open(),
+        _current2 = active();
+      if (_current)
+        list.current?.children[_current2]?.scrollIntoView({
+          block: "nearest",
+        });
+    },
+  );
   function select(family: string) {
-    onChange(family);
+    _props.onChange(family);
     close();
   }
   return (
     <details
-      className="picker font-picker"
+      class="picker font-picker"
       ref={ref}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
           event.currentTarget.open = false;
       }}
       onToggle={() => {
-        const isOpen = !!ref.current?.open;
+        const isOpen = !!element()?.open;
         setOpen(isOpen);
         if (isOpen) {
           setQuery("");
-          setActive(Math.max(0, ["", ...fonts].indexOf(value)));
+          setActive(Math.max(0, ["", ..._props.fonts].indexOf(_props.value)));
           search.current?.focus();
         }
       }}
     >
       <summary
-        className="picker-trigger"
-        aria-label={`${label}: ${value || t["System default"]}`}
+        class="picker-trigger"
+        aria-label={attributeValue(
+          `${_props.label}: ${_props.value || translationDictionary()["System default"]}`,
+        )}
       >
-        <span>{value || t["System default"]}</span>
+        <span>{_props.value || translationDictionary()["System default"]}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
-      <div className="picker-panel font-picker-panel">
+      <div class="picker-panel font-picker-panel">
         <SearchField
           variant="inline"
-          className="font-picker-search"
-          ref={search}
+          class="font-picker-search"
+          ref={(_element) => (search.current = _element)}
           type="search"
           role="combobox"
-          aria-label={`${label}: ${t["Search fonts"]}`}
-          placeholder={t["Search fonts"]}
-          aria-expanded={open}
-          aria-controls={id}
+          aria-label={attributeValue(
+            `${_props.label}: ${translationDictionary()["Search fonts"]}`,
+          )}
+          placeholder={translationDictionary()["Search fonts"]}
+          aria-expanded={attributeValue(open())}
+          aria-controls={attributeValue(id)}
           aria-autocomplete="list"
-          aria-activedescendant={
-            options[active] !== undefined ? `${id}-${active}` : undefined
-          }
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
+          aria-activedescendant={attributeValue(
+            options()[active()] !== undefined ? `${id}-${active()}` : undefined,
+          )}
+          value={query()}
+          onInput={(event) => {
+            setQuery(event.currentTarget.value);
             setActive(0);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.isComposing || event.keyCode === 229) return;
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               event.stopPropagation();
               const direction = event.key === "ArrowDown" ? 1 : -1;
               setActive((index) =>
-                Math.max(0, Math.min(options.length - 1, index + direction)),
+                Math.max(0, Math.min(options().length - 1, index + direction)),
               );
             } else if (event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
-              if (options[active] !== undefined) select(options[active]);
+              if (options()[active()] !== undefined)
+                select(options()[active()]);
             }
           }}
         />
         <div
           id={id}
-          ref={list}
+          ref={(_element2) => (list.current = _element2)}
           role="listbox"
-          aria-label={label}
-          className="font-picker-list"
+          aria-label={attributeValue(_props.label)}
+          class="font-picker-list"
         >
-          {options.map((family, index) => (
-            <button
-              key={family}
-              id={`${id}-${index}`}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={family === value}
-              data-active={index === active}
-              onClick={() => select(family)}
-            >
-              <span>{family || t["System default"]}</span>
-              {family === value && <Check size={14} aria-hidden="true" />}
-            </button>
-          ))}
+          {
+            <For each={options()} keyed={(family) => family}>
+              {(_item, _index) => (
+                <button
+                  id={`${id}-${_index()}`}
+                  type="button"
+                  role="option"
+                  tabindex={-1}
+                  aria-selected={attributeValue(_item() === _props.value)}
+                  data-active={attributeValue(_index() === active())}
+                  onClick={() => select(_item())}
+                >
+                  <span>
+                    {_item() || translationDictionary()["System default"]}
+                  </span>
+                  {_item() === _props.value && (
+                    <Check size={14} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </For>
+          }
         </div>
-        {options.length === 0 && (
-          <p className="settings-empty" role="status">
-            {t["No matching fonts"]}
+        {options().length === 0 && (
+          <p class="settings-empty" role="status">
+            {translationDictionary()["No matching fonts"]}
           </p>
         )}
       </div>

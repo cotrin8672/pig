@@ -1,107 +1,151 @@
-import { Bot, ChevronDown, ChevronUp, Puzzle } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { JSX } from "@solidjs/web";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  Show,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type { TranscriptRecord } from "../shared/transcript";
-import { useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import { inboundMessage } from "./inbound-message";
+import { Bot, ChevronDown, ChevronUp, Puzzle } from "./lucide";
 import { MessageBubble } from "./patterns/MessageBubble";
 import "./sender-bubble.css";
 
 /** The label riding on top of a bubble the user did not type. */
-export function SenderHead({
-  icon,
-  label,
-  name,
-  detail,
-  failed,
-}: {
-  icon: ReactNode;
+export function SenderHead(_props: {
+  icon: JSX.Element;
   label?: string;
   name: string;
   detail?: string;
   failed?: boolean;
 }) {
   return (
-    <span className="sender-head" data-failed={failed || undefined}>
-      {icon}
-      {label && <span>{label}</span>}
-      <strong>{name}</strong>
-      {detail && <span className="sender-detail">{detail}</span>}
+    <span
+      class="sender-head"
+      data-failed={attributeValue(_props.failed || undefined)}
+    >
+      {_props.icon}
+      {_props.label && <span>{_props.label}</span>}
+      <strong>{_props.name}</strong>
+      {_props.detail && <span class="sender-detail">{_props.detail}</span>}
     </span>
   );
 }
 
 /** An extension message to the agent: drawn as someone else's message, not as a tool card. */
-export function InboundMessage({
-  record,
-  images,
-}: {
+export function InboundMessage(_props2: {
   record: TranscriptRecord;
-  images?: ReactNode;
+  images?: JSX.Element;
 }) {
-  const t = useT().agentTools;
-  const [open, setOpen] = useState(false);
-  const [long, setLong] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
-  const inbound = inboundMessage(record);
-  // The toggle exists only when the clamp hides text; resizes (width, new text) re-measure.
-  useLayoutEffect(() => {
-    const element = body.current;
-    if (!element || open) return;
-    const measure = () =>
-      setLong(element.scrollHeight > element.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [open]);
-  if (!inbound) return null;
-  const head = (
-    <SenderHead
-      icon={
-        inbound.subagent ? (
-          <Bot size={12} aria-hidden="true" />
-        ) : (
-          <Puzzle size={12} aria-hidden="true" />
-        )
-      }
-      name={inbound.sender}
-      detail={inbound.status && (t.statuses[inbound.status] ?? inbound.status)}
-      failed={inbound.status === "failed"}
-    />
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
   );
+  const [open, setOpen] = createSignal(false);
+  const [long, setLong] = createSignal(false);
+  const inbound = createMemo(() => inboundMessage(_props2.record));
   return (
-    <div className="response-turn" data-record-id={record.id}>
-      <article className="message user">
-        <div className="user-turn">
-          {images}
-          <MessageBubble sender={head}>
-            {inbound.text && (
-              <div
-                ref={body}
-                className="sender-body"
-                data-open={open || undefined}
-              >
-                {inbound.text}
+    <Show when={inbound()}>
+      {(message) => {
+        const [body, setBody] = createSignal<HTMLDivElement | null>(null);
+        const detail = createMemo(() => {
+          const status = message().status;
+          return status
+            ? (agentToolTranslations().statuses[status] ?? status)
+            : undefined;
+        });
+        createEffect(
+          createMemo(() => [open(), body(), message().text] as const, {
+            equals: shallow,
+          }),
+          ([expanded, element, text]) => {
+            if (!element || !text) {
+              setLong(false);
+              return;
+            }
+            if (expanded) return;
+            const measure = () =>
+              setLong(element.scrollHeight > element.clientHeight + 1);
+            measure();
+            const observer = new ResizeObserver(measure);
+            observer.observe(element);
+            return () => observer.disconnect();
+          },
+        );
+        const head = (
+          <SenderHead
+            icon={
+              message().subagent ? (
+                <Bot size={12} aria-hidden="true" />
+              ) : (
+                <Puzzle size={12} aria-hidden="true" />
+              )
+            }
+            name={message().sender}
+            detail={detail()}
+            failed={message().status === "failed"}
+          />
+        );
+        return (
+          <div
+            class="response-turn"
+            data-record-id={attributeValue(_props2.record.id)}
+          >
+            <article class="message user">
+              <div class="user-turn">
+                {_props2.images}
+                <MessageBubble sender={head}>
+                  <Show when={!!message().text}>
+                    {(_text) => {
+                      let ownedBody: HTMLDivElement | null = null;
+                      onCleanup(() =>
+                        setBody((current) =>
+                          current === ownedBody ? null : current,
+                        ),
+                      );
+                      return (
+                        <div
+                          ref={(element) => {
+                            ownedBody = element;
+                            setBody(element);
+                          }}
+                          class="sender-body"
+                          data-long={attributeValue(long() || undefined)}
+                          data-open={attributeValue(open() || undefined)}
+                        >
+                          {message().text}
+                        </div>
+                      );
+                    }}
+                  </Show>
+                  {(long() || open()) && (
+                    <button
+                      type="button"
+                      class="sender-toggle"
+                      aria-expanded={attributeValue(open())}
+                      onClick={() => setOpen((value) => !value)}
+                    >
+                      {open()
+                        ? agentToolTranslations().collapse
+                        : agentToolTranslations().expand}
+                      {open() ? (
+                        <ChevronUp size={13} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={13} aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </MessageBubble>
               </div>
-            )}
-            {(long || open) && (
-              <button
-                type="button"
-                className="sender-toggle"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-              >
-                {open ? t.collapse : t.expand}
-                {open ? (
-                  <ChevronUp size={13} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={13} aria-hidden="true" />
-                )}
-              </button>
-            )}
-          </MessageBubble>
-        </div>
-      </article>
-    </div>
+            </article>
+          </div>
+        );
+      }}
+    </Show>
   );
 }

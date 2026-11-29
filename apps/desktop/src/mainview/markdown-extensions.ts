@@ -1,4 +1,5 @@
 import type { Element, Root } from "hast";
+import type { Processor } from "unified";
 import { complete } from "./positioned-katex";
 
 export const alertKinds = [
@@ -15,6 +16,40 @@ const isElement = (node: unknown): node is Element =>
   (node as Element | undefined)?.type === "element";
 const classes = (node: Element) =>
   Array.isArray(node.properties.className) ? node.properties.className : [];
+
+/** Raw UNC destinations keep Windows separators, not Markdown escapes. */
+export function uncFileLinks(this: Processor) {
+  let start = -1;
+  const extensions = this.data("fromMarkdownExtensions") ?? [];
+  extensions.push({
+    beforeEnter(token) {
+      if (
+        token.type === "resourceDestinationString" ||
+        token.type === "definitionDestinationString"
+      )
+        start = /^\\\\[^\\]/.test(this.sliceSerialize(token))
+          ? token.start.offset
+          : -1;
+    },
+    afterExit(token) {
+      if (
+        token.type === "resourceDestinationString" ||
+        token.type === "definitionDestinationString"
+      ) {
+        start = -1;
+        return;
+      }
+      if (start < 0 || token.type !== "characterEscape") return;
+      const raw = this.sliceSerialize(token);
+      if (raw === "\\\\" && token.start.offset !== start) return;
+      const parent = this.stack.at(-1);
+      const tail =
+        parent && "children" in parent ? parent.children.at(-1) : undefined;
+      if (tail?.type === "text") tail.value = tail.value.slice(0, -1) + raw;
+    },
+  });
+  this.data("fromMarkdownExtensions", extensions);
+}
 
 /** GitHub alert: `> [!NOTE]` alone on the blockquote's first line. */
 function alert(quote: Element) {

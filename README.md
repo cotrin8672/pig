@@ -1,7 +1,11 @@
 # pig
 
 pig (pi on gui) is a thin GUI client for the pi agent harness.
-Tauri 2, Bun, React 19, Vite, Tailwind v4, and zustand.
+Tauri 2, Bun, Solid 2, Vite, Tailwind v4, and zustand/vanilla.
+
+See [the native Solid UI migration](docs/solidjs-migration.md) for runtime and
+renderer compatibility notes. Historical React performance studies are not
+measurements of the current UI.
 
 ## Install
 
@@ -101,8 +105,8 @@ overrides, or a desktop session.
 
 Add a project folder with **+**, open **Providers** to sign in with an OpenAI
 ChatGPT Plus/Pro or Anthropic Claude Pro/Max subscription, then create a chat
-with the project's **+**. Enter sends; Shift+Enter inserts a newline. Sending
-while pi is running queues a follow-up. Stop aborts the current run. Closing a
+with the project's **+**. Enter inserts a newline; Shift+Enter sends a follow-up,
+and Ctrl+Enter steers. A follow-up while pi is running is queued. Stop aborts the current run. Closing a
 chat releases its live SDK session without deleting history.
 
 Launching pig again while it is running opens another window of the same app

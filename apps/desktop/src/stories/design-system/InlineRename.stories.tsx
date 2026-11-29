@@ -1,20 +1,22 @@
-import type { Meta } from "@storybook/react-vite";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
 import { InlineRename } from "../../mainview/patterns/InlineRename";
 import { Button } from "../../mainview/primitives/Button";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/InlineRename",
   component: InlineRename,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof InlineRename>;
-
 export const States = {
   name: "InlineRename",
   render: function Example() {
-    const [title, setTitle] = useState("デザインの見直し");
-    const [editing, setEditing] = useState(false);
+    const [title, setTitle] = createSignal("デザインの見直し");
+    const [editing, setEditing] = createSignal(false);
     return (
       <PrimitiveSpecimen
         layer="Patterns"
@@ -35,17 +37,17 @@ export const States = {
           },
         ]}
       >
-        <div className="ds-specimen-line">
-          {editing ? (
+        <div class="ds-specimen-line">
+          {editing() ? (
             <InlineRename
-              value={title}
+              value={title()}
               label="チャット名"
               onCommit={setTitle}
               onDone={() => setEditing(false)}
             />
           ) : (
             <>
-              <span>{title}</span>
+              <span>{title()}</span>
               <Button onClick={() => setEditing(true)}>名前を変更</Button>
             </>
           )}

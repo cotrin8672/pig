@@ -15,8 +15,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "inactive-pane-composer",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {ChatLayout}=await import(${local("./ChatLayout.tsx")});
       const {ComposerFrame}=await import(${local("./ComposerFrame.tsx")});
       const {ModelPicker}=await import(${local("./ModelPicker.tsx")});
@@ -26,17 +26,18 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await import(${local("./composer.css")});
       await import(${local("./panes.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
+      const root=document.getElementById('root');
       const provider={id:'openai-codex',name:'OpenAI Codex',configured:true};
       const models=[{provider:provider.id,id:'model-0',name:'Model 0',effortLevels:['low','high'],effectiveDefaultEffort:'high'}];
-      useStore.setState(s=>({bootstrap:{...s.bootstrap,providers:[provider],models,disabledModels:[],accountCatalogs:undefined},settings:{...s.settings,language:'en'}}));
+      useStore.setState(s=>({bootstrap:{...s.bootstrap,providers:[provider],models,disabledModels:[],accountCatalogs:undefined},settings:{...s.settings,language:'en'}}));flush();
       const pane=(active)=>(
-        <section className="pane-view" data-active={active} style={{position:'absolute',top:0,bottom:0,left:active?0:'50%',width:'50%'}}>
-          <ChatLayout composer={<ComposerFrame><div className="composer"><textarea defaultValue="draft"/><div className="composer-toolbar"><ModelPicker selection={{model:models[0],effort:'high',effortLevels:['low','high']}}/><button type="button" className="send-button">send</button></div></div></ComposerFrame>}>
+        <section class="pane-view" data-active={String(active)} style={{position:'absolute',top:'0px',bottom:'0px',left:active?'0px':'50%',width:'50%'}}>
+          <ChatLayout composer={<ComposerFrame><div class="composer"><textarea>draft</textarea><div class="composer-toolbar"><ModelPicker selection={{model:models[0],effort:'high',effortLevels:['low','high']}}/><button type="button" class="send-button">send</button></div></div></ComposerFrame>}>
             <div>chat</div>
           </ChatLayout>
         </section>);
-      flushSync(()=>root.render(<div style={{position:'fixed',inset:0}}>{pane(true)}{pane(false)}</div>));
+      const disposeRoot=render(()=><div style={{position:'fixed',inset:'0px'}}>{pane(true)}{pane(false)}</div>,root);
+      flush();
       await wait();
       const [on,off]=[...document.querySelectorAll('.pane-view')].map(p=>p.querySelector('.composer'));
       const alpha=(color)=>{const m=color.match(/[\\d.]+/g).map(Number);return color.startsWith('rgba')||color.includes('/')?m[3]:1;};
@@ -51,6 +52,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(getComputedStyle(off).opacity==='1','no whole-surface opacity');
       check(off.getBoundingClientRect().height===on.getBoundingClientRect().height,'receding must not change the composer size');
       check(!off.querySelector('textarea').disabled,'the inactive composer stays typeable');
+      disposeRoot();
       `,
     ),
   60_000,

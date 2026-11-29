@@ -10,6 +10,7 @@ const desktop = fileURLToPath(new URL("..", import.meta.url));
 
 // Real SDK startup, native processes and large storage fixtures belong off the PR path.
 const integration = [
+  "chat-renderer-runtime-assets",
   "chat-history-import",
   "local-chat-history",
   "extension-ui",
@@ -45,13 +46,17 @@ const integration = [
 ].map((name) => `src/bun/${name}.test.ts`);
 const ui = [
   "browser-context-ui",
+  "edit-menu-ui",
   "mcp-apps-ui",
   "chat-history-import-ui",
   "statistics-ui",
+  "storybook-renderer-ui",
   "transcript-ui",
   "annotation-selection-ui",
   "remote-recovery-ui",
   "chat-target-ui",
+  "picker-motion-ui",
+  "disclosure-motion-ui",
   "grep-ui",
   "sidebar-update-dot-ui",
   "sidebar-resize-ui",
@@ -62,6 +67,8 @@ const ui = [
   "session-resume-ui",
   "runtime-suspension-ui",
   "pane-updates-ui",
+  "pane-drag-ui",
+  "pending-arrival-ui",
   "work-folding-ui",
   "history-paging-ui",
   "turn-rail-ui",
@@ -75,6 +82,9 @@ const ui = [
   "output-dom-ui",
   "syntax-ranges-ui",
   "syntax-streaming-ui",
+  "tooltip-ui",
+  "type-to-compose-ui",
+  "virtual-turns-ui",
   "dynamic-theme-ui",
   "search-ui",
   "composer-layers-ui",
@@ -83,14 +93,24 @@ const ui = [
   "context-indicator-ui",
   "effort-chip-ui",
   "markdown-blocks-ui",
+  "markdown-images-ui",
   "file-drop-ui",
   "inactive-pane-composer-ui",
   "widget-ui",
-].map((name) => `src/mainview/${name}.test.ts`);
+]
+  .map((name) => `src/mainview/${name}.test.ts`)
+  .concat([
+    ".storybook/current-ui-ui.test.ts",
+    ".storybook/design-system-ui.test.ts",
+    ".storybook/panes-ui.test.ts",
+    ".storybook/tooltip-theme-ui.test.ts",
+  ]);
 
 export function testFiles(suite: TestSuite): string[] {
   const source = [...new Bun.Glob("src/**/*.test.{ts,tsx}").scanSync(desktop)];
   const scripts = [
+    "scripts/solid-jsx.test.ts",
+    "scripts/ssr-markup.test.ts",
     "scripts/ui-style-rules.test.ts",
     "scripts/sdk-runtime-assets.test.ts",
     "scripts/run-tests.test.ts",

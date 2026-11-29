@@ -1,6 +1,9 @@
-import { Check, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
+import { Dynamic } from "@solidjs/web";
+import { For, Show } from "solid-js";
+import type { Notice } from "../shared/rpc-schema";
 import { sessionLink } from "../shared/session-links";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { Check, CircleAlert, Info, TriangleAlert, X } from "./lucide";
 import { openChatLink } from "./rpc";
 import { dismissNotice, markNoticeRead, showError, useStore } from "./store";
 
@@ -12,53 +15,61 @@ const icons = {
 };
 
 export function Notifications() {
-  const t = useT();
-  const notices =
-    useStore((s) => (s.clearingNotices ? undefined : s.notices)) ?? [];
+  const translationDictionary = useTranslationDictionary();
+  const notices = useStore((s) => (s.clearingNotices ? [] : s.notices));
   const snapshots = useStore((s) => s.snapshots);
+  function select(notice: Notice & { id: string }) {
+    if (!notice.session) return;
+    markNoticeRead(notice.id);
+    dismissNotice(notice.id);
+    void openChatLink(sessionLink(notice.session.id)).catch(showError);
+  }
   return (
-    <section className="notifications" aria-label={t.Notifications}>
-      {notices.map((notice) => {
-        const Icon = icons[notice.level];
-        const session = notice.session;
-        return (
+    <section
+      class="notifications"
+      aria-label={translationDictionary().Notifications}
+    >
+      <For each={notices()} keyed={(notice) => notice.id}>
+        {(notice) => (
           <div
-            key={notice.id}
-            className={`toast ${notice.level}`}
+            class={`toast ${notice().level}`}
             role={
-              notice.level === "error" || notice.level === "warning"
+              notice().level === "error" || notice().level === "warning"
                 ? "alert"
                 : "status"
             }
           >
-            <Icon size={14} aria-hidden="true" />
-            <div className="notification-content">
-              <div aria-description={notice.message}>{notice.message}</div>
-              {session && (
-                <button
-                  type="button"
-                  className="notification-session"
-                  aria-description={snapshots[session.id]?.info.title}
-                  onClick={() => {
-                    markNoticeRead(notice.id);
-                    dismissNotice(notice.id);
-                    void openChatLink(sessionLink(session.id)).catch(showError);
-                  }}
-                >
-                  {snapshots[session.id]?.info.title || t["Back to chat"]}
-                </button>
-              )}
+            <Dynamic
+              component={icons[notice().level]}
+              size={14}
+              aria-hidden="true"
+            />
+            <div class="notification-content">
+              <div aria-description={notice().message}>{notice().message}</div>
+              <Show when={notice().session}>
+                {(session) => (
+                  <button
+                    type="button"
+                    class="notification-session"
+                    aria-description={snapshots()[session().id]?.info.title}
+                    onClick={() => select(notice())}
+                  >
+                    {snapshots()[session().id]?.info.title ||
+                      translationDictionary()["Back to chat"]}
+                  </button>
+                )}
+              </Show>
             </div>
             <button
               type="button"
-              aria-label={t["Dismiss notification"]}
-              onClick={() => dismissNotice(notice.id)}
+              aria-label={translationDictionary()["Dismiss notification"]}
+              onClick={() => dismissNotice(notice().id)}
             >
               <X size={14} aria-hidden="true" />
             </button>
           </div>
-        );
-      })}
+        )}
+      </For>
     </section>
   );
 }

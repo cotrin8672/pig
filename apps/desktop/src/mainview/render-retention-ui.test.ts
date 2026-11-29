@@ -12,8 +12,8 @@ test(
     runUiFixture(
       "render-retention",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show,For}=await import("solid-js");
   const {Markdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   const {CodeText}=await import(${fixtureImport(new URL("./HighlightedCode.tsx", import.meta.url))});
   const {prepareMarkdown}=await import(${fixtureImport(new URL("./markdown-processing.ts", import.meta.url))});
@@ -25,7 +25,14 @@ test(
   await import(${fixtureImport(import.meta.resolve("katex/dist/katex.min.css"))});
   ${fixtureHelpers}
   ${syntaxFixture}
-  const root=createFixtureRoot(createRoot),metrics=window.__fixtureMetrics={};
+  const root=document.getElementById('root'),metrics=window.__fixtureMetrics={};
+  const [mathCase,setMathCase]=createSignal<string>();
+  const [text,setText]=createSignal(''),[final,setFinal]=createSignal(false);
+  const [codes,setCodes]=createSignal<string[]>([]);
+  const dispose=render(()=><>
+    <Show when={mathCase()} keyed>{_case=><div class="prose"><Markdown text={text()} streaming={!final()}/></div>}</Show>
+    <Show when={codes().length>0}><div><For each={codes()}>{(source,index)=><pre data-code-index={String(index())} style={{height:'120px',overflow:'auto'}}><CodeText text={source} language="ts"/></pre>}</For></div></Show>
+  </>,root);
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const gate=queue=>{
     const original=queue.run,waiting=[];let holding=true;
@@ -42,10 +49,9 @@ test(
     'Intro\\n\\n\\\\[x = \\\\frac{1}{2}\\\\]',
     'Intro\\n\\n~~~math\\nx = \\\\frac{1}{2}\\n~~~',
   ]){
-    let text=initial;
-    await prepareMarkdown(normalizeMath(text));
-    const render=final=>flushSync(()=>root.render(<div className="prose"><Markdown text={text} streaming={!final}/></div>));
-    render(false);await until(()=>document.querySelector('.katex-display'),'initial completed formula');
+    await prepareMarkdown(normalizeMath(initial));
+    setText(initial);setFinal(false);setMathCase(initial);flush();
+    await until(()=>document.querySelector('.katex-display'),'initial completed formula');
     await document.fonts.ready;await wait();
     const formula=document.querySelector('.katex-display'),before=formula.getBoundingClientRect();
     const walker=document.createTreeWalker(formula.querySelector('.katex-html'),NodeFilter.SHOW_TEXT);
@@ -70,27 +76,26 @@ test(
     requestAnimationFrame(frame);
     try{
       for(const chunk of ['\\n\\nNext',' paragraph.','\\n\\nAnother paragraph.']){
-        text+=chunk;render(false);await sleep(140);stable();
+        setText(value=>value+chunk);flush();await sleep(140);stable();
       }
       check(markdown.waiting.length>0,'the test must genuinely hold Markdown work');
       check(document.querySelector('.prose').textContent.includes('Another paragraph.'),'pending prose remains current and visible');
       markdown.release();
       await until(()=>!markdownWorker.stats().running&&!document.querySelector('.markdown-pending-source'),'latest parse settles');
       await wait();stable();
-      render(true);await wait();stable();
+      setFinal(true);flush();await wait();stable();
       check(!failure,'per-frame math regression: '+String(failure));
       check(frames>10,'observe real frames through pending and completed parsing');
       metrics['math'+caseIndex++]={frames,originalFormulaRetained:true,selectionRetained:true};
     }finally{
       running=false;markdown.release();markdown.restore();
-      getSelection().removeAllRanges();flushSync(()=>root.render(null));await wait();
+      getSelection().removeAllRanges();setMathCase(undefined);flush();await wait();
     }
   }
 
   const sources=Array.from({length:3},(_,i)=>('const value'+i+' = fn(a, b, c) + foo.bar[0] * (x - y);\\n').repeat(1500));
   await highlightCode(sources[0],'ts');
-  const renderCodes=count=>flushSync(()=>root.render(<div>{sources.slice(0,count).map((text,i)=><pre key={i} data-code-index={i} style={{height:120,overflow:'auto'}}><CodeText text={text} language="ts"/></pre>)}</div>));
-  renderCodes(1);await until(syntaxReady,'first mounted code is colored');await wait();
+  setCodes(sources.slice(0,1));flush();await until(syntaxReady,'first mounted code is colored');await wait();
   const code=document.querySelector('pre'),leaf=code.querySelector('.syntax-text').firstChild;
   const color=syntaxStyle(leaf,0).color,mark=new Range();mark.setStart(leaf,0);mark.setEnd(leaf,5);
   getSelection().setBaseAndExtent(leaf,5,leaf,0);
@@ -101,14 +106,14 @@ test(
     check(code.textContent===sources[0],'eviction must preserve every source byte');
   };
   for(const count of [2,3]){
-    renderCodes(count);
+    setCodes(sources.slice(0,count));flush();
     await until(()=>!syntaxWorker.stats().running&&!syntaxWorker.stats().pending,'additional code finishes');
     await wait();stableCode();
   }
   await until(()=>!cachedHighlight(sources[0],'ts'),'mounted results must not make the shared cache unbounded');
-  renderCodes(3);await wait();stableCode();
+  setCodes(sources.slice(0,3));flush();await wait();stableCode();
   metrics.cacheEviction={mountedResultEvicted:true,originalDomAndColorRetained:true};
-  getSelection().removeAllRanges();root.unmount();
+  getSelection().removeAllRanges();dispose();
   `,
       { viewport: { width: 900, height: 700 } },
     ),
@@ -121,25 +126,28 @@ test(
     runUiFixture(
       "math-streaming",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show}=await import("solid-js");
   const {Markdown,BuiltinMarkdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   const {prepareMarkdown}=await import(${fixtureImport(new URL("./markdown-processing.ts", import.meta.url))});
   const {markdownWorker}=await import(${fixtureImport(new URL("./markdown-worker-client.ts", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   await import(${fixtureImport(import.meta.resolve("katex/dist/katex.min.css"))});
   ${fixtureHelpers}
-  const root=createFixtureRoot(createRoot),metrics=window.__fixtureMetrics={};
+  const root=document.getElementById('root'),metrics=window.__fixtureMetrics={};
+  const [scenario,setScenario]=createSignal<string>();
+  const [text,setText]=createSignal(''),[final,setFinal]=createSignal(false);
+  const dispose=render(()=><Show when={scenario()} keyed>{_finish=><>
+    <div class="prose" data-stream="true"><Markdown text={text()} streaming={!final()}/></div>
+    <div class="prose" data-oracle="true"><Show when={final()}><BuiltinMarkdown data={{text:text()}} DefaultRenderer={()=>null}/></Show></div>
+  </>}</Show>,root);
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   for(const finish of ['close','stop']){
     const stable='Stable\\n\\n$$\\na = \\\\frac{1}{2}\\n$$';
-    let text=stable+'\\n\\n$$\\ny = \\\\frac{1',final=false;
-    await prepareMarkdown(text,undefined,true);
-    const render=()=>flushSync(()=>root.render(<>
-      <div className="prose" data-stream><Markdown text={text} streaming={!final}/></div>
-      <div className="prose" data-oracle>{final&&<BuiltinMarkdown data={{text}}/>}</div>
-    </>));
-    render();await wait();await document.fonts.ready;
+    const initial=stable+'\\n\\n$$\\ny = \\\\frac{1';
+    await prepareMarkdown(initial,undefined,true);
+    setText(initial);setFinal(false);setScenario(finish);flush();
+    await wait();await document.fonts.ready;
     const stream=document.querySelector('[data-stream]'),first=stream.querySelector('.katex-display');
     const raw=stream.querySelector('.markdown-pending-source');
     check(first&&raw,'one finished equation and one literal unfinished equation');
@@ -160,15 +168,15 @@ test(
     const release=()=>{holding=false;for(const job of waiting.splice(0))original(job.input,job.signal).then(job.resolve,job.reject);};
     try{
       for(const chunk of ['}{2}','\\n+ 3']){
-        text+=chunk;render();await sleep(160);await wait();stableView();
-        check(raw.textContent===text.slice(stable.length+2),'every current formula byte remains visible after parsing');
+        setText(value=>value+chunk);flush();await sleep(160);await wait();stableView();
+        check(raw.textContent===text().slice(stable.length+2),'every current formula byte remains visible after parsing');
       }
-      holding=true;text+=' + 4';render();await sleep(160);stableView();
+      holding=true;setText(value=>value+' + 4');flush();await sleep(160);stableView();
       check(waiting.length>0,'genuinely hold an old streaming parse');
       check(raw.textContent.endsWith('+ 4'),'pending math shows the latest suffix');
       running=false;check(!failure,'per-frame math regression: '+String(failure));
-      if(finish==='close')text+='\\n$$';
-      final=true;render();
+      if(finish==='close')setText(value=>value+'\\n$$');
+      setFinal(true);flush();
       await until(()=>stream.querySelectorAll('.katex').length===2&&document.querySelector('[data-oracle] .katex'),'final math settles even with a retired streaming job pending');
       await wait();
       check(first.isConnected,'finishing must retain the earlier equation DOM');
@@ -179,10 +187,10 @@ test(
       metrics[finish]={frames,literalWhileStreaming:true,finalParity:true,staleResultIgnored:true};
     }finally{
       running=false;release();markdownWorker.run=original;
-      flushSync(()=>root.render(null));await wait();
+      setScenario(undefined);flush();await wait();
     }
   }
-  root.unmount();
+  dispose();
   `,
       { viewport: { width: 900, height: 700 } },
     ),

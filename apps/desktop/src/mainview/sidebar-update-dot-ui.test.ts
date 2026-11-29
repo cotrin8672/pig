@@ -13,18 +13,17 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "sidebar-update-dot",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
-      flushSync(()=>useStore.setState(s=>({
+      useStore.setState(s=>({
         initialized:false,cachedSidebar:true,installed:[],appUpdate:undefined,
         settings:{...s.settings,language:'en'},
-      })));
-      flushSync(()=>root.render(<App/>));
+      }));flush();
+      const disposeRoot=render(()=><App/>,document.getElementById('root'));flush();
       await wait();
       const icons=()=>[...document.querySelectorAll('.sidebar-footer .sidebar-icon')];
       const settings=icons()[0],provider=icons()[1],extensions=icons()[2];
@@ -32,12 +31,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const before=rects();
       check(!document.querySelector('.sidebar-update-dot'),'no update badges before updates are known');
       const pkg={source:'npm:fixture',scope:'user',types:['extension'],updateAvailable:false};
-      flushSync(()=>useStore.setState({installed:[pkg],installedLoaded:true}));
+      useStore.setState({installed:[pkg],installedLoaded:true});flush();
       check(!extensions.querySelector('.sidebar-update-dot'),'up-to-date packages must not show a badge');
-      flushSync(()=>useStore.setState({
+      useStore.setState({
         installed:[pkg,{...pkg,source:'npm:other',updateAvailable:true}],
         appUpdate:{status:'available',current:'1.0.0',latest:'2.0.0'},
-      }));
+      });flush();
       await wait();
       check(JSON.stringify(rects())===JSON.stringify(before),'update badges must not move or resize icons');
       check(extensions.getAttribute('aria-label').includes('Update available'),'extension updates must have an accessible label');
@@ -53,15 +52,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       }
       const providerRect=provider.getBoundingClientRect();
       check(Math.abs(providerRect.bottom-peer.bottom-3)<0.1,'provider status must remain at the bottom right');
-      flushSync(()=>useStore.setState({installed:[pkg]}));
+      useStore.setState({installed:[pkg]});flush();
       check(!extensions.querySelector('.sidebar-update-dot')&&settings.querySelector('.sidebar-update-dot'),'finishing extension updates must clear only their badge');
-      flushSync(()=>useStore.setState({installed:[{...pkg,updateAvailable:true}]}));
+      useStore.setState({installed:[{...pkg,updateAvailable:true}]});flush();
       check(extensions.querySelector('.sidebar-update-dot'),'a new extension update must show its badge');
-      flushSync(()=>useStore.setState({installed:[],appUpdate:undefined}));
+      useStore.setState({installed:[],appUpdate:undefined});flush();
       check(!document.querySelector('.sidebar-update-dot'),'removal and app update completion must clear their badges');
       check(extensions.getAttribute('aria-label')==='Extensions','cleared updates must restore the accessible label');
       check(JSON.stringify(rects())===JSON.stringify(before),'clearing badges must preserve the icon layout');
-      root.unmount();
+      disposeRoot();
       `,
     ),
   60_000,

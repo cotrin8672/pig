@@ -1,38 +1,33 @@
-import type { Meta } from "@storybook/react-vite";
-import { Bot, ListChecks, TriangleAlert } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ComposerCountButton } from "../../mainview/ComposerCountButton";
-import { useComposerPopover } from "../../mainview/useComposerPopover";
+import { useComposerTray } from "../../mainview/ComposerTray";
+import { Bot, ListChecks, TriangleAlert } from "../../mainview/lucide";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 import "../../mainview/session-indicators.css";
-
 export default {
   title: "Design System/Domain/ComposerCountButton",
   component: ComposerCountButton,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ComposerCountButton>;
-
 function CounterExample() {
-  const { shown, trigger, panel } = useComposerPopover(["todo"], 360);
+  const { trigger, Panel } = useComposerTray(() => ["todo"]);
   return (
-    <div className="composer">
+    <div class="composer">
       <ComposerCountButton
         {...trigger("todo")}
         aria-label="作業の進捗：3件中2件完了"
         icon={ListChecks}
         count="2/3"
       />
-      <div
-        {...panel}
-        className="session-indicator-panel"
-        role="dialog"
-        aria-label="作業の進捗"
-      >
-        {shown && "確認待ちの作業が1件あります。"}
-      </div>
+      <Panel class="session-indicator-panel" aria-label="作業の進捗">
+        確認待ちの作業が1件あります。
+      </Panel>
     </div>
   );
 }
-
 export const States = {
   name: "ComposerCountButton",
   render: () => (

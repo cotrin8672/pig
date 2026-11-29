@@ -1,18 +1,18 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { PendingUserMessage } from "../../mainview/PendingUserMessage";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
-
 export default {
   title: "ChatRenderer/Messages/PendingUserMessage",
   component: PendingUserMessage,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof PendingUserMessage>;
-
 const example = {
   sessionId: "pending-preview",
   timestamp: Date.UTC(2026, 0, 1, 12),
 };
-
 export const States = {
   name: "PendingUserMessage",
   render: () => (
@@ -39,7 +39,11 @@ export const States = {
     >
       <PendingUserMessage
         {...example}
-        content={{ text: "このファイルを確認して。", images: [], pastes: [] }}
+        content={{
+          text: "このファイルを確認して。",
+          images: [],
+          pastes: [],
+        }}
       />
     </PrimitiveSpecimen>
   ),

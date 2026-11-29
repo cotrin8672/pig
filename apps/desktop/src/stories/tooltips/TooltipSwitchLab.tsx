@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { createSignal, For, onCleanup } from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import { TooltipBody, tooltipClass } from "../../mainview/Tooltip";
 
 /**
@@ -58,20 +59,23 @@ interface Tip {
   leaving?: boolean;
 }
 
-export function TooltipSwitchLane({ mode }: { mode: SwitchMode }) {
-  const lane = useRef<HTMLDivElement>(null);
-  const [tips, setTips] = useState<Tip[]>([]);
-  const seq = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const openRow = useRef<number | null>(null);
-  const closedAt = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
+export function TooltipSwitchLane(props: { mode: SwitchMode }) {
+  let lane: HTMLDivElement | undefined;
+  const [tips, setTips] = createSignal<Tip[]>([]);
+  let sequence = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let openRow: number | null = null;
+  let closedAt = 0;
+  onCleanup(() => {
+    clearTimeout(timer);
+    lane = undefined;
+  });
 
   const fresh = (row: number, el: HTMLElement): Tip => {
     const box = el.getBoundingClientRect();
-    const origin = lane.current?.getBoundingClientRect() ?? box;
+    const origin = lane?.getBoundingClientRect() ?? box;
     return {
-      id: ++seq.current,
+      id: ++sequence,
       row,
       x: box.right - origin.left + GAP,
       y: box.top - origin.top + box.height / 2,
@@ -80,89 +84,110 @@ export function TooltipSwitchLane({ mode }: { mode: SwitchMode }) {
   const fadeAll = (cur: Tip[]) => cur.map((t) => ({ ...t, leaving: true }));
 
   function enter(row: number, el: HTMLElement) {
-    clearTimeout(timer.current);
+    clearTimeout(timer);
     const next = fresh(row, el);
-    if (openRow.current === null) {
+    if (openRow === null) {
       const show = () => {
-        openRow.current = row;
+        openRow = row;
         setTips((cur) => [...fadeAll(cur), next]);
       };
-      if (Date.now() - closedAt.current < WARM_FOR) show();
-      else timer.current = setTimeout(show, OPEN_DELAY);
+      if (Date.now() - closedAt < WARM_FOR) show();
+      else timer = setTimeout(show, OPEN_DELAY);
       return;
     }
-    openRow.current = row;
-    if (mode === "current" || mode === "C")
+    openRow = row;
+    if (props.mode === "current" || props.mode === "C")
       // Keep the element (same key): no replayed entry; C transitions it.
       setTips((cur) => [{ ...next, id: cur.at(-1)?.id ?? next.id }]);
-    else if (mode === "A") setTips([next]);
-    else if (mode === "B") setTips((cur) => [...fadeAll(cur), next]);
+    else if (props.mode === "A") setTips([next]);
+    else if (props.mode === "B") setTips((cur) => [...fadeAll(cur), next]);
     else {
       setTips(fadeAll);
-      timer.current = setTimeout(
+      timer = setTimeout(
         () => setTips((cur) => [...fadeAll(cur), next]),
         SETTLE,
       );
     }
   }
   function leave() {
-    clearTimeout(timer.current);
-    if (openRow.current !== null) closedAt.current = Date.now();
-    openRow.current = null;
+    clearTimeout(timer);
+    if (openRow !== null) closedAt = Date.now();
+    openRow = null;
     // Current/A/C close instantly like production; B/D fade out.
-    setTips((cur) => (mode === "B" || mode === "D" ? fadeAll(cur) : []));
+    setTips((cur) =>
+      props.mode === "B" || props.mode === "D" ? fadeAll(cur) : [],
+    );
   }
 
   return (
-    <div ref={lane} className="tt-lab-lane" data-mode={mode}>
-      <ul className="tt-lab-list" onPointerLeave={leave}>
-        {sessions.map(([title], row) => (
-          <li
-            key={title}
-            className="tt-lab-row"
-            onPointerEnter={(event) => enter(row, event.currentTarget)}
-          >
-            {title}
-          </li>
-        ))}
+    <div
+      ref={(element) => {
+        lane = element;
+      }}
+      class="tt-lab-lane"
+      data-mode={props.mode}
+    >
+      <ul class="tt-lab-list" onPointerLeave={leave}>
+        <For each={sessions}>
+          {(session, row) => (
+            <li
+              class="tt-lab-row"
+              onPointerEnter={(event) => enter(row(), event.currentTarget)}
+            >
+              {session[0]}
+            </li>
+          )}
+        </For>
       </ul>
-      {tips.map((tip) => {
-        const [label, description] = sessions[tip.row];
-        return (
+      <For each={tips()} keyed={(tip) => tip.id}>
+        {(tip) => (
           <div
-            key={tip.id}
-            className={`${tooltipClass("detail")} tt-lab-tip`}
+            class={`${tooltipClass("detail")} tt-lab-tip`}
             data-side="right"
-            data-leaving={tip.leaving || undefined}
-            style={{ left: tip.x, top: tip.y }}
+            data-leaving={attributeValue(tip().leaving || undefined)}
+            style={{ left: `${tip().x}px`, top: `${tip().y}px` }}
             onAnimationEnd={(event) => {
               if (event.animationName === "tt-lab-out")
-                setTips((cur) => cur.filter((t) => t.id !== tip.id));
+                setTips((cur) =>
+                  cur.filter((current) => current.id !== tip().id),
+                );
             }}
           >
             {/* C: content is keyed by row so only the text cross-fades. */}
-            <div key={mode === "C" ? tip.row : 0} className="tt-lab-body">
-              <TooltipBody content={{ tier: "detail", label, description }} />
-            </div>
+            <For each={[props.mode === "C" ? tip().row : 0]}>
+              {(bodyKey) => (
+                <div class="tt-lab-body">
+                  <TooltipBody
+                    content={{
+                      tier: "detail",
+                      label: sessions[tip().row][0],
+                      description: sessions[tip().row][1],
+                    }}
+                  />
+                </div>
+              )}
+            </For>
           </div>
-        );
-      })}
+        )}
+      </For>
     </div>
   );
 }
 
 export function TooltipSwitchLab() {
   return (
-    <div className="tt-lab">
-      {(Object.keys(switchModes) as SwitchMode[]).map((mode) => (
-        <figure key={mode}>
-          <figcaption>
-            <strong>{switchModes[mode].name}</strong>
-            <span>{switchModes[mode].note}</span>
-          </figcaption>
-          <TooltipSwitchLane mode={mode} />
-        </figure>
-      ))}
+    <div class="tt-lab">
+      <For each={["current", "A", "B", "C", "D"] satisfies SwitchMode[]}>
+        {(mode) => (
+          <figure>
+            <figcaption>
+              <strong>{switchModes[mode].name}</strong>
+              <span>{switchModes[mode].note}</span>
+            </figcaption>
+            <TooltipSwitchLane mode={mode} />
+          </figure>
+        )}
+      </For>
     </div>
   );
 }

@@ -15,17 +15,20 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "context-indicator",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,flush}=await import("solid-js");
       const {ContextIndicator}=await import(${local("./ContextIndicator.tsx")});
       const {useStore}=await import(${local("./store.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
+      const root=document.getElementById('root');
+      const [currentUsage,setUsage]=createSignal();
+      const disposeRoot=render(()=><ContextIndicator usage={currentUsage()}/>,root);
+      try {
       for(const mode of ['used','remaining']) {
-        flushSync(()=>useStore.setState(s=>({settings:{...s.settings,contextDisplay:mode,language:'en'}})));
+        useStore.setState(s=>({settings:{...s.settings,contextDisplay:mode,language:'en'}}));flush();
         for(const usage of [undefined,null,{tokens:null,contextWindow:100000,percent:null},{tokens:0,contextWindow:100000,percent:0},{tokens:25000,contextWindow:100000,percent:25}]) {
-          flushSync(()=>root.render(<ContextIndicator usage={usage}/>));
+          setUsage(usage);flush();
           await wait();
           const indicator=document.querySelector('.context-indicator');
           const expected=usage?.tokens===25000?(mode==='used'?25:75):(mode==='used'?0:100);
@@ -35,6 +38,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           check(ring.getAttribute('opacity')===(expected?'1':'0'),'empty ring stays empty');
           if(usage?.tokens===null) check(indicator.getAttribute('aria-label').includes('next response'),'pending usage remains explained accessibly');
         }
+      }
+      } finally {
+        disposeRoot();
       }
       `,
     ),

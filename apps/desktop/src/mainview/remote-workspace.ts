@@ -1,14 +1,31 @@
 import type { RemoteQuery, RemoteResults } from "../shared/remote-workspace";
 import { rpc } from "./rpc";
+import { useStore } from "./store";
+import { remoteListKey } from "./ui-selectors";
 
 export async function remote<Q extends RemoteQuery>(
   id: string,
   query: Q,
 ): Promise<RemoteResults[Q["op"]]> {
-  return (await rpc.request.remoteWorkspace({
+  const result = (await rpc.request.remoteWorkspace({
     id,
     query,
   })) as RemoteResults[Q["op"]];
+  // Lists are shown from this cache at once and refreshed in the background.
+  if (query.op === "projects" || query.op === "folders") {
+    const key = remoteListKey(
+      id,
+      query.op,
+      query.op === "folders" ? query.parent : undefined,
+    );
+    useStore.setState((s) => ({
+      remoteLists: {
+        ...s.remoteLists,
+        [key]: result as RemoteResults["projects"],
+      },
+    }));
+  }
+  return result;
 }
 export const refreshRemoteSidebar = () =>
   window.dispatchEvent(new Event("remote-sidebar-changed"));

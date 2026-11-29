@@ -1,16 +1,17 @@
-import type { Meta } from "@storybook/react-vite";
-import { Bot } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
+import { Bot } from "../../mainview/lucide";
 import { MessageBubble } from "../../mainview/patterns/MessageBubble";
 import { SenderHead } from "../../mainview/SenderBubble";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/MessageBubble",
   component: MessageBubble,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof MessageBubble>;
-
 export const States = {
   name: "MessageBubble",
   render: () => (

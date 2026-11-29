@@ -1,20 +1,20 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ResponseError } from "../../mainview/ResponseError";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
-
 export default {
   title: "ChatRenderer/Activity/ResponseError",
   component: ResponseError,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ResponseError>;
-
 const draw = (message: string, stopReason = "error") => (
   <StoryTurn>
     <ResponseError message={message} stopReason={stopReason} />
   </StoryTurn>
 );
-
 export const States = {
   name: "ResponseError",
   render: () => (
@@ -28,12 +28,18 @@ export const States = {
           label: "認証エラー",
           sample: draw("401 authentication_error: Invalid API key"),
         },
-        { label: "過負荷", sample: draw("529 overloaded_error: Overloaded") },
+        {
+          label: "過負荷",
+          sample: draw("529 overloaded_error: Overloaded"),
+        },
         {
           label: "その他のエラー",
           sample: draw("An unexpected provider error occurred"),
         },
-        { label: "手動で停止", sample: draw("Request aborted", "aborted") },
+        {
+          label: "手動で停止",
+          sample: draw("Request aborted", "aborted"),
+        },
       ]}
     >
       {draw(

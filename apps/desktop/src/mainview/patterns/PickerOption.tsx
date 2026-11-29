@@ -1,39 +1,42 @@
-import { Check } from "lucide-react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { Check } from "../lucide";
 import "../primitives/button.css";
 import "./picker-option.css";
 
-export function PickerOption({
-  label,
-  icon,
-  detail,
-  selected,
-  highlighted,
-  ...button
-}: Omit<
-  ComponentPropsWithoutRef<"button">,
-  "children" | "className" | "type" | "role" | "aria-selected"
+type PickerOptionProps = Omit<
+  JSX.IntrinsicElements["button"],
+  "children" | "class" | "type" | "role" | "aria-selected"
 > & {
-  label: ReactNode;
-  icon?: ReactNode;
-  detail?: ReactNode;
+  label: JSX.Element;
+  icon?: JSX.Element;
+  detail?: JSX.Element;
   selected: boolean;
   highlighted?: boolean;
-}) {
+};
+export function PickerOption(props: PickerOptionProps) {
+  const button = omit(
+    props,
+    "label",
+    "icon",
+    "detail",
+    "selected",
+    "highlighted",
+  );
   return (
     <button
       {...button}
       type="button"
       role="option"
-      className="model-option"
-      aria-selected={selected}
-      data-highlighted={highlighted || undefined}
+      class="model-option"
+      aria-selected={props.selected ? "true" : "false"}
+      data-highlighted={props.highlighted ? "true" : undefined}
     >
-      {icon}
-      <span className="model-option-name">{label}</span>
-      {detail && <span className="model-capabilities">{detail}</span>}
-      <span className="model-selected-mark" aria-hidden="true">
-        {selected && <Check size={13} />}
+      {props.icon}
+      <span class="model-option-name">{props.label}</span>
+      {props.detail && <span class="model-capabilities">{props.detail}</span>}
+      <span class="model-selected-mark" aria-hidden="true">
+        {props.selected && <Check size={13} />}
       </span>
     </button>
   );

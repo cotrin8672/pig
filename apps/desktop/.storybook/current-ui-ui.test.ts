@@ -342,9 +342,10 @@ test("the actual App and its feature components render in isolated Storybook pre
               expect(opening[i][3]).toBe(1);
               expect(closing[i][3]).toBe(1);
               for (const k of [0, 1, 2])
-                expect(Math.abs(opening[i][k] - closing[i][k])).toBeLessThan(
-                  0.25,
-                );
+                expect(
+                  Math.abs(opening[i][k] - closing[i][k]),
+                  JSON.stringify({ panel, spring, i, k, opening, closing }),
+                ).toBeLessThan(0.25);
             }
             if (spring)
               expect(
@@ -403,12 +404,17 @@ test("the actual App and its feature components render in isolated Storybook pre
                 "document.querySelectorAll('form.composer').length",
               ),
             ).toBe(2);
-          if (scene === "running")
+          if (scene === "running") {
+            await browser.evaluate(
+              "(()=>{const chip=document.querySelector('.session-activity [data-tab=\"tasks\"]');if(chip?.getAttribute('aria-expanded')==='false')chip.click()})()",
+            );
+            await waitFor("!!document.querySelector('.session-panel')");
             expect(
               await browser.evaluate(
                 "!!document.querySelector('.session-panel')",
               ),
             ).toBe(true);
+          }
           if (scene === "approval")
             expect(
               await browser.evaluate(
@@ -449,7 +455,7 @@ test("the actual App and its feature components render in isolated Storybook pre
           ],
           [
             "domain-composer-ui--default",
-            `document.querySelectorAll('form.composer').length === 6 &&
+            `document.querySelectorAll('form.composer').length === 7 &&
              [...document.querySelectorAll('.current-ui-composer-story-state')].every(section => {
                const dock = section.querySelector('.composer-dock').getBoundingClientRect();
                return dock.height > 0 && dock.top >= section.querySelector('h3').getBoundingClientRect().bottom
@@ -487,12 +493,27 @@ test("the actual App and its feature components render in isolated Storybook pre
               ),
             ).toBe(false);
           }
-          if (id === "domain-composer-ui--default")
+          if (id === "domain-composer-ui--default") {
             expect(
               await browser.evaluate(
                 "!!document.querySelector('.response-turn')",
               ),
             ).toBe(false);
+            expect(
+              await browser.evaluate(`(() => {
+                const cards = [...document.querySelectorAll('[aria-label="ファイル添付"] .composer-attachment.file[data-ui-surface="card"]')];
+                const paint = document.createElement('canvas').getContext('2d');
+                return cards.length === 11 && cards.every(card => {
+                  const style = getComputedStyle(card);
+                  paint.clearRect(0, 0, 1, 1);
+                  paint.fillStyle = style.backgroundColor;
+                  paint.fillRect(0, 0, 1, 1);
+                  const alpha = paint.getImageData(0, 0, 1, 1).data[3];
+                  return alpha > 0 && alpha < 255 && style.opacity === '1';
+                });
+              })()`),
+            ).toBe(true);
+          }
         }
         await navigate(
           "component-model-picker--default",
@@ -541,9 +562,18 @@ test("the actual App and its feature components render in isolated Storybook pre
               "getComputedStyle(document.querySelector('.model-capabilities')).display === 'none'",
             ),
           ).toBe(size === "small");
-          await browser.evaluate(
-            "document.querySelector('.model-source-rail button').dispatchEvent(new PointerEvent('pointerover', {bubbles:true}))",
+          const sourcePoint = await browser.evaluate<{ x: number; y: number }>(
+            "(()=>{const r=document.querySelector('.model-source-rail button').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()",
           );
+          await browser.command("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: 1,
+            y: 1,
+          });
+          await browser.command("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            ...sourcePoint,
+          });
           await waitFor("!!document.querySelector('[role=tooltip]')");
           await Bun.write(
             join(directory, `model-picker-${size}.png`),
@@ -590,14 +620,12 @@ test("the actual App and its feature components render in isolated Storybook pre
         await waitFor("!document.querySelector('.notification-entry')");
         await navigate(
           "design-system-domain-sessionpanel--states",
-          "!!document.querySelector('.session-panel')",
+          "!!document.querySelector('.session-activity [data-tab=\"tasks\"]')",
         );
         await browser.evaluate(
           "const chip=document.querySelector('.session-activity [data-tab=\"tasks\"]');if(chip.getAttribute('aria-expanded')==='false')chip.click()",
         );
-        await waitFor(
-          "document.querySelector('.session-panel').matches(':popover-open')",
-        );
+        await waitFor("!!document.querySelector('.session-panel')");
         await waitFor("!!document.querySelector('.session-task-main')");
         await browser.evaluate(
           "document.querySelector('.session-task-main').click()",
@@ -607,7 +635,7 @@ test("the actual App and its feature components render in isolated Storybook pre
           "document.querySelector('[aria-label=\"予約プロンプトの見本を表示\"]').click()",
         );
         await waitFor(
-          "document.querySelector('.session-panel:popover-open')?.textContent.includes('check-ci') === true",
+          "document.querySelector('.session-panel')?.textContent.includes('check-ci') === true",
         );
         await navigate(
           "design-system-domain-notifications--states",
@@ -678,9 +706,18 @@ test("the actual App and its feature components render in isolated Storybook pre
             "[...document.querySelectorAll('.ds-specimen-variants .response-meta')].map(row=>row.querySelector('.response-delta')?.textContent ?? null)",
           ),
         ).toEqual(["+42−9", "+50−13", null]);
-        await browser.evaluate(
-          "document.querySelectorAll('.response-delta')[1].closest('.ui-chip').dispatchEvent(new PointerEvent('pointerover', {bubbles:true}))",
+        const footerPoint = await browser.evaluate<{ x: number; y: number }>(
+          "(()=>{const node=document.querySelectorAll('.response-delta')[1].closest('.ui-chip');node.scrollIntoView({block:'center'});const r=node.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()",
         );
+        await browser.command("Input.dispatchMouseEvent", {
+          type: "mouseMoved",
+          x: 1,
+          y: 1,
+        });
+        await browser.command("Input.dispatchMouseEvent", {
+          type: "mouseMoved",
+          ...footerPoint,
+        });
         await waitFor(
           "document.querySelectorAll('[role=tooltip]:popover-open .tooltip-rows dt').length===5",
         );

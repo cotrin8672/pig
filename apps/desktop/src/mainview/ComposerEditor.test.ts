@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import {
   ComposerEditor,
   editorViewCount,
@@ -13,8 +12,8 @@ test("retired owners release their editor history and folded paste payloads", ()
   const before = editorViewCount();
   const paste = { id: "1", marker: "[paste #1 9 chars]", text: "long text" };
   for (const key of ["retired-a", "retired-b"])
-    renderToStaticMarkup(
-      createElement(ComposerEditor, {
+    renderMarkup(() =>
+      ComposerEditor({
         viewKey: key,
         value: paste.marker,
         pastes: [paste],

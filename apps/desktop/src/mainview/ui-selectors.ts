@@ -12,17 +12,38 @@ import type { useStore } from "./store";
 
 type State = ReturnType<typeof useStore.getState>;
 
+export const remoteListKey = (
+  host: string,
+  op: "projects" | "folders" = "projects",
+  parent = "",
+) => `${host}\n${op}\n${parent}`;
+
+/** A remote project by id: the sidebar-pinned entry, else the PC's last fetched list (which carries the path). */
+export function findRemoteProject(
+  s: State,
+  host: string,
+  project: string | undefined,
+) {
+  if (!project) return undefined;
+  const pinned = s.remoteHosts
+    .find((pc) => pc.id === host)
+    ?.projects?.find((p) => p.id === project);
+  const listed = s.remoteLists?.[remoteListKey(host)]?.find(
+    (p) => p.id === project,
+  );
+  return pinned?.path ? pinned : (listed ?? pinned);
+}
+
 /** Metadata only: a pane's winbar must not subscribe to streaming bodies. */
 export function selectPaneHeading(s: State, paneId: number) {
   const pane = s.panes[paneId];
   const opening = pane?.openId ? s.pendingOpens[pane.openId] : undefined;
   if (opening?.remote) {
     const { host, hostName, project } = opening.remote;
+    const found = findRemoteProject(s, host, project);
     return {
-      project:
-        s.remoteHosts
-          .find((pc) => pc.id === host)
-          ?.projects?.find((p) => p.id === project)?.name ?? hostName,
+      project: found?.name ?? hostName,
+      path: found?.path,
       general: false,
       title: undefined,
     };
@@ -38,6 +59,7 @@ export function selectPaneHeading(s: State, paneId: number) {
     project: cwd
       ? projectLabel(cwd, s.bootstrap.desktop.projects?.[cwd])
       : undefined,
+    path: cwd,
     general: !cwd || cwd === s.bootstrap.generalCwd,
     title: snapshot
       ? (s.extensionStatuses[addressKey(snapshot.address)]?.title ??

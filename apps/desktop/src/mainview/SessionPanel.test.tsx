@@ -1,5 +1,4 @@
 import { expect, mock, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
 import type {
   Action,
   AgentRun,
@@ -8,6 +7,7 @@ import type {
   ViewEnvelope,
   WorkItem,
 } from "../../../../packages/config/src";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import {
   actionDisabledReason,
   actionRequest,
@@ -20,18 +20,27 @@ import {
 // Markdown's existing renderer imports the desktop bridge. No browser or host is
 // available in SSR tests; keep the real Markdown renderer, stub only its bridge.
 mock.module("./rpc", () => ({
-  rpc: { send: {} },
+  rpc: {
+    send: {},
+  },
   openChatLink: async () => {},
   regenerate: async () => {},
 }));
 const { SessionPanel } = await import("./SessionPanel");
 const source = {
   label: "Task adapter",
-  scope: { kind: "session" as const, id: "session-one" },
+  scope: {
+    kind: "session" as const,
+    id: "session-one",
+  },
   freshness: "saved" as const,
   observedAt: "source-time",
 };
-const base = { id: "view-one", title: "Session facts", source };
+const base = {
+  id: "view-one",
+  title: "Session facts",
+  source,
+};
 const noop = async () => {};
 const envelope = (view: SessionView): ViewEnvelope => ({
   adapterId: "adapter-one",
@@ -52,7 +61,7 @@ type PanelProps = Parameters<typeof SessionPanel>[0];
 function renderOpen(props: PanelProps) {
   return (["todo", "tasks", "schedule", "info"] as const)
     .map((tab) =>
-      renderToStaticMarkup(<SessionPanel {...props} initialTab={tab} />),
+      renderMarkup(() => <SessionPanel {...props} initialTab={tab} />),
     )
     .join("");
 }
@@ -67,7 +76,9 @@ const action: Action = {
   id: "act",
   label: "Apply change",
   command: "apply",
-  input: { hostOnly: true },
+  input: {
+    hostOnly: true,
+  },
 };
 const status: SessionView = {
   ...base,
@@ -75,10 +86,9 @@ const status: SessionView = {
   tone: "warning",
   text: "Source warning",
 };
-
 test("empty dock is absent; connection failures remain available without a permanent config toolbar", () => {
   expect(
-    renderToStaticMarkup(<SessionPanel onAction={noop} onReload={noop} />),
+    renderMarkup(() => <SessionPanel onAction={noop} onReload={noop} />),
   ).toBe("");
   const html = renderOpen({
     onAction: noop,
@@ -86,19 +96,17 @@ test("empty dock is absent; connection failures remain available without a perma
     configError: "Invalid config",
   });
   for (const text of [
-    "Session activity",
     'aria-expanded="false"',
     "aria-controls=",
     "UI connection needs attention",
     "Invalid config",
     "Reload UI config",
-    'popover="auto"',
+    'class="composer-tray-panel',
   ])
     expect(html).toContain(text);
   expect(html).not.toContain("Session 0");
   expect(html).not.toContain("session-panel-header");
 });
-
 test("todo preserves order, ownership and dependencies; cancelled is not completed", () => {
   const items: WorkItem[] = [
     {
@@ -124,8 +132,16 @@ test("todo preserves order, ownership and dependencies; cancelled is not complet
       activeLabel: "Checking",
     },
   ];
-  expect(todoProgress(items)).toEqual({ total: 3, completed: 1, cancelled: 1 });
-  const html = render({ ...base, kind: "todo", items });
+  expect(todoProgress(items)).toEqual({
+    total: 3,
+    completed: 1,
+    cancelled: 1,
+  });
+  const html = render({
+    ...base,
+    kind: "todo",
+    items,
+  });
   for (const text of ["1/2 done", "<ul", "is-cancelled", "Checking"])
     expect(html).toContain(text);
   // Only what is needed at a glance: no expandable ownership/dependency facts.
@@ -137,15 +153,20 @@ test("todo preserves order, ownership and dependencies; cancelled is not complet
   expect(html.indexOf("Cancelled item")).toBeLessThan(
     html.indexOf("Active item"),
   );
-  expect(todoProgress([])).toEqual({ total: 0, completed: 0, cancelled: 0 });
+  expect(todoProgress([])).toEqual({
+    total: 0,
+    completed: 0,
+    cancelled: 0,
+  });
 });
-
 test("agent indentation is bounded and graph safe for missing parents, self links, cycles and deep chains", () => {
   const run = (id: string, parentId?: string): AgentRun => ({
     id,
     parentId,
     title: id,
-    state: { phase: "running" },
+    state: {
+      phase: "running",
+    },
   });
   expect(
     agentDepths([
@@ -156,12 +177,14 @@ test("agent indentation is bounded and graph safe for missing parents, self link
     ]),
   ).toEqual([0, 1, 0, 0]);
   expect(agentDepths([run("a", "b"), run("b", "a")])).toEqual([1, 1]);
-  const deep = Array.from({ length: 100 }, (_, index) =>
-    run(String(index), index ? String(index - 1) : undefined),
+  const deep = Array.from(
+    {
+      length: 100,
+    },
+    (_, index) => run(String(index), index ? String(index - 1) : undefined),
   );
   expect(Math.max(...agentDepths(deep))).toBe(6);
 });
-
 test("saved agent history stays out of the dock; live agent rows are compact and logs start closed", () => {
   const history: SessionView = {
     ...base,
@@ -171,16 +194,31 @@ test("saved agent history stays out of the dock; live agent rows are compact and
         id: "run-2",
         agentId: "worker-7",
         title: "Review",
-        state: { phase: "finished", outcome: "error" },
-        output: { text: "Failure log", stream: "stderr", truncated: true },
+        state: {
+          phase: "finished",
+          outcome: "error",
+        },
+        output: {
+          text: "Failure log",
+          stream: "stderr",
+          truncated: true,
+        },
       },
     ],
   };
   expect(render(history)).toBe("");
   const html = render({
     ...history,
-    source: { ...source, freshness: "live" },
-    runs: history.runs.map((run) => ({ ...run, state: { phase: "running" } })),
+    source: {
+      ...source,
+      freshness: "live",
+    },
+    runs: history.runs.map((run) => ({
+      ...run,
+      state: {
+        phase: "running",
+      },
+    })),
   });
   for (const text of [
     "Review",
@@ -196,7 +234,6 @@ test("saved agent history stays out of the dock; live agent rows are compact and
   expect(html).not.toContain("Run ID");
   expect(html).not.toContain("worker-7");
 });
-
 test("background history does not flash; live command rows retain view and run actions without displaying unselected output", () => {
   const history: SessionView = {
     ...base,
@@ -205,22 +242,46 @@ test("background history does not flash; live command rows retain view and run a
       {
         id: "process-run",
         title: "Build",
-        state: { phase: "finished", outcome: "success" },
+        state: {
+          phase: "finished",
+          outcome: "success",
+        },
         command: "bun build",
-        exit: { code: 0 },
-        output: { text: "Build result" },
+        exit: {
+          code: 0,
+        },
+        output: {
+          text: "Build result",
+        },
       },
     ],
   };
   expect(render(history)).toBe("");
   const html = render({
     ...history,
-    source: { ...source, freshness: "live" },
-    actions: [{ id: "all", label: "All tasks", command: "all" }],
+    source: {
+      ...source,
+      freshness: "live",
+    },
+    actions: [
+      {
+        id: "all",
+        label: "All tasks",
+        command: "all",
+      },
+    ],
     runs: history.runs.map((run) => ({
       ...run,
-      actions: [{ id: "stop", label: "Stop build", command: "stop" }],
-      state: { phase: "queued" },
+      actions: [
+        {
+          id: "stop",
+          label: "Stop build",
+          command: "stop",
+        },
+      ],
+      state: {
+        phase: "queued",
+      },
     })),
   });
   for (const text of [
@@ -235,7 +296,6 @@ test("background history does not flash; live command rows retain view and run a
   expect(html).not.toContain("<details");
   expect(html).not.toContain("0 active");
 });
-
 test("schedule timing is source text, enabled unknown and history independent of next run", () => {
   expect(
     timingLabel({
@@ -251,11 +311,17 @@ test("schedule timing is source text, enabled unknown and history independent of
       anchor: "opaque-anchor",
     }),
   ).toBe("Interval · 1500 ms · anchor opaque-anchor");
-  expect(timingLabel({ kind: "once", at: "not-a-date" })).toBe(
-    "Once · not-a-date",
-  );
   expect(
-    timingLabel({ kind: "opaque", description: "When upstream is ready" }),
+    timingLabel({
+      kind: "once",
+      at: "not-a-date",
+    }),
+  ).toBe("Once · not-a-date");
+  expect(
+    timingLabel({
+      kind: "opaque",
+      description: "When upstream is ready",
+    }),
   ).toBe("When upstream is ready");
   const html = render({
     ...base,
@@ -265,13 +331,18 @@ test("schedule timing is source text, enabled unknown and history independent of
         id: "timer",
         title: "Check",
         enabled: null,
-        timing: { kind: "opaque", description: "Adapter-defined timing" },
+        timing: {
+          kind: "opaque",
+          description: "Adapter-defined timing",
+        },
         nextRunAt: "source-next-run",
         runs: [
           {
             id: "history",
             title: "Prior invocation",
-            state: { phase: "running" },
+            state: {
+              phase: "running",
+            },
           },
         ],
       },
@@ -282,7 +353,6 @@ test("schedule timing is source text, enabled unknown and history independent of
   for (const text of ["Prior invocation", "Run history", "<details"])
     expect(html).not.toContain(text);
 });
-
 test("mode choices show authoritative current value and goal renders phase/outcome and measures", () => {
   const html = render(
     {
@@ -291,8 +361,15 @@ test("mode choices show authoritative current value and goal renders phase/outco
       axis: "review",
       value: "careful",
       choices: [
-        { id: "careful", label: "Careful" },
-        { id: "fast", label: "Fast", action },
+        {
+          id: "careful",
+          label: "Careful",
+        },
+        {
+          id: "fast",
+          label: "Fast",
+          action,
+        },
       ],
     },
     {
@@ -300,9 +377,19 @@ test("mode choices show authoritative current value and goal renders phase/outco
       id: "goal",
       kind: "goal",
       objective: "Ship safely",
-      state: { phase: "finished", outcome: "cancelled" },
+      state: {
+        phase: "finished",
+        outcome: "cancelled",
+      },
       reason: "Paused by owner",
-      measures: [{ label: "Budget", value: 0, unit: "tokens", limit: 200 }],
+      measures: [
+        {
+          label: "Budget",
+          value: 0,
+          unit: "tokens",
+          limit: 200,
+        },
+      ],
     },
   );
   for (const text of [
@@ -316,7 +403,6 @@ test("mode choices show authoritative current value and goal renders phase/outco
   ])
     expect(html).toContain(text);
 });
-
 test("annotations keep target resolution, revision, range and quote separate from thread state; refs inert", () => {
   const html = render({
     ...base,
@@ -332,8 +418,17 @@ test("annotations keep target resolution, revision, range and quote separate fro
             revision: "old-revision",
           },
           resolution: "outdated",
-          range: { kind: "text", start: 1, end: 8, unit: "unicode-codepoint" },
-          quote: { prefix: "before", exact: "Quoted text", suffix: "after" },
+          range: {
+            kind: "text",
+            start: 1,
+            end: 8,
+            unit: "unicode-codepoint",
+          },
+          quote: {
+            prefix: "before",
+            exact: "Quoted text",
+            suffix: "after",
+          },
         },
         comments: [
           {
@@ -365,13 +460,15 @@ test("annotations keep target resolution, revision, range and quote separate fro
   expect(html).not.toContain("<a ");
   expect(html).not.toContain("<script>");
 });
-
 test("documents use real Markdown safely, text stays literal, stages remain distinct, status has tone", () => {
   const html = render(
     {
       ...base,
       kind: "document",
-      resource: { kind: "file", id: "/not-read" },
+      resource: {
+        kind: "file",
+        id: "/not-read",
+      },
       stage: "draft",
       format: "markdown",
       text: "**Rich text**\n\n<script>alert(1)</script>\n\n[unsafe](javascript:alert%281%29)",
@@ -380,7 +477,10 @@ test("documents use real Markdown safely, text stays literal, stages remain dist
       ...base,
       id: "text",
       kind: "document",
-      resource: { kind: "document", id: "plain-doc" },
+      resource: {
+        kind: "document",
+        id: "plain-doc",
+      },
       stage: "final",
       format: "text",
       text: "**Not bold** <img src=x>",
@@ -399,16 +499,30 @@ test("documents use real Markdown safely, text stays literal, stages remain dist
   expect(html).not.toContain("<script>");
   expect(html).not.toContain('href="javascript:');
 });
-
 test("source, diagnostics, commands and keymaps expose adapter connections without executing anything", () => {
   let calls = 0;
   const state = stateFor(status);
-  state.diagnostics = [{ adapterId: "adapter-one", message: "Stale source" }];
+  state.diagnostics = [
+    {
+      adapterId: "adapter-one",
+      message: "Stale source",
+    },
+  ];
   state.commands = [
-    { adapterId: "adapter-one", id: "apply", title: "Apply", busy: true },
+    {
+      adapterId: "adapter-one",
+      id: "apply",
+      title: "Apply",
+      busy: true,
+    },
   ];
   state.keymaps = [
-    { adapter: "adapter-one", command: "apply", keys: "ctrl+k", when: "panel" },
+    {
+      adapter: "adapter-one",
+      command: "apply",
+      keys: "ctrl+k",
+      when: "panel",
+    },
   ];
   const html = renderOpen({
     state,
@@ -427,13 +541,19 @@ test("source, diagnostics, commands and keymaps expose adapter connections witho
   expect(html).not.toContain("Request pending");
   expect(calls).toBe(0);
 });
-
 test("actions resolve commands per adapter; disabled reasons, busy, missing commands and labeled fields render", () => {
   const state = stateFor({
     ...status,
     actions: [
-      { ...action, id: "busy" },
-      { ...action, id: "disabled", disabled: "Read-only source" },
+      {
+        ...action,
+        id: "busy",
+      },
+      {
+        ...action,
+        id: "disabled",
+        disabled: "Read-only source",
+      },
       {
         ...action,
         id: "missing",
@@ -470,9 +590,16 @@ test("actions resolve commands per adapter; disabled reasons, busy, missing comm
   });
   expect(actionDisabledReason(state, env, action)).toBe("Command is busy");
   expect(
-    actionDisabledReason(state, env, { ...action, disabled: "Policy says no" }),
+    actionDisabledReason(state, env, {
+      ...action,
+      disabled: "Policy says no",
+    }),
   ).toBe("Policy says no");
-  const html = renderOpen({ state, onAction: noop, onReload: noop });
+  const html = renderOpen({
+    state,
+    onAction: noop,
+    onReload: noop,
+  });
   expect(html).not.toContain("Command is busy");
   for (const text of [
     'aria-busy="true"',
@@ -491,12 +618,15 @@ test("actions resolve commands per adapter; disabled reasons, busy, missing comm
   }));
   expect(actionDisabledReason(state, env, action)).toBeUndefined();
 });
-
 test("action payload includes envelope identity, never static input; fields are a plain filtered string record", () => {
   const state = stateFor(status);
   const env = state.views[0];
   if (!env) throw new Error("Missing test view");
-  expect(actionRequest(state, env, action, { unexpected: "ignored" })).toEqual({
+  expect(
+    actionRequest(state, env, action, {
+      unexpected: "ignored",
+    }),
+  ).toEqual({
     generation: "generation-one",
     adapterId: "adapter-one",
     viewId: "view-one",
@@ -510,31 +640,60 @@ test("action payload includes envelope identity, never static input; fields are 
     {
       ...action,
       fields: [
-        { name: "body", label: "Body" },
-        { name: "constructor", label: "Constructor" },
+        {
+          name: "body",
+          label: "Body",
+        },
+        {
+          name: "constructor",
+          label: "Constructor",
+        },
       ],
     },
-    { body: "User input", injected: "no" },
+    {
+      body: "User input",
+      injected: "no",
+    },
   );
-  expect(request.input).toEqual({ body: "User input", constructor: "" });
+  expect(request.input).toEqual({
+    body: "User input",
+    constructor: "",
+  });
   expect(request.input).not.toHaveProperty("value");
   expect(request.input).not.toHaveProperty("fields");
   expect(request.input).not.toHaveProperty("hostOnly");
 });
-
 test("new generation, revision, adapter or view produces a fresh form boundary", () => {
   const state = stateFor(status);
   const env = state.views[0];
   if (!env) throw new Error("Missing test view");
   const key = envelopeKey(state, env);
   for (const changed of [
-    { ...env, revision: 8 },
-    { ...env, adapterId: "other" },
-    { ...env, view: { ...status, id: "other" } },
+    {
+      ...env,
+      revision: 8,
+    },
+    {
+      ...env,
+      adapterId: "other",
+    },
+    {
+      ...env,
+      view: {
+        ...status,
+        id: "other",
+      },
+    },
   ])
     expect(envelopeKey(state, changed)).not.toBe(key);
-  expect(envelopeKey({ ...state, generation: "new-generation" }, env)).not.toBe(
-    key,
-  );
+  expect(
+    envelopeKey(
+      {
+        ...state,
+        generation: "new-generation",
+      },
+      env,
+    ),
+  ).not.toBe(key);
   expect(envelopeKey(state, env)).toBe(key);
 });

@@ -65,7 +65,7 @@ No subscription login, agent prompt, or self-update is performed.
 
 Checks for each of none, Acrylic and Mica:
 
-- actual relocated packaged app starts and displays its bundled React view;
+- actual relocated packaged app starts and displays its bundled native Solid view;
 - native client and WebView2 child bounds agree after resize/maximize/restore;
 - minimize/restore, non-client activation and native close work;
 - caption/resize/Snap style flags, composition flag and DWM backdrop value match

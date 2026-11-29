@@ -1,25 +1,15 @@
+import { Dynamic, JSX } from "@solidjs/web";
 import {
-  Bot,
-  Check,
-  ChevronRight,
-  Clock,
-  Info,
-  ListChecks,
-  type LucideIcon,
-  Terminal,
-  TriangleAlert,
-  X,
-} from "lucide-react";
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Match,
+  Show,
+  Switch,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type {
   Action,
   AgentRun,
@@ -34,7 +24,23 @@ import type {
   ViewEnvelope,
 } from "../../../../packages/config/src";
 import { ComposerCountButton } from "./ComposerCountButton";
-import { useT } from "./i18n";
+import { useComposerTray } from "./ComposerTray";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { IndicatorDot } from "./IndicatorDot";
+import { useTranslationDictionary } from "./i18n";
+import {
+  Bot,
+  Check,
+  ChevronRight,
+  Clock,
+  Info,
+  ListChecks,
+  type LucideIcon,
+  Terminal,
+  TriangleAlert,
+  X,
+} from "./lucide";
 import { Markdown } from "./MessageContent";
 import { TextField } from "./primitives/TextField";
 import {
@@ -58,10 +64,8 @@ import {
   timingLabel,
 } from "./session-panel-model";
 import { isInlineResultVisible } from "./session-read";
-import { useComposerPopover } from "./useComposerPopover";
 import "./session-indicators.css";
 import "./session-panel.css";
-
 export interface SessionPanelProps {
   state?: SessionUIState;
   configError?: string;
@@ -72,7 +76,6 @@ export interface SessionPanelProps {
   /** Opens this section on mount (Storybook previews and SSR tests). */
   initialTab?: DockTab;
 }
-
 type ActionContext = {
   state: SessionUIState;
   envelope: ViewEnvelope;
@@ -81,68 +84,83 @@ type ActionContext = {
 };
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
-
-function Fact({ label, value }: { label: string; value?: ReactNode }) {
-  return value === undefined || value === null || value === "" ? null : (
-    <div className="session-fact">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
+function Fact(_props: { label: string; value?: JSX.Element }) {
+  return (
+    <>
+      {_props.value === undefined ||
+      _props.value === null ||
+      _props.value === "" ? null : (
+        <div class="session-fact">
+          <dt>{_props.label}</dt>
+          <dd>{_props.value}</dd>
+        </div>
+      )}
+    </>
   );
 }
 /** Resource references are deliberately inert: a file/URL is not permission to read it. */
-function Resource({ resource }: { resource: ResourceRef }) {
+function Resource(_props2: { resource: ResourceRef }) {
   return (
-    <span className="session-resource">
-      {resource.kind}: {resource.label ? `${resource.label} · ` : ""}
-      {resource.id}
-      {resource.revision !== undefined
-        ? ` · revision ${resource.revision}`
+    <span class="session-resource">
+      {_props2.resource.kind}:{" "}
+      {_props2.resource.label ? `${_props2.resource.label} · ` : ""}
+      {_props2.resource.id}
+      {_props2.resource.revision !== undefined
+        ? ` · revision ${_props2.resource.revision}`
         : ""}
     </span>
   );
 }
-function RunStatus({ state }: { state: RunState }) {
+function RunStatus(_props3: { state: RunState }) {
   return (
     <span
-      className={`session-badge session-state-${state.outcome ?? state.phase}`}
+      class={`session-badge session-state-${_props3.state.outcome ?? _props3.state.phase}`}
     >
-      {state.label ? `${state.label} · ` : ""}
-      {state.phase}
-      {state.outcome ? ` · ${state.outcome}` : ""}
+      {_props3.state.label ? `${_props3.state.label} · ` : ""}
+      {_props3.state.phase}
+      {_props3.state.outcome ? ` · ${_props3.state.outcome}` : ""}
     </span>
   );
 }
-
-function ActionForm({
-  context,
-  action,
-}: {
-  context: ActionContext;
-  action: Action;
-}) {
-  const id = useId();
-  const t = useT();
-  const [fields, setFields] = useState<Record<string, string>>({});
-  const [armed, setArmed] = useState(false);
-  const [pending, setPending] = useState(false);
-  const pendingRef = useRef(false);
-  const [error, setError] = useState<string>();
-  const reason = actionDisabledReason(context.state, context.envelope, action);
-  const disabled = pending || reason !== undefined;
-  const busy = context.state.commands.find(
-    (command) =>
-      command.adapterId === context.envelope.adapterId &&
-      command.id === action.command,
-  )?.busy;
-  const explanation =
-    action.disabled !== undefined || !busy ? reason : undefined;
-  async function submit(event: FormEvent<HTMLFormElement>) {
+function ActionForm(_props4: { context: ActionContext; action: Action }) {
+  const id = createUniqueId();
+  const translationDictionary = useTranslationDictionary();
+  const [fields, setFields] = createSignal<Record<string, string>>({});
+  const [armed, setArmed] = createSignal(false);
+  const [pending, setPending] = createSignal(false);
+  const pendingRef = {
+    current: false,
+  };
+  const [error, setError] = createSignal<string>();
+  const reason = createMemo(() =>
+    actionDisabledReason(
+      _props4.context.state,
+      _props4.context.envelope,
+      _props4.action,
+    ),
+  );
+  const disabled = createMemo(() => pending() || reason() !== undefined);
+  const busy = createMemo(
+    () =>
+      _props4.context.state.commands.find(
+        (command) =>
+          command.adapterId === _props4.context.envelope.adapterId &&
+          command.id === _props4.action.command,
+      )?.busy,
+  );
+  const explanation = createMemo(() =>
+    _props4.action.disabled !== undefined || !busy() ? reason() : undefined,
+  );
+  async function submit(
+    event: SubmitEvent & {
+      currentTarget: HTMLFormElement;
+    },
+  ) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (pendingRef.current || disabled) return;
+    if (pendingRef.current || disabled()) return;
     setError(undefined);
-    if (action.confirmation !== undefined && !armed) {
+    if (_props4.action.confirmation !== undefined && !armed()) {
       setArmed(true);
       return;
     }
@@ -150,8 +168,13 @@ function ActionForm({
     setPending(true);
     setArmed(false);
     try {
-      await context.onAction(
-        actionRequest(context.state, context.envelope, action, fields),
+      await _props4.context.onAction(
+        actionRequest(
+          _props4.context.state,
+          _props4.context.envelope,
+          _props4.action,
+          fields(),
+        ),
       );
     } catch (failure) {
       setError(errorText(failure));
@@ -162,7 +185,7 @@ function ActionForm({
           document.hasFocus(),
         )
       )
-        context.onActionError?.(failure);
+        _props4.context.onActionError?.(failure);
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -170,323 +193,402 @@ function ActionForm({
   }
   return (
     <form
-      className="session-action"
-      aria-label={action.label}
+      class="session-action"
+      aria-label={attributeValue(_props4.action.label)}
       onSubmit={submit}
     >
-      {action.fields?.map((field, index) => {
-        const props = {
-          id: `${id}-${index}`,
-          name: field.name,
-          required: field.required,
-          disabled,
-          value: Object.hasOwn(fields, field.name) ? fields[field.name] : "",
-          onChange: (
-            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-          ) => {
-            setFields((previous) => ({
-              ...previous,
-              [field.name]: event.target.value,
-            }));
-            setArmed(false);
-          },
-        };
-        return (
-          <div className="session-field" key={field.name}>
-            <label htmlFor={props.id}>
-              {field.label}
-              {field.required ? ` (${t.dockRequired})` : ""}
-            </label>
-            {field.multiline ? (
-              <textarea {...props} rows={3} />
-            ) : (
-              <TextField {...props} />
-            )}
-          </div>
-        );
-      })}
-      {armed && (
-        <p
-          id={`${id}-confirmation`}
-          className="session-confirmation"
-          role="status"
-        >
-          {action.confirmation}
+      <For each={_props4.action.fields} keyed={(field) => field.name}>
+        {(field, index) => {
+          const props = {
+            get id() {
+              return `${id}-${index()}`;
+            },
+            get name() {
+              return field().name;
+            },
+            get required() {
+              return field().required;
+            },
+            get disabled() {
+              return disabled();
+            },
+            get value() {
+              return Object.hasOwn(fields(), field().name)
+                ? fields()[field().name]
+                : "";
+            },
+            onInput: (
+              event: InputEvent & {
+                currentTarget: HTMLInputElement | HTMLTextAreaElement;
+              },
+            ) => {
+              const name = field().name,
+                value = event.currentTarget.value;
+              setFields((previous) => ({
+                ...previous,
+                [name]: value,
+              }));
+              setArmed(false);
+            },
+          };
+          return (
+            <div class="session-field">
+              <label for={props.id}>
+                {field().label}
+                {field().required
+                  ? ` (${translationDictionary().dockRequired})`
+                  : ""}
+              </label>
+              {field().multiline ? (
+                <textarea {...props} rows={3} />
+              ) : (
+                <TextField {...props} />
+              )}
+            </div>
+          );
+        }}
+      </For>
+      {armed() && (
+        <p id={`${id}-confirmation`} class="session-confirmation" role="status">
+          {_props4.action.confirmation}
         </p>
       )}
-      <div className="session-action-buttons">
+      <div class="session-action-buttons">
         <button
           type="submit"
-          disabled={disabled}
-          aria-busy={pending || busy}
-          aria-describedby={
-            explanation !== undefined
+          disabled={disabled()}
+          aria-busy={attributeValue(pending() || busy())}
+          aria-describedby={attributeValue(
+            explanation() !== undefined
               ? `${id}-reason`
-              : armed
+              : armed()
                 ? `${id}-confirmation`
-                : undefined
-          }
+                : undefined,
+          )}
         >
-          {armed ? t.dockConfirm(action.label) : action.label}
+          {armed()
+            ? translationDictionary().dockConfirm(_props4.action.label)
+            : _props4.action.label}
         </button>
-        {armed && (
+        {armed() && (
           <button type="button" onClick={() => setArmed(false)}>
-            {t.dockCancel(action.label)}
+            {translationDictionary().dockCancel(_props4.action.label)}
           </button>
         )}
       </div>
-      {explanation !== undefined && (
-        <small id={`${id}-reason`}>{explanation}</small>
+      {explanation() !== undefined && (
+        <small id={`${id}-reason`}>{explanation()}</small>
       )}
-      {error && (
-        <p className="session-error" role="alert">
-          {error}
+      {error() && (
+        <p class="session-error" role="alert">
+          {error()}
         </p>
       )}
     </form>
   );
 }
-function Actions({
-  context,
-  actions,
-}: {
-  context: ActionContext;
-  actions?: Action[];
-}) {
-  return actions?.length ? (
-    <div className="session-actions">
-      {actions.map((action) => (
-        <ActionForm key={action.id} context={context} action={action} />
-      ))}
-    </div>
-  ) : null;
+function Actions(_props5: { context: ActionContext; actions?: Action[] }) {
+  return (
+    <>
+      {_props5.actions?.length ? (
+        <div class="session-actions">
+          {
+            <For each={_props5.actions} keyed={(action) => action.id}>
+              {(_item, _index) => (
+                <ActionForm context={_props5.context} action={_item()} />
+              )}
+            </For>
+          }
+        </div>
+      ) : null}
+    </>
+  );
 }
-function ViewContent({
-  view,
-  context,
-}: {
-  view: SessionView;
-  context: ActionContext;
-}) {
-  switch (view.kind) {
-    case "todo":
-    case "agents":
-    case "background":
-    case "schedule":
-      return null;
-    case "mode":
-      return (
-        <>
-          <dl>
-            <Fact label="Axis" value={view.axis} />
-            <Fact label="Current value" value={view.value ?? "Unknown"} />
-          </dl>
-          {view.description && <p>{view.description}</p>}
-          <ul className="session-items">
-            {view.choices.map((choice) => (
-              <li key={choice.id}>
-                <span>
-                  {choice.label}{" "}
-                  <span className="session-muted">({choice.id})</span>
-                  {view.value === choice.id && (
-                    <span className="session-badge">Current</span>
-                  )}
-                </span>
-                {choice.action ? (
-                  <Actions context={context} actions={[choice.action]} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      );
-    case "goal":
-      return (
-        <>
-          <p className="session-objective">{view.objective}</p>
-          <RunStatus state={view.state} />
-          {view.reason && <p>{view.reason}</p>}
-          <dl>
-            {view.measures?.map((measure, index) => (
-              <Fact
-                // biome-ignore lint/suspicious/noArrayIndexKey: Measures have no IDs or local state; duplicate labels are allowed.
-                key={index}
-                label={measure.label}
-                value={`${measure.value}${measure.limit !== undefined ? ` / ${measure.limit}` : ""} ${measure.unit}`}
-              />
-            ))}
-          </dl>
-        </>
-      );
-    case "annotations":
-      return (
-        <>
-          <ul className="session-items">
-            {view.threads.map((thread) => (
-              <li key={thread.id}>
-                <h4>Thread {thread.id}</h4>
-                <span className="session-badge">
-                  Thread state: {thread.state}
-                </span>
-                <p>
-                  <Resource resource={thread.target.resource} />
-                </p>
-                <dl>
+function ViewContent(props: { view: SessionView; context: ActionContext }) {
+  return (
+    <Switch>
+      <Match when={props.view.kind === "mode" ? props.view : undefined}>
+        {(view) => (
+          <>
+            <dl>
+              <Fact label="Axis" value={view().axis} />
+              <Fact label="Current value" value={view().value ?? "Unknown"} />
+            </dl>
+            {view().description && <p>{view().description}</p>}
+            <ul class="session-items">
+              <For each={view().choices} keyed={(choice) => choice.id}>
+                {(choice) => (
+                  <li>
+                    <span>
+                      {choice().label}{" "}
+                      <span class="session-muted">({choice().id})</span>
+                      {view().value === choice().id && (
+                        <span class="session-badge">Current</span>
+                      )}
+                    </span>
+                    <Show when={choice().action}>
+                      {(action) => (
+                        <Actions context={props.context} actions={[action()]} />
+                      )}
+                    </Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </>
+        )}
+      </Match>
+      <Match when={props.view.kind === "goal" ? props.view : undefined}>
+        {(view) => (
+          <>
+            <p class="session-objective">{view().objective}</p>
+            <RunStatus state={view().state} />
+            {view().reason && <p>{view().reason}</p>}
+            <dl>
+              <For each={view().measures} keyed={false}>
+                {(measure) => (
                   <Fact
-                    label="Target resolution"
-                    value={thread.target.resolution}
+                    label={measure().label}
+                    value={`${measure().value}${measure().limit !== undefined ? ` / ${measure().limit}` : ""} ${measure().unit}`}
                   />
-                  {thread.target.range && (
-                    <Fact
-                      label="Target range"
-                      value={`${thread.target.range.kind} ${thread.target.range.start}–${thread.target.range.end} · ${thread.target.range.kind === "text" ? thread.target.range.unit : (thread.target.range.side ?? "side unspecified")}`}
+                )}
+              </For>
+            </dl>
+          </>
+        )}
+      </Match>
+      <Match when={props.view.kind === "annotations" ? props.view : undefined}>
+        {(view) => (
+          <>
+            <ul class="session-items">
+              <For each={view().threads} keyed={(thread) => thread.id}>
+                {(thread) => (
+                  <li>
+                    <h4>Thread {thread().id}</h4>
+                    <span class="session-badge">
+                      Thread state: {thread().state}
+                    </span>
+                    <p>
+                      <Resource resource={thread().target.resource} />
+                    </p>
+                    <dl>
+                      <Fact
+                        label="Target resolution"
+                        value={thread().target.resolution}
+                      />
+                      <Show when={thread().target.range}>
+                        {(range) => {
+                          const label = createMemo(() => {
+                            const value = range();
+                            return `${value.kind} ${value.start}–${value.end} · ${value.kind === "text" ? value.unit : (value.side ?? "side unspecified")}`;
+                          });
+                          return <Fact label="Target range" value={label()} />;
+                        }}
+                      </Show>
+                    </dl>
+                    <Show when={thread().target.quote}>
+                      {(quote) => (
+                        <blockquote>
+                          {quote().prefix && (
+                            <span class="session-muted">{quote().prefix}</span>
+                          )}
+                          <mark>{quote().exact}</mark>
+                          {quote().suffix && (
+                            <span class="session-muted">{quote().suffix}</span>
+                          )}
+                        </blockquote>
+                      )}
+                    </Show>
+                    <ol class="session-comments">
+                      <For
+                        each={thread().comments}
+                        keyed={(comment) => comment.id}
+                      >
+                        {(comment) => (
+                          <li>
+                            <small>
+                              {comment().author ?? "Unknown author"}
+                              {comment().createdAt
+                                ? ` · ${comment().createdAt}`
+                                : ""}
+                            </small>
+                            <p class="session-text">{comment().body}</p>
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                    {!thread().comments.length && (
+                      <p class="session-muted">No comments.</p>
+                    )}
+                    <Actions
+                      context={props.context}
+                      actions={thread().actions}
                     />
-                  )}
-                </dl>
-                {thread.target.quote && (
-                  <blockquote>
-                    {thread.target.quote.prefix && (
-                      <span className="session-muted">
-                        {thread.target.quote.prefix}
-                      </span>
-                    )}
-                    <mark>{thread.target.quote.exact}</mark>
-                    {thread.target.quote.suffix && (
-                      <span className="session-muted">
-                        {thread.target.quote.suffix}
-                      </span>
-                    )}
-                  </blockquote>
+                  </li>
                 )}
-                <ol className="session-comments">
-                  {thread.comments.map((comment) => (
-                    <li key={comment.id}>
-                      <small>
-                        {comment.author ?? "Unknown author"}
-                        {comment.createdAt ? ` · ${comment.createdAt}` : ""}
-                      </small>
-                      <p className="session-text">{comment.body}</p>
-                    </li>
-                  ))}
-                </ol>
-                {!thread.comments.length && (
-                  <p className="session-muted">No comments.</p>
-                )}
-                <Actions context={context} actions={thread.actions} />
-              </li>
-            ))}
-          </ul>
-          {!view.threads.length && (
-            <p className="session-muted">No annotation threads.</p>
-          )}
-        </>
-      );
-    case "document":
-      return (
-        <>
-          <p>
-            <span className={`session-badge session-stage-${view.stage}`}>
-              {view.stage}
-            </span>{" "}
-            <Resource resource={view.resource} />
+              </For>
+            </ul>
+            {!view().threads.length && (
+              <p class="session-muted">No annotation threads.</p>
+            )}
+          </>
+        )}
+      </Match>
+      <Match when={props.view.kind === "document" ? props.view : undefined}>
+        {(view) => (
+          <>
+            <p>
+              <span class={`session-badge session-stage-${view().stage}`}>
+                {view().stage}
+              </span>{" "}
+              <Resource resource={view().resource} />
+            </p>
+            {view().format === "markdown" ? (
+              <div class="session-document markdown">
+                <Markdown text={view().text} />
+              </div>
+            ) : (
+              <pre class="session-document">{view().text}</pre>
+            )}
+          </>
+        )}
+      </Match>
+      <Match when={props.view.kind === "status" ? props.view : undefined}>
+        {(view) => (
+          <p
+            class={`session-text session-tone-${view().tone}`}
+            role={view().tone === "error" ? "alert" : "status"}
+          >
+            {view().text}
           </p>
-          {view.format === "markdown" ? (
-            <div className="session-document markdown">
-              <Markdown text={view.text} />
-            </div>
-          ) : (
-            <pre className="session-document">{view.text}</pre>
-          )}
-        </>
-      );
-    case "status":
-      return (
-        <p
-          className={`session-text session-tone-${view.tone}`}
-          role={view.tone === "error" ? "alert" : "status"}
-        >
-          {view.text}
-        </p>
-      );
-  }
+        )}
+      </Match>
+    </Switch>
+  );
 }
-
-function ViewCard({ context }: { context: ActionContext }) {
-  const { view } = context.envelope;
+function ViewCard(_props7: { context: ActionContext }) {
+  const _value = createMemo(() => _props7.context.envelope);
   return (
     <section
-      className={`session-view-details session-kind-${view.kind}`}
-      aria-label={view.title}
+      class={`session-view-details session-kind-${_value().view.kind}`}
+      aria-label={attributeValue(_value().view.title)}
     >
-      <h4 className="session-view-title">{view.title}</h4>
-      <div className="session-detail-body">
-        <ViewContent view={view} context={context} />
-        <Actions
-          key={envelopeKey(context.state, context.envelope)}
-          context={context}
-          actions={view.actions}
-        />
+      <h4 class="session-view-title">{_value().view.title}</h4>
+      <div class="session-detail-body">
+        <ViewContent view={_value().view} context={_props7.context} />
+        <For
+          each={[
+            {
+              key: envelopeKey(_props7.context.state, _props7.context.envelope),
+            },
+          ]}
+          keyed={(_identity3) => _identity3.key}
+        >
+          {() => (
+            <Actions
+              context={_props7.context}
+              actions={_value().view.actions}
+            />
+          )}
+        </For>
       </div>
     </section>
   );
 }
-
-function TodoRows({ context }: { context: ActionContext }) {
-  const t = useT();
-  const view = context.envelope.view;
-  if (view.kind !== "todo") return null;
+function TodoRows(_props8: { context: ActionContext }) {
+  const translationDictionary = useTranslationDictionary();
+  const todo = createMemo(() => {
+    const view = _props8.context.envelope.view;
+    return view.kind === "todo" ? view : undefined;
+  });
   return (
-    <section aria-label={view.title}>
-      {view.explanation && (
-        <p className="session-list-description">{view.explanation}</p>
+    <Show when={todo()}>
+      {(view) => (
+        <section aria-label={attributeValue(view().title)}>
+          {view().explanation && (
+            <p class="session-list-description">{view().explanation}</p>
+          )}
+          <ul class="session-todo-list">
+            {
+              <For each={view().items} keyed={(item) => item.id}>
+                {(_item5, _index5) => (
+                  <li class={`session-todo-row is-${_item5().state}`}>
+                    <span
+                      class="session-todo-symbol"
+                      role="img"
+                      aria-label={attributeValue(
+                        translationDictionary().dockState(_item5().state),
+                      )}
+                    >
+                      {_item5().state === "completed" ? (
+                        <Check size={13} />
+                      ) : _item5().state === "active" ? (
+                        "•"
+                      ) : _item5().state === "cancelled" ? (
+                        "−"
+                      ) : _item5().state === "unknown" ? (
+                        "?"
+                      ) : (
+                        ""
+                      )}
+                    </span>
+                    <div class="session-todo-copy">
+                      <span
+                        aria-description={attributeValue(
+                          _item5().description ?? _item5().title,
+                        )}
+                      >
+                        {_item5().title}
+                      </span>
+                      {_item5().state === "active" && _item5().activeLabel && (
+                        <small class="session-todo-active">
+                          {_item5().activeLabel}
+                        </small>
+                      )}
+                      <For
+                        each={[
+                          {
+                            key: envelopeKey(
+                              _props8.context.state,
+                              _props8.context.envelope,
+                            ),
+                          },
+                        ]}
+                        keyed={(_identity4) => _identity4.key}
+                      >
+                        {() => (
+                          <Actions
+                            context={_props8.context}
+                            actions={_item5().actions}
+                          />
+                        )}
+                      </For>
+                    </div>
+                  </li>
+                )}
+              </For>
+            }
+          </ul>
+          <For
+            each={[
+              {
+                key: envelopeKey(
+                  _props8.context.state,
+                  _props8.context.envelope,
+                ),
+              },
+            ]}
+            keyed={(_identity5) => _identity5.key}
+          >
+            {() => (
+              <Actions context={_props8.context} actions={view().actions} />
+            )}
+          </For>
+        </section>
       )}
-      <ul className="session-todo-list">
-        {view.items.map((item) => (
-          <li key={item.id} className={`session-todo-row is-${item.state}`}>
-            <span
-              className="session-todo-symbol"
-              role="img"
-              aria-label={t.dockState(item.state)}
-            >
-              {item.state === "completed" ? (
-                <Check size={13} />
-              ) : item.state === "active" ? (
-                "•"
-              ) : item.state === "cancelled" ? (
-                "−"
-              ) : item.state === "unknown" ? (
-                "?"
-              ) : (
-                ""
-              )}
-            </span>
-            <div className="session-todo-copy">
-              <span aria-description={item.description ?? item.title}>
-                {item.title}
-              </span>
-              {item.state === "active" && item.activeLabel && (
-                <small className="session-todo-active">
-                  {item.activeLabel}
-                </small>
-              )}
-              <Actions
-                key={envelopeKey(context.state, context.envelope)}
-                context={context}
-                actions={item.actions}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <Actions
-        key={envelopeKey(context.state, context.envelope)}
-        context={context}
-        actions={view.actions}
-      />
-    </section>
+    </Show>
   );
 }
-
 function runTime(run: RunRecord, now: number): string {
   if (!run.startedAt || (run.state.phase === "finished" && !run.endedAt))
     return "";
@@ -507,104 +609,134 @@ function runTime(run: RunRecord, now: number): string {
 }
 
 /** One line per run plus, when reported, what it is doing (or said) last. */
-function TaskRow({
-  item,
-  context,
-  now,
-  onDismiss,
-}: {
+function TaskRow(_props9: {
   item: DockRun;
   context: ActionContext;
   now: number;
   onDismiss(): void;
 }) {
-  const t = useT();
-  const run = item.run;
-  const process =
-    item.kind === "background" ? (run as BackgroundRun) : undefined;
-  const agent = item.kind === "agents" ? (run as AgentRun) : undefined;
-  const label = process?.command ?? run.title;
-  const active = isActiveRun(item);
-  const meta = [
-    run.state.label ?? t.dockState(run.state.outcome ?? run.state.phase),
-    item.envelope.view.source.freshness === "live"
-      ? runTime(run, now)
-      : t.dockSaved,
-    process?.exit?.code !== undefined
-      ? `${t["Exit code"]} ${process.exit.code}`
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const [open, setOpen] = useState(false);
-  const log = run.output?.text.trim();
-  const line =
-    run.detail ??
-    (open
-      ? undefined
-      : log
-          ?.split("\n")
-          .map((text) => text.trim())
-          .filter(Boolean)
-          .at(-1));
-  const Main = log ? "button" : "div";
+  const translationDictionary = useTranslationDictionary();
+  const run = createMemo(() => _props9.item.run);
+  const process = createMemo(() =>
+    _props9.item.kind === "background" ? (run() as BackgroundRun) : undefined,
+  );
+  const agent = createMemo(() =>
+    _props9.item.kind === "agents" ? (run() as AgentRun) : undefined,
+  );
+  const label = createMemo(() => process()?.command ?? run().title);
+  const active = createMemo(() => isActiveRun(_props9.item));
+  const meta = createMemo(() => {
+    const exitCode = process()?.exit?.code;
+    return [
+      run().state.label ??
+        translationDictionary().dockState(
+          run().state.outcome ?? run().state.phase,
+        ),
+      _props9.item.envelope.view.source.freshness === "live"
+        ? runTime(run(), _props9.now)
+        : translationDictionary().dockSaved,
+      exitCode !== undefined
+        ? `${translationDictionary()["Exit code"]} ${exitCode}`
+        : undefined,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  });
+  // Same dot as chat status elsewhere, so "running" reads the same everywhere.
+  const dot = createMemo(() => {
+    const { phase, outcome } = run().state;
+    return active()
+      ? phase === "running"
+        ? "running"
+        : phase === "queued"
+          ? "idle"
+          : "waiting"
+      : outcome === "success"
+        ? "completed"
+        : outcome === "error"
+          ? "failed"
+          : "idle";
+  });
+  const [open, setOpen] = createSignal(false);
+  const log = createMemo(() => run().output?.text.trim());
+  const line = createMemo(
+    () =>
+      run().detail ??
+      (open()
+        ? undefined
+        : log()
+            ?.split("\n")
+            .map((text) => text.trim())
+            .filter(Boolean)
+            .at(-1)),
+  );
+  const Main = createMemo(() => (log() ? "button" : "div"));
   return (
     <li
-      className="session-task-row"
-      data-state={active ? run.state.phase : (run.state.outcome ?? "unknown")}
+      class="session-task-row"
+      data-state={attributeValue(
+        active() ? run().state.phase : (run().state.outcome ?? "unknown"),
+      )}
     >
-      <div className="session-task-band">
-        <Main
-          className="session-task-main"
-          {...(log && {
+      <div class="session-task-band">
+        <Dynamic
+          component={Main()}
+          class="session-task-main"
+          {...(log() && {
             type: "button" as const,
-            "aria-expanded": open,
+            "aria-expanded": attributeValue(open()),
             onClick: () => setOpen((value) => !value),
           })}
         >
-          <span className="session-task-dot" aria-hidden="true" />
-          {agent ? (
+          <IndicatorDot state={dot()} />
+          {agent() ? (
             <Bot size={13} aria-hidden="true" />
           ) : (
             <Terminal size={13} aria-hidden="true" />
           )}
           <span
-            className={`session-task-name${process ? " is-command" : ""}`}
-            aria-description={agent?.task ?? label}
+            class={`session-task-name${process() ? " is-command" : ""}`}
+            aria-description={attributeValue(agent()?.task ?? label())}
           >
-            {label}
+            {label()}
           </span>
-          <span className="session-task-meta">{meta}</span>
-          {log && (
+          <span class="session-task-meta">{meta()}</span>
+          {log() && (
             <ChevronRight
-              className="session-task-chevron"
+              class="session-task-chevron"
               size={13}
               aria-hidden="true"
             />
           )}
-        </Main>
-        <Actions
-          key={envelopeKey(context.state, context.envelope)}
-          context={context}
-          actions={run.actions}
-        />
-        {run.state.phase === "finished" && (
+        </Dynamic>
+        <For
+          each={[
+            {
+              key: envelopeKey(_props9.context.state, _props9.context.envelope),
+            },
+          ]}
+          keyed={(_identity6) => _identity6.key}
+        >
+          {() => <Actions context={_props9.context} actions={run().actions} />}
+        </For>
+        {run().state.phase === "finished" && (
           <button
             type="button"
-            className="session-task-dismiss"
-            aria-label={`${t.dockDismiss}: ${run.title}`}
-            onClick={onDismiss}
+            class="session-task-dismiss"
+            aria-label={attributeValue(
+              `${translationDictionary().dockDismiss}: ${run().title}`,
+            )}
+            onClick={_props9.onDismiss}
           >
             <X size={13} />
           </button>
         )}
       </div>
-      {line && <p className="session-task-line">{line}</p>}
-      {open && log && <pre className="session-task-log">{log}</pre>}
+      {line() && <p class="session-task-line">{line()}</p>}
+      {open() && log() && <pre class="session-task-log">{log()}</pre>}
     </li>
   );
 }
-
 function clockTime(iso: string, now: number): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
@@ -638,57 +770,82 @@ function shortTiming(timing: ScheduleTiming, now: number): string {
 }
 
 /** One compact row per schedule: name, cadence and the next run at a glance. */
-function ScheduleList({
-  context,
-  now,
-}: {
-  context: ActionContext;
-  now: number;
-}) {
-  const t = useT();
-  const view = context.envelope.view;
-  if (view.kind !== "schedule") return null;
+function ScheduleList(_props0: { context: ActionContext; now: number }) {
+  const translationDictionary = useTranslationDictionary();
+  const scheduleView = createMemo(() => {
+    const view = _props0.context.envelope.view;
+    return view.kind === "schedule" ? view : undefined;
+  });
   return (
-    <section aria-label={view.title}>
-      <ul className="session-schedule-list">
-        {view.schedules.map((schedule) => (
-          <li
-            key={schedule.id}
-            className="session-schedule-row"
-            data-enabled={schedule.enabled !== false}
-          >
-            <div className="session-schedule-band">
-              <Clock size={13} aria-hidden="true" />
-              <span className="session-schedule-name">{schedule.title}</span>
-              <code
-                className="session-schedule-timing"
-                aria-description={timingLabel(schedule.timing)}
-              >
-                {shortTiming(schedule.timing, now)}
-              </code>
-              <span className="session-schedule-next">
-                {schedule.enabled === false
-                  ? t.dockPaused
-                  : schedule.nextRunAt && schedule.timing.kind !== "once"
-                    ? t.dockNextRun(clockTime(schedule.nextRunAt, now))
-                    : ""}
-              </span>
-            </div>
-            <Actions context={context} actions={schedule.actions} />
-          </li>
-        ))}
-      </ul>
-      <div className="session-task-group-actions">
-        <Actions
-          key={envelopeKey(context.state, context.envelope)}
-          context={context}
-          actions={view.actions}
-        />
-      </div>
-    </section>
+    <Show when={scheduleView()}>
+      {(view) => (
+        <section aria-label={attributeValue(view().title)}>
+          <ul class="session-schedule-list">
+            {
+              <For each={view().schedules} keyed={(schedule) => schedule.id}>
+                {(_item6, _index6) => {
+                  const next = createMemo(() => {
+                    const schedule = _item6();
+                    return schedule.enabled === false
+                      ? translationDictionary().dockPaused
+                      : schedule.nextRunAt && schedule.timing.kind !== "once"
+                        ? translationDictionary().dockNextRun(
+                            clockTime(schedule.nextRunAt, _props0.now),
+                          )
+                        : "";
+                  });
+                  return (
+                    <li
+                      class="session-schedule-row"
+                      data-enabled={attributeValue(_item6().enabled !== false)}
+                    >
+                      <div class="session-schedule-band">
+                        <Clock size={13} aria-hidden="true" />
+                        <span class="session-schedule-name">
+                          {_item6().title}
+                        </span>
+                        <code
+                          class="session-schedule-timing"
+                          aria-description={attributeValue(
+                            timingLabel(_item6().timing),
+                          )}
+                        >
+                          {shortTiming(_item6().timing, _props0.now)}
+                        </code>
+                        <span class="session-schedule-next">{next()}</span>
+                      </div>
+                      <Actions
+                        context={_props0.context}
+                        actions={_item6().actions}
+                      />
+                    </li>
+                  );
+                }}
+              </For>
+            }
+          </ul>
+          <div class="session-task-group-actions">
+            <For
+              each={[
+                {
+                  key: envelopeKey(
+                    _props0.context.state,
+                    _props0.context.envelope,
+                  ),
+                },
+              ]}
+              keyed={(_identity7) => _identity7.key}
+            >
+              {() => (
+                <Actions context={_props0.context} actions={view().actions} />
+              )}
+            </For>
+          </div>
+        </section>
+      )}
+    </Show>
   );
 }
-
 const tabIcons: Record<DockTab, LucideIcon> = {
   todo: ListChecks,
   tasks: Bot,
@@ -698,84 +855,108 @@ const tabIcons: Record<DockTab, LucideIcon> = {
 
 /**
  * Session activity (todos, subagents/background runs, scheduled prompts and
- * other adapter views) as counters in the composer toolbar. Contents open in
- * one top-layer panel above the composer, so their presence never adds a band
- * to the composer or moves the conversation.
+ * other adapter views) as counters in the composer toolbar. A counter opens
+ * its contents in the composer tray, under waiting messages.
  */
-export function SessionPanel({
-  state,
-  configError,
-  onAction,
-  onActionError,
-  onReload,
-  initialTab,
-}: SessionPanelProps) {
-  const t = useT();
-  const [reloading, setReloading] = useState(false);
-  const reloadPending = useRef(false);
-  const [reloadError, setReloadError] = useState<string>();
-  const [, tick] = useReducer((value) => value + 1, 0);
-  const allRuns = useMemo(() => dockRuns(state), [state]);
-  const todos = useMemo(() => dockTodos(state), [state]);
-  const views = useMemo(() => dockOtherViews(state), [state]);
-  const schedules = views.filter(({ view }) => view.kind === "schedule");
-  const others = views.filter(({ view }) => view.kind !== "schedule");
-  const progress = dockTodoSummary(todos);
-  const now = Date.now();
-  const [visibility, setVisibility] = useState<RunVisibility>(() => new Map());
-  const observed = observeDockRuns(visibility, allRuns, now);
-  if (observed !== visibility) setVisibility(observed);
-  const runs = visibleDockRuns(observed, allRuns, now);
-  const taskEnvelopes = [
+export function SessionPanel(_props1: SessionPanelProps) {
+  const translationDictionary = useTranslationDictionary();
+  const [reloading, setReloading] = createSignal(false);
+  const reloadPending = {
+    current: false,
+  };
+  const [reloadError, setReloadError] = createSignal<string>();
+  const [clock, tick] = createSignal(0);
+  const allRuns = createMemo(() => dockRuns(_props1.state));
+  const todos = createMemo(() => dockTodos(_props1.state));
+  const views = createMemo(() => dockOtherViews(_props1.state));
+  const schedules = createMemo(() =>
+    views().filter(({ view }) => view.kind === "schedule"),
+  );
+  const others = createMemo(() =>
+    views().filter(({ view }) => view.kind !== "schedule"),
+  );
+  const progress = createMemo(() => dockTodoSummary(todos()));
+  const now = createMemo(() => {
+    clock();
+    allRuns();
+    return Date.now();
+  });
+  const [visibility, setVisibility] = createSignal<RunVisibility>(
+    (() => new Map())(),
+  );
+  const observed = createMemo(() =>
+    observeDockRuns(visibility(), allRuns(), now()),
+  );
+  createEffect(observed, (value) => {
+    setVisibility(value);
+  });
+  const runs = createMemo(() => visibleDockRuns(observed(), allRuns(), now()));
+  const taskEnvelopes = createMemo(() => [
     ...new Map(
-      runs.map((item) => [
+      runs().map((item) => [
         JSON.stringify([item.envelope.adapterId, item.envelope.view.id]),
         item.envelope,
       ]),
     ).values(),
-  ];
-  const activeRuns = runs.filter(isActiveRun);
-  const running = activeRuns.filter(
-    (item) => item.run.state.phase === "running",
-  ).length;
-  const problems = [
-    configError,
-    reloadError,
-    ...(state?.diagnostics.map(
-      (item) => `${item.adapterId}: ${item.message}`,
-    ) ?? []),
-  ].filter((message): message is string => !!message);
-  const scheduleCount = schedules.reduce(
-    (sum, { view }) =>
-      sum + (view.kind === "schedule" ? view.schedules.length : 0),
-    0,
+  ]);
+  const activeRuns = createMemo(() => runs().filter(isActiveRun));
+  const running = createMemo(
+    () =>
+      activeRuns().filter((item) => item.run.state.phase === "running").length,
   );
-  const tabs: DockTab[] = [
-    ...(todos.length ? ["todo" as const] : []),
-    ...(runs.length ? ["tasks" as const] : []),
-    ...(scheduleCount ? ["schedule" as const] : []),
-    ...(others.length || problems.length ? ["info" as const] : []),
-  ];
-  const { shown, trigger, panel } = useComposerPopover(tabs, 420, initialTab);
-  const expiry = nextDockExpiry(observed, allRuns, now);
-  useEffect(() => {
-    const delay =
-      shown === "tasks" && activeRuns.length
-        ? Math.min(1000, expiry ? Math.max(1, expiry - now) : 1000)
-        : expiry
-          ? Math.max(1, expiry - now)
-          : null;
-    if (delay === null) return;
-    const timer = setTimeout(tick, delay);
-    return () => clearTimeout(timer);
-  }, [shown, activeRuns.length, expiry, now]);
+  const problems = createMemo(() =>
+    [
+      _props1.configError,
+      reloadError(),
+      ...(_props1.state?.diagnostics.map(
+        (item) => `${item.adapterId}: ${item.message}`,
+      ) ?? []),
+    ].filter((message): message is string => !!message),
+  );
+  const scheduleCount = createMemo(() =>
+    schedules().reduce(
+      (sum, { view }) =>
+        sum + (view.kind === "schedule" ? view.schedules.length : 0),
+      0,
+    ),
+  );
+  const tabs = createMemo<DockTab[]>(() => [
+    ...(todos().length ? ["todo" as const] : []),
+    ...(runs().length ? ["tasks" as const] : []),
+    ...(scheduleCount() ? ["schedule" as const] : []),
+    ...(others().length || problems().length ? ["info" as const] : []),
+  ]);
+  const { shown, trigger, Panel, element } = useComposerTray(
+    tabs,
+    () => _props1.initialTab,
+  );
+  const expiry = createMemo(() => nextDockExpiry(observed(), allRuns(), now()));
+  createEffect(
+    createMemo(() => [shown(), activeRuns().length, expiry(), now()] as const, {
+      equals: shallow,
+    }),
+    ([section, activeCount, expiresAt, currentTime]) => {
+      const delay =
+        section === "tasks" && activeCount
+          ? Math.min(
+              1000,
+              expiresAt ? Math.max(1, expiresAt - currentTime) : 1000,
+            )
+          : expiresAt
+            ? Math.max(1, expiresAt - currentTime)
+            : null;
+      if (delay === null) return;
+      const timer = setTimeout(() => tick((value) => value + 1), delay);
+      return () => clearTimeout(timer);
+    },
+  );
   async function reload() {
     if (reloadPending.current) return;
     reloadPending.current = true;
     setReloading(true);
     setReloadError(undefined);
     try {
-      await onReload();
+      await _props1.onReload();
     } catch (error) {
       setReloadError(errorText(error));
     } finally {
@@ -783,144 +964,222 @@ export function SessionPanel({
       setReloading(false);
     }
   }
-  if (!tabs.length) return null;
-  const counts: Record<DockTab, string> = {
-    todo:
-      progress.cancelled === progress.total
-        ? "0"
-        : `${progress.completed}/${progress.total - progress.cancelled}`,
-    tasks: String(runs.length),
-    schedule: String(scheduleCount),
-    info: String(others.length + problems.length),
-  };
-  const tabLabels: Record<DockTab, string> = {
-    todo: t.dockProgress,
-    tasks: t.dockTasks,
-    schedule: t.dockSchedules,
-    info: problems.length ? t.dockProblem : t.dockInfo,
-  };
-  const icon = (tab: DockTab) =>
-    tab === "info" && problems.length ? TriangleAlert : tabIcons[tab];
-  const ActiveIcon = shown ? icon(shown) : null;
-  const chipLabel = (tab: DockTab) =>
-    tab === "todo"
-      ? `${t.dockProgress}: ${t.dockTodoProgress(progress.completed, progress.total - progress.cancelled)}`
-      : tab === "tasks" && running
-        ? `${t.sessionIndicator(t.dockTasks, runs.length)} · ${t.dockRunningCount(running)}`
-        : t.sessionIndicator(tabLabels[tab], Number(counts[tab]));
-  const context = (envelope: ViewEnvelope): ActionContext => ({
-    state: state as SessionUIState,
-    envelope,
-    onAction,
-    onActionError,
-  });
   return (
-    <div className="session-activity">
-      {tabs.map((tab) => (
-        <ComposerCountButton
-          {...trigger(tab)}
-          key={tab}
-          data-tab={tab}
-          icon={icon(tab)}
-          count={counts[tab]}
-          warning={tab === "info" && problems.length > 0}
-          live={
-            (tab === "tasks" && running > 0) ||
-            (tab === "todo" && progress.activeCount > 0)
-          }
-          aria-label={chipLabel(tab)}
-        />
-      ))}
-      <div
-        {...panel}
-        className="session-indicator-panel session-panel"
-        role="dialog"
-        aria-label={shown ? tabLabels[shown] : t.dockTitle}
-      >
-        {shown && (
-          <section>
-            <h3>
-              {ActiveIcon && <ActiveIcon size={13} aria-hidden="true" />}
-              {tabLabels[shown]}
-              {shown === "todo" && progress.current && (
-                <em className="session-panel-current">{progress.current}</em>
-              )}
-              <span>{counts[shown]}</span>
-            </h3>
-            {shown === "todo" &&
-              todos.map((envelope) => (
-                <TodoRows
-                  key={JSON.stringify([envelope.adapterId, envelope.view.id])}
-                  context={context(envelope)}
-                />
-              ))}
-            {shown === "tasks" && (
-              <ul className="session-task-list">
-                {runs.map((item) => (
-                  <TaskRow
-                    key={item.key}
-                    item={item}
-                    context={context(item.envelope)}
-                    now={now}
-                    onDismiss={() => {
-                      setVisibility(dismissDockRun(observed, item.key));
-                      panel.ref.current?.focus();
-                    }}
+    <Show when={tabs().length}>
+      {(_visible) => {
+        const counts = createMemo<Record<DockTab, string>>(() => ({
+          todo:
+            progress().cancelled === progress().total
+              ? "0"
+              : `${progress().completed}/${progress().total - progress().cancelled}`,
+          tasks: String(runs().length),
+          schedule: String(scheduleCount()),
+          info: String(others().length + problems().length),
+        }));
+        const tabLabels = createMemo<Record<DockTab, string>>(() => ({
+          todo: translationDictionary().dockProgress,
+          tasks: translationDictionary().dockTasks,
+          schedule: translationDictionary().dockSchedules,
+          info: problems().length
+            ? translationDictionary().dockProblem
+            : translationDictionary().dockInfo,
+        }));
+        const icon = (tab: DockTab) =>
+          tab === "info" && problems().length ? TriangleAlert : tabIcons[tab];
+        const panelLabel = createMemo(() => {
+          const tab = shown();
+          return tab !== null
+            ? tabLabels()[tab]
+            : translationDictionary().dockTitle;
+        });
+        const chipLabel = (tab: DockTab) =>
+          tab === "todo"
+            ? `${translationDictionary().dockProgress}: ${translationDictionary().dockTodoProgress(progress().completed, progress().total - progress().cancelled)}`
+            : tab === "tasks" && running()
+              ? `${translationDictionary().sessionIndicator(translationDictionary().dockTasks, runs().length)} · ${translationDictionary().dockRunningCount(running())}`
+              : translationDictionary().sessionIndicator(
+                  tabLabels()[tab],
+                  Number(counts()[tab]),
+                );
+        const context = (envelope: ViewEnvelope): ActionContext => {
+          const state = _props1.state;
+          if (!state) throw new Error("Session view requires session UI state");
+          return {
+            state,
+            envelope,
+            onAction: _props1.onAction,
+            onActionError: _props1.onActionError,
+          };
+        };
+        return (
+          <div class="session-activity">
+            {
+              <For each={tabs()} keyed={(tab) => tab}>
+                {(_item7, _index7) => (
+                  <ComposerCountButton
+                    {...trigger(_item7())}
+                    data-tab={attributeValue(_item7())}
+                    icon={icon(_item7())}
+                    count={counts()[_item7()]}
+                    warning={_item7() === "info" && problems().length > 0}
+                    live={
+                      (_item7() === "tasks" && running() > 0) ||
+                      (_item7() === "todo" && progress().activeCount > 0)
+                    }
+                    aria-label={attributeValue(chipLabel(_item7()))}
                   />
-                ))}
-              </ul>
-            )}
-            {shown === "tasks" &&
-              taskEnvelopes.map((envelope) => (
-                <div
-                  className="session-task-group-actions"
-                  key={JSON.stringify([envelope.adapterId, envelope.view.id])}
-                >
-                  <Actions
-                    key={envelopeKey(state as SessionUIState, envelope)}
-                    context={context(envelope)}
-                    actions={envelope.view.actions}
-                  />
-                </div>
-              ))}
-            {shown === "schedule" &&
-              schedules.map((envelope) => (
-                <ScheduleList
-                  key={JSON.stringify([envelope.adapterId, envelope.view.id])}
-                  context={context(envelope)}
-                  now={now}
-                />
-              ))}
-            {shown === "info" && (
-              <>
-                {problems.map((message) => (
-                  <p className="session-error" role="alert" key={message}>
-                    {message}
-                  </p>
-                ))}
-                {others.map((envelope) => (
-                  <ViewCard
-                    key={JSON.stringify([envelope.adapterId, envelope.view.id])}
-                    context={context(envelope)}
-                  />
-                ))}
-                {problems.length > 0 && (
-                  <div className="session-reload">
-                    <button
-                      type="button"
-                      disabled={reloading}
-                      aria-busy={reloading}
-                      onClick={() => void reload()}
-                    >
-                      {reloading ? t.dockReloading : t.dockReload}
-                    </button>
-                  </div>
                 )}
-              </>
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+              </For>
+            }
+            <Panel
+              class="session-indicator-panel session-panel"
+              aria-label={panelLabel()}
+            >
+              <Show when={shown()}>
+                {(tab) => (
+                  <section>
+                    <h3>
+                      <Dynamic
+                        component={icon(tab())}
+                        size={13}
+                        aria-hidden="true"
+                      />
+                      {tabLabels()[tab()]}
+                      {tab() === "todo" && progress().current && (
+                        <em class="session-panel-current">
+                          {progress().current}
+                        </em>
+                      )}
+                      <span>{counts()[tab()]}</span>
+                    </h3>
+                    {tab() === "todo" && (
+                      <For
+                        each={todos()}
+                        keyed={(envelope) =>
+                          JSON.stringify([envelope.adapterId, envelope.view.id])
+                        }
+                      >
+                        {(_item8, _index8) => (
+                          <TodoRows context={context(_item8())} />
+                        )}
+                      </For>
+                    )}
+                    {tab() === "tasks" && (
+                      <ul class="session-task-list">
+                        {
+                          <For each={runs()} keyed={(item) => item.key}>
+                            {(_item9, _index9) => (
+                              <TaskRow
+                                item={_item9()}
+                                context={context(_item9().envelope)}
+                                now={now()}
+                                onDismiss={() => {
+                                  setVisibility(
+                                    dismissDockRun(observed(), _item9().key),
+                                  );
+                                  element()?.focus();
+                                }}
+                              />
+                            )}
+                          </For>
+                        }
+                      </ul>
+                    )}
+                    {tab() === "tasks" && (
+                      <For
+                        each={taskEnvelopes()}
+                        keyed={(envelope) =>
+                          JSON.stringify([envelope.adapterId, envelope.view.id])
+                        }
+                      >
+                        {(_item0, _index0) => (
+                          <div class="session-task-group-actions">
+                            <For
+                              each={[
+                                {
+                                  key: envelopeKey(
+                                    context(_item0()).state,
+                                    _item0(),
+                                  ),
+                                },
+                              ]}
+                              keyed={(_identity8) => _identity8.key}
+                            >
+                              {() => (
+                                <Actions
+                                  context={context(_item0())}
+                                  actions={_item0().view.actions}
+                                />
+                              )}
+                            </For>
+                          </div>
+                        )}
+                      </For>
+                    )}
+                    {tab() === "schedule" && (
+                      <For
+                        each={schedules()}
+                        keyed={(envelope) =>
+                          JSON.stringify([envelope.adapterId, envelope.view.id])
+                        }
+                      >
+                        {(_item1, _index1) => (
+                          <ScheduleList
+                            context={context(_item1())}
+                            now={now()}
+                          />
+                        )}
+                      </For>
+                    )}
+                    {tab() === "info" && (
+                      <>
+                        {
+                          <For each={problems()} keyed={(message) => message}>
+                            {(_item10, _index10) => (
+                              <p class="session-error" role="alert">
+                                {_item10()}
+                              </p>
+                            )}
+                          </For>
+                        }
+                        {
+                          <For
+                            each={others()}
+                            keyed={(envelope) =>
+                              JSON.stringify([
+                                envelope.adapterId,
+                                envelope.view.id,
+                              ])
+                            }
+                          >
+                            {(_item11, _index11) => (
+                              <ViewCard context={context(_item11())} />
+                            )}
+                          </For>
+                        }
+                        {problems().length > 0 && (
+                          <div class="session-reload">
+                            <button
+                              type="button"
+                              disabled={reloading()}
+                              aria-busy={attributeValue(reloading())}
+                              onClick={() => void reload()}
+                            >
+                              {reloading()
+                                ? translationDictionary().dockReloading
+                                : translationDictionary().dockReload}
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+              </Show>
+            </Panel>
+          </div>
+        );
+      }}
+    </Show>
   );
 }

@@ -1,22 +1,15 @@
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "../lucide";
 import "./spinner.css";
 
-/** Pass `label` only when no visible text already says what is loading. */
-export function Spinner({
-  size = 14,
-  label,
-}: {
-  size?: number;
-  label?: string;
-}) {
-  return label ? (
+/** Pass label only when no visible text already names the operation. */
+export function Spinner(props: { size?: number; label?: string }) {
+  return (
     <LoaderCircle
-      size={size}
-      className="spinner"
-      role="img"
-      aria-label={label}
+      size={props.size ?? 14}
+      class="spinner"
+      role={props.label ? "img" : undefined}
+      aria-label={props.label || undefined}
+      aria-hidden={props.label ? undefined : "true"}
     />
-  ) : (
-    <LoaderCircle size={size} className="spinner" aria-hidden="true" />
   );
 }

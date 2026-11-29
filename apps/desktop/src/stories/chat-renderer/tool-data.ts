@@ -204,6 +204,115 @@ export const powershell: ToolFixture = {
     "Get-ChildItem: Cannot find path 'C:\\work\\pig\\src' because it does not exist.\nCommand exited with code 1",
 };
 
+const webResults = [
+  {
+    title: "Solid 2.0 RFC: Async",
+    url: "https://github.com/solidjs/solid/discussions",
+    snippet: "Async-aware primitives in Solid 2.0.",
+  },
+  {
+    title: "Window effects",
+    url: "https://v2.tauri.app/reference/javascript/api/namespacewindow/",
+    snippet: "Per-platform window effects.",
+  },
+  {
+    title: "Solid docs",
+    url: "https://docs.solidjs.com/",
+    snippet: "Official documentation.",
+  },
+  {
+    title: "MDN backdrop-filter",
+    url: "https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter",
+    snippet: "CSS backdrop filters.",
+  },
+  {
+    title: "solid-js",
+    url: "https://www.npmjs.com/package/solid-js",
+    snippet: "Package information.",
+  },
+];
+export const webSearch: ToolFixture = {
+  tool: tool(
+    "web_search",
+    { queries: ["Solid 2.0 createAsync", "Tauri v2 window effects"] },
+    `**Provider:** brave\n\n${webResults
+      .map((source, index) => `${index + 1}. ${source.title}\n   ${source.url}`)
+      .join("\n\n")}`,
+    {
+      structuredContent: {
+        responseId: "search-fixture",
+        fetchId: null,
+        queries: [
+          {
+            query: "Solid 2.0 createAsync",
+            answer: "",
+            error: null,
+            provider: "brave",
+            results: webResults.slice(0, 3),
+          },
+          {
+            query: "Tauri v2 window effects",
+            answer: "",
+            error: null,
+            provider: "brave",
+            results: webResults.slice(3),
+          },
+        ],
+      },
+      details: {
+        searchId: "search-fixture",
+        queryCount: 2,
+        successfulQueries: 2,
+        totalResults: webResults.length,
+      },
+    },
+  ),
+  error: "web_search: request timed out",
+};
+
+export const codexSearch: ToolFixture = {
+  tool: tool(
+    "codex_search",
+    { queries: ["Solid 2.0 createAsync"], freshness: "indexed" },
+    "Solid 2.0 introduces async-aware primitives.",
+    {
+      details: {
+        queries: ["Solid 2.0 createAsync"],
+        queryCount: 1,
+        failedQueryCount: 0,
+        successes: [
+          {
+            query: "Solid 2.0 createAsync",
+            text: "Solid 2.0 introduces async-aware primitives.",
+            citations: webResults
+              .slice(0, 3)
+              .map(({ title, url }) => ({ title, url })),
+            searchCalls: [],
+          },
+        ],
+        failures: [],
+      },
+    },
+  ),
+  error: "codex_search: [timeout] The search timed out.",
+};
+
+export const codemode: ToolFixture = {
+  tool: tool(
+    "codemode",
+    {
+      code: [
+        '// @options: {"max_output_tokens": 2000}',
+        'const files = await tools.find({ pattern: "*.test.ts", path: "src" });',
+        'return files.split("\\n").length;',
+      ].join("\n"),
+    },
+    "Script completed\nWall time 0.3 seconds\nOutput:\n3",
+  ),
+  error:
+    "Script failed\nWall time 0.1 seconds\nOutput:\nScript error: ReferenceError: files is not defined",
+};
+
 export const lookup: ToolFixture = {
   tool: tool(
     "lookup",

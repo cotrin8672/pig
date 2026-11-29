@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import {
   installPreview,
   type PreviewArgs,
@@ -10,7 +11,9 @@ import { ChatScreenPreview, PreviewTheme } from "./Previews";
 const meta = {
   id: "domain-chat-screen",
   title: "Design System/Domain/ChatScreen",
-  parameters: { appPreview: true },
+  parameters: {
+    appPreview: true,
+  },
   args: previewDefaults,
   argTypes: previewArgTypes,
   beforeEach: ({ args }) => installPreview(args),
@@ -22,8 +25,15 @@ const meta = {
 } satisfies Meta<PreviewArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
 export const Default: Story = {};
-export const Running: Story = { args: { scene: "running" } };
+export const Running: Story = {
+  args: {
+    scene: "running",
+  },
+};
 /** 応答の後に届いたサブエージェントの結果が、第三者の吹き出しとして次の応答を始める。 */
-export const SubagentResult: Story = { args: { scene: "subagent" } };
+export const SubagentResult: Story = {
+  args: {
+    scene: "subagent",
+  },
+};

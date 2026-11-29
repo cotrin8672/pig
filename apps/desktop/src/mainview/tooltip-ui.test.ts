@@ -15,18 +15,17 @@ test(
     runUiFixture(
       "tooltip-surface",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {TooltipShapes}=await import(${local("../stories/tooltips/TooltipPreview.tsx")});
     const {applyThemeTokens}=await import(${local("./dynamic-theme.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<div className="app-shell" style={{display:'block',padding:24}}>
+    const disposeRoot=render(()=><div class="app-shell" style={{display:'block',padding:'24px'}}>
       <TooltipShapes backdrop="text"/>
-      <div className="usage-popover ui-tooltip" style={{left:24,top:400}}>Usage details</div>
-      <div className="stats-tip ui-tooltip" style={{left:320,top:400}}>Statistics</div>
-    </div>));
+      <div class="usage-popover ui-tooltip" style={{left:'24px',top:'400px'}}>Usage details</div>
+      <div class="stats-tip ui-tooltip" style={{left:'320px',top:'400px'}}>Statistics</div>
+    </div>,document.getElementById('root'));flush();
     await wait();
     document.getAnimations().filter(a=>a.animationName==='tooltip-in').forEach(a=>a.finish());
     const reference=document.createElement('div');
@@ -57,6 +56,7 @@ test(
     }
     reference.remove();dark.remove();
     applyThemeTokens(document.documentElement.style,'#7DBFBD');await wait();
+    disposeRoot();
   `,
     ),
   60_000,
@@ -68,33 +68,36 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "tooltip-switch",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,For,flush}=await import("solid-js");
     const {TooltipLayer,useTooltip}=await import(${local("./Tooltip.tsx")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
     const pause=ms=>new Promise(r=>setTimeout(r,ms));
     function Fixture(){
       const tooltip=useTooltip();
-      return <div style={{display:'flex',gap:200,padding:40}}>
-        <ul style={{listStyle:'none',margin:0,padding:0,width:200}}>
-          {['First session','Second session with a longer title','Third'].map(label=>
-            <li key={label} className="row" style={{height:28}} {...tooltip({tier:'detail',side:'right',label,description:'piris'})}>{label}</li>)}
+      return <div style={{display:'flex',gap:'200px',padding:'40px'}}>
+        <ul style={{'list-style':'none',margin:'0px',padding:'0px',width:'200px'}}>
+          <For each={['First session','Second session with a longer title','Third']}>{label=>
+            <li class="row" style={{height:'28px'}} {...tooltip({tier:'detail',side:'right',label,description:'piris'})}>{label}</li>}</For>
         </ul>
-        <div className="icons" style={{display:'flex',gap:6,height:32}}>
-          {['One','Two'].map(label=><button key={label} type="button" style={{width:32}} {...tooltip({tier:'label',side:'top',label})}>{label[0]}</button>)}
+        <div class="icons" style={{display:'flex',gap:'6px',height:'32px'}}>
+          <For each={['One','Two']}>{label=><button type="button" style={{width:'32px'}} {...tooltip({tier:'label',side:'top',label})}>{label[0]}</button>}</For>
         </div>
       </div>;
     }
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<TooltipLayer><Fixture/></TooltipLayer>));await wait();
+    const [visible,setVisible]=createSignal(true);
+    const disposeRoot=render(()=><TooltipLayer><Show when={visible()}><Fixture/></Show></TooltipLayer>,document.getElementById('root'));flush();await wait();
     const rows=[...document.querySelectorAll('.row')],icons=[...document.querySelectorAll('.icons button')];
     const panel=()=>document.querySelector('[role="tooltip"]');
     const names=el=>el.getAnimations({subtree:true}).map(a=>a.animationName??a.transitionProperty);
     const centre=el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;};
-    // Leaving one React element for another dispatches both in one event, as a real pointer does.
-    const move=(from,to)=>from.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:to}));
-    rows[0].dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));
+    const move=(from,to)=>{
+      from.dispatchEvent(new PointerEvent('pointerleave',{relatedTarget:to}));
+      to.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:from}));
+      flush();
+    };
+    rows[0].dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();
     await until(()=>panel(),'the first row opens after the delay');await wait();
     const first=panel(),firstContent=first.querySelector('.ui-tooltip-swap');
     check(names(first).includes('tooltip-in')&&!names(first).includes('top'),'a fresh open fades in without gliding: '+names(first));
@@ -108,7 +111,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(Math.abs(centre(first)-centre(rows[1]))<1.5,'the glide ends centred on the new row');
     move(rows[1],document.querySelector('ul').parentElement);await wait();
     check(!panel(),'leaving the list closes the tooltip');
-    icons[0].dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));
+    icons[0].dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();
     await until(()=>panel()?.textContent==='One','the icon opens immediately while warm');await pause(200);
     move(icons[0],icons[0].parentElement);await wait();
     await pause(80);
@@ -116,8 +119,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const reopened=panel();
     check(reopened&&reopened.textContent==='Two','crossing a gap reopens immediately');
     check(names(reopened).includes('tooltip-in')&&!names(reopened).includes('top'),'crossing a gap re-enters with the fade instead of gliding: '+names(reopened));
-    flushSync(()=>root.render(<TooltipLayer>{null}</TooltipLayer>));
+    setVisible(false);flush();
     await until(()=>!panel(),'removing the hovered tool closes its tooltip without pointer input');
+    disposeRoot();
   `,
     ),
   60_000,
@@ -129,8 +133,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "tooltip-action",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {TooltipLayer,useTooltip}=await import(${local("./Tooltip.tsx")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
@@ -138,34 +142,38 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     let runs=0;
     function Fixture(){
       const tooltip=useTooltip();
-      return <div style={{padding:120}}>
-        <span className="meter" style={{display:'inline-block',width:40,height:20}} {...tooltip({tier:'detail',side:'top',label:'Context 19% used',description:'186.1k / 1M',action:{label:'Compact context',run:()=>runs++}})}>19%</span>
-        <span className="plain" style={{display:'inline-block',width:40,height:20,marginLeft:80}} {...tooltip({tier:'label',side:'top',label:'Plain'})}>P</span>
+      return <div style={{padding:'120px'}}>
+        <span class="meter" style={{display:'inline-block',width:'40px',height:'20px'}} {...tooltip({tier:'detail',side:'top',label:'Context 19% used',description:'186.1k / 1M',action:{label:'Compact context',run:()=>runs++}})}>19%</span>
+        <span class="plain" style={{display:'inline-block',width:'40px',height:'20px','margin-left':'80px'}} {...tooltip({tier:'label',side:'top',label:'Plain'})}>P</span>
       </div>;
     }
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<TooltipLayer><Fixture/></TooltipLayer>));await wait();
+    const disposeRoot=render(()=><TooltipLayer><Fixture/></TooltipLayer>,document.getElementById('root'));flush();await wait();
     const meter=document.querySelector('.meter'),plain=document.querySelector('.plain');
-    const move=(from,to)=>from.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:to}));
-    meter.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));
+    const move=(from,to)=>{
+      from.dispatchEvent(new PointerEvent('pointerleave',{relatedTarget:to}));
+      to.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:from}));
+      flush();
+    };
+    meter.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();
     await until(()=>document.querySelector('.tooltip-action'),'the action tooltip opens');
     const panel=document.querySelector('.tooltip[data-interactive]');
     check(panel&&panel.getAttribute('role')==='group'&&getComputedStyle(panel).pointerEvents==='auto','an action makes the surface a hoverable group');
     move(meter,document.body);await pause(80);
     check(panel.isConnected,'crossing the gap does not close it');
-    panel.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));await pause(300);
+    panel.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();await pause(300);
     check(panel.isConnected,'the pointer inside keeps it open');
     panel.querySelector('.tooltip-action').click();await wait();
     check(runs===1&&!document.querySelector('.tooltip'),'the action runs once and closes the tooltip');
-    meter.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));
+    meter.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();
     await until(()=>document.querySelector('.tooltip-action'),'the action tooltip reopens');
     move(meter,document.body);await pause(300);
     check(!document.querySelector('.tooltip'),'leaving without reaching it closes after the grace period');
-    plain.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,relatedTarget:document.body}));
+    plain.dispatchEvent(new PointerEvent('pointerenter',{relatedTarget:document.body}));flush();
     await until(()=>document.querySelector('[role="tooltip"]'),'a plain tooltip opens');
     check(getComputedStyle(document.querySelector('[role="tooltip"]')).pointerEvents==='none','plain tooltips still ignore the pointer');
     move(plain,document.body);await wait();
     check(!document.querySelector('.tooltip'),'plain tooltips still close at once');
+    disposeRoot();
   `,
     ),
   60_000,

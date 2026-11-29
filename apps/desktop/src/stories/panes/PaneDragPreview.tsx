@@ -1,10 +1,19 @@
-import { ArrowUp, ChevronDown, SquarePen, X } from "lucide-react";
-import { useRef, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
+import { attributeValue } from "../../mainview/element-attributes";
+import { ArrowUp, ChevronDown, SquarePen, X } from "../../mainview/lucide";
 import {
   PaneDragGrip,
   PaneDropOverlay,
-  paneRect as rect,
+  paneRect,
   usePaneDrag,
 } from "../../mainview/PaneDrag";
 import {
@@ -50,18 +59,19 @@ const sessions: Record<
 };
 
 /** Story-only: drag a pane's winbar to move it; the overlay shows the layout after drop. */
-export function PaneDragPreview({
-  initialLayout = "columns",
-}: {
-  initialLayout?: PaneLayout;
-}) {
-  const [tree, setTree] = useState(() => initialPaneTree(initialLayout));
-  const [active, setActive] = useState(1);
-  const workspace = useRef<HTMLDivElement>(null);
-  const geometry = paneGeometry(tree);
-  const { dragging, winbarProps } = usePaneDrag(
+export function PaneDragPreview(props: { initialLayout?: PaneLayout }) {
+  const [tree, setTree] = createSignal(
+    untrack(() => initialPaneTree(props.initialLayout ?? "columns")),
+  );
+  const [active, setActive] = createSignal(1);
+  let workspace: HTMLDivElement | undefined;
+  onCleanup(() => {
+    workspace = undefined;
+  });
+  const geometry = createMemo(() => paneGeometry(tree()));
+  const paneDrag = usePaneDrag(
     tree,
-    workspace,
+    () => workspace,
     (id, result) => {
       setTree(result);
       setActive(id);
@@ -69,109 +79,137 @@ export function PaneDragPreview({
   );
 
   return (
-    <div className="pane-drag-window sidebar-collapsed">
+    <div class="pane-drag-window sidebar-collapsed">
       <main>
-        <div className="pane-drag-clip">
+        <div class="pane-drag-clip">
           <div
-            className="pane-workspace"
-            ref={workspace}
-            data-dragging={!!dragging}
+            class="pane-workspace"
+            ref={(element) => {
+              workspace = element;
+            }}
+            data-dragging={attributeValue(!!paneDrag.dragging)}
           >
-            {geometry.panes.map(({ id, bounds }) => {
-              const session = sessions[id];
-              return (
-                <section
-                  key={id}
-                  className="pane-view"
-                  data-pane-id={id}
-                  data-active={active === id}
-                  data-drag-source={dragging?.id === id}
-                  aria-label={`Pane ${id}`}
-                  onPointerDownCapture={() => setActive(id)}
-                  style={rect(bounds)}
-                >
-                  <header
-                    className="pane-winbar"
-                    {...winbarProps(id, geometry.panes.length > 1)}
+            <For each={geometry().panes} keyed={(pane) => pane.id}>
+              {(pane) => {
+                let section: HTMLElement | undefined;
+                const activate = () => setActive(pane().id);
+                onCleanup(() =>
+                  section?.removeEventListener("pointerdown", activate, true),
+                );
+                return (
+                  <section
+                    class="pane-view"
+                    data-pane-id={pane().id}
+                    data-active={attributeValue(active() === pane().id)}
+                    data-drag-source={attributeValue(
+                      paneDrag.dragging?.id === pane().id,
+                    )}
+                    aria-label={`Pane ${pane().id}`}
+                    ref={(element) => {
+                      section = element;
+                      element.addEventListener("pointerdown", activate, true);
+                    }}
+                    style={paneRect(pane().bounds)}
                   >
-                    <PaneDragGrip />
-                    <span className="pane-winbar-project">
-                      {session.project}
-                    </span>
-                    <span className="pane-winbar-separator" aria-hidden="true">
-                      /
-                    </span>
-                    <span className="pane-winbar-title">{session.title}</span>
-                  </header>
-                  <div className="pane-content">
-                    <section className="pane-preview-history">
-                      <div className="transcript">
-                        <div className="message user">
-                          <MessageBubble>{session.prompt}</MessageBubble>
+                    <header
+                      class="pane-winbar"
+                      {...paneDrag.winbarProps(
+                        pane().id,
+                        geometry().panes.length > 1,
+                      )}
+                    >
+                      <PaneDragGrip />
+                      <span class="pane-winbar-project">
+                        {sessions[pane().id].project}
+                      </span>
+                      <span class="pane-winbar-separator" aria-hidden="true">
+                        /
+                      </span>
+                      <span class="pane-winbar-title">
+                        {sessions[pane().id].title}
+                      </span>
+                    </header>
+                    <div class="pane-content">
+                      <section class="pane-preview-history">
+                        <div class="transcript">
+                          <div class="message user">
+                            <MessageBubble>
+                              {sessions[pane().id].prompt}
+                            </MessageBubble>
+                          </div>
+                          <div class="message assistant">
+                            <p>{sessions[pane().id].response}</p>
+                          </div>
                         </div>
-                        <div className="message assistant">
-                          <p>{session.response}</p>
-                        </div>
-                      </div>
-                    </section>
-                    <div className="pane-preview-composer">
-                      <div className="composer">
-                        <ChatTextArea
-                          aria-label={`Pane ${id}へのメッセージ（プレビュー）`}
-                          placeholder="メッセージを入力…"
-                        />
-                        <div className="composer-toolbar">
-                          <span className="muted pane-preview-model">
-                            GPT-6.1 Sol <small>High</small>
-                            <ChevronDown size={12} />
-                          </span>
-                          <button
-                            type="button"
-                            className="send-button"
-                            aria-label="送信（プレビューでは無効）"
-                            disabled
-                          >
-                            <ArrowUp size={18} />
-                          </button>
+                      </section>
+                      <div class="pane-preview-composer">
+                        <div class="composer">
+                          <ChatTextArea
+                            aria-label={`Pane ${pane().id}へのメッセージ（プレビュー）`}
+                            placeholder="メッセージを入力…"
+                          />
+                          <div class="composer-toolbar">
+                            <span class="muted pane-preview-model">
+                              GPT-6.1 Sol <small>High</small>
+                              <ChevronDown size={12} />
+                            </span>
+                            <button
+                              type="button"
+                              class="send-button"
+                              aria-label="送信（プレビューでは無効）"
+                              disabled
+                            >
+                              <ArrowUp size={18} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="pane-actions">
-                    <button
-                      type="button"
-                      className="pane-action"
-                      aria-label={`New chat: Pane ${id}`}
-                    >
-                      <SquarePen size={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="pane-action"
-                      aria-label={`Close: Pane ${id}`}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </section>
-              );
-            })}
-            {!dragging &&
-              geometry.dividers.map((divider) => (
-                <ResizeDivider
-                  key={`${divider.path.join(".")}:${divider.index}`}
-                  divider={divider}
-                  tree={tree}
-                  onChange={setTree}
+                    <div class="pane-actions">
+                      <button
+                        type="button"
+                        class="pane-action"
+                        aria-label={`New chat: Pane ${pane().id}`}
+                      >
+                        <SquarePen size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        class="pane-action"
+                        aria-label={`Close: Pane ${pane().id}`}
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </section>
+                );
+              }}
+            </For>
+            <Show when={!paneDrag.dragging}>
+              <For
+                each={geometry().dividers}
+                keyed={(divider) =>
+                  `${divider.path.join(".")}:${divider.index}`
+                }
+              >
+                {(divider) => (
+                  <ResizeDivider
+                    divider={divider()}
+                    tree={tree()}
+                    onChange={(nextTree) => setTree(nextTree)}
+                  />
+                )}
+              </For>
+            </Show>
+            <Show when={paneDrag.dragging}>
+              {(dragging) => (
+                <PaneDropOverlay
+                  tree={tree()}
+                  drag={dragging()}
+                  label={(id) => sessions[id]}
                 />
-              ))}
-            {dragging && (
-              <PaneDropOverlay
-                tree={tree}
-                drag={dragging}
-                label={(id) => sessions[id]}
-              />
-            )}
+              )}
+            </Show>
           </div>
         </div>
       </main>

@@ -87,6 +87,15 @@ export interface AgentRun extends RunRecord {
   previousRunId?: string;
   task?: string;
   model?: string;
+  /** What a running agent is doing now; `id` changes when the step changes. */
+  activity?:
+    | { kind: "thinking" | "responding"; id: string }
+    | {
+        kind: "tool";
+        id: string;
+        name: string;
+        arguments: Record<string, unknown>;
+      };
 }
 export interface AgentView extends ViewBase {
   kind: "agents";

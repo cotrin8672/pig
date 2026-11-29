@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/ChatTextArea",
   component: ChatTextArea,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ChatTextArea>;
-
 export const States = {
   name: "ChatTextArea",
   render: () => (

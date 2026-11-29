@@ -1,14 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { RunningIndicator } from "../../mainview/RunningIndicator";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
-
 export default {
   title: "ChatRenderer/Activity/RunningIndicator",
   component: RunningIndicator,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof RunningIndicator>;
-
 export const States = {
   name: "RunningIndicator",
   render: () => (

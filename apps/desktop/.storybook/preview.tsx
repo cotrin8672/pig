@@ -1,7 +1,7 @@
-import type { Preview } from "@storybook/react-vite";
-import type { CSSProperties, ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import { createThemeTokens } from "../src/mainview/dynamic-theme";
 import { StoryTurn } from "../src/stories/StoryTurn";
+import type { Preview } from "./solid/types";
 import "katex/dist/katex.min.css";
 import "../src/stories/glass-stage.css";
 import "../src/mainview/styles.css";
@@ -10,14 +10,8 @@ import "../src/mainview/styles.css";
  * Every story runs inside the real window shell over a wallpaper, so glass and
  * translucent surfaces are judged against the acrylic they ship on.
  */
-function GlassStage({
-  children,
-  windowPreview,
-  appPreview,
-  themeColor,
-  neutralWallpaper,
-}: {
-  children: ReactNode;
+function GlassStage(properties: {
+  children: JSX.Element;
   windowPreview?: boolean;
   appPreview?: boolean;
   themeColor?: string;
@@ -25,27 +19,24 @@ function GlassStage({
 }) {
   return (
     <div
-      className="glass-stage"
-      data-neutral-wallpaper={neutralWallpaper || undefined}
+      class="glass-stage"
+      data-neutral-wallpaper={properties.neutralWallpaper ? "true" : undefined}
       style={
-        themeColor
-          ? (createThemeTokens(themeColor) as CSSProperties)
+        properties.themeColor
+          ? createThemeTokens(properties.themeColor)
           : undefined
       }
     >
-      <div className="glass-wallpaper" aria-hidden="true" />
-      {appPreview ? (
-        children
+      <div class="glass-wallpaper" aria-hidden="true" />
+      {properties.appPreview ? (
+        properties.children
       ) : (
-        <div
-          className="app-shell glass-shell"
-          style={{ "--window-opacity": 0.78 } as CSSProperties}
-        >
-          {windowPreview ? (
-            children
+        <div class="app-shell glass-shell" style={{ "--window-opacity": 0.78 }}>
+          {properties.windowPreview ? (
+            properties.children
           ) : (
-            <div className="glass-scroll">
-              <div className="transcript">{children}</div>
+            <div class="glass-scroll">
+              <div class="transcript">{properties.children}</div>
             </div>
           )}
         </div>

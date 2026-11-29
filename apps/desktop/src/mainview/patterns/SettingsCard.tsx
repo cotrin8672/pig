@@ -1,15 +1,8 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./settings-card.css";
 
-/** Groups related settings rows on one translucent card. */
-export function SettingsCard({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<"section">) {
-  return (
-    <section
-      {...props}
-      className={className ? `settings-card ${className}` : "settings-card"}
-    />
-  );
+export function SettingsCard(props: JSX.IntrinsicElements["section"]) {
+  const section = omit(props, "class");
+  return <section {...section} class={["settings-card", props.class]} />;
 }

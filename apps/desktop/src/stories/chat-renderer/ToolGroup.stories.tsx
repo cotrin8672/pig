@@ -1,20 +1,24 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ToolGroup } from "../../mainview/ToolBlock";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { exploreSteps, grep } from "./tool-data";
 import { atPhase, type Tool } from "./tool-fixture";
-
 export default {
   title: "ChatRenderer/Tools/ToolGroup",
   component: ToolGroup,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ToolGroup>;
-
 const draw = (steps: Tool[], live = false) => (
   <StoryTurn>
     <ToolGroup
-      calls={steps.map(({ call }) => ({ ...call, type: "toolCall" }))}
+      calls={steps.map(({ call }) => ({
+        ...call,
+        type: "toolCall",
+      }))}
       tools={Object.fromEntries(
         steps.flatMap(({ call, state }) => (state ? [[call.id, state]] : [])),
       )}
@@ -22,7 +26,6 @@ const draw = (steps: Tool[], live = false) => (
     />
   </StoryTurn>
 );
-
 export const States = {
   name: "ToolGroup",
   render: () => (

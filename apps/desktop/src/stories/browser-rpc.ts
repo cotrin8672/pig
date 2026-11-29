@@ -177,7 +177,6 @@ const send = {
   imageMenu: () => {},
   startLogin: () => {},
   cancelLogin: () => {},
-  revealPath: () => {},
   openExternal: ({ url }: { url: string }) => {
     const safe = safeTerminalURL(url);
     if (!safe) return;
@@ -190,11 +189,11 @@ const send = {
 };
 const marketPackages: MarketPackage[] = [
   [
-    "@ogulcancelik/pi-codex-subagents",
-    "0.3.5",
-    "ogulcancelik",
-    4200,
-    "Codex-shaped, session-scoped subagents for Pi.",
+    "pig-subagent",
+    "1.2.0",
+    "cotrin8672",
+    0,
+    "Parent-owned, read-only subagents for Pi and Pig",
   ],
   [
     "pi-ask-user",
@@ -355,6 +354,9 @@ const request = {
   async copyImage({ src }: { src: string }) {
     const blob = await (await fetch(src)).blob();
     await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+  },
+  async projectImagePreview() {
+    return null;
   },
   async saveImage({ src }: { src: string }) {
     const link = document.createElement("a");

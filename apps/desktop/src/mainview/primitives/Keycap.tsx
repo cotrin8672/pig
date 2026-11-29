@@ -6,11 +6,12 @@ const arrows: Readonly<Record<string, string>> = {
   ArrowUp: "↑",
   ArrowDown: "↓",
 };
-
-export function Keycap({ children }: { children: string }) {
+export function Keycap(props: { children: string }) {
   return (
-    <kbd className="ui-keycap">
-      {Object.hasOwn(arrows, children) ? arrows[children] : children}
+    <kbd class="ui-keycap">
+      {Object.hasOwn(arrows, props.children)
+        ? arrows[props.children]
+        : props.children}
     </kbd>
   );
 }

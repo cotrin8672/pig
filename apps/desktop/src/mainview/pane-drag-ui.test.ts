@@ -13,13 +13,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "pane-drag",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
     const snapshot=(id,count)=>({address:{hostId:'drag',sessionId:id,epoch:1},snapshotSeq:1,
       info:{id,cwd:'fixture',title:'Chat '+id,modified:1},effort:'off',effortLevels:[],
       transcript:{records:Array.from({length:count},(_,i)=>({
@@ -27,13 +26,14 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       })),tools:{},current:null,running:false,liveToEntry:{}}});
     const a=snapshot('a',100),b=snapshot('b',240);
     window.__requests={listSlashCommands:async()=>[]};
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       initialized:true,page:'chat',active:'a',activePane:1,
       paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
       panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots:{a,b},addresses:{a:a.address,b:b.address},sessions:{},
       bootstrap:{...s.bootstrap,generalCwd:'fixture'},settings:{...s.settings,language:'en'},
-    })));
-    flushSync(()=>root.render(<App/>));
+    }));flush();
+    const disposeRoot=render(()=><App/>,document.getElementById('root'));
+    flush();
     const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
     const thread=id=>pane(id)?.querySelector('.thread-scroll');
     const editor=id=>pane(id)?.querySelector('textarea');
@@ -93,6 +93,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await wait();
     await mouse('mouseReleased',...center);
     check(!document.querySelector('.pane-drop-layout')&&JSON.stringify(useStore.getState().paneTree)===before,'escape must cancel the move');
+    disposeRoot();
     `,
       { viewport: { width: 1200, height: 800 } },
     ),

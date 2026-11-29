@@ -1,22 +1,24 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { JSX } from "@solidjs/web";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";
 import { Button } from "../../mainview/primitives/Button";
 import { Switch } from "../../mainview/primitives/Switch";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/SettingsRow",
   component: SettingsRow,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SettingsRow>;
-
-const row = (label: React.ReactNode, control: React.ReactNode) => (
+const row = (label: JSX.Element, control: JSX.Element) => (
   <SettingsCard>
     <SettingsRow label={label}>{control}</SettingsRow>
   </SettingsCard>
 );
-
 export const States = {
   name: "SettingsRow",
   render: () => (
@@ -40,7 +42,7 @@ export const States = {
           sample: row(
             <>
               <strong>アップデート</strong>
-              <p className="muted">最新版です</p>
+              <p class="muted">最新版です</p>
             </>,
             <Button>確認</Button>,
           ),
@@ -50,7 +52,7 @@ export const States = {
       {row(
         <>
           <strong>チャットレンダラー</strong>
-          <p className="muted">信頼できるローカルTSXを読み込みます。</p>
+          <p class="muted">信頼できるローカルTSXを読み込みます。</p>
           <code>~/.config/pig/chat-renderers.tsx</code>
         </>,
         <Button>再読込</Button>,

@@ -15,13 +15,12 @@ for (const viewport of [
     await runUiFixture(
       `design-system-${viewport.width}`,
       `
-        const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-        const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+        const {render}=await import("@solidjs/web");
+        const {createSignal,Show,flush}=await import("solid-js");
         const foundations=await import(${source("../src/stories/design-system/Foundations.stories.tsx")});
         const {Overview:motion}=await import(${source("../src/stories/design-system/Motion.stories.tsx")});
         const button=await import(${source("../src/stories/design-system/Button.stories.tsx")});
-        const {States:buttonStory}=button;
-        const buttonPage={render:()=> <buttonStory.render/>};
+        const {States:buttonPage}=button;
         const iconButton=await import(${source("../src/stories/design-system/IconButton.stories.tsx")});
         const spinner=await import(${source("../src/stories/design-system/Spinner.stories.tsx")});
         const {States:select}=await import(${source("../src/stories/design-system/Select.stories.tsx")});
@@ -39,7 +38,7 @@ for (const viewport of [
           (await import(${source("../src/stories/design-system/ActionsMenu.stories.tsx")})).States,
           (await import(${source("../src/stories/design-system/InlineRename.stories.tsx")})).States,
           (await import(${source("../src/stories/design-system/ConfirmButton.stories.tsx")})).Default,
-        ].map(story=>({...story,render:()=> <story.render/>}));
+        ];
         const providers=await import(${source("../src/stories/design-system/ProviderIcon.stories.tsx")});
         const files=await import(${source("../src/stories/design-system/FileIcon.stories.tsx")});
         const chip=await import(${source("../src/stories/design-system/Chip.stories.tsx")});
@@ -76,16 +75,19 @@ for (const viewport of [
         await import(${source("../src/mainview/styles.css")});
         await import(${source("../src/stories/glass-stage.css")});
         ${fixtureHelpers}
-        const root=createFixtureRoot(createRoot);
-        let generation=0;
-        const render=async story=>{
-          flushSync(()=>root.render(
-            <div key={++generation} className="glass-stage">
-              <div className="glass-wallpaper" />
-              <div className="app-shell glass-shell" style={{'--window-opacity':0.78}}>
-                <div className="glass-scroll"><div className="transcript">{story.render()}</div></div>
+        const root=document.getElementById('root');
+        const [sample,setSample]=createSignal();
+        render(()=>
+          <Show when={sample()} keyed>{page=>
+            <div class="glass-stage">
+              <div class="glass-wallpaper" />
+              <div class="app-shell glass-shell" style={{'--window-opacity':0.78}}>
+                <div class="glass-scroll"><div class="transcript"><page.story.render/></div></div>
               </div>
-            </div>));
+            </div>
+          }</Show>,root);flush();
+        const showStory=async story=>{
+          setSample({story});flush();
           await wait();
         };
         const pages=[
@@ -99,7 +101,7 @@ for (const viewport of [
         for(const scale of [1,1.3]){
           document.documentElement.style.setProperty('--font-scale',scale);
           for(const story of pages){
-            await render(story);
+            await showStory(story);
             const page=document.querySelector('.ds-review,.ds-specimen'),scroll=document.querySelector('.glass-scroll');
             check(page&&page.querySelector('h1'),'page title');
             const variants=page.querySelector('.ds-specimen-variants');
@@ -122,7 +124,8 @@ for (const viewport of [
               check(!page.querySelector('.ds-review-boundary'),'no proposal notice on shipped components');
               for(const cell of variants.querySelectorAll('figure'))check(cell.querySelector('figcaption')?.textContent&&cell.getBoundingClientRect().height>=80,'each variant has space and a caption');
             }else if(story===motion){
-              check(page.querySelectorAll('.ds-review-table a').length===6&&!page.querySelector('button,select'),'motion links to live components without duplicating them');
+              const motionLinks=[...page.querySelectorAll('.ds-review-table a')];
+              check(motionLinks.length===9&&new Set(motionLinks.map(link=>link.href)).size===9&&!page.querySelector('button,select'),'motion links to all nine live components without duplicating them');
             }else check(page.textContent.includes('Storybookで方針を確認する段階'),'review-only notice');
             check(page.scrollWidth<=page.clientWidth+1,story.name+': catalogue horizontal overflow');
             check(scroll.scrollWidth<=scroll.clientWidth+1,story.name+': stage horizontal overflow');
@@ -152,7 +155,7 @@ for (const viewport of [
             }
           }
         }
-        await render(buttonPage);
+        await showStory(buttonPage);
         const primary=document.querySelector('.ds-specimen-example button.primary:not(:disabled)');
         primary.click();await wait();
         check(document.querySelector('output').textContent.includes('1'),'button changes only local counter');
@@ -161,7 +164,7 @@ for (const viewport of [
           await until(()=>!window.__fixtureInput,'native input was dispatched');
         };
         const durations=(element,pseudo)=>getComputedStyle(element,pseudo).transitionDuration.split(', ').slice(0,2).join(' ');
-        await render(select);
+        await showStory(select);
         const selectField=document.querySelector('.ds-specimen-example select');
         const selectRect=selectField.getBoundingClientRect();
         const center={x:selectRect.x+selectRect.width/2,y:selectRect.y+selectRect.height/2,button:'left',clickCount:1};
@@ -174,7 +177,7 @@ for (const viewport of [
         await dispatch('Input.dispatchKeyEvent',{...escapeKey,type:'keyUp'});
         await until(()=>!selectField.matches(':open'),'Escape closes the native select');
         check(durations(selectField,'::picker(select)')==='0.08s 0s','select closes with the shorter fade only');
-        await render(patterns.Interactions);
+        await showStory(patterns.Interactions);
         const confirm=document.querySelector('.confirm-button'),width=confirm.getBoundingClientRect().width;
         confirm.click();await wait();
         check(confirm.classList.contains('armed'),'first confirmation press arms');
@@ -207,7 +210,7 @@ for (const viewport of [
         check(dialog.open&&dialog.matches(':modal'),'native confirmation dialog opens');
         dialog.querySelector('button').click();await wait();
         check(!dialog.open&&document.activeElement===openDialog,'dialog closes and restores focus');
-        await render(copyButton);
+        await showStory(copyButton);
         const copy=document.querySelector('.ds-specimen-example .copy-button');
         const beforeCopy=copy.getBoundingClientRect();
         check(copy.querySelector('.lucide-copy'),'copy starts idle');
@@ -233,7 +236,7 @@ for (const viewport of [
         Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
           writeText:async text=>{if(rejectCopy)throw Error('Clipboard denied');written=text},
         }});
-        await render({render:()=> <InviteBody code="example-invite" left={60} stage="idle" onCopy={()=>inviteCopies++}/>});
+        await showStory({render:()=> <InviteBody code="example-invite" left={60} stage="idle" onCopy={()=>inviteCopies++}/>});
         const invite=document.querySelector('.mac-copy button');
         invite.click();
         await until(()=>document.querySelector('.mac-copy .mac-row-detail'),'invite shows the clipboard error');
@@ -242,20 +245,20 @@ for (const viewport of [
         invite.click();
         await until(()=>!!invite.querySelector('.completion-pop'),'invite plays the shared completion motion');
         check(inviteCopies===1&&written==='example-invite'&&!document.querySelector('.mac-copy .mac-row-detail'),'only successful copy advances pairing and clears its error');
-        await render(archiveToggle);
+        await showStory(archiveToggle);
         const archive=document.querySelector('.ds-specimen-example button');
         check(archive.getAttribute('aria-pressed')==='false'&&archive.textContent.endsWith('(3)'),'archive button shows count');
         archive.click();await wait();
         check(archive.getAttribute('aria-pressed')==='true'&&archive.textContent==='チャット一覧に戻る','archive shows return action');
         check(!document.querySelector('.ds-specimen-variants figure:last-child button'),'empty archive is hidden');
-        await render(countButton);
+        await showStory(countButton);
         const counter=document.querySelector('.ds-specimen-example .session-indicator');
-        const counterPanel=document.getElementById(counter.getAttribute('aria-controls'));
+        const counterPanel=()=>document.getElementById(counter.getAttribute('aria-controls'));
         counter.click();await wait();
-        check(counter.type==='button'&&counter.getAttribute('aria-expanded')==='true'&&counterPanel.matches(':popover-open'),'count button opens the associated popover without submitting a form');
-        counter.click();await wait();
-        check(counter.getAttribute('aria-expanded')==='false'&&!counterPanel.matches(':popover-open'),'count button closes the same popover');
-        await render(pickerOption);
+        check(counter.type==='button'&&counter.getAttribute('aria-expanded')==='true'&&!!counterPanel(),'count button opens the associated tray section without submitting a form');
+        counter.click();await new Promise(resolve=>setTimeout(resolve,300));
+        check(counter.getAttribute('aria-expanded')==='false'&&!counterPanel(),'count button closes the same section');
+        await showStory(pickerOption);
         const [local,remote]=document.querySelectorAll('.ds-specimen-example [role="option"]');
         const marker=remote.querySelector('.model-selected-mark');
         const markerWidth=marker.getBoundingClientRect().width;
@@ -263,7 +266,7 @@ for (const viewport of [
         check(local.getAttribute('aria-selected')==='false'&&remote.getAttribute('aria-selected')==='true','one picker option is selected');
         check(marker.querySelector('.lucide-check')&&marker.getAttribute('aria-hidden')==='true'&&marker.getBoundingClientRect().width===markerWidth,'picker check is decorative and does not resize the marker slot');
         check(document.querySelector('.ds-specimen-variants button:disabled'),'unavailable picker option stays disabled');
-        await render(dialogFrame);
+        await showStory(dialogFrame);
         document.querySelector('.ds-specimen-example > button').click();await wait();
         const frame=document.querySelector('.dialog-frame[open]');
         check(frame&&frame.getAttribute('aria-modal')==='false'&&!frame.matches(':modal'),'shared frame is non-modal');
@@ -274,7 +277,7 @@ for (const viewport of [
         check(frame.open,'IME Escape does not dismiss the frame');
         escape(frame);await wait();
         check(!frame.open,'Escape dismisses the frame');
-        await render(sheet);
+        await showStory(sheet);
         const opener=document.querySelector('.ds-specimen-variants figure:last-child button');
         opener.focus();opener.click();await wait();
         const openedSheet=document.querySelector('dialog.mac-sheet');
@@ -286,7 +289,7 @@ for (const viewport of [
         escape(codeInput);await wait();
         check(!openedSheet.open&&openedSheet.isConnected&&document.activeElement===opener,'sheet stays mounted and restores opener focus on close');
         check(getComputedStyle(openedSheet).transitionDuration.split(',')[0]==='0.09s','sheet retains its closing motion');
-        await render(ComposerActions);
+        await showStory(ComposerActions);
         const buttons=[...document.querySelectorAll('.send-button')];
         check(buttons.length===7,'all submit states are represented');
         const bounds=buttons.map(button=>button.getBoundingClientRect());

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
+import { solidJsx } from "../../scripts/solid-jsx";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -21,23 +22,24 @@ test(
     runUiFixture(
       "usage-glass",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {ProviderUsageView}=await import(${fixtureImport(new URL("./ProviderUsageView.tsx", import.meta.url))});
     const {applyThemeTokens}=await import(${fixtureImport(new URL("./dynamic-theme.ts", import.meta.url))});
     const {usageFixtures,usageFixtureTime}=await import(${fixtureImport(new URL("../stories/providers/usage-fixtures.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<>
-      <div id="wallpaper" style={{position:'fixed',inset:0,background:'#102060'}}/>
-      <div className="app-shell" style={{height:'100vh','--window-opacity':0.78}}>
-        <div id="pattern" style={{position:'absolute',inset:0,background:'repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px)'}}/>
-        <aside className="sidebar" style={{width:260,justifyContent:'center'}}><ProviderUsageView entries={usageFixtures} now={usageFixtureTime}/></aside>
+    const root=document.getElementById('root');
+    render(()=><>
+      <div id="wallpaper" style={{position:'fixed',inset:'0px',background:'#102060'}}/>
+      <div class="app-shell" style={{height:'100vh','--window-opacity':0.78}}>
+        <div id="pattern" style={{position:'absolute',inset:'0px',background:'repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px)'}}/>
+        <aside class="sidebar" style={{width:'260px','justify-content':'center'}}><ProviderUsageView entries={usageFixtures} now={usageFixtureTime}/></aside>
       </div>
-    </>));
+    </>,root);
+    flush();
     await wait();
-    document.querySelector('.provider-usage-row').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+    document.querySelector('.provider-usage-row').dispatchEvent(new PointerEvent('pointerenter',{bubbles:true}));flush();
     await until(()=>document.querySelector('.usage-popover')?.matches(':popover-open'),'usage popover opens');
     // Jump the shared tooltip entry animation to its end before sampling pixels.
     const settled=()=>document.getAnimations().filter(a=>a.animationName==='tooltip-in').forEach(a=>a.finish());
@@ -91,27 +93,31 @@ test("usage details popover in Edge: single, bridged, unpinned, keyboard", async
   try {
     await Bun.write(
       join(dir, "index.html"),
-      '<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="./entry.js"></script>',
+      '<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="./entry.tsx"></script>',
     );
     await Bun.write(
-      join(dir, "entry.js"),
-      `import {createElement as h} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react")))};
-      import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
+      join(dir, "entry.tsx"),
+      `import {render} from "@solidjs/web";
+      import {flush} from "solid-js";
       import {ProviderUsageView} from ${source("./ProviderUsageView.tsx")};
       import {usageFixtures,usageFixtureTime} from ${source("../stories/providers/usage-fixtures.ts")};
       import ${source("./styles.css")};
       import ${source("../stories/glass-stage.css")};
-      createRoot(document.getElementById('root')).render(h('div',{className:'glass-stage'},
-        h('div',{className:'glass-wallpaper'}),
-        h('div',{className:'app-shell glass-shell',style:{'--window-opacity':0.78}},
-          h('aside',{className:'sidebar',style:{width:260,height:420,justifyContent:'flex-end'}},
-            h(ProviderUsageView,{entries:usageFixtures,now:usageFixtureTime,onRefresh(){}})))));`,
+      render(()=><div class="glass-stage">
+        <div class="glass-wallpaper"/>
+        <div class="app-shell glass-shell" style={{'--window-opacity':0.78}}>
+          <aside class="sidebar" style={{width:'260px',height:'420px','justify-content':'flex-end'}}>
+            <ProviderUsageView entries={usageFixtures} now={usageFixtureTime} onRefresh={()=>{}}/>
+          </aside>
+        </div>
+      </div>,document.getElementById('root'));
+      flush();`,
     );
     await build({
       configFile: false,
       root: dir,
       logLevel: "silent",
-      plugins: [tailwindcss()],
+      plugins: [solidJsx(), tailwindcss()],
       build: { outDir: join(dir, "dist"), assetsInlineLimit: Infinity },
     });
     const server = Bun.serve({

@@ -1,14 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
-import { Bell } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { CountBadge } from "../../mainview/CountBadge";
+import { Bell } from "../../mainview/lucide";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/CountBadge",
   component: CountBadge,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof CountBadge>;
-
 export const States = {
   name: "CountBadge",
   render: () => (
@@ -22,7 +23,7 @@ export const States = {
         sample: <CountBadge count={count} />,
       }))}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <Bell size={18} aria-hidden="true" /> 通知 <CountBadge count={3} />
       </div>
     </PrimitiveSpecimen>

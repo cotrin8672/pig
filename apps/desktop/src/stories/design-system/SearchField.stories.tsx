@@ -1,19 +1,21 @@
-import type { Meta } from "@storybook/react-vite";
-import { Zap } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
+import { Zap } from "../../mainview/lucide";
 import { SearchField } from "../../mainview/primitives/SearchField";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/SearchField",
   component: SearchField,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SearchField>;
-
 export const States = {
   name: "SearchField",
   render: function Example() {
-    const [query, setQuery] = useState("claude");
+    const [query, setQuery] = createSignal("claude");
     return (
       <PrimitiveSpecimen
         title="SearchField"
@@ -30,7 +32,7 @@ export const States = {
               <SearchField
                 aria-label="入力あり"
                 value="gpt"
-                onChange={() => {}}
+                onInput={() => {}}
                 onClear={() => {}}
                 clearLabel="検索を消去"
               />
@@ -44,7 +46,11 @@ export const States = {
                 aria-label="枠なし"
                 placeholder="モデルを検索"
               >
-                <button type="button" aria-label="高速モード" aria-pressed>
+                <button
+                  type="button"
+                  aria-label="高速モード"
+                  aria-pressed="true"
+                >
                   <Zap size={14} />
                 </button>
               </SearchField>
@@ -61,8 +67,8 @@ export const States = {
         <SearchField
           aria-label="パッケージを検索"
           placeholder="パッケージを検索…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
           onClear={() => setQuery("")}
           clearLabel="検索を消去"
         />

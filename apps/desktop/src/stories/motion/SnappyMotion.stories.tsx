@@ -1,4 +1,16 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { JSX } from "@solidjs/web";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+import { attributeValue } from "../../mainview/element-attributes";
 import {
   Check,
   ChevronRight,
@@ -6,15 +18,7 @@ import {
   MessageSquare,
   SendHorizontal,
   Settings,
-} from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+} from "../../mainview/lucide";
 import { CopyButton } from "../../mainview/patterns/CopyButton";
 import { Button } from "../../mainview/primitives/Button";
 import { Checkbox } from "../../mainview/primitives/Checkbox";
@@ -26,20 +30,12 @@ import { Switch } from "../../mainview/primitives/Switch";
 import "./snappy-motion.css";
 import { SpinnerCheck } from "./SpinnerCheck";
 
-function Demo({
-  title,
-  rule,
-  children,
-}: {
-  title: string;
-  rule: string;
-  children: ReactNode;
-}) {
+function Demo(props: { title: string; rule: string; children: JSX.Element }) {
   return (
-    <section className="snappy-card">
-      <h3>{title}</h3>
-      <p>{rule}</p>
-      <div className="snappy-demo">{children}</div>
+    <section class="snappy-card">
+      <h3>{props.title}</h3>
+      <p>{props.rule}</p>
+      <div class="snappy-demo">{props.children}</div>
     </section>
   );
 }
@@ -65,60 +61,67 @@ function Hover() {
       title="ホバー"
       rule="入るときは即時、出るときは100msで消す。持ち上げ・拡大はしない。"
     >
-      <ul className="snappy-rows">
-        {["設計メモ", "バグ調査", "リリース準備", "依存の更新"].map((name) => (
-          <li key={name}>
-            <button type="button" className="snappy-row">
-              <MessageSquare size={14} />
-              {name}
-            </button>
-          </li>
-        ))}
+      <ul class="snappy-rows">
+        <For each={["設計メモ", "バグ調査", "リリース準備", "依存の更新"]}>
+          {(name) => (
+            <li>
+              <button type="button" class="snappy-row">
+                <MessageSquare size={14} />
+                {name}
+              </button>
+            </li>
+          )}
+        </For>
       </ul>
     </Demo>
   );
 }
 
 function Disclosure() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = createSignal(true);
   return (
     <Demo
       title="開閉"
       rule="見出しの位置は固定。中身の高さを120msで伸縮し、シェブロンも同じ時間で回す。連打しても途中から戻る。"
     >
-      <div className="snappy-rows">
+      <div class="snappy-rows">
         <button
           type="button"
-          className="snappy-row"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          class="snappy-row"
+          aria-expanded={attributeValue(open())}
+          onClick={() => setOpen((value) => !value)}
         >
-          <ChevronRight size={14} className="snappy-chevron" />
+          <ChevronRight size={14} class="snappy-chevron" />
           pig
         </button>
         <div
-          className="snappy-collapse"
-          data-open={open || undefined}
-          inert={!open}
+          class="snappy-collapse"
+          data-open={attributeValue(open() || undefined)}
+          inert={!open()}
         >
-          <ul className="snappy-rows snappy-indent">
-            <li className="snappy-row">モーション調査</li>
-            <li className="snappy-row">スクロールバー修正</li>
+          <ul class="snappy-rows snappy-indent">
+            <li class="snappy-row">モーション調査</li>
+            <li class="snappy-row">スクロールバー修正</li>
           </ul>
         </div>
-        <span className="snappy-row snappy-muted">次のプロジェクト</span>
+        <span class="snappy-row snappy-muted">次のプロジェクト</span>
       </div>
     </Demo>
   );
 }
 
 function Dropdown() {
+  const [model, setModel] = createSignal("Opus");
   return (
     <Demo
       title="ドロップダウン"
       rule="本番のSelect。開くときは140msで透明度と拡大（0.97→1）、閉じるときは80msの透明度だけ。"
     >
-      <Select aria-label="モデル" defaultValue="Opus">
+      <Select
+        aria-label="モデル"
+        value={model()}
+        onInput={(event) => setModel(event.currentTarget.value)}
+      >
         <option>Opus</option>
         <option>Sonnet</option>
         <option>Haiku</option>
@@ -133,7 +136,7 @@ const tabs = [
   { value: "keys", label: "ショートカット" },
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
-const tabIndex = (tab: Tab) => tabs.findIndex((t) => t.value === tab);
+const tabIndex = (tab: Tab) => tabs.findIndex((entry) => entry.value === tab);
 
 /** SegmentedControl whose selection highlight slides between options. The highlight
  * is one layer positioned from the pressed option, so it moves instead of reappearing. */
@@ -143,66 +146,83 @@ function Segments<T extends string>(props: {
   value: T;
   onChange: (value: T) => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
+  const [root, setRoot] = createSignal<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure the DOM whenever the selection changes.
-  useLayoutEffect(() => {
-    const field =
-      root.current?.querySelector<HTMLElement>(".segmented-control");
-    const place = () => {
-      const on = field?.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (!field || !on) return;
-      field.style.setProperty("--seg-x", `${on.offsetLeft}px`);
-      field.style.setProperty("--seg-w", `${on.offsetWidth}px`);
-    };
-    place();
-    // Enable the slide only after the first placement, so it never animates in.
-    requestAnimationFrame(() => field?.setAttribute("data-slide", ""));
-    const observer = new ResizeObserver(place);
-    if (field) observer.observe(field);
-    return () => observer.disconnect();
-  }, [props.value]);
+  createEffect(
+    createMemo(() => [root(), props.value, props.options] as const, {
+      equals: shallow,
+    }),
+    ([element]) => {
+      const field = element?.querySelector<HTMLElement>(".segmented-control");
+      if (!field) return;
+      const place = () => {
+        const on = field.querySelector<HTMLElement>('[aria-pressed="true"]');
+        if (!on) return;
+        field.style.setProperty("--seg-x", `${on.offsetLeft}px`);
+        field.style.setProperty("--seg-w", `${on.offsetWidth}px`);
+      };
+      place();
+      // Enable the slide only after the first placement, so it never animates in.
+      const frame = requestAnimationFrame(() =>
+        field.setAttribute("data-slide", ""),
+      );
+      const observer = new ResizeObserver(place);
+      for (const target of [field, ...field.children]) observer.observe(target);
+      return () => {
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+      };
+    },
+  );
   return (
-    <div className="snappy-segments" ref={root}>
+    <div class="snappy-segments" ref={setRoot}>
       <SegmentedControl {...props} />
     </div>
   );
 }
 
 function Tabs() {
-  const [tab, setTab] = useState<Tab>("general");
+  const [tab, setTab] = createSignal<Tab>("general");
   return (
     <Demo
       title="画面切替"
       rule="選択中のハイライトが140msで次の項目へ滑る。中身は動かさず100msでフェードイン。"
     >
-      <div className="snappy-column">
+      <div class="snappy-column">
         <Segments
           aria-label="設定の分類"
           options={tabs}
-          value={tab}
+          value={tab()}
           onChange={setTab}
         />
-        <div key={tab} className="snappy-page">
-          {tabs[tabIndex(tab)].label}の設定がここに並びます。
-        </div>
+        <For each={[tab()]} keyed={(value) => value}>
+          {(currentTab) => (
+            <div class="snappy-page">
+              {tabs[tabIndex(currentTab())].label}の設定がここに並びます。
+            </div>
+          )}
+        </For>
       </div>
     </Demo>
   );
 }
 
 function Toggles() {
-  const [on, setOn] = useState(true);
-  const [checked, setChecked] = useState(false);
+  const [on, setOn] = createSignal(true);
+  const [checked, setChecked] = createSignal(false);
   return (
     <Demo title="切替" rule="スイッチのつまみ・色は100ms。チェックは即時。">
-      <label className="snappy-inline">
-        <Switch checked={on} onChange={(e) => setOn(e.target.checked)} />
+      <label class="snappy-inline">
+        <Switch
+          checked={on()}
+          onInput={(event) => setOn(event.currentTarget.checked)}
+        />
         自動承認
       </label>
-      <label className="snappy-inline">
+      <label class="snappy-inline">
         <Checkbox
-          checked={checked}
-          onChange={(e) => setChecked(e.target.checked)}
+          checked={checked()}
+          onInput={(event) => setChecked(event.currentTarget.checked)}
         />
         通知を受け取る
       </label>
@@ -228,27 +248,29 @@ function CopyFeedback() {
 }
 
 function SpinnerToCheck() {
-  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [state, setState] = createSignal<"idle" | "busy" | "done">("idle");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(timer));
   function run() {
-    clearTimeout(timer.current);
+    clearTimeout(timer);
     setState("busy");
-    timer.current = setTimeout(() => setState("done"), 1200);
+    timer = setTimeout(() => setState("done"), 1200);
   }
   return (
     <Demo
       title="処理中→完了"
       rule="スピナーの弧がその角度のまま閉じて輪になり、中にチェックを描く（各150ms）。別のアイコンに差し替えない。"
     >
-      <div className="snappy-column">
+      <div class="snappy-column">
         <Button onClick={run}>ツールを実行</Button>
-        <div className="snappy-tool-row">
-          {state !== "idle" && <SpinnerCheck done={state === "done"} />}
+        <div class="snappy-tool-row">
+          <Show when={state() !== "idle"}>
+            <SpinnerCheck done={state() === "done"} />
+          </Show>
           <span>
-            {state === "done"
+            {state() === "done"
               ? "read src/app.ts"
-              : state === "busy"
+              : state() === "busy"
                 ? "read src/app.ts…"
                 : "未実行"}
           </span>
@@ -262,101 +284,129 @@ type Msg = { id: number; text: string; acked?: boolean };
 type Queued = Msg & { mode: "steer" | "queue" };
 
 function OptimisticSend() {
-  const [draft, setDraft] = useState("");
-  const [log, setLog] = useState<Msg[]>([]);
-  const [queue, setQueue] = useState<Queued[]>([]);
-  const [running, setRunning] = useState(false);
-  const [mode, setMode] = useState<Queued["mode"]>("steer");
-  const deliver = useCallback((m: Queued) => {
-    setQueue((q) => q.filter((x) => x.id !== m.id));
-    setLog((l) => [...l, { id: m.id, text: m.text, acked: true }]);
-  }, []);
+  const [draft, setDraft] = createSignal("");
+  const [log, setLog] = createSignal<Msg[]>([]);
+  const [queue, setQueue] = createSignal<Queued[]>([]);
+  const [running, setRunning] = createSignal(false);
+  const [mode, setMode] = createSignal<Queued["mode"]>("steer");
+  const acknowledgements = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => {
+    for (const timer of acknowledgements) clearTimeout(timer);
+    acknowledgements.clear();
+  });
+  function deliver(message: Queued) {
+    setQueue((messages) => messages.filter((entry) => entry.id !== message.id));
+    setLog((messages) => [
+      ...messages,
+      { id: message.id, text: message.text, acked: true },
+    ]);
+  }
+  const deliveryState = createMemo(() => [queue(), running()] as const, {
+    equals: shallow,
+  });
   // Steering lands at the agent's next step, simulated as a fixed delay.
-  useEffect(() => {
-    const steer = queue.find((m) => m.mode === "steer");
+  createEffect(deliveryState, ([messages, isRunning]) => {
+    const steer = messages.find((message) => message.mode === "steer");
     if (!steer) return;
-    const id = setTimeout(() => deliver(steer), running ? 900 : 0);
+    const id = setTimeout(() => deliver(steer), isRunning ? 900 : 0);
     return () => clearTimeout(id);
-  }, [queue, running, deliver]);
+  });
   // A follow-up starts the next run as soon as the current one ends.
-  useEffect(() => {
-    const next = queue.find((m) => m.mode === "queue");
-    if (running || !next || queue.some((m) => m.mode === "steer")) return;
+  createEffect(deliveryState, ([messages, isRunning]) => {
+    const next = messages.find((message) => message.mode === "queue");
+    if (
+      isRunning ||
+      !next ||
+      messages.some((message) => message.mode === "steer")
+    )
+      return;
     deliver(next);
     setRunning(true);
-  }, [queue, running, deliver]);
+  });
   function send() {
-    const text = draft.trim();
+    const text = draft().trim();
     if (!text) return;
     const id = Date.now();
+    const currentMode = mode();
     setDraft("");
-    if (running) return setQueue((q) => [...q, { id, text, mode }]);
+    if (running()) {
+      setQueue((messages) => [...messages, { id, text, mode: currentMode }]);
+      return;
+    }
     setLog((l) => [...l, { id, text }]);
     setRunning(true);
     // Stands in for the agent acknowledging the prompt.
-    setTimeout(
-      () =>
-        setLog((l) => l.map((m) => (m.id === id ? { ...m, acked: true } : m))),
-      600,
-    );
+    const timer = setTimeout(() => {
+      acknowledgements.delete(timer);
+      setLog((messages) =>
+        messages.map((message) =>
+          message.id === id ? { ...message, acked: true } : message,
+        ),
+      );
+    }, 600);
+    acknowledgements.add(timer);
   }
   return (
     <Demo
       title="楽観的な送信"
       rule="待機中: 会話へ即追加。実行中のSteer: 入力欄の上に即表示し、次のステップで会話へ移す。Queue: 実行が終わるまで入力欄の上で待ち、終わると次の依頼として会話へ移す。"
     >
-      <div className="snappy-column">
-        <ul className="snappy-messages">
-          {log.map((m) => (
-            <li key={m.id} className="snappy-message">
-              {m.text}
-              {!m.acked && <small>送信中</small>}
-            </li>
-          ))}
-          {running && (
-            <li key="working" className="snappy-working">
+      <div class="snappy-column">
+        <ul class="snappy-messages">
+          <For each={log()} keyed={(message) => message.id}>
+            {(message) => (
+              <li class="snappy-message">
+                {message().text}
+                {!message().acked && <small>送信中</small>}
+              </li>
+            )}
+          </For>
+          {running() && (
+            <li class="snappy-working">
               <Spinner size={12} /> 作業中…
             </li>
           )}
         </ul>
-        {queue.length > 0 && (
-          <ol className="snappy-queue">
-            {queue.map((m) => (
-              <li key={m.id} className="snappy-queued" data-mode={m.mode}>
-                {m.mode === "steer" ? (
-                  <SendHorizontal
-                    size={12}
-                    aria-label="次のステップで割り込み"
-                  />
-                ) : (
-                  <ListEnd size={12} aria-label="実行完了後に送信" />
-                )}
-                {m.text}
-              </li>
-            ))}
+        {queue().length > 0 && (
+          <ol class="snappy-queue">
+            <For each={queue()} keyed={(message) => message.id}>
+              {(message) => (
+                <li class="snappy-queued" data-mode={message().mode}>
+                  {message().mode === "steer" ? (
+                    <SendHorizontal
+                      size={12}
+                      aria-label="次のステップで割り込み"
+                    />
+                  ) : (
+                    <ListEnd size={12} aria-label="実行完了後に送信" />
+                  )}
+                  {message().text}
+                </li>
+              )}
+            </For>
           </ol>
         )}
         <form
-          className="snappy-inline"
+          class="snappy-inline"
           onSubmit={(e) => {
             e.preventDefault();
             send();
           }}
         >
           <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            value={draft()}
+            onInput={(event) => setDraft(event.currentTarget.value)}
             placeholder="メッセージ"
           />
           <Button variant="primary" type="submit">
-            {running ? (mode === "steer" ? "Steer" : "Queue") : "送信"}
+            {running() ? (mode() === "steer" ? "Steer" : "Queue") : "送信"}
           </Button>
         </form>
-        <div className="snappy-inline">
-          <label className="snappy-inline">
+        <div class="snappy-inline">
+          <label class="snappy-inline">
             <Switch
-              checked={running}
-              onChange={(e) => setRunning(e.target.checked)}
+              checked={running()}
+              onInput={(event) => setRunning(event.currentTarget.checked)}
             />
             実行中
           </label>
@@ -366,7 +416,7 @@ function OptimisticSend() {
               { value: "steer", label: "Steer" },
               { value: "queue", label: "Queue" },
             ]}
-            value={mode}
+            value={mode()}
             onChange={setMode}
           />
         </div>
@@ -376,17 +426,26 @@ function OptimisticSend() {
 }
 
 function DelayedSpinner() {
-  const [runs, setRuns] = useState<"idle" | "busy" | "done">("idle");
+  const [runs, setRuns] = createSignal<"idle" | "busy" | "done">("idle");
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => {
+    for (const timer of timers) clearTimeout(timer);
+    timers.clear();
+  });
   function run(ms: number) {
     setRuns("busy");
-    setTimeout(() => setRuns("done"), ms);
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      setRuns("done");
+    }, ms);
+    timers.add(timer);
   }
   const status = (delayed: boolean) =>
-    runs === "busy" ? (
-      <span className={delayed ? "snappy-late" : undefined}>
+    runs() === "busy" ? (
+      <span class={delayed ? "snappy-late" : undefined}>
         <Spinner label="処理中" />
       </span>
-    ) : runs === "done" ? (
+    ) : runs() === "done" ? (
       <Check size={14} />
     ) : null;
   return (
@@ -394,16 +453,16 @@ function DelayedSpinner() {
       title="スピナーの遅延表示（保留）"
       rule="400ms以内に終わる処理では何も出さない。超えたら120msでフェードイン。左右で同じ処理を比較。"
     >
-      <div className="snappy-column">
-        <div className="snappy-inline">
+      <div class="snappy-column">
+        <div class="snappy-inline">
           <Button onClick={() => run(150)}>速い処理 (150ms)</Button>
           <Button onClick={() => run(1500)}>遅い処理 (1.5秒)</Button>
         </div>
-        <div className="snappy-compare">
+        <div class="snappy-compare">
           <span>即時に表示</span>
-          <span className="snappy-slot">{status(false)}</span>
+          <span class="snappy-slot">{status(false)}</span>
           <span>400ms後に表示</span>
-          <span className="snappy-slot">{status(true)}</span>
+          <span class="snappy-slot">{status(true)}</span>
         </div>
       </div>
     </Demo>
@@ -428,21 +487,20 @@ function chunks() {
 }
 
 function Streaming() {
-  const [received, setReceived] = useState(0);
-  const [shown, setShown] = useState(0);
-  const target = useRef(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const [received, setReceived] = createSignal(0);
+  const [shown, setShown] = createSignal(0);
+  let target = 0;
+  let timers: ReturnType<typeof setTimeout>[] = [];
   // Drain the backlog proportionally each frame: big bursts spread over ~100ms,
   // small ones appear at once, so smoothing never lags far behind.
-  useEffect(() => {
+  onSettled(() => {
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = now - last;
       last = now;
       setShown((s) => {
-        const backlog = target.current - s;
+        const backlog = target - s;
         return backlog <= 0
           ? s
           : s + Math.max(1, Math.ceil(backlog * Math.min(1, dt / 100)));
@@ -450,16 +508,19 @@ function Streaming() {
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
+    return () => {
+      cancelAnimationFrame(frame);
+      timers.forEach(clearTimeout);
+    };
+  });
   function start() {
-    timers.current.forEach(clearTimeout);
-    target.current = 0;
+    timers.forEach(clearTimeout);
+    target = 0;
     setReceived(0);
     setShown(0);
-    timers.current = chunks().map(({ at, size }) =>
+    timers = chunks().map(({ at, size }) =>
       setTimeout(() => {
-        target.current = size;
+        target = size;
         setReceived(size);
       }, at),
     );
@@ -469,16 +530,16 @@ function Streaming() {
       title="ストリーミング出力"
       rule="実際は不規則な塊で届く。左は届いたまま、右は塊を約100msかけて流し込む。フェード・カーソル点滅・スムーズスクロールは付けない。"
     >
-      <div className="snappy-column">
+      <div class="snappy-column">
         <Button onClick={start}>返答を流す</Button>
-        <div className="snappy-stream-compare">
+        <div class="snappy-stream-compare">
           <div>
             <small>届いたまま</small>
-            <p className="snappy-stream">{reply.slice(0, received)}</p>
+            <p class="snappy-stream">{reply.slice(0, received())}</p>
           </div>
           <div>
             <small>平滑化</small>
-            <p className="snappy-stream">{reply.slice(0, shown)}</p>
+            <p class="snappy-stream">{reply.slice(0, shown())}</p>
           </div>
         </div>
       </div>
@@ -488,15 +549,15 @@ function Streaming() {
 
 function SnappyMotion() {
   return (
-    <div className="snappy-motion">
+    <div class="snappy-motion">
       <header>
         <strong>軽快プロファイル</strong>
-        <p className="snappy-lead">
+        <p class="snappy-lead">
           反応は即時、押した・動いたという物理的な手応えを短く返す。イージングはease-outのみで、
           開閉はtransitionなので途中で割り込める。
         </p>
       </header>
-      <div className="snappy-grid">
+      <div class="snappy-grid">
         <Press />
         <Hover />
         <Disclosure />

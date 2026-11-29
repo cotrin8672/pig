@@ -1,4 +1,5 @@
-import { createRoot } from "react-dom/client";
+/** @jsxImportSource @solidjs/web */
+import { render } from "@solidjs/web";
 import {
   askUserRenderer,
   codexAgentRenderer,
@@ -23,7 +24,6 @@ for (const type of ["dragover", "drop"] as const)
     event.preventDefault();
     event.dataTransfer.dropEffect = "none";
   });
-
 registerBuiltinChatRenderers([
   piLensRenderer,
   applyPatchRenderer,
@@ -35,9 +35,7 @@ registerBuiltinChatRenderers([
 ]);
 initNoticeHistory();
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
-
+if (root) render(() => <App />, root);
 void reloadChatRenderers(() => rpc.request.getChatRendererBundle());
-
 if (import.meta.env.MODE === "tauri-smoke")
   void import("./tauri-smoke").then(({ runTauriSmoke }) => runTauriSmoke());

@@ -1,31 +1,28 @@
-import type { Ref } from "react";
+/** @jsxImportSource @solidjs/web */
 import type { DraftContent } from "../shared/runtime-contract";
 import { expandedDraft } from "./draft-store";
 import { UserMessage } from "./MessageContent";
-
-export function PendingUserMessage({
-  content,
-  sessionId,
-  timestamp,
-  arrivalRef,
-}: {
+export function PendingUserMessage(_props: {
   content: DraftContent;
   sessionId: string;
   timestamp: number;
-  arrivalRef?: Ref<HTMLElement>;
+  arrivalRef?: (node: HTMLElement) => void;
 }) {
   return (
-    <div className="response-turn">
-      <article ref={arrivalRef} className="message user">
+    <div class="response-turn">
+      <article ref={_props.arrivalRef} class="message user">
         <UserMessage
-          sessionId={sessionId}
+          sessionId={_props.sessionId}
           disabled
           message={{
             role: "user",
-            timestamp,
+            timestamp: _props.timestamp,
             content: [
-              { type: "text", text: expandedDraft(content) },
-              ...content.images.map(({ image }) => image),
+              {
+                type: "text",
+                text: expandedDraft(_props.content),
+              },
+              ..._props.content.images.map(({ image }) => image),
             ],
           }}
         />

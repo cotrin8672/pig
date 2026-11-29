@@ -1,4 +1,6 @@
-import { useT } from "../../mainview/i18n";
+/** @jsxImportSource @solidjs/web */
+import { For } from "solid-js";
+import { useTranslationDictionary } from "../../mainview/i18n";
 import { shellTip, ToolBlock } from "../../mainview/ToolBlock";
 import { TooltipBody, tooltipClass } from "../../mainview/Tooltip";
 
@@ -12,7 +14,6 @@ type Sample = {
   exitCode: number;
   output: string;
 };
-
 const samples: Sample[] = [
   {
     shell: "bash",
@@ -38,7 +39,6 @@ const samples: Sample[] = [
       "Name             Length\n----             ------\napp.test.ts        1824",
   },
 ];
-
 function toolData(sample: Sample, phase: ShellPhase) {
   const exitCode = phase === "done" ? 0 : sample.exitCode;
   const text =
@@ -49,7 +49,10 @@ function toolData(sample: Sample, phase: ShellPhase) {
     call: {
       id: `${sample.shell}-${phase}`,
       name: sample.shell,
-      arguments: { command: sample.command, timeout: sample.timeout },
+      arguments: {
+        command: sample.command,
+        timeout: sample.timeout,
+      },
     },
     live: phase === "running",
     state:
@@ -58,7 +61,12 @@ function toolData(sample: Sample, phase: ShellPhase) {
         : {
             status: phase,
             result: {
-              content: [{ type: "text", text }],
+              content: [
+                {
+                  type: "text",
+                  text,
+                },
+              ],
               structuredContent: {
                 exit_code: exitCode,
                 wall_time_seconds: sample.seconds,
@@ -67,31 +75,36 @@ function toolData(sample: Sample, phase: ShellPhase) {
           },
   } as Parameters<typeof ToolBlock>[0];
 }
-
-export function ShellCommandTips({ phase }: { phase: ShellPhase }) {
-  const t = useT();
+export function ShellCommandTips(_props: { phase: ShellPhase }) {
+  const translationDictionary = useTranslationDictionary();
   return (
-    <div className="sct-grid">
-      {samples.map((sample) => (
-        <div key={sample.shell} className="sct-case">
-          <div className="sct-chat">
-            <ToolBlock {...toolData(sample, phase)} />
-          </div>
-          <div className={`${tooltipClass("detail")} sct-tip`}>
-            <TooltipBody
-              content={shellTip(t, {
-                command: sample.command,
-                language: sample.shell,
-                status: phase,
-                exitCode: phase === "error" ? sample.exitCode : undefined,
-                seconds: phase === "running" ? undefined : sample.seconds,
-                timeout: sample.timeout,
-                lines: sample.output.split("\n").length,
-              })}
-            />
-          </div>
-        </div>
-      ))}
+    <div class="sct-grid">
+      {
+        <For each={samples} keyed={(sample) => sample.shell}>
+          {(_item, _index) => (
+            <div class="sct-case">
+              <div class="sct-chat">
+                <ToolBlock {...toolData(_item(), _props.phase)} />
+              </div>
+              <div class={`${tooltipClass("detail")} sct-tip`}>
+                <TooltipBody
+                  content={shellTip(translationDictionary(), {
+                    command: _item().command,
+                    language: _item().shell,
+                    status: _props.phase,
+                    exitCode:
+                      _props.phase === "error" ? _item().exitCode : undefined,
+                    seconds:
+                      _props.phase === "running" ? undefined : _item().seconds,
+                    timeout: _item().timeout,
+                    lines: _item().output.split("\n").length,
+                  })}
+                />
+              </div>
+            </div>
+          )}
+        </For>
+      }
     </div>
   );
 }

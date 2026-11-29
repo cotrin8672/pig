@@ -1,6 +1,15 @@
-import { GripVertical } from "lucide-react";
-import { type PointerEvent, type RefObject, useEffect, useState } from "react";
-import { useT } from "./i18n";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { GripVertical } from "./lucide";
 import {
   type PaneNode,
   type PaneRect,
@@ -8,7 +17,6 @@ import {
   planPaneDrop,
 } from "./pane-layout";
 import { Keycap } from "./primitives/Keycap";
-
 export type PaneDrag = {
   id: number;
   pointerId: number;
@@ -20,8 +28,10 @@ export type PaneDrag = {
   active: boolean;
   drop?: ReturnType<typeof planPaneDrop>;
 };
-export type PaneLabel = { project: string; title: string };
-
+export type PaneLabel = {
+  project: string;
+  title: string;
+};
 export const paneRect = (bounds: PaneRect) => ({
   left: `${bounds.x * 100}%`,
   top: `${bounds.y * 100}%`,
@@ -31,57 +41,73 @@ export const paneRect = (bounds: PaneRect) => ({
 
 /** Drag a pane by its winbar; dropping hands the move to `onDrop`. Escape cancels. */
 export function usePaneDrag(
-  tree: PaneNode,
-  workspace: RefObject<HTMLElement | null>,
+  tree: Accessor<PaneNode>,
+  workspace: Accessor<HTMLElement | null | undefined>,
   onDrop: (id: number, result: PaneNode, original: PaneNode) => void,
 ) {
-  const [drag, setDrag] = useState<PaneDrag | null>(null);
-  const dragging = drag?.active ? drag : null;
-
-  useEffect(() => {
-    if (!dragging) return;
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrag(null);
-    };
-    window.addEventListener("keydown", cancel);
-    return () => window.removeEventListener("keydown", cancel);
-  }, [dragging]);
-
+  let pointer: PaneDrag | null = null;
+  const [drag, publish] = createSignal<PaneDrag | null>(null);
+  const update = (next: PaneDrag | null) => {
+    pointer = next;
+    publish(next);
+  };
+  const dragging = createMemo(() => {
+    const value = drag();
+    return value?.active ? value : null;
+  });
+  createEffect(
+    () => !!dragging(),
+    (active) => {
+      if (!active) return;
+      const cancel = (event: KeyboardEvent) => {
+        if (event.key === "Escape") update(null);
+      };
+      window.addEventListener("keydown", cancel);
+      return () => window.removeEventListener("keydown", cancel);
+    },
+  );
   function track(event: PointerEvent) {
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const box = workspace.current?.getBoundingClientRect();
-    if (!box) return;
+    const current = pointer;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const box = workspace()?.getBoundingClientRect();
+    if (!box || box.width <= 0 || box.height <= 0) return;
     if (
-      !drag.active &&
-      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= 4
+      !current.active &&
+      Math.hypot(
+        event.clientX - current.startX,
+        event.clientY - current.startY,
+      ) <= 4
     )
       return;
     const drop = planPaneDrop(
-      tree,
-      drag.id,
+      tree(),
+      current.id,
       (event.clientX - box.left) / box.width,
       (event.clientY - box.top) / box.height,
       box.width,
       box.height,
     );
-    setDrag({
-      ...drag,
+    update({
+      ...current,
       active: true,
       x: event.clientX - box.left,
       y: event.clientY - box.top,
       drop,
     });
   }
-
   const winbarProps = (id: number, enabled: boolean) =>
     enabled
       ? {
-          "data-draggable": true,
-          onPointerDown(event: PointerEvent<HTMLElement>) {
+          "data-draggable": attributeValue(true),
+          onPointerDown(
+            event: PointerEvent & {
+              currentTarget: HTMLElement;
+            },
+          ) {
             if (event.button !== 0) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
-            setDrag({
+            update({
               id,
               pointerId: event.pointerId,
               startX: event.clientX,
@@ -93,82 +119,98 @@ export function usePaneDrag(
           },
           onPointerMove: track,
           onPointerUp(event: PointerEvent) {
-            const box = workspace.current?.getBoundingClientRect();
-            if (dragging && box && event.pointerId === dragging.pointerId) {
-              const drop = planPaneDrop(
-                tree,
-                dragging.id,
-                (event.clientX - box.left) / box.width,
-                (event.clientY - box.top) / box.height,
-                box.width,
-                box.height,
-              );
-              if (drop) onDrop(dragging.id, drop.tree, tree);
-            }
-            setDrag(null);
+            const current = pointer;
+            if (!current || current.pointerId !== event.pointerId) return;
+            const box = workspace()?.getBoundingClientRect(),
+              currentTree = tree();
+            update(null);
+            if (!current.active || !box || box.width <= 0 || box.height <= 0)
+              return;
+            const drop = planPaneDrop(
+              currentTree,
+              current.id,
+              (event.clientX - box.left) / box.width,
+              (event.clientY - box.top) / box.height,
+              box.width,
+              box.height,
+            );
+            if (drop) onDrop(current.id, drop.tree, currentTree);
           },
-          onPointerCancel: () => setDrag(null),
-          onLostPointerCapture: () => setDrag(null),
+          onPointerCancel: () => update(null),
+          onLostPointerCapture: () => update(null),
         }
       : {};
-
-  return { dragging, winbarProps };
+  return {
+    get dragging() {
+      return dragging();
+    },
+    winbarProps,
+  };
 }
 
 /** The layout after the drop, drawn over the panes; the moving pane is accented. */
-export function PaneDropOverlay({
-  tree,
-  drag,
-  label,
-}: {
+export function PaneDropOverlay(_props: {
   tree: PaneNode;
   drag: PaneDrag;
   label: (id: number) => PaneLabel;
 }) {
-  const t = useT();
-  const { drop } = drag;
-  const result = drop?.tree ?? tree;
-  const hint = !drop
-    ? t.paneDropPrompt
-    : drop.side === "divider"
-      ? drop.axis === "columns"
-        ? t.paneDropColumns
-        : t.paneDropRows
-      : drop.side === "center"
-        ? t.paneDropSwap(label(drop.target).title)
-        : t.paneDropPlace(label(drop.target).title, drop.side);
+  const translationDictionary = useTranslationDictionary();
+  const _value2 = createMemo(() => _props.drag);
+  const result = createMemo(() => _value2().drop?.tree ?? _props.tree);
+  const targetId = createMemo(() => {
+    const drop = _value2().drop;
+    return drop && drop.side !== "divider" ? drop.target : undefined;
+  });
+  const hint = createMemo(() => {
+    const drop = _value2().drop;
+    if (!drop) return translationDictionary().paneDropPrompt;
+    if (drop.side === "divider")
+      return drop.axis === "columns"
+        ? translationDictionary().paneDropColumns
+        : translationDictionary().paneDropRows;
+    const title = _props.label(drop.target).title;
+    return drop.side === "center"
+      ? translationDictionary().paneDropSwap(title)
+      : translationDictionary().paneDropPlace(title, drop.side);
+  });
   return (
-    <div className="pane-drop-layout" aria-hidden="true">
-      {paneGeometry(result).panes.map(({ id, bounds }) => {
-        const { project, title } = label(id);
-        return (
-          <div
-            key={id}
-            className="pane-drop-slot"
-            data-moving={id === drag.id}
-            data-target={drop?.side !== "divider" && id === drop?.target}
-            style={paneRect(bounds)}
-          >
-            <span className="pane-drop-slot-title">
-              {project} / {title}
-            </span>
-            {id === drag.id && (
-              <span className="pane-drop-slot-hint">{hint}</span>
-            )}
-          </div>
-        );
-      })}
-      <div className="pane-drag-ghost" style={{ left: drag.x, top: drag.y }}>
+    <div class="pane-drop-layout" aria-hidden="true">
+      {
+        <For each={paneGeometry(result()).panes} keyed={({ id, bounds }) => id}>
+          {(_item, _index) => {
+            const _value = createMemo(() => _props.label(_item().id));
+            return (
+              <div
+                class="pane-drop-slot"
+                data-moving={attributeValue(_item().id === _props.drag.id)}
+                data-target={attributeValue(_item().id === targetId())}
+                style={paneRect(_item().bounds)}
+              >
+                <span class="pane-drop-slot-title">
+                  {_value().project} / {_value().title}
+                </span>
+                {_item().id === _props.drag.id && (
+                  <span class="pane-drop-slot-hint">{hint()}</span>
+                )}
+              </div>
+            );
+          }}
+        </For>
+      }
+      <div
+        class="pane-drag-ghost"
+        style={{
+          left: `${_props.drag.x}px`,
+          top: `${_props.drag.y}px`,
+        }}
+      >
         <GripVertical size={12} aria-hidden="true" />
-        {label(drag.id).title}
+        {_props.label(_props.drag.id).title}
         <Keycap>Esc</Keycap>
       </div>
     </div>
   );
 }
-
 export function PaneDragGrip() {
-  return (
-    <GripVertical className="pane-drag-grip" size={12} aria-hidden="true" />
-  );
+  return <GripVertical class="pane-drag-grip" size={12} aria-hidden="true" />;
 }

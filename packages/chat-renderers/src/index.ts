@@ -1,5 +1,5 @@
 import type { ToolCard } from "@pig/config";
-import type { ComponentType } from "react";
+import type { Component } from "solid-js";
 
 export interface ChatRenderData {
   markdown: { text: string };
@@ -38,9 +38,9 @@ export type ChatRenderKind = keyof ChatRenderData;
 export interface ChatRendererProps<K extends ChatRenderKind> {
   data: ChatRenderData[K];
   /** The unchanged built-in renderer, bypassing custom matching for this item. */
-  DefaultRenderer: ComponentType;
+  DefaultRenderer: Component;
 }
-export type ChatRendererComponent<K extends ChatRenderKind> = ComponentType<
+export type ChatRendererComponent<K extends ChatRenderKind> = Component<
   ChatRendererProps<K>
 >;
 export type ChatRenderer<K extends ChatRenderKind = ChatRenderKind> = {

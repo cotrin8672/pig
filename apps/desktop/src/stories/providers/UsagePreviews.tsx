@@ -1,5 +1,24 @@
-import { CircleAlert, ExternalLink, RefreshCw, Ticket } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import {
+  type Accessor,
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  useContext,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
+import {
+  CircleAlert,
+  ExternalLink,
+  RefreshCw,
+  Ticket,
+} from "../../mainview/lucide";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import {
   byUrgency,
@@ -20,240 +39,277 @@ import "./usage.css";
 import { Spinner } from "../../mainview/primitives/Spinner";
 
 const number = new Intl.NumberFormat("ja-JP");
-const Display = createContext<UsageDisplay>("remaining");
+const Display = createContext<Accessor<UsageDisplay>>(() => "remaining");
 
 /**
  * Bar shows what is left, like a battery; colour only changes near the limit.
  * Decorative: the value next to it carries the number for screen readers.
  */
-function Bar({ remaining }: { remaining: number; label?: string }) {
+function Bar(props: { remaining: number; label?: string }) {
   const display = useContext(Display);
   return (
     <span
-      className="usage-bar"
+      class="usage-bar"
       aria-hidden="true"
-      data-level={levelOf(remaining)}
+      data-level={levelOf(props.remaining)}
     >
-      <span style={{ width: `${shown(remaining, display)}%` }} />
+      <span style={{ width: `${shown(props.remaining, display())}%` }} />
     </span>
   );
 }
 
-function Metric({ metric }: { metric: UsageMetric }) {
+function Metric(props: { metric: UsageMetric }) {
   const display = useContext(Display);
-  switch (metric.kind) {
-    case "window":
-      return (
-        <div className="usage-metric">
-          <span className="usage-metric-label">{metric.label}</span>
-          <Bar remaining={metric.remaining} label={`${metric.label}の残り`} />
-          <span
-            className="usage-metric-value"
-            data-level={levelOf(metric.remaining)}
-          >
-            {display === "remaining" ? "残り" : "使用"}
-            {shown(metric.remaining, display)}%
-          </span>
-          {metric.resetsAt && (
-            <span className="usage-metric-note">
-              リセット {formatReset(metric.resetsAt)}
+  return (
+    <Switch>
+      <Match when={props.metric.kind === "window" && props.metric}>
+        {(metric) => (
+          <div class="usage-metric">
+            <span class="usage-metric-label">{metric().label}</span>
+            <Bar
+              remaining={metric().remaining}
+              label={`${metric().label}の残り`}
+            />
+            <span
+              class="usage-metric-value"
+              data-level={levelOf(metric().remaining)}
+            >
+              {display() === "remaining" ? "残り" : "使用"}
+              {shown(metric().remaining, display())}%
             </span>
-          )}
-        </div>
-      );
-    case "rate": {
-      const share = Math.round((metric.remaining / metric.limit) * 100);
-      return (
-        <div className="usage-metric">
-          <span className="usage-metric-label">{metric.label}</span>
-          <Bar remaining={share} label={`${metric.label}の残り`} />
-          <span className="usage-metric-value" data-level={levelOf(share)}>
-            {number.format(metric.remaining)} / {number.format(metric.limit)}
-          </span>
-          {metric.resetsAt && (
-            <span className="usage-metric-note">
-              回復 {formatReset(metric.resetsAt)}
+            <Show when={metric().resetsAt}>
+              {(resetsAt) => (
+                <span class="usage-metric-note">
+                  リセット {formatReset(resetsAt())}
+                </span>
+              )}
+            </Show>
+          </div>
+        )}
+      </Match>
+      <Match when={props.metric.kind === "rate" && props.metric}>
+        {(metric) => {
+          const remainingShare = createMemo(() =>
+            Math.round((metric().remaining / metric().limit) * 100),
+          );
+          return (
+            <div class="usage-metric">
+              <span class="usage-metric-label">{metric().label}</span>
+              <Bar
+                remaining={remainingShare()}
+                label={`${metric().label}の残り`}
+              />
+              <span
+                class="usage-metric-value"
+                data-level={levelOf(remainingShare())}
+              >
+                {number.format(metric().remaining)} /{" "}
+                {number.format(metric().limit)}
+              </span>
+              <Show when={metric().resetsAt}>
+                {(resetsAt) => (
+                  <span class="usage-metric-note">
+                    回復 {formatReset(resetsAt())}
+                  </span>
+                )}
+              </Show>
+            </div>
+          );
+        }}
+      </Match>
+      <Match when={props.metric.kind === "balance" && props.metric}>
+        {(metric) => (
+          <div class="usage-metric" data-wide="true">
+            <span class="usage-metric-label">{metric().label}</span>
+            <strong
+              class="usage-amount"
+              data-level={metric().low ? "critical" : "ok"}
+            >
+              {metric().amount}
+            </strong>
+            {metric().low && (
+              <span class="usage-metric-note">残高が少なくなっています</span>
+            )}
+          </div>
+        )}
+      </Match>
+      <Match when={props.metric.kind === "spend" && props.metric}>
+        {(metric) => (
+          <div class="usage-metric" data-wide="true">
+            <span class="usage-metric-label">{metric().label}</span>
+            <span class="usage-amount" data-spend="true">
+              {metric().amount}
             </span>
-          )}
-        </div>
-      );
-    }
-    case "balance":
-      return (
-        <div className="usage-metric" data-wide>
-          <span className="usage-metric-label">{metric.label}</span>
-          <strong
-            className="usage-amount"
-            data-level={metric.low ? "critical" : "ok"}
-          >
-            {metric.amount}
-          </strong>
-          {metric.low && (
-            <span className="usage-metric-note">残高が少なくなっています</span>
-          )}
-        </div>
-      );
-    case "spend":
-      return (
-        <div className="usage-metric" data-wide>
-          <span className="usage-metric-label">{metric.label}</span>
-          <span className="usage-amount" data-spend>
-            {metric.amount}
-          </span>
-          <span className="usage-metric-note">
-            使用額（残高ではありません）
-          </span>
-        </div>
-      );
-    case "tickets":
-      return (
-        <div className="usage-metric" data-wide>
-          <span className="usage-metric-label">
-            <Ticket size={11} aria-hidden="true" />
-            {metric.label}
-          </span>
-          <span className="usage-amount">{metric.count}枚</span>
-          {metric.expiresAt && (
-            <span className="usage-metric-note">
-              {formatDate(metric.expiresAt)}まで
+            <span class="usage-metric-note">使用額（残高ではありません）</span>
+          </div>
+        )}
+      </Match>
+      <Match when={props.metric.kind === "tickets" && props.metric}>
+        {(metric) => (
+          <div class="usage-metric" data-wide="true">
+            <span class="usage-metric-label">
+              <Ticket size={11} aria-hidden="true" />
+              {metric().label}
             </span>
-          )}
-        </div>
-      );
-  }
+            <span class="usage-amount">{metric().count}枚</span>
+            <Show when={metric().expiresAt}>
+              {(expiresAt) => (
+                <span class="usage-metric-note">
+                  {formatDate(expiresAt())}まで
+                </span>
+              )}
+            </Show>
+          </div>
+        )}
+      </Match>
+    </Switch>
+  );
 }
 
-function Body({ entry }: { entry: UsageEntry }) {
-  switch (entry.status) {
-    case "ok":
-      return (
-        <div className="usage-metrics">
-          {entry.metrics.map((metric) => (
-            <Metric key={metric.label} metric={metric} />
-          ))}
-        </div>
-      );
-    case "loading":
-      return (
-        <div className="usage-state" role="status">
+function Body(props: { entry: UsageEntry }) {
+  return (
+    <Switch>
+      <Match when={props.entry.status === "ok" && props.entry}>
+        {(entry) => (
+          <div class="usage-metrics">
+            <For each={entry().metrics} keyed={(metric) => metric.label}>
+              {(metric) => <Metric metric={metric()} />}
+            </For>
+          </div>
+        )}
+      </Match>
+      <Match when={props.entry.status === "loading"}>
+        <div class="usage-state" role="status">
           <Spinner size={12} />
           取得中…
         </div>
-      );
-    case "error":
-      return (
-        <div className="usage-state" data-level="critical">
-          <CircleAlert size={12} aria-hidden="true" />
-          <span>{entry.message}</span>
-          <button type="button" className="usage-link">
-            再試行
-          </button>
-        </div>
-      );
-    case "unsupported":
-      return (
-        <div className="usage-state">
-          <span>{entry.reason}</span>
-          <button type="button" className="usage-link" title={entry.dashboard}>
-            公式の使用量ページ <ExternalLink size={11} aria-hidden="true" />
-          </button>
-        </div>
-      );
-  }
+      </Match>
+      <Match when={props.entry.status === "error" && props.entry}>
+        {(entry) => (
+          <div class="usage-state" data-level="critical">
+            <CircleAlert size={12} aria-hidden="true" />
+            <span>{entry().message}</span>
+            <button type="button" class="usage-link">
+              再試行
+            </button>
+          </div>
+        )}
+      </Match>
+      <Match when={props.entry.status === "unsupported" && props.entry}>
+        {(entry) => (
+          <div class="usage-state">
+            <span>{entry().reason}</span>
+            <button type="button" class="usage-link" title={entry().dashboard}>
+              公式の使用量ページ <ExternalLink size={11} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </Match>
+    </Switch>
+  );
 }
 
-function Entry({ entry, detailed }: { entry: UsageEntry; detailed?: boolean }) {
-  const level = levelOf(lowestRemaining(entry));
+function Entry(props: { entry: UsageEntry; detailed?: boolean }) {
+  const level = createMemo(() => levelOf(lowestRemaining(props.entry)));
   return (
     <article
-      className="usage-card"
+      class="usage-card"
       data-ui-surface="card"
-      data-detailed={detailed || undefined}
-      aria-label={`${entry.name}${entry.account ? ` ${entry.account}` : ""}`}
+      data-detailed={attributeValue(props.detailed || undefined)}
+      aria-label={`${props.entry.name}${props.entry.account ? ` ${props.entry.account}` : ""}`}
     >
-      <header className="usage-card-heading">
-        <ProviderIcon provider={entry.provider} size={14} />
-        <span className="usage-card-name">
-          {entry.name}
-          {entry.account && <small>{entry.account}</small>}
+      <header class="usage-card-heading">
+        <ProviderIcon provider={props.entry.provider} size={14} />
+        <span class="usage-card-name">
+          {props.entry.name}
+          {props.entry.account && <small>{props.entry.account}</small>}
         </span>
-        {level !== "ok" && (
+        {level() !== "ok" && (
           <span
-            className="usage-level-dot"
-            data-level={level}
+            class="usage-level-dot"
+            data-level={level()}
             role="img"
-            aria-label={level === "critical" ? "上限間近" : "残りわずか"}
+            aria-label={level() === "critical" ? "上限間近" : "残りわずか"}
           />
         )}
-        <small className="usage-plan">
-          {entry.plan === "subscription" ? "サブスク" : "API"}
+        <small class="usage-plan">
+          {props.entry.plan === "subscription" ? "サブスク" : "API"}
         </small>
       </header>
-      <Body entry={entry} />
-      {detailed && (entry.source || entry.updated) && (
-        <footer className="usage-card-footer">
-          {entry.source && (
-            <span data-private={entry.source === "private" || undefined}>
-              {sourceLabel[entry.source]}
-            </span>
-          )}
-          {entry.updated && <span>{entry.updated}に更新</span>}
+      <Body entry={props.entry} />
+      {props.detailed && (props.entry.source || props.entry.updated) && (
+        <footer class="usage-card-footer">
+          <Show when={props.entry.source}>
+            {(source) => (
+              <span
+                data-private={attributeValue(
+                  source() === "private" || undefined,
+                )}
+              >
+                {sourceLabel[source()]}
+              </span>
+            )}
+          </Show>
+          {props.entry.updated && <span>{props.entry.updated}に更新</span>}
         </footer>
       )}
     </article>
   );
 }
 
-function Refresh({ updated = "1分前" }: { updated?: string }) {
-  const [busy, setBusy] = useState(false);
+function Refresh(props: { updated?: string }) {
+  const [busy, setBusy] = createSignal(false);
+  createEffect(busy, (refreshing) => {
+    if (!refreshing) return;
+    const timer = setTimeout(() => setBusy(false), 1200);
+    return () => clearTimeout(timer);
+  });
   return (
     <>
-      <small className="usage-updated">
-        {busy ? "更新中…" : `${updated}に更新`}
+      <small class="usage-updated">
+        {busy() ? "更新中…" : `${props.updated ?? "1分前"}に更新`}
       </small>
       <button
         type="button"
-        className="usage-icon-button"
+        class="usage-icon-button"
         aria-label="すべて更新"
         title="すべて更新"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          setTimeout(() => setBusy(false), 1200);
-        }}
+        disabled={busy()}
+        onClick={() => setBusy(true)}
       >
-        <RefreshCw size={14} className={busy ? "spinner" : undefined} />
+        <RefreshCw size={14} class={busy() ? "spinner" : undefined} />
       </button>
     </>
   );
 }
 
 /** Detailed page (Providers → 使用量): all Providers as cards with their source. */
-export function UsagePage({
-  entries = usage,
-  display = "remaining",
-}: {
+export function UsagePage(props: {
   entries?: UsageEntry[];
   display?: UsageDisplay;
 }) {
+  const display = createMemo<UsageDisplay>(() => props.display ?? "remaining");
+  const entries = createMemo(() =>
+    byUrgency(fetchable(props.entries ?? usage)),
+  );
   return (
-    <Display.Provider value={display}>
-      <div className="usage-page">
-        <div className="usage-page-heading">
+    <Display value={display}>
+      <div class="usage-page">
+        <div class="usage-page-heading">
           <div>
             <h1>使用量</h1>
-            <p className="muted page-description">
+            <p class="muted page-description">
               接続中のProviderから取得できる残量・残高を表示します。取得経路がないProviderは表示しません。
             </p>
           </div>
           <Refresh />
         </div>
-        <div className="usage-grid">
-          {byUrgency(fetchable(entries)).map((entry) => (
-            <Entry key={entry.key} entry={entry} detailed />
-          ))}
+        <div class="usage-grid">
+          <For each={entries()} keyed={(entry) => entry.key}>
+            {(entry) => <Entry entry={entry()} detailed />}
+          </For>
         </div>
       </div>
-    </Display.Provider>
+    </Display>
   );
 }

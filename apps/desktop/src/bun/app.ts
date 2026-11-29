@@ -53,7 +53,6 @@ import {
 } from "./images";
 import { InstallerUpdater } from "./installer-updater";
 import { LocalChatHistory } from "./local-chat-history";
-import { localImagePath, readLocalImage } from "./local-images";
 import {
   cancelAllLogins,
   cancelLogin,
@@ -72,7 +71,6 @@ import {
   writeModelOverride,
 } from "./model-settings";
 import { NotificationHistory } from "./notification-history";
-import { openFileLink } from "./open-file-link";
 import { coalescePackageReload, withPackageLock } from "./package-queue";
 import {
   listInstalled,
@@ -487,12 +485,6 @@ const hostRequests = {
   readClipboardImage,
   attachmentPreview: ({ path }) => attachmentPreview(path),
   projectImagePreview: (input) => projectImagePreview(input, validateScope),
-  openFileLink: (input) => openFileLink(input, platform, validateScope),
-  localImagePreview: async ({ href, cwd }) => {
-    const path = localImagePath(href, cwd);
-    if (cwd !== undefined) await validateScope(cwd);
-    return readLocalImage(path);
-  },
   saveImage: ({ src }) => saveImage(src),
   storeAttachment: ({ name, data }) => storeFile(name, data),
   appearance: () => appearance,
@@ -793,7 +785,9 @@ const hostMessages = {
     if (typeof url === "string" && /^https?:\/\//i.test(url))
       platform.openExternal(url);
   },
-  openFileLink: (input) => openFileLink(input, platform, validateScope),
+  revealPath: (input) => {
+    void revealPath(input, platform, validateScope).catch(report);
+  },
   openProjectHtml: (input) => {
     void resolveProjectHtml(input, validateScope)
       .then(async (url) => {

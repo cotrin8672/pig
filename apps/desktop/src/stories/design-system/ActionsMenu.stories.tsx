@@ -1,21 +1,23 @@
-import type { Meta } from "@storybook/react-vite";
-import { Pencil, Pin, Trash2 } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
+import { Pencil, Pin, Trash2 } from "../../mainview/lucide";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
 import { ConfirmButton } from "../../mainview/patterns/ConfirmButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 import "./actions-menu-story.css";
-
 export default {
   title: "Design System/Patterns/ActionsMenu",
   component: ActionsMenu,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ActionsMenu>;
-
 export const States = {
   name: "ActionsMenu",
   render: function Example() {
-    const [last, setLast] = useState("—");
+    const [last, setLast] = createSignal("—");
     return (
       <PrimitiveSpecimen
         layer="Patterns"
@@ -26,7 +28,7 @@ export const States = {
           {
             label: "操作不可",
             sample: (
-              <div className="ds-menu-row">
+              <div class="ds-menu-row">
                 <ActionsMenu label="操作不可" disabled>
                   {() => null}
                 </ActionsMenu>
@@ -35,7 +37,7 @@ export const States = {
           },
         ]}
       >
-        <div className="ds-menu-row">
+        <div class="ds-menu-row">
           <span>デザインの見直し</span>
           <ActionsMenu label="チャットの操作: デザインの見直し">
             {(close) => (
@@ -62,7 +64,7 @@ export const States = {
                 </button>
                 <ConfirmButton
                   role="menuitem"
-                  className="session-menu-delete"
+                  class="session-menu-delete"
                   onConfirm={() => {
                     setLast("削除");
                     close();
@@ -74,7 +76,7 @@ export const States = {
             )}
           </ActionsMenu>
         </div>
-        <output className="ds-menu-output">最後の操作：{last}</output>
+        <output class="ds-menu-output">最後の操作：{last()}</output>
       </PrimitiveSpecimen>
     );
   },

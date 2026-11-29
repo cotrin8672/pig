@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ProviderIcon, providerIconIds } from "../../mainview/ProviderIcon";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/ProviderIcon",
   component: ProviderIcon,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ProviderIcon>;
-
 export const Providers = {
   name: "ProviderIcon",
   render: () => (
@@ -23,7 +24,7 @@ export const Providers = {
         }),
       )}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <ProviderIcon provider="anthropic" size={16} /> Claude
       </div>
     </PrimitiveSpecimen>

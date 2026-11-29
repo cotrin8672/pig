@@ -1,3 +1,14 @@
+/** @jsxImportSource @solidjs/web */
+
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  untrack,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import {
   Brain,
   Check,
@@ -15,8 +26,7 @@ import {
   SquarePen,
   Trash2,
   X,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+} from "../../mainview/lucide";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { ProviderDetail } from "../../mainview/Providers";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
@@ -52,18 +62,23 @@ const stateLabel = {
 } as const;
 
 /** Left-side status keeps the right edge free for the row's actions. */
-function Dot({ state }: { state?: Row["state"] }) {
-  if (state === "signing-in")
-    return <LoaderCircle size={8} className="spinner acp-dot-slot" />;
-  if (!state) return <span className="acp-dot" aria-hidden="true" />;
+function Dot(props: { state?: Row["state"] }) {
   return (
-    <span
-      className="acp-dot"
-      data-state={state}
-      role="img"
-      aria-label={stateLabel[state]}
-      title={stateLabel[state]}
-    />
+    <>
+      {props.state === "signing-in" ? (
+        <LoaderCircle size={8} class="spinner acp-dot-slot" />
+      ) : !props.state ? (
+        <span class="acp-dot" aria-hidden="true" />
+      ) : (
+        <span
+          class="acp-dot"
+          data-state={props.state}
+          role="img"
+          aria-label={stateLabel[props.state]}
+          title={stateLabel[props.state]}
+        />
+      )}
+    </>
   );
 }
 
@@ -96,33 +111,28 @@ useStore.setState((state) => ({
 }));
 
 /** Unchanged detail pane: only the title and connection reflect the selected account. */
-function AccountDetail({ account }: { account: Row }) {
+function AccountDetail(props: { account: Row }) {
   const provider = useStore((s) =>
-    s.bootstrap.providers.find((p) => p.id === account.provider),
+    s.bootstrap.providers.find((p) => p.id === props.account.provider),
   );
-  if (!provider) return null;
-  const online = account.state === "online";
+  const online = createMemo(() => props.account.state === "online");
   return (
-    <ProviderDetail
-      provider={{
-        ...provider,
-        name: account.label,
-        configured: online,
-        stored: online,
-        source: online ? provider.source : undefined,
-      }}
-    />
+    <Show when={provider()}>
+      {(currentProvider) => (
+        <ProviderDetail
+          provider={{
+            ...currentProvider(),
+            name: props.account.label,
+            configured: online(),
+            stored: online(),
+            source: online() ? currentProvider().source : undefined,
+          }}
+        />
+      )}
+    </Show>
   );
 }
-function AccountItem({
-  account,
-  selected,
-  onSelect,
-  onRename,
-  onSignIn,
-  onSignOut,
-  onRemove,
-}: {
+function AccountItem(props: {
   account: Row;
   selected: boolean;
   onSelect: () => void;
@@ -131,30 +141,38 @@ function AccountItem({
   onSignOut: () => void;
   onRemove: () => void;
 }) {
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = createSignal(false);
   return (
-    <div className="acp-row" data-nested aria-current={selected || undefined}>
-      {renaming ? (
-        <div className="provider-row acp-renaming">
-          <Dot state={account.state} />
+    <div
+      class="acp-row"
+      data-nested="true"
+      aria-current={attributeValue(props.selected || undefined)}
+    >
+      {renaming() ? (
+        <div class="provider-row acp-renaming">
+          <Dot state={props.account.state} />
           <InlineRename
-            value={account.label}
+            value={props.account.label}
             label="アカウント名"
-            placeholder={account.label}
-            onCommit={onRename}
+            placeholder={props.account.label}
+            onCommit={props.onRename}
             onDone={() => setRenaming(false)}
           />
         </div>
       ) : (
-        <button type="button" className="provider-row" onClick={onSelect}>
-          <Dot state={account.state} />
-          <span className="provider-row-name">{account.label}</span>
-          {account.standard && <Chip variant="tag">既定</Chip>}
+        <button
+          type="button"
+          class="provider-row"
+          onClick={() => props.onSelect()}
+        >
+          <Dot state={props.account.state} />
+          <span class="provider-row-name">{props.account.label}</span>
+          {props.account.standard && <Chip variant="tag">既定</Chip>}
         </button>
       )}
-      {!renaming && (
-        <div className="acp-row-actions">
-          <ActionsMenu label={`アカウントの操作: ${account.label}`}>
+      {!renaming() && (
+        <div class="acp-row-actions">
+          <ActionsMenu label={`アカウントの操作: ${props.account.label}`}>
             {(close) => (
               <>
                 <button
@@ -173,24 +191,26 @@ function AccountItem({
                   role="menuitem"
                   onClick={() => {
                     close();
-                    if (account.state === "online") onSignOut();
-                    else onSignIn();
+                    if (props.account.state === "online") props.onSignOut();
+                    else props.onSignIn();
                   }}
                 >
-                  {account.state === "online" ? (
+                  {props.account.state === "online" ? (
                     <LogOut size={13} />
                   ) : (
                     <LogIn size={13} />
                   )}
-                  {account.state === "online" ? "サインアウト" : "サインイン"}
+                  {props.account.state === "online"
+                    ? "サインアウト"
+                    : "サインイン"}
                 </button>
-                {!account.standard && (
+                {!props.account.standard && (
                   <ConfirmButton
                     role="menuitem"
-                    className="session-menu-delete"
+                    class="session-menu-delete"
                     onConfirm={() => {
                       close();
-                      onRemove();
+                      props.onRemove();
                     }}
                   >
                     <Trash2 size={13} />
@@ -214,14 +234,7 @@ function nextLabel(providerName: string, rows: Row[]) {
   }
 }
 
-function ProviderGroup({
-  provider,
-  rows,
-  selected,
-  onSelect,
-  onRows,
-  onSignIn,
-}: {
+function ProviderGroup(props: {
   provider: string;
   rows: Row[];
   selected: string;
@@ -229,74 +242,87 @@ function ProviderGroup({
   onRows: (change: (rows: Row[]) => Row[]) => void;
   onSignIn: (account?: Row) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
-  const first = rows[0];
-  if (!first) return null;
-  const nested = rows.length > 1;
-  const canAdd = subscription.has(provider) && first.state === "online";
+  const [expanded, setExpanded] = createSignal(true);
+  const firstAccount = createMemo(() => props.rows[0]);
+  const nested = createMemo(() => props.rows.length > 1);
+  const canAdd = createMemo(
+    () =>
+      subscription.has(props.provider) && firstAccount()?.state === "online",
+  );
   const patch = (key: string, change: Partial<Row>) =>
-    onRows((all) =>
+    props.onRows((all) =>
       all.map((row) => (row.key === key ? { ...row, ...change } : row)),
     );
   return (
-    <div className="acp-provider-group">
-      <div
-        className="acp-row"
-        aria-current={(!nested && first.key === selected) || undefined}
-      >
-        <button
-          type="button"
-          className="provider-row"
-          aria-expanded={nested ? expanded : undefined}
-          onClick={() =>
-            nested ? setExpanded(!expanded) : onSelect(first.key)
-          }
-        >
-          {nested ? (
-            <ChevronRight
-              className="acp-chevron"
-              size={12}
-              aria-hidden="true"
-            />
-          ) : (
-            <Dot state={first.state} />
-          )}
-          <ProviderIcon provider={provider} size={16} />
-          <span className="provider-row-name">{first.providerName}</span>
-        </button>
-        {canAdd && (
-          <div className="acp-row-actions" data-visible>
+    <Show when={firstAccount()}>
+      {(first) => (
+        <div class="acp-provider-group">
+          <div
+            class="acp-row"
+            aria-current={attributeValue(
+              (!nested() && first().key === props.selected) || undefined,
+            )}
+          >
             <button
               type="button"
-              aria-label={`${first.providerName} にアカウントを追加`}
-              title="アカウントを追加"
+              class="provider-row"
+              aria-expanded={attributeValue(nested() ? expanded() : undefined)}
               onClick={() => {
-                setExpanded(true);
-                onSignIn();
+                if (nested()) setExpanded((previous) => !previous);
+                else props.onSelect(first().key);
               }}
             >
-              <Plus size={13} />
+              {nested() ? (
+                <ChevronRight
+                  class="acp-chevron"
+                  size={12}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Dot state={first().state} />
+              )}
+              <ProviderIcon provider={props.provider} size={16} />
+              <span class="provider-row-name">{first().providerName}</span>
             </button>
+            {canAdd() && (
+              <div class="acp-row-actions" data-visible="true">
+                <button
+                  type="button"
+                  aria-label={`${first().providerName} にアカウントを追加`}
+                  title="アカウントを追加"
+                  onClick={() => {
+                    setExpanded(true);
+                    props.onSignIn();
+                  }}
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      {nested &&
-        expanded &&
-        rows.map((row) => (
-          <AccountItem
-            key={row.key}
-            account={row}
-            selected={row.key === selected}
-            onSelect={() => onSelect(row.key)}
-            onRename={(label) => patch(row.key, { label })}
-            onSignIn={() => onSignIn(row)}
-            onSignOut={() => patch(row.key, { state: "signed-out" })}
-            onRemove={() =>
-              onRows((all) => all.filter((r) => r.key !== row.key))
-            }
-          />
-        ))}
-    </div>
+          {nested() && expanded() && (
+            <For each={props.rows} keyed={(row) => row.key}>
+              {(row) => (
+                <AccountItem
+                  account={row()}
+                  selected={row().key === props.selected}
+                  onSelect={() => props.onSelect(row().key)}
+                  onRename={(label) => patch(row().key, { label })}
+                  onSignIn={() => props.onSignIn(row())}
+                  onSignOut={() => patch(row().key, { state: "signed-out" })}
+                  onRemove={() => {
+                    const key = row().key;
+                    props.onRows((all) =>
+                      all.filter((account) => account.key !== key),
+                    );
+                  }}
+                />
+              )}
+            </For>
+          )}
+        </div>
+      )}
+    </Show>
   );
 }
 
@@ -304,50 +330,47 @@ function ProviderGroup({
  * Stand-in for the app's existing OAuth sign-in card (OAuthLoginDialog),
  * which "+" opens unchanged. Production keeps its real prompts and links.
  */
-function SignInCard({
-  providerName,
-  provider,
-  onCancel,
-  onSuccess,
-}: {
+function SignInCard(props: {
   providerName: string;
   provider: string;
   onCancel: () => void;
   onSuccess: () => void;
 }) {
   // Preview only: the browser "completes" sign-in after a moment.
-  const done = useRef(onSuccess);
-  done.current = onSuccess;
-  useEffect(() => {
-    const timer = setTimeout(() => done.current(), 2400);
-    return () => clearTimeout(timer);
-  }, []);
+  const onSuccess = untrack(() => props.onSuccess);
+  createEffect(
+    () => undefined,
+    () => {
+      const timer = setTimeout(onSuccess, 2400);
+      return () => clearTimeout(timer);
+    },
+  );
   return (
-    <div
-      className="dialog-frame acp-signin"
-      role="dialog"
-      aria-label="サインイン"
-    >
-      <div className="dialog-heading">
+    <div class="dialog-frame acp-signin" role="dialog" aria-label="サインイン">
+      <div class="dialog-heading">
         <h2>
-          <ProviderIcon provider={provider} size={22} />
-          {providerName} にサインイン
+          <ProviderIcon provider={props.provider} size={22} />
+          {props.providerName} にサインイン
         </h2>
-        <button type="button" aria-label="閉じる" onClick={onCancel}>
+        <button
+          type="button"
+          aria-label="閉じる"
+          onClick={() => props.onCancel()}
+        >
           <X size={16} />
         </button>
       </div>
-      <div className="oauth-status status" role="status">
+      <div class="oauth-status status" role="status">
         <Spinner size={14} /> サインイン中…
       </div>
-      <div className="oauth-block">
+      <div class="oauth-block">
         <p>ブラウザでサインインを完了してください。</p>
-        <button type="button" className="accent-link">
+        <button type="button" class="accent-link">
           サインインページを再度開く
         </button>
       </div>
-      <div className="dialog-actions">
-        <button type="button" onClick={onCancel}>
+      <div class="dialog-actions">
+        <button type="button" onClick={() => props.onCancel()}>
           キャンセル
         </button>
       </div>
@@ -356,102 +379,135 @@ function SignInCard({
 }
 
 /** Accounts nest under their Provider; "+" opens sign-in, and success adds the row. */
-export function ProvidersNested({
-  initial = accounts,
-  adding,
-}: {
+export function ProvidersNested(props: {
   initial?: Row[];
   /** Open the sign-in card for this Provider, as right after pressing "+". */
   adding?: string;
 }) {
-  const [rows, setRows] = useState<Row[]>(initial);
-  const [selected, setSelected] = useState(
-    initial.find((a) => !a.standard)?.key ?? initial[0]?.key ?? "",
+  const initialRows = untrack(() => props.initial ?? accounts);
+  const [rows, setRows] = createSignal<Row[]>(initialRows);
+  const [selected, setSelected] = createSignal(
+    initialRows.find((a) => !a.standard)?.key ?? initialRows[0]?.key ?? "",
   );
-  const [signIn, setSignIn] = useState<
+  const [signIn, setSignIn] = createSignal<
     { provider: string; key?: string } | undefined
-  >(adding ? { provider: adding } : undefined);
-  const providers = [...new Set(rows.map((a) => a.provider))];
-  const current = rows.find((a) => a.key === selected) ?? rows[0];
-  const target = signIn && rows.find((r) => r.provider === signIn.provider);
+  >(
+    untrack(() => {
+      const provider = props.adding;
+      return provider ? { provider } : undefined;
+    }),
+  );
+  const providers = createMemo(() => [
+    ...new Set(rows().map((account) => account.provider)),
+  ]);
+  const detailAccounts = createMemo(() => {
+    const current =
+      rows().find((account) => account.key === selected()) ?? rows()[0];
+    return current ? [current] : [];
+  });
+  const signInTargets = createMemo(() => {
+    const request = signIn();
+    if (!request) return [];
+    const account = rows().find((row) => row.provider === request.provider);
+    return account ? [{ request, providerName: account.providerName }] : [];
+  });
   return (
-    <div className="acp-page">
+    <div class="acp-page">
       <h1>Providers</h1>
-      <p className="muted page-description">
+      <p class="muted page-description">
         サブスクリプションやAPIキーを接続します。接続済みのサブスクリプションは「+」で別のアカウントを追加できます。
       </p>
-      <div className="providers-layout">
-        <div className="provider-browser">
+      <div class="providers-layout">
+        <div class="provider-browser">
           <SearchField
             aria-label="Providerを検索"
             placeholder="Providerを検索"
           />
-          <div className="provider-groups">
-            <h2 className="provider-group-title">接続済み</h2>
-            {providers.map((provider) => (
-              <ProviderGroup
-                key={provider}
-                provider={provider}
-                rows={rows.filter((r) => r.provider === provider)}
-                selected={selected}
-                onSelect={setSelected}
-                onSignIn={(account) =>
-                  setSignIn({ provider, key: account?.key })
-                }
-                onRows={(change) =>
-                  setRows((all) => {
-                    const at = all.findIndex((r) => r.provider === provider);
-                    const rest = all.filter((r) => r.provider !== provider);
-                    const next = change(
-                      all.filter((r) => r.provider === provider),
-                    );
-                    return [...rest.slice(0, at), ...next, ...rest.slice(at)];
-                  })
-                }
-              />
-            ))}
-            <h2 className="provider-group-title">Providers</h2>
-            {otherProviders.map((p) => (
-              <div key={p.id} className="acp-row">
-                <button type="button" className="provider-row">
-                  <Dot />
-                  <ProviderIcon provider={p.id} size={16} />
-                  <span className="provider-row-name">{p.name}</span>
-                </button>
-              </div>
-            ))}
+          <div class="provider-groups">
+            <h2 class="provider-group-title">接続済み</h2>
+            <For each={providers()} keyed={(provider) => provider}>
+              {(provider) => (
+                <ProviderGroup
+                  provider={provider()}
+                  rows={rows().filter((row) => row.provider === provider())}
+                  selected={selected()}
+                  onSelect={setSelected}
+                  onSignIn={(account) =>
+                    setSignIn({ provider: provider(), key: account?.key })
+                  }
+                  onRows={(change) => {
+                    const providerId = provider();
+                    setRows((all) => {
+                      const at = all.findIndex(
+                        (r) => r.provider === providerId,
+                      );
+                      const rest = all.filter((r) => r.provider !== providerId);
+                      const next = change(
+                        all.filter((r) => r.provider === providerId),
+                      );
+                      return [...rest.slice(0, at), ...next, ...rest.slice(at)];
+                    });
+                  }}
+                />
+              )}
+            </For>
+            <h2 class="provider-group-title">Providers</h2>
+            <For each={otherProviders} keyed={(provider) => provider.id}>
+              {(provider) => (
+                <div class="acp-row">
+                  <button type="button" class="provider-row">
+                    <Dot />
+                    <ProviderIcon provider={provider().id} size={16} />
+                    <span class="provider-row-name">{provider().name}</span>
+                  </button>
+                </div>
+              )}
+            </For>
           </div>
         </div>
-        {current && <AccountDetail key={current.key} account={current} />}
+        <For each={detailAccounts()} keyed={(account) => account.key}>
+          {(account) => <AccountDetail account={account()} />}
+        </For>
       </div>
-      {signIn && target && (
-        <SignInCard
-          provider={signIn.provider}
-          providerName={target.providerName}
-          onCancel={() => setSignIn(undefined)}
-          onSuccess={() => {
-            const key = signIn.key ?? `${signIn.provider}-${Date.now()}`;
-            setRows((all) => {
-              if (signIn.key)
-                return all.map((r) =>
-                  r.key === key ? { ...r, state: "online" } : r,
-                );
-              const mine = all.filter((r) => r.provider === signIn.provider);
-              const at = all.indexOf(mine[mine.length - 1] as Row) + 1;
-              const added: Row = {
-                key,
-                provider: signIn.provider,
-                providerName: target.providerName,
-                label: nextLabel(target.providerName, mine),
-                state: "online",
-              };
-              return [...all.slice(0, at), added, ...all.slice(at)];
-            });
-            setSelected(key);
-            setSignIn(undefined);
-          }}
-        />
-      )}
+      <For each={signInTargets()} keyed={(target) => target.request}>
+        {(target) => {
+          const request = untrack(() => target().request);
+          return (
+            <SignInCard
+              provider={request.provider}
+              providerName={target().providerName}
+              onCancel={() => setSignIn(undefined)}
+              onSuccess={() => {
+                if (signIn() !== request) return;
+                const providerName = target().providerName;
+                const key = request.key ?? `${request.provider}-${Date.now()}`;
+                setRows((all) => {
+                  if (request.key)
+                    return all.map(
+                      (r): Row =>
+                        r.key === key ? { ...r, state: "online" } : r,
+                    );
+                  const mine = all.filter(
+                    (r) => r.provider === request.provider,
+                  );
+                  const last = mine.at(-1);
+                  const at = last ? all.indexOf(last) + 1 : 0;
+                  const added: Row = {
+                    key,
+                    provider: request.provider,
+                    providerName,
+                    label: nextLabel(providerName, mine),
+                    state: "online",
+                  };
+                  return [...all.slice(0, at), added, ...all.slice(at)];
+                });
+                setSelected(key);
+                setSignIn(undefined);
+              }}
+            />
+          );
+        }}
+      </For>
     </div>
   );
 }
@@ -467,190 +523,241 @@ const recent: Choice[] = [
   { account: accounts[2], model: models[3] },
 ];
 
-export function ModelPickerPreview({
-  hasHistory = false,
-  initial = recent[0],
-}: {
+export function ModelPickerPreview(props: {
   hasHistory?: boolean;
   initial?: Choice;
 }) {
-  const [current, setCurrent] = useState<Choice>(initial);
-  const [source, setSource] = useState<string>("recent");
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const searching = !!q;
-  const sourceAccount = accounts.find((a) => a.key === source);
+  const [currentChoice, setCurrentChoice] = createSignal<Choice>(
+    untrack(() => props.initial ?? recent[0]),
+  );
+  const [sourceKey, setSourceKey] = createSignal("recent");
+  const [query, setQuery] = createSignal("");
+  const normalizedQuery = createMemo(() => query().trim().toLowerCase());
+  const searching = createMemo(() => !!normalizedQuery());
+  const sourceAccount = createMemo(() =>
+    accounts.find((account) => account.key === sourceKey()),
+  );
   const locked = (account: Account) =>
-    hasHistory &&
-    account.provider === current.account.provider &&
-    account.key !== current.account.key;
-  const visible: Choice[] = searching
-    ? accounts.flatMap((account) =>
+    !!props.hasHistory &&
+    account.provider === currentChoice().account.provider &&
+    account.key !== currentChoice().account.key;
+  const visibleChoices = createMemo<Choice[]>(() => {
+    const query = normalizedQuery();
+    if (query) {
+      return accounts.flatMap((account) =>
         modelsOf(account)
-          .filter((m) => m.name.toLowerCase().includes(q))
+          .filter((model) => model.name.toLowerCase().includes(query))
           .map((model) => ({ account, model })),
-      )
-    : source === "recent"
-      ? recent
-      : sourceAccount
-        ? modelsOf(sourceAccount).map((model) => ({
-            account: sourceAccount,
-            model,
-          }))
-        : [];
-  const tagged = searching || source === "recent";
-  const signedOut = !searching && sourceAccount?.state === "signed-out";
-  const blocked = !searching && sourceAccount && locked(sourceAccount);
+      );
+    }
+    if (sourceKey() === "recent") return recent;
+    const account = sourceAccount();
+    return account
+      ? modelsOf(account).map((model) => ({ account, model }))
+      : [];
+  });
+  const tagged = createMemo(() => searching() || sourceKey() === "recent");
+  const signedOutAccount = createMemo(() => {
+    const account = sourceAccount();
+    return !searching() && account?.state === "signed-out"
+      ? account
+      : undefined;
+  });
+  const blockedAccount = createMemo(() => {
+    const account = sourceAccount();
+    return !searching() && account && locked(account) ? account : undefined;
+  });
   return (
-    <div className="acp-picker-stage">
-      <div className="picker-panel model-panel acp-panel">
+    <div class="acp-picker-stage">
+      <div class="picker-panel model-panel acp-panel">
         <SearchField
           variant="inline"
-          className="model-search"
+          class="model-search"
           aria-label="モデルを検索"
           placeholder="モデルを検索"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
         >
           <button type="button" aria-label="モデルを管理">
             <Settings2 size={14} />
           </button>
         </SearchField>
-        <div className="model-browser" data-has-rail>
-          <nav className="model-source-rail" aria-label="モデルのソース">
+        <div class="model-browser" data-has-rail="true">
+          <nav class="model-source-rail" aria-label="モデルのソース">
             <button
               type="button"
-              aria-pressed={source === "recent" && !searching}
-              onClick={() => setSource("recent")}
+              aria-pressed={attributeValue(
+                sourceKey() === "recent" && !searching(),
+              )}
+              onClick={() => setSourceKey("recent")}
             >
               <Clock3 size={12} />
               <span>最近使用</span>
               <small>{recent.length}</small>
             </button>
-            {accounts.map((account) => (
-              <button
-                key={account.key}
-                type="button"
-                aria-pressed={source === account.key && !searching}
-                data-account-state={account.state}
-                data-locked={locked(account) || undefined}
-                title={
-                  locked(account)
-                    ? "このチャットでは切り替えできません"
-                    : account.state === "signed-out"
-                      ? "サインインが必要"
-                      : undefined
-                }
-                onClick={() => setSource(account.key)}
-              >
-                <ProviderIcon provider={account.provider} size={12} />
-                <span>{account.label}</span>
-                {locked(account) ? (
-                  <Lock size={10} aria-label="ロック" />
-                ) : (
-                  <small>
-                    {account.state === "online"
-                      ? modelsOf(account).length
-                      : "!"}
-                  </small>
-                )}
-              </button>
-            ))}
+            <For each={accounts} keyed={(account) => account.key}>
+              {(account) => (
+                <button
+                  type="button"
+                  aria-pressed={attributeValue(
+                    sourceKey() === account().key && !searching(),
+                  )}
+                  data-account-state={account().state}
+                  data-locked={attributeValue(locked(account()) || undefined)}
+                  title={
+                    locked(account())
+                      ? "このチャットでは切り替えできません"
+                      : account().state === "signed-out"
+                        ? "サインインが必要"
+                        : undefined
+                  }
+                  onClick={() => setSourceKey(account().key)}
+                >
+                  <ProviderIcon provider={account().provider} size={12} />
+                  <span>{account().label}</span>
+                  {locked(account()) ? (
+                    <Lock size={10} aria-label="ロック" />
+                  ) : (
+                    <small>
+                      {account().state === "online"
+                        ? modelsOf(account()).length
+                        : "!"}
+                    </small>
+                  )}
+                </button>
+              )}
+            </For>
           </nav>
-          <div className="model-results" role="listbox" aria-label="モデル">
-            {signedOut && sourceAccount ? (
-              <div className="acp-empty">
-                <p>「{sourceAccount.label}」はサインインが必要です。</p>
-                <Button variant="primary">
-                  <LogIn size={13} /> サインイン
-                </Button>
-              </div>
-            ) : (
-              <>
-                {blocked && sourceAccount && (
-                  <div className="acp-locked">
-                    <p>
-                      このチャットは「{current.account.label}」で開始しました。
-                    </p>
-                    <button type="button">
-                      <SquarePen size={13} /> 「{sourceAccount.label}
-                      」で新しいチャット
-                    </button>
-                  </div>
-                )}
-                {visible.map((choice, index) => {
-                  const { account, model } = choice;
-                  const selected = choiceKey(choice) === choiceKey(current);
-                  const disabled =
-                    locked(account) || account.state === "signed-out";
-                  const showGroup =
-                    searching &&
-                    (index === 0 ||
-                      visible[index - 1]?.account.key !== account.key);
-                  return (
-                    <div key={choiceKey(choice)}>
-                      {showGroup && (
-                        <div className="picker-group-title">
-                          {account.label}
+          <div class="model-results" role="listbox" aria-label="モデル">
+            <Show
+              when={signedOutAccount()}
+              fallback={
+                <>
+                  <Show when={blockedAccount()}>
+                    {(account) => (
+                      <div class="acp-locked">
+                        <p>
+                          このチャットは「{currentChoice().account.label}
+                          」で開始しました。
+                        </p>
+                        <button type="button">
+                          <SquarePen size={13} /> 「{account().label}
+                          」で新しいチャット
+                        </button>
+                      </div>
+                    )}
+                  </Show>
+                  <For each={visibleChoices()} keyed={choiceKey}>
+                    {(choice, index) => {
+                      const selected = createMemo(
+                        () =>
+                          choiceKey(choice()) === choiceKey(currentChoice()),
+                      );
+                      const disabled = createMemo(
+                        () =>
+                          locked(choice().account) ||
+                          choice().account.state === "signed-out",
+                      );
+                      const showGroup = createMemo(
+                        () =>
+                          searching() &&
+                          (index() === 0 ||
+                            visibleChoices()[index() - 1]?.account.key !==
+                              choice().account.key),
+                      );
+                      return (
+                        <div>
+                          {showGroup() && (
+                            <div class="picker-group-title">
+                              {choice().account.label}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            class="model-option"
+                            role="option"
+                            aria-selected={attributeValue(selected())}
+                            aria-disabled={attributeValue(
+                              disabled() || undefined,
+                            )}
+                            onClick={() => {
+                              if (!disabled()) setCurrentChoice(choice());
+                            }}
+                          >
+                            {tagged() && !searching() && (
+                              <ProviderIcon
+                                provider={choice().account.provider}
+                                size={12}
+                              />
+                            )}
+                            <span class="model-option-name">
+                              {choice().model.name}
+                            </span>
+                            {tagged() &&
+                              !searching() &&
+                              shortLabel(choice().account) && (
+                                <small class="acp-account-chip">
+                                  {shortLabel(choice().account)}
+                                </small>
+                              )}
+                            <span class="model-capabilities">
+                              {choice().model.reasoning && (
+                                <Brain size={12} aria-label="推論" />
+                              )}
+                              {choice().model.vision && (
+                                <Image size={12} aria-label="画像" />
+                              )}
+                              <small>
+                                {Math.round(choice().model.context / 1000)}k
+                              </small>
+                            </span>
+                            <span class="model-selected-mark">
+                              {selected() && <Check size={13} />}
+                            </span>
+                          </button>
                         </div>
-                      )}
-                      <button
-                        type="button"
-                        className="model-option"
-                        role="option"
-                        aria-selected={selected}
-                        aria-disabled={disabled || undefined}
-                        onClick={() => !disabled && setCurrent(choice)}
-                      >
-                        {tagged && !searching && (
-                          <ProviderIcon provider={account.provider} size={12} />
-                        )}
-                        <span className="model-option-name">{model.name}</span>
-                        {tagged && !searching && shortLabel(account) && (
-                          <small className="acp-account-chip">
-                            {shortLabel(account)}
-                          </small>
-                        )}
-                        <span className="model-capabilities">
-                          {model.reasoning && (
-                            <Brain size={12} aria-label="推論" />
-                          )}
-                          {model.vision && (
-                            <Image size={12} aria-label="画像" />
-                          )}
-                          <small>{Math.round(model.context / 1000)}k</small>
-                        </span>
-                        <span className="model-selected-mark">
-                          {selected && <Check size={13} />}
-                        </span>
-                      </button>
-                    </div>
-                  );
-                })}
-                {!visible.length && (
-                  <p className="picker-empty">一致するモデルがありません</p>
-                )}
-              </>
-            )}
+                      );
+                    }}
+                  </For>
+                  {!visibleChoices().length && (
+                    <p class="picker-empty">一致するモデルがありません</p>
+                  )}
+                </>
+              }
+            >
+              {(account) => (
+                <div class="acp-empty">
+                  <p>「{account().label}」はサインインが必要です。</p>
+                  <Button variant="primary">
+                    <LogIn size={13} /> サインイン
+                  </Button>
+                </div>
+              )}
+            </Show>
           </div>
         </div>
       </div>
-      <div className="composer acp-composer">
-        <div className="acp-composer-text">メッセージを入力…</div>
-        <div className="composer-toolbar">
+      <div class="composer acp-composer">
+        <div class="acp-composer-text">メッセージを入力…</div>
+        <div class="composer-toolbar">
           <button
             type="button"
-            className="picker-trigger acp-trigger"
-            aria-label={`モデル: ${current.model.name}, ${current.account.label}`}
+            class="picker-trigger acp-trigger"
+            aria-label={`モデル: ${currentChoice().model.name}, ${currentChoice().account.label}`}
           >
-            {shortLabel(current.account) && (
-              <span className="acp-trigger-account">
-                <ProviderIcon provider={current.account.provider} size={11} />
-                {shortLabel(current.account)}
-              </span>
-            )}
-            <span className="picker-model-label">{current.model.name}</span>
-            <span className="picker-effort-label">Medium</span>
+            <Show when={shortLabel(currentChoice().account)}>
+              {(label) => (
+                <span class="acp-trigger-account">
+                  <ProviderIcon
+                    provider={currentChoice().account.provider}
+                    size={11}
+                  />
+                  {label()}
+                </span>
+              )}
+            </Show>
+            <span class="picker-model-label">{currentChoice().model.name}</span>
+            <span class="picker-effort-label">Medium</span>
             <ChevronDown size={12} />
           </button>
         </div>

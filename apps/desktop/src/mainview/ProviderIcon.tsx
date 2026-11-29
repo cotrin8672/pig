@@ -1,34 +1,39 @@
-import Azure from "@lobehub/icons/es/Azure/components/Color.js";
-import Baseten from "@lobehub/icons/es/Baseten/components/Mono.js";
-import Bedrock from "@lobehub/icons/es/Bedrock/components/Color.js";
-import Cerebras from "@lobehub/icons/es/Cerebras/components/Color.js";
-import Claude from "@lobehub/icons/es/Claude/components/Color.js";
-import Cloudflare from "@lobehub/icons/es/Cloudflare/components/Color.js";
-import DeepSeek from "@lobehub/icons/es/DeepSeek/components/Color.js";
-import Fireworks from "@lobehub/icons/es/Fireworks/components/Color.js";
-import GithubCopilot from "@lobehub/icons/es/GithubCopilot/components/Mono.js";
-import Google from "@lobehub/icons/es/Google/components/Color.js";
-import Groq from "@lobehub/icons/es/Groq/components/Mono.js";
-import HuggingFace from "@lobehub/icons/es/HuggingFace/components/Color.js";
-import Kimi from "@lobehub/icons/es/Kimi/components/Color.js";
-import AntLing from "@lobehub/icons/es/Ling/components/Color.js";
-import Meta from "@lobehub/icons/es/Meta/components/Color.js";
-import Minimax from "@lobehub/icons/es/Minimax/components/Color.js";
-import Mistral from "@lobehub/icons/es/Mistral/components/Color.js";
-import Moonshot from "@lobehub/icons/es/Moonshot/components/Mono.js";
-import Nvidia from "@lobehub/icons/es/Nvidia/components/Color.js";
-import OpenAI from "@lobehub/icons/es/OpenAI/components/Mono.js";
-import OpenCode from "@lobehub/icons/es/OpenCode/components/Mono.js";
-import OpenRouter from "@lobehub/icons/es/OpenRouter/components/Mono.js";
-import Qwen from "@lobehub/icons/es/Qwen/components/Color.js";
-import Together from "@lobehub/icons/es/Together/components/Color.js";
-import TypeSafe from "@lobehub/icons/es/TypeSafeAI/components/Mono.js";
-import Vercel from "@lobehub/icons/es/Vercel/components/Mono.js";
-import VertexAI from "@lobehub/icons/es/VertexAI/components/Color.js";
-import XAI from "@lobehub/icons/es/XAI/components/Mono.js";
-import Xiaomi from "@lobehub/icons/es/XiaomiMiMo/components/Mono.js";
-import ZAI from "@lobehub/icons/es/ZAI/components/Mono.js";
-import { Box } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import { Dynamic } from "@solidjs/web";
+import { createMemo, merge } from "solid-js";
+import { Box } from "./lucide";
+import {
+  AntLing,
+  Azure,
+  Baseten,
+  Bedrock,
+  Cerebras,
+  Claude,
+  Cloudflare,
+  DeepSeek,
+  Fireworks,
+  GithubCopilot,
+  Google,
+  Groq,
+  HuggingFace,
+  Kimi,
+  Meta,
+  Minimax,
+  Mistral,
+  Moonshot,
+  Nvidia,
+  OpenAI,
+  OpenCode,
+  OpenRouter,
+  Qwen,
+  Together,
+  TypeSafe,
+  Vercel,
+  VertexAI,
+  XAI,
+  Xiaomi,
+  ZAI,
+} from "./provider-icons";
 import "./provider-icon.css";
 
 // Keys match a provider id exactly or as a prefix before "-" (regional/plan variants).
@@ -65,22 +70,48 @@ const icons: [string, typeof OpenAI][] = [
   ["xiaomi", Xiaomi],
   ["zai", ZAI],
 ];
-
-export function ProviderIcon({
-  provider,
-  size = 24,
-}: {
+export function ProviderIcon(_props: {
   provider: string;
   size?: number;
+  /** Account colour slot (`accountColorSlot`): a pale disc behind the brand icon. */
+  accountColor?: string;
 }) {
-  const Icon = icons.find(
-    ([key]) => provider === key || provider.startsWith(`${key}-`),
-  )?.[1];
-  return Icon ? (
-    <Icon size={size} aria-hidden="true" />
-  ) : (
-    <Box size={size} aria-hidden="true" className="provider-fallback-icon" />
+  _props = merge(
+    {
+      size: 24,
+    },
+    _props,
+  );
+  const Icon = createMemo(
+    () =>
+      icons.find(
+        ([key]) =>
+          _props.provider === key || _props.provider.startsWith(`${key}-`),
+      )?.[1],
+  );
+  const icon = () => (
+    <>
+      {Icon() ? (
+        <Dynamic component={Icon()} size={_props.size} aria-hidden="true" />
+      ) : (
+        <Box
+          size={_props.size}
+          aria-hidden="true"
+          class="provider-fallback-icon"
+        />
+      )}
+    </>
+  );
+  return (
+    <>
+      {_props.accountColor ? (
+        <span class="provider-account-mark" data-pc-color={_props.accountColor}>
+          {icon()}
+        </span>
+      ) : (
+        icon()
+      )}
+    </>
   );
 }
-
 export const providerIconIds = icons.map(([id]) => id);

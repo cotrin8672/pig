@@ -1,4 +1,5 @@
-import { lazy, type ReactNode, Suspense, useLayoutEffect } from "react";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createMemo, Loading, lazy } from "solid-js";
 import { applyThemeTokens } from "../../mainview/dynamic-theme";
 import { useStore } from "../../mainview/store";
 import type { PreviewArgs } from "./fixtures";
@@ -10,26 +11,36 @@ export const DesktopPreview = lazy(() => import("./DesktopPreview"));
 export const ChatScreenPreview = lazy(() => import("./ChatScreenPreview"));
 export const SidebarPreview = lazy(() => import("./SidebarPreview"));
 
-export function PreviewTheme({
-  args,
-  children,
-}: {
+export function PreviewTheme(props: {
   args: PreviewArgs;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  useLayoutEffect(() => {
-    useStore.setState((state) => ({
-      appearance: { ...state.appearance, themeColor: args.themeColor },
-      settings: { ...state.settings, language: args.language },
-    }));
-    applyThemeTokens(document.documentElement.style, args.themeColor);
-    document.documentElement.lang = args.language;
-  }, [args.themeColor, args.language]);
+  createEffect(
+    createMemo(
+      () => ({
+        themeColor: props.args.themeColor,
+        language: props.args.language,
+      }),
+      {
+        equals: (previous, next) =>
+          previous.themeColor === next.themeColor &&
+          previous.language === next.language,
+      },
+    ),
+    ({ themeColor, language }) => {
+      useStore.setState((state) => ({
+        appearance: { ...state.appearance, themeColor },
+        settings: { ...state.settings, language },
+      }));
+      applyThemeTokens(document.documentElement.style, themeColor);
+      document.documentElement.lang = language;
+    },
+  );
   return (
-    <Suspense
+    <Loading
       fallback={
         <div
-          className="current-ui-loading"
+          class="current-ui-loading"
           role="status"
           aria-label="プレビューを読み込み中"
         >
@@ -37,7 +48,7 @@ export function PreviewTheme({
         </div>
       }
     >
-      {children}
-    </Suspense>
+      {props.children}
+    </Loading>
   );
 }

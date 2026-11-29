@@ -8,12 +8,68 @@ import {
 } from "../../scripts/ui-fixture";
 
 test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
+  "native development refs mount panes and release thread refs, shells and capture listeners",
+  () =>
+    runUiFixture(
+      "pane-ref-lifecycle",
+      `
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,onCleanup,flush}=await import("solid-js");
+    const {PaneWorkspace}=await import(${fixtureImport(new URL("./PaneWorkspace.tsx", import.meta.url))});
+    const {ChatLayout}=await import(${fixtureImport(new URL("./ChatLayout.tsx", import.meta.url))});
+    const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
+    await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
+    ${fixtureHelpers}
+    const root=document.getElementById('root'),thread={current:null};
+    let setMounted,guardError;
+    useStore.setState(s=>({initialized:false,page:'chat',activePane:1,
+      paneTree:{type:'pane',id:1},panes:{1:{}},snapshots:{},
+      settings:{...s.settings,language:'en'}}));flush();
+    const dispose=render(()=>{
+      const [mounted,updateMounted]=createSignal(true);setMounted=updateMounted;
+      return <>
+        <span ref={()=>{
+          try{onCleanup(()=>{});}catch(error){guardError=String(error);}
+        }}/>
+        <Show when={mounted()}><div style={{height:'360px'}}>
+          <PaneWorkspace renderChat={()=>null}>
+            <ChatLayout threadRef={thread} composer={null}>{null}</ChatLayout>
+          </PaneWorkspace>
+        </div></Show>
+      </>;
+    },root);flush();await wait();
+    check(guardError?.includes('CLEANUP_IN_FORBIDDEN_SCOPE'),
+      'fixture must use the real client development ref guard, not SSR or production no-op checks');
+    const pane=root.querySelector('.pane-view'),shell=root.querySelector('.chat-shell'),firstThread=thread.current;
+    check(pane&&shell&&firstThread?.isConnected,'production pane and thread refs must mount under development guards');
+    shell.style.setProperty('--chat-width','731px');
+    setMounted(false);flush();
+    check(thread.current===null&&!pane.isConnected&&!shell.isConnected,
+      'removing the owning scope must clear the external thread ref and detach pane DOM');
+    check(shell.style.getPropertyValue('--chat-width')==='',
+      'removing the owning scope must release the registered chat shell');
+    useStore.setState({activePane:2,panes:{1:{},2:{}}});flush();
+    pane.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));
+    pane.dispatchEvent(new FocusEvent('focus'));
+    flush();
+    check(useStore.getState().activePane===2,'detached panes must release both capture listeners');
+    useStore.setState({activePane:1});setMounted(true);flush();await wait();
+    check(thread.current?.isConnected&&thread.current!==firstThread,'a replacement scope must bind its own thread');
+    dispose();flush();
+    check(thread.current===null,'final root disposal must also clear the replacement thread ref');
+  `,
+      { development: true },
+    ),
+  60_000,
+);
+
+test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
   "relaunch restores resized panes, focus and saved chats without starting SDK sessions",
   () =>
     runUiFixture(
       "pane-relaunch",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
+    const {render}=await import("@solidjs/web");
     const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
@@ -47,8 +103,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             tools:{},current:null,running:false,liveToEntry:{}}};
       },
     };
-    const root=createFixtureRoot(createRoot);
-    root.render(<App/>);
+    const root=document.getElementById('root');
+    render(()=><App/>,root);
     const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
     await until(()=>pane(2)?.querySelector('[role="status"]')&&pane(1)?.textContent.includes('Previous message a'),
       'the focused chat can still be loading while the unfocused one is restored');
@@ -74,15 +130,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "pane-annotations",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {fauxAssistantMessage}=await import(${fixtureImport(import.meta.resolve("@earendil-works/pi-ai"))});
     const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     const {drafts}=await import(${fixtureImport(new URL("./draft-store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     const snapshot=id=>({address:{hostId:'annotations',sessionId:id,epoch:1},snapshotSeq:1,
       info:{id,cwd:'fixture',title:'Chat '+id,modified:1},effort:'off',effortLevels:[],
       transcript:{records:[{id:'answer-'+id,parentId:null,branchId:id,order:0,kind:'message',
@@ -92,13 +148,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       listSlashCommands:async()=>[],
       syncDraft:async params=>({applied:true,draft:{...params.content,revision:params.expectedRevision+1}}),
     };
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       initialized:true,page:'chat',active:'a',activePane:1,
       paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
       panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots,addresses:{a:a.address,b:b.address},sessions:{},
       bootstrap:{...s.bootstrap,generalCwd:'fixture'},settings:{...s.settings,language:'en'},
-    })));
-    flushSync(()=>root.render(<App/>));
+    }));flush();
+    const dispose=render(()=><App/>,root);flush();
     const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
     await until(()=>pane(1)?.querySelector('.prose p')&&pane(2)?.querySelector('.prose p'),'both responses must mount');
     const counts={a:0,b:0};
@@ -121,7 +177,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(document.activeElement===pane(id).querySelector('.composer textarea')&&useStore.getState().activePane===id,'adding must focus only the source composer');
       check(!document.querySelector('.annotation-popover'),'adding must close the popover');
     }
-    root.unmount();
+    dispose();
   `,
       { realRpc: true },
     ),
@@ -134,23 +190,23 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "pane-winbars",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {PaneWorkspace}=await import(${fixtureImport(new URL("./PaneWorkspace.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot),host=document.getElementById('root');
+    const root=document.getElementById('root'),host=root;
     host.style.cssText='width:640px;height:360px;background:repeating-linear-gradient(90deg,rgb(30,50,70) 0 4px,rgb(100,120,140) 4px 8px)';
     const snapshot=id=>({address:{hostId:'bars',sessionId:id,epoch:1},snapshotSeq:1,
       info:{id,cwd:'long-project-name-'.repeat(20),title:'Long session title '.repeat(30),modified:1},
       effort:'off',effortLevels:[],transcript:{records:[],tools:{},current:null,running:false,liveToEntry:{}}});
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       activePane:1,panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots:{a:snapshot('a'),b:snapshot('b')},
       paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
       settings:{...s.settings,language:'en'},
-    })));
-    flushSync(()=>root.render(<PaneWorkspace renderChat={()=>null}>{null}</PaneWorkspace>));await wait();
+    }));flush();
+    render(()=><PaneWorkspace renderChat={()=>null}>{null}</PaneWorkspace>,root);flush();await wait();
     const bars=[...document.querySelectorAll('.pane-winbar')];
     for(const width of [640,320])for(const scale of [1,1.5]){
       host.style.width=width+'px';document.documentElement.style.setProperty('--font-scale',String(scale));await wait();
@@ -183,17 +239,17 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "pane-updates",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       const {navigationRevision}=await import(${fixtureImport(new URL("./navigation.ts", import.meta.url))});
-      const {getT}=await import(${fixtureImport(new URL("./i18n.ts", import.meta.url))});
+      const {getTranslationDictionary}=await import(${fixtureImport(new URL("./i18n.ts", import.meta.url))});
       const {interruptedSession}=await import(${fixtureImport(new URL("./session-status.ts", import.meta.url))});
       const {splitPane}=await import(${fixtureImport(new URL("./pane-layout.ts", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot),reads={a:0,b:0};
+      const root=document.getElementById('root'),reads={a:0,b:0};
       let requestIdReads=0;
       let staleReads=0, freshReads=0, failSlashRead=false;
       window.__requests={listSlashCommands:async ({sessionId,epoch})=>{
@@ -219,13 +275,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       void a.transcript.records[0].message.content;
       check(reads.a===1,'the body-rendering probe must detect an actual body read');
       reads.a=reads.b=0;
-      flushSync(()=>useStore.setState(s=>({
+      useStore.setState(s=>({
         initialized:true,page:'chat',active:'a',activePane:1,
         paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
         panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots:{a,b},addresses:{a:a.address,b:b.address},sessions:{},
         bootstrap:{...s.bootstrap,generalCwd:'fixture'},settings:{...s.settings,language:'en'},
-      })));
-      flushSync(()=>root.render(<App/>));
+      }));flush();
+      const dispose=render(()=><App/>,root);flush();
       const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
       await until(()=>pane(1)?.querySelector('textarea')&&pane(2)?.querySelector('textarea'),'both real chat editors must mount');
       await until(()=>staleReads>0,'old slash command read must be attempted');
@@ -240,7 +296,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(pane(id).querySelector('.pane-content').getBoundingClientRect().top===rect.bottom,'winbars must not overlap the conversation');
       }
       // This label is read only by App: count shell renders without production hooks.
-      const translations=getT(),toggleLabel=translations['Toggle sidebar'];
+      const translations=getTranslationDictionary(),toggleLabel=translations['Toggle sidebar'];
       let shellReads=0;
       Object.defineProperty(translations,'Toggle sidebar',{configurable:true,get(){shellReads++;return toggleLabel;}});
       const shell=document.querySelector('.app-shell');
@@ -249,13 +305,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const originalBackground=background();
       const opacity=node=>getComputedStyle(node).getPropertyValue('--window-opacity').trim();
       for(const alpha of [0,0.37,1]){
-        flushSync(()=>useStore.setState({appearance:{
+        useStore.setState({appearance:{
           ...originalAppearance,opacity:{...originalAppearance.opacity,[originalAppearance.backdrop]:alpha},
-        }}));
+        }});flush();
         check(opacity(shell)===String(alpha)&&background()!==originalBackground,'opacity must update only the shell background');
         check(opacity(pane(1))==='0.85','window opacity must not inherit into the panes');
       }
-      flushSync(()=>useStore.setState({appearance:originalAppearance}));await wait();
+      useStore.setState({appearance:originalAppearance});flush();await wait();
       check(background()===originalBackground&&shellReads===0,'opacity preview and rollback must not render the app shell');
       const editorA=pane(1).querySelector('textarea'),editorB=pane(2).querySelector('textarea');
       const threadA=pane(1).querySelector('.thread-scroll'),threadB=pane(2).querySelector('.thread-scroll');
@@ -263,7 +319,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const topA=threadA.scrollTop,topB=threadB.scrollTop;
       check(topA>0&&topB>topA,'histories must scroll independently');
       reads.a=reads.b=0;
-      flushSync(()=>useStore.setState({openMessage:'Unrelated startup progress'}));await wait();
+      useStore.setState({openMessage:'Unrelated startup progress'});flush();await wait();
       check(reads.a===0&&reads.b===0,'unrelated startup progress must not render ready chat transcripts: '+JSON.stringify(reads));
       const setText=(editor,text,isComposing=false)=>{
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(editor,text);
@@ -273,7 +329,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       editorA.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
       setText(editorA,'draft a 未確定',true);editorA.setSelectionRange(8,11);await wait();
       const caret=[editorA.selectionStart,editorA.selectionEnd];
-      const publish=(id,seq,epoch=1)=>flushSync(()=>useStore.setState(s=>({snapshots:{...s.snapshots,[id]:snapshot(id,seq,epoch)}})));
+      const publish=(id,seq,epoch=1)=>{useStore.setState(s=>({snapshots:{...s.snapshots,[id]:snapshot(id,seq,epoch)}}));flush();};
       reads.a=reads.b=shellReads=requestIdReads=0;
       for(let seq=2;seq<=7;seq++){
         publish('a',seq);await wait();
@@ -290,7 +346,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(pane(2).textContent.includes('update 2')&&reads.b>0&&reads.a===0,'unfocused panes must keep updating without rendering the active transcript: '+JSON.stringify(reads));
       check(threadA.scrollTop===topA&&threadB.scrollTop===topB,'publications must retain independent reader positions');
       const beforeTitle=winbar(2).getBoundingClientRect();
-      flushSync(()=>useStore.setState(s=>({snapshots:{...s.snapshots,b:{...s.snapshots.b,info:{...s.snapshots.b.info,title:'Background renamed'}}}})));await wait();
+      useStore.setState(s=>({snapshots:{...s.snapshots,b:{...s.snapshots.b,info:{...s.snapshots.b.info,title:'Background renamed'}}}}));flush();await wait();
       check(winbar(2).querySelector('.pane-winbar-title').textContent==='Background renamed'&&winbar(1).textContent.includes('Chat a'),'background metadata must update only its own winbar');
       check(winbar(2).getBoundingClientRect().height===beforeTitle.height&&threadA.scrollTop===topA&&threadB.scrollTop===topB,'title updates must not move the conversation');
       // Restore metadata so subsequent publish() calls measure token-only updates.
@@ -304,32 +360,41 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       publish('b',3);await wait();
       check(pane(2).textContent.includes('update 3')&&reads.a===0&&reads.b>0,'the new active pane must also isolate its updates: '+JSON.stringify(reads));
       check(shellReads===0,'the newly active pane must not render the app shell for token updates');
-      flushSync(()=>useStore.setState(s=>({snapshots:{...s.snapshots,b:{...s.snapshots.b,info:{...s.snapshots.b.info,title:'Renamed active chat',cwd:'changed-project',modified:2}}}})));await wait();
+      useStore.setState(s=>({snapshots:{...s.snapshots,b:{...s.snapshots.b,info:{...s.snapshots.b.info,title:'Renamed active chat',cwd:'changed-project',modified:2}}}}));flush();await wait();
       check(!document.querySelector('.window-titlebar').textContent.includes('Renamed active chat'),'session metadata must stay out of the window titlebar');
       check(winbar(2).querySelector('.pane-winbar-project').textContent==='changed-project'&&winbar(2).querySelector('.pane-winbar-title').textContent==='Renamed active chat','the active winbar must also follow title and project changes');
       check(shellReads===0&&pane(2).querySelector('textarea')===editorB&&editorB.value==='draft b'&&document.activeElement===editorB,'metadata changes must update the winbar without rendering the shell, remounting or blurring the editor');
       const divider=document.querySelector('.pane-preview-divider');
       divider.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}));await wait();
       check(pane(1).querySelector('textarea')===editorA&&pane(2).querySelector('textarea')===editorB&&editorB.value==='draft b'&&document.activeElement===editorB,'resizing must retain drafts, editors and focus');
-      flushSync(()=>useStore.setState(s=>({paneTree:splitPane(s.paneTree,2,3,'rows'),panes:{...s.panes,3:{}}})));await wait();
+      useStore.setState(s=>({paneTree:splitPane(s.paneTree,2,3,'rows'),panes:{...s.panes,3:{}}}));flush();await wait();
       check(pane(3)&&pane(1).querySelector('textarea')===editorA&&pane(2).querySelector('textarea')===editorB&&editorB.value==='draft b'&&document.activeElement===editorB,'splitting must retain existing chat and editor DOM, drafts and focus');
       publish('a',8,2);await wait();
       await until(()=>freshReads>0,'slash commands must be read again with the replacement address');
       check(pane(1).textContent.includes('update 8')&&pane(1).querySelector('textarea')!==editorA,'an epoch replacement must render the new owner, not stale memoized content');
       check(pane(2).querySelector('textarea')===editorB&&editorB.value==='draft b','replacing another chat must not remount the active editor');
-      flushSync(()=>useStore.setState(s=>({
+      useStore.setState(s=>({
         opening:true,openingViewRevision:navigationRevision,openingTarget:{cwd:'fixture',id:'b'},
         openingAddress:s.snapshots.b.address,openMessage:'Preparing this runtime',
         snapshots:{...s.snapshots,b:{...s.snapshots.b,ready:false}},
-      })));await wait();
+      }));flush();await wait();
       check(pane(2).textContent.includes('Preparing this runtime'),'the owning startup preview must still show progress');
+      const previewProgress=()=>pane(2).querySelector('.thread-scroll > .transcript > p[role="status"]')?.textContent??null;
+      const otherPanes=[...document.querySelectorAll('.pane-view')].filter(node=>node!==pane(2));
+      let otherChanges=0;
+      const progressIsolation=new MutationObserver(records=>{otherChanges+=records.length;});
+      for(const node of otherPanes)progressIsolation.observe(node,{subtree:true,childList:true,characterData:true});
       reads.a=reads.b=0;
-      flushSync(()=>useStore.setState({openMessage:'Loading these extensions'}));await wait();
-      check(pane(2).textContent.includes('Loading these extensions')&&reads.b>0&&reads.a===0,'startup progress must update only its owning preview: '+JSON.stringify(reads));
+      useStore.setState({openMessage:'Loading these extensions'});flush();await wait();
+      otherChanges+=progressIsolation.takeRecords().length;progressIsolation.disconnect();
+      const actualProgress=previewProgress();
+      check(actualProgress==='Loading these extensions','owning startup status must display the latest progress: '+JSON.stringify({actualProgress,reads}));
+      check(otherChanges===0&&otherPanes.every(node=>node.isConnected&&!node.textContent.includes('Loading these extensions')),'startup progress must not replace or change another pane DOM: '+JSON.stringify({otherChanges}));
+      check(reads.a===0&&reads.b===0,'progress-only updates must not reread either transcript body: '+JSON.stringify(reads));
       failSlashRead=true;
       publish('a',9,3);
       await until(()=>useStore.getState().noticeHistory.some(n=>n.message.includes('Fixture command lookup failed')),'real command lookup failures must still be reported');
-      root.unmount();
+      dispose();
       Object.defineProperty(translations,'Toggle sidebar',{configurable:true,writable:true,value:toggleLabel});
       `,
     ),
@@ -342,8 +407,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "lazy-chat-panes",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     const {startOpeningChat}=await import(${fixtureImport(new URL("./rpc.ts", import.meta.url))});
     const {createPane,focusPane}=await import(${fixtureImport(new URL("./pane-state.ts", import.meta.url))});
@@ -370,19 +435,19 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       syncDraft:async params=>({applied:true,draft:{...params.content,revision:params.expectedRevision+1}}),
       prompt:async params=>{prompts.push(params);return {disposition:'started'};},
     };
-    flushSync(()=>useStore.setState(s=>({initialized:true,page:'chat',active:undefined,
+    useStore.setState(s=>({initialized:true,page:'chat',active:undefined,
       activePane:1,paneTree:{type:'pane',id:1},panes:{1:{}},pendingOpens:{},snapshots:{},
       bootstrap:{...s.bootstrap,generalCwd:'fixture',models:[model,alternate]},
       settings:{...s.settings,language:'en'},
-    })));
-    const renderChat=snapshot=><ChatLayout composer={<Composer snapshot={snapshot}/>}/>;
-    function Workspace(){const active=useStore(s=>s.active&&s.snapshots[s.active]);return <PaneWorkspace renderChat={renderChat}>{active?renderChat(active):null}</PaneWorkspace>;}
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<><Workspace/><WindowTitlebar maximized={false} onAction={()=>{}} onSplit={createPane}/></>));
+    }));flush();
+    const renderChat=props=><ChatLayout composer={<Composer snapshot={props.snapshot}/>}>{null}</ChatLayout>;
+    function Workspace(){const active=useStore(s=>s.active&&s.snapshots[s.active]);return <PaneWorkspace snapshot={active()||undefined} renderChat={renderChat}>{null}</PaneWorkspace>;}
+    const root=document.getElementById('root');
+    render(()=><><Workspace/><WindowTitlebar maximized={false} onAction={()=>{}} onSplit={createPane}/></>,root);flush();
     const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
     const closeButton=id=>pane(id).querySelector('.pane-close');
     check(pane(1).querySelector('.pane-new-chat'),'a single pane must offer a new-chat control');
-    flushSync(()=>pane(1).querySelector('.pane-new-chat').click());
+    pane(1).querySelector('.pane-new-chat').click();flush();
     check(pane(1).querySelector('textarea')&&pane(1).textContent.includes('What shall we build?'),'new chat must render synchronously');
     const firstId=useStore.getState().panes[1].openId;
     const firstKey=openingDraftKey(useStore.getState().pendingOpens[firstId]);
@@ -402,7 +467,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(rect.top===minimizeRect.top&&rect.height===minimizeRect.height,'split controls must align vertically with window controls');
       check(Math.abs((icon.left+icon.right)-(rect.left+rect.right))<1&&Math.abs((icon.top+icon.bottom)-(rect.top+rect.bottom))<1,'each control icon must be centered');
     }
-    flushSync(()=>rows.click());
+    rows.click();flush();
     const secondId=useStore.getState().panes[2].openId;
     const secondKey=openingDraftKey(useStore.getState().pendingOpens[secondId]);
     check(firstId!==secondId&&firstKey!==secondKey,'same-project panes need independent draft identities');
@@ -417,11 +482,11 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     editorA.focus();setText(editorA,'draft one');await wait();
     editorA.setSelectionRange(2,5);
     editorB.focus();setText(editorB,'draft two');await wait();
-    flushSync(()=>queueOpeningSelection(secondId,{model:alternate,effort:'off',effortLevels:[]}));
+    queueOpeningSelection(secondId,{model:alternate,effort:'off',effortLevels:[]});flush();
     check(pane(2).textContent.includes('Alternate model')&&!pane(1).textContent.includes('Alternate model'),'model choice must belong to its pane');
-    flushSync(()=>focusPane(1));flushSync(()=>focusPane(2));
+    focusPane(1);flush();focusPane(2);flush();
     check(pane(1).querySelector('textarea')===editorA&&pane(2).querySelector('textarea')===editorB&&editorA.value==='draft one'&&editorB.value==='draft two','local editors and drafts survive focus changes');
-    flushSync(()=>columns.click());
+    columns.click();flush();
     const third=useStore.getState().activePane;
     check(pane(third).querySelector('textarea')&&calls.length===0,'repeated splits must not wait for SDK startup');
     check(useStore.getState().paneTree.axis==='rows'&&useStore.getState().paneTree.children[1].axis==='columns','Zen buttons must split the focused pane along their own axes');
@@ -435,14 +500,15 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(pane(id).querySelector('.pane-winbar-title').textContent==='New chat','unsent panes must also show a winbar');
       check(document.elementFromPoint((rect.left+rect.right)/2,(rect.top+rect.bottom)/2)?.closest('.pane-close')===button,'Zen bar must not cover pane-close controls');
     }
-    flushSync(()=>focusPane(2));editorB.focus();await wait();
+    focusPane(2);flush();editorB.focus();await wait();
     let stoleFocus=false;const stopTracking=useStore.subscribe(s=>{if(s.activePane!==2)stoleFocus=true;});
-    flushSync(()=>{
+    {
       const button=closeButton(third);
       button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
       button.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
       button.click();
-    });
+      flush();
+    }
     stopTracking();
     check(!pane(third)&&pane(1).querySelector('textarea')===editorA&&pane(2).querySelector('textarea')===editorB,'each close button must remove its own pane, not the active pane');
     check(!stoleFocus&&document.activeElement===editorB,'closing an inactive pane must not steal editor focus even temporarily');
@@ -470,16 +536,16 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(useStore.getState().activePane===1&&useStore.getState().active===undefined,'background startup must not steal focus: '+JSON.stringify({activePane:useStore.getState().activePane,active:useStore.getState().active,openId:useStore.getState().openId,firstId}));
     check(pane(1).querySelector('textarea')===editorA&&editorA.value==='draft one','another pane startup must not change the unsent editor');
     check(useStore.getState().panes[2].sessionId==='created','only the submitted pane is promoted to a real chat');
-    flushSync(()=>useStore.setState(s=>({snapshots:{...s.snapshots,created:{...s.snapshots.created,transcript:{...s.snapshots.created.transcript,running:true}}}})));
+    useStore.setState(s=>({snapshots:{...s.snapshots,created:{...s.snapshots.created,transcript:{...s.snapshots.created.transcript,running:true}}}}));flush();
     const retained=useStore.getState().snapshots.created;
-    flushSync(()=>useStore.setState(s=>({bootstrap:{...s.bootstrap,generalCwd:'another-project'}})));
-    flushSync(()=>pane(2).querySelector('.pane-new-chat').click());await wait();
+    useStore.setState(s=>({bootstrap:{...s.bootstrap,generalCwd:'another-project'}}));flush();
+    pane(2).querySelector('.pane-new-chat').click();flush();await wait();
     const replacement=useStore.getState().panes[2].openId;
     check(useStore.getState().activePane===2&&useStore.getState().pendingOpens[replacement]?.cwd==='fixture','new chat must target its own pane and project even when inactive');
     check(pane(2).querySelector('textarea')?.value===''&&calls.length===2,'new chat must render an empty local editor without starting an SDK session');
     check(useStore.getState().snapshots.created===retained&&retained.transcript.running&&drafts.read(snapshot.address).content.text==='keep after send','new chat must retain the original running session and draft');
     check(pane(1).querySelector('textarea')===editorA&&editorA.value==='draft one','new chat must leave other panes and drafts unchanged');
-    flushSync(()=>focusPane(2));flushSync(()=>closeButton(2).click());
+    focusPane(2);flush();closeButton(2).click();flush();
     check(!pane(2)&&useStore.getState().activePane===1&&!closeButton(1),'closing a session pane must focus the remaining pane and remove its final close button');
     check(useStore.getState().snapshots.created===retained&&retained.transcript.running&&drafts.read(snapshot.address).content.text==='keep after send','closing a pane must retain its running session and draft');
     check(pane(1).querySelector('textarea')===editorA&&editorA.value==='draft one','closing another pane must preserve the remaining draft DOM');
@@ -497,23 +563,23 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "thread-focus-ring",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     window.__requests={listSlashCommands:async()=>[]};
     const a={address:{hostId:'ring',sessionId:'a',epoch:1},snapshotSeq:1,
       info:{id:'a',cwd:'fixture',title:'Chat a',modified:1},effort:'off',effortLevels:[],
       transcript:{history:{revision:'a'},records:[],tools:{},current:null,running:false,liveToEntry:{}}};
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       initialized:true,page:'chat',active:'a',activePane:1,paneTree:{type:'pane',id:1},
       panes:{1:{sessionId:'a'}},snapshots:{a},addresses:{a:a.address},sessions:{},
       bootstrap:{...s.bootstrap,generalCwd:'fixture'},settings:{...s.settings,language:'en'},
-    })));
-    flushSync(()=>root.render(<App/>));
+    }));flush();
+    render(()=><App/>,root);flush();
     await until(()=>document.querySelector('.thread-scroll'),'the conversation must mount');
     await wait();
     const thread=document.querySelector('.thread-scroll'),clip=document.querySelector('.main-clip');
@@ -528,7 +594,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const after=await capturePixels();
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const toggle=()=>document.querySelector('[aria-controls="app-sidebar"]');
-    thread.blur();flushSync(()=>toggle().click());await pause(350);
+    thread.blur();toggle().click();flush();await pause(350);
     const bar=document.querySelector('.window-titlebar');
     check(bar.contains(toggle())&&!document.querySelector('.sidebar-toggle'),'a collapsed sidebar must move its toggle into the Zen bar');
     check(getComputedStyle(toggle()).visibility==='hidden','the collapsed toggle must stay hidden with the Zen bar');
@@ -542,10 +608,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(document.elementFromPoint(winbar.left+4,(winbar.top+winbar.bottom)/2)?.closest('.pane-winbar'),'with the Zen bar closed, nothing may cover the start of the pane winbar');
     window.dispatchEvent(new MouseEvent('mousemove',{clientX:bar.getBoundingClientRect().left+100,clientY:2}));
     await until(()=>bar.getBoundingClientRect().height===34,'the Zen bar must reveal again');
-    flushSync(()=>toggle().click());await wait();
+    toggle().click();flush();await wait();
     check(document.querySelector('.sidebar-toggle')===toggle()&&!bar.contains(toggle()),'reopening must return the toggle to the sidebar');
     // Leave the collapsed, revealed state for the fixture's final screenshot.
-    flushSync(()=>toggle().click());
+    toggle().click();flush();
     window.dispatchEvent(new MouseEvent('mousemove',{clientX:bar.getBoundingClientRect().left+100,clientY:2}));await pause(350);
     for(const [x,y] of corners)
       check(JSON.stringify(before(x,y))!==JSON.stringify(after(x,y)),'the ring must stay visible along the rounded corner at '+x+','+y);
@@ -560,27 +626,27 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "page-switch-panes",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {App}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {openChat}=await import(${fixtureImport(new URL("./rpc.ts", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     window.__requests={listSlashCommands:async()=>[],statistics:async()=>new Promise(()=>{}),listInstalled:async()=>new Promise(()=>{}),searchPackages:async()=>new Promise(()=>{})};
     const snapshot=id=>({address:{hostId:'pages',sessionId:id,epoch:1},snapshotSeq:1,
       info:{id,cwd:'fixture',title:'Chat '+id,modified:1},effort:'off',effortLevels:[],
       transcript:{history:{revision:id},records:Array.from({length:60},(_,i)=>({id:id+i,entryId:id+i,parentId:null,branchId:id,order:i,kind:'message',
         message:{role:'user',content:'Question '+i+' '+'words '.repeat(30),timestamp:i}})),tools:{},current:null,running:false,liveToEntry:{}}});
     const a=snapshot('a'),b=snapshot('b');
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       initialized:true,page:'chat',active:'a',activePane:1,
       paneTree:{type:'split',axis:'columns',weights:[0.5,0.5],children:[{type:'pane',id:1},{type:'pane',id:2}]},
       panes:{1:{sessionId:'a'},2:{sessionId:'b'}},snapshots:{a,b},addresses:{a:a.address,b:b.address},sessions:{},
       bootstrap:{...s.bootstrap,generalCwd:'fixture'},settings:{...s.settings,language:'en'},
-    })));
-    flushSync(()=>root.render(<App/>));
+    }));flush();
+    const dispose=render(()=><App/>,root);flush();
     const pane=id=>document.querySelector('[data-pane-id="'+id+'"]');
     await until(()=>pane(1)?.querySelector('textarea')&&pane(2)?.querySelector('textarea'),'both chats must mount');
     await wait();
@@ -590,8 +656,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(tops[0]>0&&tops[1]>tops[0],'fixture histories must scroll');
     editors[0].focus();
     const pages=[['Settings','.settings-page'],['Providers: Not connected','.content-page'],['Extensions','.content-page'],['Statistics','.content-page']];
-    const openPage=label=>flushSync(()=>document.querySelector('.sidebar-footer button[aria-label="'+label+'"]').click());
-    const backToChat=()=>flushSync(()=>document.querySelector('.content-page .back-button').click());
+    const openPage=label=>{document.querySelector('.sidebar-footer button[aria-label="'+label+'"]').click();flush();};
+    const backToChat=()=>{document.querySelector('.content-page .back-button').click();flush();};
     for(const [page,selector] of pages){
       openPage(page);await wait();
       const shown=document.querySelector(selector);
@@ -637,7 +703,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     history.back();
     await until(()=>useStore.getState().page==='chat','history back must return to the same chat again');
     await wait();checkDraft();
-    root.unmount();
+    dispose();
   `,
       { realRpc: true },
     ),

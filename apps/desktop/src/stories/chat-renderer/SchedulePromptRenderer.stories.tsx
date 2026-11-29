@@ -1,15 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { SchedulePromptRenderer } from "../../mainview/AgentToolRenderers";
 import { scheduleAdd, scheduleList } from "./agent-data";
 import { ToolSpecimen } from "./ToolSpecimen";
 import { atPhase } from "./tool-fixture";
-
 export default {
   title: "ChatRenderer/Extensions/SchedulePromptRenderer",
   component: SchedulePromptRenderer,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SchedulePromptRenderer>;
-
 export const States = {
   name: "SchedulePromptRenderer",
   render: () => (
@@ -19,9 +20,18 @@ export const States = {
       example={scheduleAdd.tool}
       renderer={SchedulePromptRenderer}
       variants={[
-        { label: "登録済みの予約", tool: scheduleList.tool },
-        { label: "登録中", tool: atPhase(scheduleAdd, "running") },
-        { label: "登録失敗", tool: atPhase(scheduleAdd, "error") },
+        {
+          label: "登録済みの予約",
+          tool: scheduleList.tool,
+        },
+        {
+          label: "登録中",
+          tool: atPhase(scheduleAdd, "running"),
+        },
+        {
+          label: "登録失敗",
+          tool: atPhase(scheduleAdd, "error"),
+        },
       ]}
     />
   ),

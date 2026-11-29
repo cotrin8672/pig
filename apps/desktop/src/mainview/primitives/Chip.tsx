@@ -1,18 +1,23 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./chip.css";
 
-/** Read-only metadata, not a button or a selectable filter. */
-export function Chip({
-  variant = "metadata",
-  ...props
-}: Omit<ComponentPropsWithoutRef<"span">, "className"> & {
-  variant?: "metadata" | "tag" | "accent-tag";
-}) {
+export function Chip(
+  props: Omit<JSX.IntrinsicElements["span"], "class"> & {
+    variant?: "metadata" | "tag" | "accent-tag";
+  },
+) {
+  const span = omit(props, "variant");
+  const metadata = () => (props.variant ?? "metadata") === "metadata";
   return (
     <span
-      {...props}
-      className={variant === "metadata" ? "chip ui-chip" : "ui-chip-tag"}
-      data-tone={variant === "accent-tag" ? "accent" : undefined}
+      {...span}
+      class={{
+        chip: metadata(),
+        "ui-chip": metadata(),
+        "ui-chip-tag": !metadata(),
+      }}
+      data-tone={props.variant === "accent-tag" ? "accent" : undefined}
     />
   );
 }

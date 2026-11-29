@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type { ExtensionUIEvent } from "../shared/extension-ui";
 import { emptyTranscript, type Transcript } from "../shared/transcript";
 import {
@@ -9,23 +9,38 @@ import {
   interleaveExtensionNotices,
 } from "./extension-notices";
 
-type Notify = Extract<ExtensionUIEvent, { type: "notify" }>;
+type Notify = Extract<
+  ExtensionUIEvent,
+  {
+    type: "notify";
+  }
+>;
 const event = (message: string, level: Notify["level"] = "info"): Notify => ({
   type: "notify",
-  address: { hostId: "host", sessionId: "chat", epoch: 1 },
+  address: {
+    hostId: "host",
+    sessionId: "chat",
+    epoch: 1,
+  },
   level,
   message,
 });
 const transcript = (ids: string[]): Transcript => ({
   ...emptyTranscript(),
-  history: { revision: "branch" },
+  history: {
+    revision: "branch",
+  },
   records: ids.map((id, order) => ({
     id,
     order,
     parentId: null,
     branchId: "branch",
     kind: "message",
-    message: { role: "user", content: id, timestamp: order },
+    message: {
+      role: "user",
+      content: id,
+      timestamp: order,
+    },
   })),
 });
 const messages = (
@@ -35,7 +50,6 @@ const messages = (
   interleaveExtensionNotices(state, notices).map((item) =>
     "notice" in item ? item.notice.message : item.record.id,
   );
-
 test("consecutive info replaces the same line, but new output and warning/error break coalescing", () => {
   const state = transcript(["first"]);
   let notices = appendExtensionNotice([], event("loading"), state);
@@ -58,7 +72,6 @@ test("consecutive info replaces the same line, but new output and warning/error 
     "after error",
   ]);
 });
-
 test("hidden SDK metadata does not interrupt info coalescing", () => {
   const state = transcript(["first"]);
   const notices = appendExtensionNotice([], event("loading"), state);
@@ -72,10 +85,12 @@ test("hidden SDK metadata does not interrupt info coalescing", () => {
     data: {},
   });
   expect(appendExtensionNotice(notices, event("ready"), state)).toMatchObject([
-    { message: "ready", after: "first" },
+    {
+      message: "ready",
+      after: "first",
+    },
   ]);
 });
-
 test("live-to-saved IDs and prepended history preserve inline position and coalescing", () => {
   const notices = appendExtensionNotice(
     [],
@@ -84,28 +99,33 @@ test("live-to-saved IDs and prepended history preserve inline position and coale
   );
   const saved = {
     ...transcript(["older", "saved"]),
-    liveToEntry: { live: "saved" },
+    liveToEntry: {
+      live: "saved",
+    },
   };
   expect(messages(saved, notices)).toEqual(["older", "saved", "loading"]);
   const updated = appendExtensionNotice(notices, event("ready"), saved);
   expect(updated).toHaveLength(1);
   expect(messages(saved, updated)).toEqual(["older", "saved", "ready"]);
 });
-
 test("startup notices bind to restored history; another branch discards display-only lines", () => {
   const pending = appendExtensionNotice([], event("starting"));
   const restored = transcript(["history"]);
   const notices = alignExtensionNotices(pending, restored);
   expect(messages(restored, notices)).toEqual(["history", "starting"]);
   expect(alignExtensionNotices(notices, restored)).toBe(notices);
-  const next = { ...restored, history: { revision: "another-branch" } };
+  const next = {
+    ...restored,
+    history: {
+      revision: "another-branch",
+    },
+  };
   expect(alignExtensionNotices(notices, next)).toEqual([]);
   expect(messages(next, notices)).toEqual(["history"]);
   const empty = transcript([]);
   const early = appendExtensionNotice([], event("before chat"), empty);
   expect(messages(transcript(["new"]), early)).toEqual(["before chat", "new"]);
 });
-
 test.each([
   "info",
   "warning",
@@ -115,7 +135,7 @@ test.each([
     [],
     event("<img onerror=bad>\nline", level),
   );
-  const html = renderToStaticMarkup(<ExtensionNoticeLine notice={notice} />);
+  const html = renderMarkup(() => <ExtensionNoticeLine notice={notice} />);
   expect(html).toContain(
     `class="extension-notice ${level === "info" ? "muted" : level}"`,
   );

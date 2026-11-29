@@ -1,29 +1,29 @@
+/** @jsxImportSource @solidjs/web */
+
 import type { ChatRendererComponent } from "@pig/chat-renderers";
+import { Dynamic } from "@solidjs/web";
 import { DisclosureScope } from "../../mainview/patterns/LazyDetails";
 import { ToolBlock } from "../../mainview/ToolBlock";
 import { TooltipLayer } from "../../mainview/Tooltip";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import type { Tool } from "./tool-fixture";
-
-export function ToolSpecimen({
-  title,
-  intro,
-  example,
-  variants,
-  renderer: Renderer,
-}: {
+export function ToolSpecimen(_props: {
   title: string;
   intro: string;
   example: Tool;
-  variants: readonly { label: string; tool: Tool }[];
+  variants: readonly {
+    label: string;
+    tool: Tool;
+  }[];
   renderer?: ChatRendererComponent<"tool">;
 }) {
   const draw = (tool: Tool) => (
     <StoryTurn>
-      {Renderer ? (
+      {_props.renderer ? (
         <DisclosureScope id={`tool:${tool.call.id}`}>
-          <Renderer
+          <Dynamic
+            component={_props.renderer}
             data={tool}
             DefaultRenderer={() => <ToolBlock {...tool} />}
           />
@@ -37,15 +37,15 @@ export function ToolSpecimen({
     <TooltipLayer>
       <PrimitiveSpecimen
         layer="ChatRenderer"
-        title={title}
-        intro={intro}
+        title={_props.title}
+        intro={_props.intro}
         context="会話内のツール実行"
-        variants={variants.map(({ label, tool }) => ({
+        variants={_props.variants.map(({ label, tool }) => ({
           label,
           sample: draw(tool),
         }))}
       >
-        {draw(example)}
+        {draw(_props.example)}
       </PrimitiveSpecimen>
     </TooltipLayer>
   );

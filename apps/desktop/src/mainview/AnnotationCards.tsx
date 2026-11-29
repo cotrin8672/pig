@@ -1,42 +1,47 @@
-import { Quote, X } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { createMemo, createSignal, For } from "solid-js";
 import type { DraftAnnotation } from "../shared/annotations";
 import { useAnnotationHighlight } from "./annotation-highlights";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { Quote, X } from "./lucide";
 import { clipTooltipText, useTooltip } from "./Tooltip";
 
 type Card = Omit<DraftAnnotation, "id">;
-
-function DraftChip({
-  id,
-  quote,
-  comment,
-  onRemove,
-}: DraftAnnotation & { onRemove(id: string): void }) {
-  const t = useT();
-  const ref = useAnnotationHighlight(id);
+function DraftChip(
+  _props: DraftAnnotation & {
+    onRemove(id: string): void;
+  },
+) {
+  const translationDictionary = useTranslationDictionary();
+  const ref = useAnnotationHighlight(() => _props.id);
   const tip = useTooltip();
-  const summary = clipTooltipText(quote, 48);
+  const summary = createMemo(() => clipTooltipText(_props.quote, 48));
   return (
     <li
-      className="composer-annotation"
+      class="composer-annotation"
       ref={ref}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users can preview the quote and see its source highlight.
-      tabIndex={0}
+      tabindex={0}
       {...tip(() => ({
         tier: "detail",
         side: "top",
-        label: clipTooltipText(quote, 400),
-        description: comment ? clipTooltipText(comment, 300) : undefined,
+        label: clipTooltipText(_props.quote, 400),
+        description: _props.comment
+          ? clipTooltipText(_props.comment, 300)
+          : undefined,
       }))}
     >
       <Quote size={13} aria-hidden="true" />
-      <span className="composer-annotation-label">{summary}</span>
+      <span class="composer-annotation-label">{summary()}</span>
       <button
         type="button"
-        className="annotation-remove"
-        aria-label={`${t["Remove comment"]}: ${summary}`}
-        onClick={() => onRemove(id)}
+        class="annotation-remove"
+        aria-label={attributeValue(
+          `${translationDictionary()["Remove comment"]}: ${summary()}`,
+        )}
+        onClick={() => _props.onRemove(_props.id)}
       >
         <X size={14} />
       </button>
@@ -45,37 +50,44 @@ function DraftChip({
 }
 
 /** A sent annotation: the quoted passage and its comment, clamped until clicked. */
-export function AnnotationCard({ quote, comment }: Card) {
-  const [open, setOpen] = useState(false);
+export function AnnotationCard(_props2: Card) {
+  const [open, setOpen] = createSignal(false);
   return (
-    <li className="annotation-card">
+    <li class="annotation-card">
       <button
         type="button"
-        aria-expanded={open}
-        data-open={open || undefined}
-        onClick={() => setOpen(!open)}
+        aria-expanded={attributeValue(open())}
+        data-open={attributeValue(open() || undefined)}
+        onClick={() => setOpen(!open())}
       >
-        <blockquote>{quote}</blockquote>
-        {comment && <p>{comment}</p>}
+        <blockquote>{_props2.quote}</blockquote>
+        {_props2.comment && <p>{_props2.comment}</p>}
       </button>
     </li>
   );
 }
 
 /** Unsent quotes above the editor, each removable before sending. */
-export function AnnotationDrafts({
-  annotations,
-  onRemove,
-}: {
+export function AnnotationDrafts(_props3: {
   annotations: DraftAnnotation[];
   onRemove(id: string): void;
 }) {
-  if (!annotations.length) return null;
   return (
-    <ul className="composer-annotations">
-      {annotations.map((annotation) => (
-        <DraftChip key={annotation.id} {...annotation} onRemove={onRemove} />
-      ))}
-    </ul>
+    <>
+      {!_props3.annotations.length ? null : (
+        <ul class="composer-annotations">
+          {
+            <For
+              each={_props3.annotations}
+              keyed={(annotation) => annotation.id}
+            >
+              {(_item, _index) => (
+                <DraftChip {..._item()} onRemove={_props3.onRemove} />
+              )}
+            </For>
+          }
+        </ul>
+      )}
+    </>
   );
 }

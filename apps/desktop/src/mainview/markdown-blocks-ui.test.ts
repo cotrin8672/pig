@@ -12,19 +12,21 @@ test(
     runUiFixture(
       "answer-inline-math",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush}=await import("solid-js");
   const {AnswerMarkdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   await import(${fixtureImport(import.meta.resolve("katex/dist/katex.min.css"))});
   ${fixtureHelpers}
-  const root=createFixtureRoot(createRoot);
+  const root=document.getElementById('root');
+  const [live,setLive]=createSignal(true);
   const text=${JSON.stringify(
     "**FW と BW を独立な $2\\times\n2$ ブロック**、各 \\(m\\) について。\n\n" +
       "入力例: `$x$`、金額: \\$5 と \\$10。",
   )};
+  const dispose=render(()=><div class="prose"><AnswerMarkdown text={text} streaming={live()}/></div>,root);
   for (const streaming of [true,false]) {
-    flushSync(()=>root.render(<div className="prose"><AnswerMarkdown text={text} streaming={streaming}/></div>));
+    setLive(streaming);flush();
     await until(()=>document.querySelectorAll('.katex').length===2,'both inline math delimiters render');
     const inline=document.querySelector('strong .katex');
     check(inline?.querySelector('annotation')?.textContent==='2\\\\times\\n2','the line break within the formula is accepted');
@@ -32,7 +34,7 @@ test(
     check(document.querySelector('code')?.textContent==='$x$','math in code remains literal');
     check(document.querySelector('.prose').textContent.includes('$5 と $10'),'escaped currency remains literal');
   }
-  root.unmount();
+  dispose();
   `,
     ),
   60_000,
@@ -44,12 +46,13 @@ test(
     runUiFixture(
       "markdown-blocks",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show}=await import("solid-js");
   const {Markdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
-  const root=createFixtureRoot(createRoot),metrics=window.__fixtureMetrics={};
+  const root=document.getElementById('root'),metrics=window.__fixtureMetrics={};
+  const [source,setSource]=createSignal<string>(),[streaming,setStreaming]=createSignal(false);
   const copied=[];
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied.push(text)}}});
   const longtasks=[];
@@ -64,23 +67,23 @@ test(
     '> plain quote','',
     'See note[^1].','','[^1]: The footnote.',
   ].join('\\n');
-  const render=(source,streaming=false)=>flushSync(()=>root.render(<div className="prose"><Markdown text={source} streaming={streaming}/></div>));
+  const dispose=render(()=><Show when={source()!==undefined}><div class="prose"><Markdown text={source()??''} streaming={streaming()}/></div></Show>,root);
 
   // Streaming: an open mermaid fence stays code; it renders once the fence closes.
   const open='Intro\\n\\n'+fence+'mermaid\\n'+flow;
-  render(open,true);
+  setSource(open);setStreaming(true);flush();
   await until(()=>document.querySelector('.markdown-code .markdown-code-language')?.textContent==='mermaid','open fence shows a labelled code block');
   await new Promise(resolve=>setTimeout(resolve,400));
   check(!document.querySelector('.markdown-mermaid'),'an unclosed fence must not render a partial diagram');
   const started=performance.now();longtasks.length=0;
-  render(open+'\\n'+fence+'\\n\\nAfter',true);
+  setSource(open+'\\n'+fence+'\\n\\nAfter');flush();
   await until(()=>document.querySelector('.markdown-mermaid')?.shadowRoot?.querySelector('svg'),'closed fence renders while streaming');
   metrics.workerDiagramMs=Math.round(performance.now()-started);
   metrics.workerLongestTaskMs=Math.round(Math.max(0,...longtasks));
-  render(open+'\\n'+fence+'\\n\\nAfter',false);await wait();
-  flushSync(()=>root.render(null));
+  setStreaming(false);flush();await wait();
+  setSource(undefined);flush();
 
-  render(text);
+  setSource(text);flush();
   await until(()=>document.querySelectorAll('.markdown-mermaid').length===2&&[...document.querySelectorAll('.markdown-mermaid')].every(host=>host.shadowRoot?.querySelector('svg')),'worker and official Mermaid diagrams render');
   const [beautiful,official]=document.querySelectorAll('.markdown-mermaid');
   for(const host of [beautiful,official]){
@@ -123,7 +126,7 @@ test(
     check(scrolled[1]?.id==='user-content-fnref-1','footnote backref jumps back');
   }finally{Element.prototype.scrollIntoView=original;}
   metrics.diagrams=2;
-  flushSync(()=>root.render(null));
+  dispose();
   `,
       { viewport: { width: 900, height: 900 } },
     ),
@@ -136,13 +139,13 @@ test(
     runUiFixture(
       "markdown-syntax-languages",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
+  const {render}=await import("@solidjs/web");
   const {Markdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   const {syntaxWorker}=await import(${fixtureImport(new URL("./syntax-worker-client.ts", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
   ${syntaxFixture}
-  const root=createFixtureRoot(createRoot);
+  const root=document.getElementById('root');
   const samples=Object.entries({
     julia:'const answer = 42',
     kotlin:'val answer = 42',
@@ -150,7 +153,7 @@ test(
     rust:'let answer = 42;',
   });
   const text=samples.map(([lang, body])=>['~~~'+lang,body,'~~~'].join('\\n')).join('\\n\\n');
-  root.render(<div className="prose"><Markdown text={text}/></div>);
+  const dispose=render(()=><div class="prose"><Markdown text={text}/></div>,root);
   const colorAt=(element,offset)=>{
     const leaves=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
     for(let leaf=leaves.nextNode();leaf;leaf=leaves.nextNode()){
@@ -164,7 +167,7 @@ test(
       colorAt(code,0)!==colorAt(code,body.indexOf('42'));
   },lang+' must preserve the source and paint keywords and numbers in distinct colors');
   check(syntaxWorker.stats().completed===samples.length&&!syntaxWorker.stats().failed,'all fences must be tokenized by the worker');
-  root.unmount();
+  dispose();
   `,
     ),
   60_000,
@@ -176,8 +179,8 @@ test(
     runUiFixture(
       "markdown-file-links",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {flush}=await import("solid-js");
   const {fauxAssistantMessage}=await import(${fixtureImport(import.meta.resolve("@earendil-works/pi-ai"))});
   const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
   const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
@@ -187,10 +190,10 @@ test(
   const reveals=[], external=[], htmlOpens=[], images=[];
   const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/VuoAAAAASUVORK5CYII=';
   window.__messages={revealPath:params=>reveals.push(params),openExternal:params=>external.push(params),openProjectHtml:params=>htmlOpens.push(params)};
-  window.__requests={listSlashCommands:async()=>[],projectImagePreview:async params=>{
-    images.push(params);
-    return params.href.endsWith('missing.png') ? null : png;
-  }};
+  window.__requests={
+    listSlashCommands:async()=>[],
+    projectImagePreview:async params=>{images.push(params);return params.href.endsWith('missing.png')?null:png;},
+  };
   const relative='docs/replise-inline-performance-request.md';
   const absolute='C:/shared/report.md';
   const fileUri='file:///C:/shared/notes%20final.md#L42';
@@ -215,18 +218,18 @@ test(
       message:fauxAssistantMessage(markdown)}],tools:{},running:false,current:null,liveToEntry:{}},
   });
   const left=snapshot('left','C:/left',1),right=snapshot('right','C:/right',2);
-  useStore.setState({hostId:'file-links',active:'right',addresses:{left:left.address,right:right.address},snapshots:{left,right}});
-  const root=createFixtureRoot(createRoot);
-  flushSync(()=>root.render(<TooltipLayer><div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}}><div id="left"><Chat snapshot={left}/></div><div id="right"><Chat snapshot={right}/></div></div></TooltipLayer>));
+  useStore.setState({hostId:'file-links',active:'right',addresses:{left:left.address,right:right.address},snapshots:{left,right}});flush();
+  const root=document.getElementById('root');
+  const dispose=render(()=><TooltipLayer><div style={{display:'grid','grid-template-columns':'minmax(0,1fr) minmax(0,1fr)'}}><div id="left"><Chat snapshot={left}/></div><div id="right"><Chat snapshot={right}/></div></div></TooltipLayer>,root);flush();
   await until(()=>document.querySelectorAll('.prose a').length===16,'both chats contain all links');
   const links=id=>document.querySelectorAll('#'+id+' .prose a');
   check(!document.querySelector('.prose a a'),'a linked Windows path in code must not create a nested link');
   const hover=async(link,label,action)=>{
-    link.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}));
+    link.dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'}));
     await until(()=>document.querySelector('[role=tooltip] .tooltip-label')?.textContent===label,'link hover shows its target: '+label);
     const tip=document.querySelector('[role=tooltip]');
     check(tip.classList.contains('ui-tooltip')&&tip.textContent.includes(action),'link hover uses the shared tooltip with the click action');
-    link.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:document.body}));
+    link.dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse',relatedTarget:document.body}));
     await until(()=>!document.querySelector('[role=tooltip]'),'link tooltip closes');
   };
   await hover(links('left')[0],'replise-inline-performance-request.md','Explorer');
@@ -247,11 +250,11 @@ test(
   for (const id of ['left','right'])
     await until(()=>document.querySelector('#'+id+' img[alt="Project plot"]')?.naturalWidth===1,'plot renders in '+id);
   check(['left','right'].every(id=>images.some(({href,cwd})=>href===plot&&cwd==='C:/'+id)),'image paths use their pane, not the focused pane');
-  check(images.some(({href})=>href==='file:///C:/shared/plot.png') && !images.some(({href})=>href.endsWith('.svg')),'local URLs stay in the host path and SVG is not requested');
+  check(images.some(({href})=>href==='file:///C:/shared/plot.png')&&!images.some(({href})=>href.endsWith('.svg')),'local URLs stay in the host path and SVG is not requested');
   check(!document.querySelector('img[alt="Missing plot"]')&&document.body.textContent.includes('Missing plot'),'unavailable images show alt text, not a broken image');
   document.querySelector('#left img[alt="Project plot"]').closest('button').click();
   await until(()=>document.querySelector('.image-viewer[open] img')?.naturalWidth===1,'local plot opens in the common viewer');
-  root.unmount();
+  dispose();
   `,
       { realRpc: true },
     ),

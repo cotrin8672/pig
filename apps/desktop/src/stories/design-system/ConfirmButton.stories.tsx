@@ -1,19 +1,21 @@
-import type { Meta } from "@storybook/react-vite";
-import { Trash2 } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
+import { Trash2 } from "../../mainview/lucide";
 import { ConfirmButton } from "../../mainview/patterns/ConfirmButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ConfirmButton",
   component: ConfirmButton,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ConfirmButton>;
-
 export const Default = {
   name: "ConfirmButton",
   render: function Example() {
-    const [count, setCount] = useState(0);
+    const [count, setCount] = createSignal(0);
     return (
       <PrimitiveSpecimen
         layer="Patterns"
@@ -28,7 +30,7 @@ export const Default = {
           {
             label: "主操作",
             sample: (
-              <ConfirmButton className="primary" onConfirm={() => {}}>
+              <ConfirmButton class="primary" onConfirm={() => {}}>
                 アンインストール
               </ConfirmButton>
             ),
@@ -43,14 +45,14 @@ export const Default = {
           },
         ]}
       >
-        <div className="ds-specimen-line">
+        <div class="ds-specimen-line">
           <ConfirmButton
-            className="primary"
+            class="primary"
             onConfirm={() => setCount((n) => n + 1)}
           >
             <Trash2 size={13} /> アンインストール
           </ConfirmButton>
-          <output>確定回数：{count}</output>
+          <output>確定回数：{count()}</output>
         </div>
       </PrimitiveSpecimen>
     );

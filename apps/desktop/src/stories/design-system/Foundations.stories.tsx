@@ -1,13 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
-import type { CSSProperties } from "react";
-import { CatalogPage, CatalogSection, Example } from "./ReviewPage";
+/** @jsxImportSource @solidjs/web */
 
+import type { Meta } from "@pig/storybook-solid";
+import { JSX } from "@solidjs/web";
+import { For } from "solid-js";
+import { CatalogPage, CatalogSection, Example } from "./ReviewPage";
 export default {
   id: "design-system-01-foundations",
   title: "Design System/Foundations/Tokens",
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta;
-
 const colors = [
   ["主要な文字", "--ds-text-primary"],
   ["補足の文字", "--ds-text-muted"],
@@ -18,7 +21,6 @@ const colors = [
   ["失敗", "--ds-error"],
   ["未読・注意を向ける印", "--ds-highlight"],
 ] as const;
-
 export const ColorAndTypography = {
   name: "01 · 意味のある色と文字",
   render: () => (
@@ -27,27 +29,35 @@ export const ColorAndTypography = {
       intro="tokens.cssの初期配色をそのまま参照します。動的テーマの計算やアプリの設定は変更しません。"
     >
       <CatalogSection title="色は場所ではなく意味で選ぶ">
-        <div className="ds-review-grid">
-          {colors.map(([label, token]) => (
-            <div className="ds-review-inline" key={token}>
-              <span
-                className="ds-review-swatch"
-                aria-hidden="true"
-                style={{ "--sample-color": `var(${token})` } as CSSProperties}
-              />
-              <div className="ds-review-token">
-                <strong>{label}</strong>
-                <code>{token}</code>
-              </div>
-            </div>
-          ))}
+        <div class="ds-review-grid">
+          {
+            <For each={colors} keyed={([label, token]) => token}>
+              {(_item, _index) => (
+                <div class="ds-review-inline">
+                  <span
+                    class="ds-review-swatch"
+                    aria-hidden="true"
+                    style={
+                      {
+                        "--sample-color": `var(${_item()[1]})`,
+                      } as JSX.CSSProperties
+                    }
+                  />
+                  <div class="ds-review-token">
+                    <strong>{_item()[0]}</strong>
+                    <code>{_item()[1]}</code>
+                  </div>
+                </div>
+              )}
+            </For>
+          }
         </div>
-        <p className="ds-review-note">
+        <p class="ds-review-note">
           highlightは小さな注意の印に限り、通常の操作・大きい面・成功／失敗の意味には使いません。
         </p>
       </CatalogSection>
       <CatalogSection title="文字の役割">
-        <div className="ds-review-grid">
+        <div class="ds-review-grid">
           <Example
             title="見出しと本文"
             evidence="既存CSS"
@@ -55,9 +65,9 @@ export const ColorAndTypography = {
             use="情報の階層を示す。サイズだけでなく意味のある見出し要素を使う。"
             avoid="画面ごとに別の文字サイズ・font-weightを増やす。"
           >
-            <div className="ds-review-type-title">画面の見出し</div>
+            <div class="ds-review-type-title">画面の見出し</div>
             <p>本文は共通のサイズ・行高で読みやすさを保ちます。</p>
-            <span className="ds-review-type-label">
+            <span class="ds-review-type-label">
               ラベル・補足には既存の小さい文字トークン。
             </span>
           </Example>
@@ -68,7 +78,7 @@ export const ColorAndTypography = {
             use="余白、focus、状態変化、操作対象の大きさを共通の基準として確認する。"
             avoid="スマホ対応を部品ごとの独自paddingや色で補修する。"
           >
-            <ul className="ds-review-list">
+            <ul class="ds-review-list">
               <li>角丸・文字・Motionは既存トークンを使う。</li>
               <li>狭い幅と文字拡大で折り返し・省略を確認する。</li>
               <li>hoverだけでなくfocusやタップでも操作できる。</li>
@@ -80,7 +90,6 @@ export const ColorAndTypography = {
     </CatalogPage>
   ),
 };
-
 export const SurfacesAndOutput = {
   name: "02 · 面・Card・出力枠",
   render: () => (
@@ -88,7 +97,7 @@ export const SurfacesAndOutput = {
       title="面の役割と出力枠を揃える"
       intro="このページのCardも既存の半透明トークンを使います。新しいSurfaceやOutputFrameの本番APIは、まだ作っていません。"
     >
-      <div className="ds-review-grid">
+      <div class="ds-review-grid">
         <Example
           title="通常のCard"
           evidence="既存CSS"
@@ -107,14 +116,16 @@ export const SurfacesAndOutput = {
           avoid="データの切り捨て、枠ごとの左右端のずれ、一般Markdown・対話型Terminalへの一律適用。"
         >
           <section
-            className="ds-review-output"
+            class="ds-review-output"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: The output region must be keyboard-scrollable.
-            tabIndex={0}
+            tabindex={0}
             aria-label="出力枠のサンプル"
           >
             <pre>
               {Array.from(
-                { length: 20 },
+                {
+                  length: 20,
+                },
                 (_, index) =>
                   `${String(index + 1).padStart(2, "0")}  sample output / all lines remain available`,
               ).join("\n")}

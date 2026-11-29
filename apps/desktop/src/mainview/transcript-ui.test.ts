@@ -8,6 +8,7 @@ import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import tailwindcss from "@tailwindcss/vite";
 import { build as buildStyles } from "vite";
 import { renderWorkerFixturePlugin } from "../../scripts/render-worker-fixture";
+import { solidBunPlugin } from "../../scripts/solid-jsx";
 import { syntaxFixture } from "../../scripts/syntax-fixture";
 import { titlebarChatFixture } from "../../scripts/titlebar-chat-fixture";
 import {
@@ -19,10 +20,69 @@ import {
   fixtureImport,
   runUiFixture,
 } from "../../scripts/ui-fixture";
+import markdownReferenceFixture from "./fixtures/browser-markdown-reference.json";
 
 const edge =
   process.env.PIG_UI_BROWSER ??
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+
+test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
+  "settings keep the header and category navigation outside the scrolling content",
+  () =>
+    runUiFixture(
+      "settings-scroll",
+      `
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
+      const {Settings}=await import(${fixtureImport(new URL("./Settings.tsx", import.meta.url))});
+      const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
+      await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
+      ${fixtureHelpers}
+      window.__requests={listFontFamilies:async()=>[],getPiData:async()=>({agentDir:'fixture',sessionDir:'fixture/sessions',modelsFile:'fixture/models.json',authState:'ok'})};
+      useStore.setState(s=>({settingsCategory:'keyboard',settings:{...s.settings,language:'ja'}}));flush();
+      const root=document.getElementById('root');
+      const dispose=render(()=><Settings/>,root);
+      window.__fixtureDispose=()=>{dispose();flush();};
+      for(const [width,height] of [[1040,700],[360,600],[1040,300]])for(const scale of [1,1.25]){
+        root.style.width=width+'px';root.style.height=height+'px';
+        document.documentElement.style.setProperty('--font-scale',String(scale));
+        useStore.setState({settingsCategory:'keyboard'});flush();await wait();
+        const page=root.querySelector('.settings-page'),content=root.querySelector('.settings-content');
+        const nav=root.querySelector('.settings-nav'),header=root.querySelector('.content-page-header');
+        const navTop=nav.getBoundingClientRect().top,headerTop=header.getBoundingClientRect().top;
+        const fixed=()=>page.scrollTop===0&&nav.getBoundingClientRect().top===navTop&&header.getBoundingClientRect().top===headerTop;
+        check(page.scrollHeight<=page.clientHeight+1&&page.scrollWidth<=page.clientWidth+1,'settings fit the window without outer scrolling');
+        check(content.clientHeight>0&&content.scrollHeight>content.clientHeight,'long settings scroll inside the content');
+        const wheelArea=content.getBoundingClientRect();
+        window.__fixtureInput={method:'Input.dispatchMouseEvent',params:{type:'mouseWheel',x:wheelArea.left+wheelArea.width/2,y:wheelArea.top+wheelArea.height/2,deltaX:0,deltaY:100}};
+        await until(()=>!window.__fixtureInput,'wheel input is delivered');
+        await until(()=>content.scrollTop>0,'wheel input scrolls the settings content');
+        check(fixed(),'wheel input leaves the header and categories in place');
+        content.scrollTop=content.scrollHeight;await wait();
+        check(content.scrollTop>0&&fixed(),'scrolling the content does not move the header or categories');
+        const last=content.querySelector('.settings-row:last-child');
+        check(last.getBoundingClientRect().bottom<=content.getBoundingClientRect().bottom+1,'the final shortcut is reachable');
+        await capturePixels();
+        root.querySelector('#settings-category-general').click();flush();await wait();
+        check(content.scrollTop===0&&fixed(),'changing categories starts at the top without moving navigation');
+        root.querySelector('#settings-category-keyboard').click();flush();await wait();
+        const target=content.querySelector('.settings-row:last-child');
+        useStore.setState({settingsFocus:target.dataset.setting});flush();
+        await until(()=>target.classList.contains('search-target'),'search reveals a shortcut below the fold');
+        const box=target.getBoundingClientRect(),area=content.getBoundingClientRect();
+        check(content.scrollTop>0&&box.top>=area.top-1&&box.bottom<=area.bottom+1&&fixed(),'search scrolls only the content to its target');
+        const first=root.querySelector('#settings-category-general');
+        first.focus();
+        first.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));flush();await wait();
+        const selected=nav.querySelector('[aria-current="page"]'),selectedBox=selected.getBoundingClientRect(),navBox=nav.getBoundingClientRect();
+        check(document.activeElement===selected&&selectedBox.left>=navBox.left-1&&selectedBox.right<=navBox.right+1&&selectedBox.top>=navBox.top-1&&selectedBox.bottom<=navBox.bottom+1,'keyboard navigation reveals the last category in narrow or short windows');
+        check(fixed(),'keyboard navigation does not scroll the page');
+      }
+      `,
+      { viewport: { width: 1100, height: 800 } },
+    ),
+  120_000,
+);
 
 test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
   "ChatRenderer tool stories show the shipped examples and states at narrow widths",
@@ -47,17 +107,23 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     return runUiFixture(
       "chat-renderer-tool-stories",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,For,Show,flush}=await import("solid-js");
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       const modules=[${imports.map((path) => `await import(${path})`).join(",")}];
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const host=document.getElementById('root');
-      for(const {States} of modules){
+      const [scene,setScene]=createSignal({kind:'empty',props:{storyIndex:-1}});
+      window.__fixtureDispose=render(()=>
+        <For each={modules}>{(storyModule,index)=>
+          <Show when={scene().kind==='tool-story'&&scene().props.storyIndex===index()}>
+            <storyModule.States.render/>
+          </Show>
+        }</For>,host);
+      for(const [storyIndex,{States}] of modules.entries()){
         for(const width of [760,320]){
           host.style.width=width+'px';
-          flushSync(()=>root.render(States.render()));
+          setScene({kind:'tool-story',props:{storyIndex}});flush();
           await wait();
           const label=States.name+'/'+width;
           const page=host.querySelector('.ds-specimen');
@@ -65,7 +131,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           check(page?.querySelector('h1')?.textContent===States.name,label+': component name');
           const example=page.querySelector('.ds-specimen-stage');
           const variants=page.querySelector('.ds-specimen-variants');
-          const tool='.tool-row,.tool-term';
+          const tool='.tool-row';
           check(example?.querySelector(tool)&&variants,label+': shipped example and state section');
           check(example.getBoundingClientRect().bottom<=variants.getBoundingClientRect().top,label+': example precedes the states');
           const cases=[...variants.querySelectorAll(':scope > figure')];
@@ -87,24 +153,32 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "compaction",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,flush}=await import("solid-js");
     const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     const {installChatRenderers}=await import(${fixtureImport(new URL("./chat-renderer-registry.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'ja'}})));
+    useStore.setState(s=>({settings:{...s.settings,language:'ja'}}));flush();
     window.__requests={listSlashCommands:async()=>[]};
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     const base={address:{hostId:'ui',sessionId:'compaction',epoch:1},snapshotSeq:1,info:{id:'compaction',cwd:'fixture',title:'Compaction',modified:1},effort:'off',effortLevels:[],ready:true,modelCatalog:[]};
     const user={id:'question',entryId:'question',parentId:null,branchId:'branch',order:0,kind:'message',message:{role:'user',content:'続きをお願いします',timestamp:1}};
     const transcript={records:[user],tools:{},history:{revision:'branch'},current:null,running:true,liveToEntry:{}};
-    const render=async changes=>{flushSync(()=>root.render(<div className="chat-shell" style={{height:'100vh'}}><Chat snapshot={{...base,transcript:{...transcript,...changes}}}/></div>));await wait();};
+    const [scene,setScene]=createSignal({kind:'empty',props:{snapshot:undefined}});
+    window.__fixtureDispose=render(()=>
+      <Show when={scene().kind==='chat'}>
+        <div class="chat-shell" style={{height:'100vh'}}><Chat snapshot={scene().props.snapshot}/></div>
+      </Show>,root);
+    const showChat=async changes=>{
+      setScene({kind:'chat',props:{snapshot:{...base,transcript:{...transcript,...changes}}}});
+      flush();await wait();
+    };
     for(const width of [760,320]){
       document.getElementById('root').style.width=width+'px';
       for(const running of [true,false]){
-        await render({running,compaction:{reason:running?'threshold':'manual'}});
+        await showChat({running,compaction:{reason:running?'threshold':'manual'}});
         const card=document.querySelector('.compaction-card[data-active]');
         check(card?.textContent.includes('コンテキストを圧縮中…'),'manual and automatic compaction must be visible');
         check(document.querySelector('.message.user .user-bubble')?.textContent.includes('続きをお願いします'),'the sent message must remain visible during compaction');
@@ -119,10 +193,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         await capturePixels();
       }
     }
-    await render({});
+    await showChat({});
     check(!document.querySelector('.compaction-card')&&document.querySelector('.running'),'normal work returns after compaction ends');
     const saved={id:'saved-compaction',entryId:'saved-compaction',parentId:'question',branchId:'branch',order:1,kind:'session-entry',entryType:'compaction',data:{summary:'## 引き継ぎ\\n\\n次にテストを実行する。',tokensBefore:42000}};
-    await render({running:false,records:[user,saved]});
+    await showChat({running:false,records:[user,saved]});
     const card=document.querySelector('.compaction-card');
     check(card?.textContent.includes('コンテキストを圧縮しました')&&card.textContent.includes('42,000'),'saved compaction must show completion and tokens before compaction');
     check(document.querySelectorAll('.message.user').length===1,'compaction must not remove or duplicate the sent message');
@@ -131,29 +205,32 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await until(()=>card.querySelector('.prose')?.textContent.includes('次にテストを実行する。'),'summary must expand');
     check(card.querySelectorAll('svg').length===1&&!card.querySelector('svg').getAnimations().length,'completed card must not animate');
     const answer={...user,id:'answer',entryId:'answer',order:1,message:${JSON.stringify(fauxAssistantMessage("続きの応答"))}};
-    await render({running:false,records:[user,answer,{...saved,order:2}]});
+    await showChat({running:false,records:[user,answer,{...saved,order:2}]});
     check(document.querySelector('.compaction-card')&&!document.querySelector('.work-toggle'),'compaction alone must not turn a plain answer into folded work');
     const workAnswer={...answer,message:{...answer.message,content:[{type:'thinking',thinking:'Preparing an answer'},...answer.message.content]}};
-    await render({running:false,records:[user,workAnswer,{...saved,order:2}]});
+    await showChat({running:false,records:[user,workAnswer,{...saved,order:2}]});
     check(document.querySelector('.compaction-card'),'compaction must remain outside folded work');
     document.getElementById('root').style.width='760px';
     await capturePixels();
-    flushSync(()=>installChatRenderers([{id:'custom-compaction',kind:'compaction',component:({data,DefaultRenderer})=><div data-custom-compaction={data.active?'active':'saved'}><DefaultRenderer/></div>}]));
-    await render({compaction:{reason:'overflow'}});
+    function CustomCompaction(props){
+      return <div data-custom-compaction={props.data.active?'active':'saved'}><props.DefaultRenderer/></div>;
+    }
+    installChatRenderers([{id:'custom-compaction',kind:'compaction',component:CustomCompaction}]);flush();
+    await showChat({compaction:{reason:'overflow'}});
     check(document.querySelector('[data-custom-compaction="active"] .compaction-card[data-active]'),'active compaction must use the shared renderer contract');
-    await render({running:false,records:[user,saved]});
+    await showChat({running:false,records:[user,saved]});
     check(document.querySelector('[data-custom-compaction="saved"] .compaction-card'),'saved compaction must use the same renderer contract');
-    flushSync(()=>installChatRenderers([{id:'broken-compaction',kind:'compaction',component:()=>{throw Error('broken compaction renderer')}}]));
+    installChatRenderers([{id:'broken-compaction',kind:'compaction',component:()=>{throw Error('broken compaction renderer')}}]);flush();
     await wait();
     check(document.querySelector('.compaction-card')?.textContent.includes('コンテキストを圧縮しました'),'broken custom renderer must retain built-in compaction');
-    flushSync(()=>installChatRenderers([]));
-    flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'en'}})));
-    await render({compaction:{reason:'manual'}});
+    installChatRenderers([]);flush();
+    useStore.setState(s=>({settings:{...s.settings,language:'en'}}));flush();
+    await showChat({compaction:{reason:'manual'}});
     check(document.querySelector('.compaction-card')?.textContent.includes('Compacting context…'),'compaction must follow the app language');
     window.__fixtureInput={method:'Emulation.setEmulatedMedia',params:{features:[{name:'prefers-reduced-motion',value:'reduce'}]}};
     await until(()=>!window.__fixtureInput,'emulate reduced motion');
     check(matchMedia('(prefers-reduced-motion: reduce)').matches&&getComputedStyle(document.querySelector('.compaction-heading svg')).animationName==='none','reduced motion must disable the active animation');
-    await render({running:false,records:[user,saved]});
+    await showChat({running:false,records:[user,saved]});
     document.querySelector('.compaction-card summary').click();await wait();
     `,
       { viewport: { width: 900, height: 800 } },
@@ -167,16 +244,21 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "running-status",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,flush}=await import("solid-js");
     const {RunningIndicator}=await import(${fixtureImport(new URL("./RunningIndicator.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'ja'}})));
-    const render=(props={})=>flushSync(()=>root.render(<RunningIndicator turnKey="session/turn-1" {...props}/>));
-    render();
+    const root=document.getElementById('root');
+    useStore.setState(s=>({settings:{...s.settings,language:'ja'}}));flush();
+    const [scene,setScene]=createSignal({kind:'empty',props:{}});
+    window.__fixtureDispose=render(()=>
+      <Show when={scene().kind==='running'}>
+        <RunningIndicator turnKey="session/turn-1" symbol={scene().props.symbol} message={scene().props.message}/>
+      </Show>,root);
+    const showRunning=(props={})=>{setScene({kind:'running',props});flush();};
+    showRunning();
     await wait();
     const line=document.querySelector('p.running[role="status"]');
     const spinner=()=>line.querySelector('[data-turn-spinner]');
@@ -193,18 +275,18 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(Math.abs(centerY(initial)-centerY(line.lastElementChild))<1,'spinner and Japanese label share a vertical center');
     await new Promise(resolve=>setTimeout(resolve,2900));
     check(sameSpinner() && label()==='処理中…','turn spinner and default label stay stable while waiting');
-    flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'en'}})));
+    useStore.setState(s=>({settings:{...s.settings,language:'en'}}));flush();
     check(label()==='Working…' && sameSpinner(),'language change updates only the translated label');
-    render({message:'Shipping it'});
+    showRunning({message:'Shipping it'});
     check(label()==='Shipping it' && sameSpinner(),'extension message keeps the turn spinner');
-    render({symbol:'🐖',message:'Shipping it'});
+    showRunning({symbol:'🐖',message:'Shipping it'});
     check(!spinner() && line.textContent.includes('🐖') && line.textContent.includes('Shipping it'),'extension symbol replaces the spinner');
-    render();
+    showRunning();
     window.__fixtureInput={method:'Emulation.setEmulatedMedia',params:{features:[{name:'prefers-reduced-motion',value:'reduce'}]}};
     await until(()=>!window.__fixtureInput && matchMedia('(prefers-reduced-motion: reduce)').matches,'emulate reduced motion');
     check(line.getAnimations({subtree:true}).every(a=>a.playState!=='running'),'reduced motion stops spinner animations');
     check(label()==='Working…','reduced motion retains the status label');
-    root.unmount();
+    setScene({kind:'empty',props:{}});flush();
   `,
     ),
   60_000,
@@ -216,21 +298,21 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "sidebar-selection",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {SidebarSessions}=await import(${fixtureImport(new URL("./SidebarSessions.tsx", import.meta.url))});
     const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
     await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
     ${fixtureHelpers}
     const sessions=cwd=>Array.from({length:18},(_,index)=>({id:cwd+index,cwd,title:cwd+' chat '+index,modified:100-index}));
-    flushSync(()=>useStore.setState(s=>({
+    useStore.setState(s=>({
       page:'chat',active:undefined,pendingOpens:{},snapshots:{},pendingUI:[],
       sessions:{general:sessions('general'),many:sessions('many'),next:sessions('next').slice(0,1)},
       bootstrap:{...s.bootstrap,generalCwd:'general',projects:['many','next'],desktop:{sessions:{many16:{pinned:true},many17:{pinned:true}}}},
       settings:{...s.settings,language:'en'},
-    })));
-    const root=createFixtureRoot(createRoot);
-    flushSync(()=>root.render(<aside className="sidebar" style={{width:260,height:'100vh'}}><SidebarSessions/></aside>));
+    }));flush();
+    const root=document.getElementById('root');
+    window.__fixtureDispose=render(()=><aside class="sidebar" style={{width:'260px',height:'100vh'}}><SidebarSessions/></aside>,root);flush();
     await wait();
     const general=document.querySelector('.sidebar-section');
     check(!document.querySelector('.sidebar [title]'),'sidebar controls and project paths must not render native tooltips');
@@ -242,7 +324,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const baseline=measure();
     check(baseline.general===5&&baseline.project===7,'initial recent slots must exclude pinned rows');
     for(const active of ['many0','many4','many8','many16','general0','general11','many15']){
-      flushSync(()=>useStore.setState({active}));await wait();
+      useStore.setState({active});flush();await wait();
       check(JSON.stringify(measure())===JSON.stringify(baseline),'selection must not change row counts, list height or following project position: '+active);
       if(active)check(document.querySelector('.thread[aria-current="page"]'),'selected old and pinned chats must stay visible: '+active);
     }
@@ -289,16 +371,25 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await runUiFixture(
       "titlebar",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,Show,flush}=await import("solid-js");
       const {WindowTitlebar}=await import(${fixtureImport(new URL("./WindowTitlebar.tsx", import.meta.url))});
       const {MainViewport}=await import(${fixtureImport(new URL("./MainViewport.tsx", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
       const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-      const root=createFixtureRoot(createRoot);
+      const root=document.getElementById('root');
+      const [scene,setScene]=createSignal({kind:'empty',props:{collapsed:false}});
+      window.__fixtureDispose=render(()=>
+        <Show when={scene().kind==='titlebar'}>
+          <div class={'app-shell'+(scene().props.collapsed?' sidebar-collapsed':'')}>
+            <aside class="sidebar"/>
+            <MainViewport><div id="page">Content</div></MainViewport>
+            <WindowTitlebar maximized={false} onAction={()=>{}}/>
+          </div>
+        </Show>,root);
       for(const collapsed of [false,true]){
-        flushSync(()=>root.render(<div className={'app-shell'+(collapsed?' sidebar-collapsed':'')}><aside className="sidebar"/><MainViewport><div id="page">Content</div></MainViewport><WindowTitlebar maximized={false} onAction={()=>{}}/></div>));
+        setScene({kind:'titlebar',props:{collapsed}});flush();
         await pause(350);
         const bar=document.querySelector('.window-titlebar'),clip=document.querySelector('.main-clip'),content=bar.firstElementChild,page=document.querySelector('#page');
         check(getComputedStyle(bar).transitionDuration.split(',')[0]==='0.3s','band animation must take 300ms');
@@ -325,28 +416,39 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const after=page.getBoundingClientRect();
         check(before.y===after.y && before.height===after.height,'animation must not shift or resize the page');
       }
-      root.unmount();
+      setScene({kind:'empty',props:{collapsed:false}});flush();
       `,
     );
     await runUiFixture(
       "titlebar-chat",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,Show,flush}=await import("solid-js");
       const {WindowTitlebar}=await import(${fixtureImport(new URL("./WindowTitlebar.tsx", import.meta.url))});
       const {MainViewport}=await import(${fixtureImport(new URL("./MainViewport.tsx", import.meta.url))});
       const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-      const render=async node=>{flushSync(()=>root.render(node));await wait();};
+      const root=document.getElementById('root'),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const metrics=window.__fixtureMetrics={};
       const base={address:{hostId:'ui',sessionId:'chat',epoch:1},snapshotSeq:1,info:{id:'chat',cwd:'fixture',title:'Fixture',modified:1},effort:'off',effortLevels:[],ready:false};
       const transcript=records=>({records,tools:{},history:{revision:'branch'},current:null,running:false,liveToEntry:{}});
       const user=i=>({id:'r'+i,parentId:null,branchId:'branch',order:i,kind:'message',message:{role:'user',content:'Question '+i+' '+(i===5?'needle-search ':'')+'wrapping words '.repeat(20),timestamp:i}});
+      const [scene,setScene]=createSignal({kind:'empty',props:{collapsed:false,snapshot:undefined}});
+      window.__fixtureDispose=render(()=>
+        <Show when={scene().kind==='titlebar-chat'}>
+          <div class={'app-shell'+(scene().props.collapsed?' sidebar-collapsed':'')}>
+            <aside class="sidebar"/>
+            <MainViewport><Chat snapshot={scene().props.snapshot}/></MainViewport>
+            <WindowTitlebar maximized={false} onAction={()=>{}}/>
+          </div>
+        </Show>,root);
+      const showTitlebarChat=collapsed=>{
+        setScene({kind:'titlebar-chat',props:{collapsed,snapshot:{...base,transcript:transcript(Array.from({length:40},(_,i)=>user(i)))}}});
+      };
       ${titlebarChatFixture}
       check(metrics.titlebarClipping.length===6,'all sidebar/reader-position combinations must run');
-      root.unmount();
+      setScene({kind:'empty',props:{collapsed:false,snapshot:undefined}});flush();
       `,
       { viewport: { width: 1100, height: 800 } },
     );
@@ -360,23 +462,27 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "composer-image-preview",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,Show,flush}=await import("solid-js");
       const {Composer}=await import(${fixtureImport(new URL("./Composer.tsx", import.meta.url))});
       const {drafts}=await import(${fixtureImport(new URL("./draft-store.ts", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
-      flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'en'}})));
+      const root=document.getElementById('root');
+      useStore.setState(s=>({settings:{...s.settings,language:'en'}}));flush();
       window.__requests={listSlashCommands:async()=>[],syncDraft:async()=>({})};
       const address={hostId:'images',sessionId:'images',epoch:1};
       const snapshot={address,snapshotSeq:1,info:{id:'images',cwd:'fixture',title:'Fixture',modified:1},effort:'off',effortLevels:[],ready:true,modelCatalog:[],transcript:{records:[],tools:{},history:{revision:'branch'},current:null,running:false,liveToEntry:{}}};
       const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
       const context=canvas.getContext('2d');
       const images=['red','blue'].map((color,index)=>{context.fillStyle=color;context.fillRect(0,0,160,90);return {id:'image-'+index,image:{type:'image',mimeType:'image/png',data:canvas.toDataURL('image/png').split(',')[1]}};});
-      drafts.edit(address,content=>({...content,text:'Keep this draft',images}));
-      flushSync(()=>root.render(<div className="chat-shell" style={{height:350}}><Composer snapshot={snapshot}/></div>));await wait();
+      drafts.edit(address,content=>({...content,text:'Keep this draft',images}));flush();
+      const [scene,setScene]=createSignal({kind:'composer',props:{snapshot}});
+      window.__fixtureDispose=render(()=>
+        <Show when={scene().kind==='composer'}>
+          <div class="chat-shell" style={{height:'350px'}}><Composer snapshot={scene().props.snapshot}/></div>
+        </Show>,root);flush();await wait();
       const click=async element=>{check(element,'missing click target');element.click();await wait();};
       let submissions=0;document.querySelector('form.composer').addEventListener('submit',()=>submissions++);
       const bounds=()=>JSON.stringify(['form.composer','.composer-attachment'].map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.y,r.width,r.height];}));
@@ -403,7 +509,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(viewer?.open && !viewer.querySelector('.image-viewer-footer'),'the remaining attachment must open as a single image');
       await click(viewer.querySelector('[aria-label="Close image viewer"]'));
       check(!document.querySelector('.image-viewer') && drafts.read(address).content.text==='Keep this draft' && submissions===0,'closing the viewer must preserve the draft');
-      root.unmount();
+      setScene({kind:'empty',props:{snapshot:undefined}});flush();
       `,
     ),
   60_000,
@@ -424,13 +530,44 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     try {
       const source = (name: string) =>
         JSON.stringify(fileURLToPath(new URL(name, import.meta.url)));
+      const markdownSamples = [
+        [
+          "| A | B |",
+          "| - | - |",
+          "| 1 | 2 |",
+          "",
+          "[go][ref]",
+          "",
+          "[ref]: https://example.com",
+          "",
+          "\u0060\u0060\u0060ts",
+          "const x=1",
+          "\u0060\u0060\u0060",
+          "",
+          "$x^2$",
+        ].join("\n"),
+        "A &amp; B &copy; &NotEqualTilde;",
+        "$x^2$\n\n$$ x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} $$",
+        "$\\notARealCommand{x}$",
+        "<script>alert(1)</script>\n\n[bad](javascript:alert) [chat](pi://session/opaque-session-id)",
+      ];
+      if (markdownSamples.length !== 5)
+        throw new Error("Expected all five original Markdown samples");
+      const markdownReference = markdownReferenceFixture.html;
+      if (
+        !Array.isArray(markdownReference) ||
+        markdownReference.length !== 5 ||
+        markdownReference.some((html) => typeof html !== "string")
+      )
+        throw new Error(
+          "Expected five independent browser Markdown HTML results",
+        );
       const entry = join(dir, "fixture.tsx");
       await Bun.write(
         entry,
         `
-      import {useState} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react")))};
-      import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
-      import {flushSync} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom")))};
+      import {render} from "@solidjs/web";
+      import {createEffect,createMemo,createSignal,For,Match,Show,Switch,flush} from "solid-js";
       import {Chat} from ${source("./App.tsx")};
       import {Composer} from ${source("./Composer.tsx")};
       import {ModelPicker} from ${source("./ModelPicker.tsx")};
@@ -452,13 +589,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       import {expandSnapshotDelta} from ${source("../shared/snapshot-delta.ts")};
       import {ToolBlock,ToolGroup,ThinkingBlock} from ${source("./ToolBlock.tsx")};
       import {DisclosureScope} from ${source("./patterns/LazyDetails.tsx")};
-      import {Markdown,BuiltinMarkdown,markdownComponents} from ${source("./MessageContent.tsx")};
-      import ReactMarkdown from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-markdown")))};
-      import remarkGfm from ${JSON.stringify(fileURLToPath(import.meta.resolve("remark-gfm")))};
-      import remarkMath from ${JSON.stringify(fileURLToPath(import.meta.resolve("remark-math")))};
-      import rehypeKatex from ${JSON.stringify(fileURLToPath(import.meta.resolve("rehype-katex")))};
-      import {normalizeMath} from ${source("../shared/math.ts")};
-      import {markdownUrl} from ${source("./markdown-url.ts")};
+      import {Markdown,BuiltinMarkdown} from ${source("./MessageContent.tsx")};
       import {CodeText,TerminalOutput} from ${source("./HighlightedCode.tsx")};
       import {SyntaxRangesContext} from ${source("./SyntaxText.tsx")};
       import {sizeEditor} from ${source("./ComposerEditor.tsx")};
@@ -468,13 +599,178 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       import {markdownWorker} from ${source("./markdown-worker-client.ts")};
       import {installChatRenderers} from ${source("./chat-renderer-registry.ts")};
       import {useStore} from ${source("./store.ts")};
-      const root=createRoot(document.getElementById("root"));
+      async function runTranscriptFixture(){
       ${syntaxFixture}
       const wait=()=>new Promise(resolve=>{const timer=setTimeout(resolve,100);requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve();}));});
       const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const check=(value,message)=>{if(!value) throw new Error(message);};
+      const comparableDOM=element=>{
+        const children=[];
+        for(const node of element.childNodes){
+          if(node.nodeType===Node.COMMENT_NODE&&['','!$'].includes(node.nodeValue))continue;
+          if(node.nodeType===Node.TEXT_NODE){
+            if(!node.data||(['TABLE','THEAD','TBODY','TFOOT','TR'].includes(element.tagName)&&!node.data.trim()))continue;
+            if(typeof children.at(-1)==='string')children[children.length-1]+=node.data;
+            else children.push(node.data);
+          }else if(node.nodeType===Node.ELEMENT_NODE)children.push(comparableDOM(node));
+          else children.push([node.nodeType,node.nodeValue]);
+        }
+        return [element.localName,element.namespaceURI,[...element.attributes].filter(attribute=>attribute.name!=='_hk'&&!(attribute.name==='xmlns'&&attribute.value===element.namespaceURI))
+          .map(attribute=>[attribute.name,attribute.name==='style'?element.style.cssText:attribute.value]).sort(),children];
+      };
       const until=async(predicate,message)=>{const end=performance.now()+3000;while(!predicate()){check(performance.now()<end,message);await wait();}};
-      const render=async node=>{flushSync(()=>root.render(node));await wait();check(!document.querySelector('#root [title]'),'chat UI must not render native title tooltips');};
+      const markdownSamples=${JSON.stringify(markdownSamples)};
+      const markdownReference=${JSON.stringify(markdownReference)};
+      check(markdownSamples.length===5&&markdownReference.length===5,"all five independent Markdown samples must be supplied");
+      const [scene,setScene]=createSignal({kind:"empty",props:{}});
+      function TranscriptScene(){
+        return <Switch>
+          <Match when={scene().kind==="usage"}>
+            <div style={{width:scene().props.width+"px"}}><ProviderUsageView entries={scene().props.entries} now={scene().props.now} display={scene().props.display}/></div>
+          </Match>
+          <Match when={scene().kind==="stored-chat"}>
+            <Show when={scene().props.viewKey} keyed>{viewKey=><StoredChat id={scene().props.id}/>}</Show>
+          </Match>
+          <Match when={scene().kind==="session-list"}>
+            <SessionList cwd={scene().props.cwd}/>
+          </Match>
+          <Match when={scene().kind==="markdown-table"}>
+            <article class={scene().props.assistant?"message assistant":"message"} style={{width:scene().props.width+"px"}}>
+              <div class="prose table-fixture"><Markdown text={scene().props.text}/></div>
+            </article>
+          </Match>
+          <Match when={scene().kind==="markdown"}>
+            <Markdown text={scene().props.text} streaming={scene().props.streaming}/>
+          </Match>
+          <Match when={scene().kind==="markdown-stability"}>
+            <article class="message"><div class="prose markdown-stability" style={{width:"800px"}}><Markdown text={scene().props.text}/></div></article>
+          </Match>
+          <Match when={scene().kind==="scoped-tool"}>
+            <DisclosureScope id={scene().props.scopeId} values={scene().props.values} reveal={scene().props.reveal}>
+              <ToolBlock call={scene().props.tool.call} state={scene().props.tool.state} live={scene().props.tool.live} card={scene().props.tool.card}/>
+            </DisclosureScope>
+          </Match>
+          <Match when={scene().kind==="terminal"}>
+            <div class="tool-body"><pre class="tool-term-output"><TerminalOutput text={scene().props.text}/></pre></div>
+          </Match>
+          <Match when={scene().kind==="thinking"}>
+            <ThinkingBlock text={scene().props.text} label={scene().props.label} active={scene().props.active}/>
+          </Match>
+          <Match when={scene().kind==="tool"}>
+            <ToolBlock call={scene().props.call} state={scene().props.state} live={scene().props.live} card={scene().props.card}/>
+          </Match>
+          <Match when={scene().kind==="code"}>
+            <CodeText text={scene().props.text} language={scene().props.language}/>
+          </Match>
+          <Match when={scene().kind==="highlight-direct"}>
+            <pre><CodeText text={scene().props.text} language="ts"/></pre>
+          </Match>
+          <Match when={scene().kind==="highlight-markdown"}>
+            <Markdown text={'~~~ts\\n'+scene().props.text+'\\n~~~'}/>
+          </Match>
+          <Match when={scene().kind==="highlight-write"}>
+            <ToolBlock call={{id:"stream-write",name:"write",arguments:{path:"stream.ts",content:scene().props.text}}} live/>
+          </Match>
+          <Match when={scene().kind==="highlight-edit"}>
+            <ToolBlock call={{id:"stream-edit",name:"edit",arguments:{path:"stream.ts"}}} state={{status:"done",result:{details:{diff:scene().props.text}}}} live={false}/>
+          </Match>
+          <Match when={scene().kind==="highlight-ansi"}>
+            <ToolBlock call={{id:"stream-ansi",name:"bash",arguments:{command:"echo stream"}}} state={{status:"running",result:{content:[{type:"text",text:scene().props.text}]}}} live/>
+          </Match>
+          <Match when={scene().kind==="tool-group"}>
+            <ToolGroup calls={scene().props.calls} tools={scene().props.tools} live={scene().props.live}/>
+          </Match>
+          <Match when={scene().kind==="scoped-group"}>
+            <DisclosureScope id={scene().props.scopeId}>
+              <ToolGroup calls={scene().props.calls} tools={scene().props.tools} live={scene().props.live}/>
+            </DisclosureScope>
+          </Match>
+          <Match when={scene().kind==="composer-shell"}>
+            <div class="chat-shell" style={{height:scene().props.height+"px"}}><Composer snapshot={scene().props.snapshot}/></div>
+          </Match>
+          <Match when={scene().kind==="composer"}>
+            <Composer snapshot={scene().props.snapshot}/>
+          </Match>
+          <Match when={scene().kind==="opening-composer"}>
+            <OpeningComposer preview={scene().props.preview}/>
+          </Match>
+          <Match when={scene().kind==="queue"}>
+            <div style={{width:"340px"}}>
+              <MessageQueue items={scene().props.items} steering={scene().props.steering}
+                onEdit={id=>{if(scene().props.recordActions)queueActions.push("edit:"+id);}}
+                onDelete={id=>{if(scene().props.recordActions)queueActions.push("delete:"+id);}}/>
+            </div>
+          </Match>
+          <Match when={scene().kind==="model-picker"}>
+            <div class={scene().props.layout==="narrow"?"pane-view":"chat-shell"} style={scene().props.layout==="narrow"
+              ? {position:"absolute",overflow:"hidden",left:"200px",top:"0px",width:"330px",height:"500px"}
+              : {height:"500px"}}>
+              <div style={scene().props.layout==="narrow"
+                ? {position:"absolute",right:"60px",bottom:"20px"}
+                : {"margin-top":"auto","align-self":"flex-end"}}>
+                <ModelPicker selection={scene().props.selection} onSelect={()=>{}}/>
+              </div>
+            </div>
+          </Match>
+          <Match when={scene().kind==="settings"}><Settings/></Match>
+          <Match when={scene().kind==="annotation-editor"}><AnnotationFixture/></Match>
+          <Match when={scene().kind==="annotation-drafts"}>
+            <div class="composer" style={{width:"260px"}}><AnnotationDrafts annotations={scene().props.annotations} onRemove={()=>{}}/><textarea/></div>
+          </Match>
+          <Match when={scene().kind==="annotation-targets"}>
+            <article class="message assistant">
+              <div class="before-label"><Markdown text="Response content"/></div>
+              <ThinkingBlock text="Reasoning content" label="Thinking" active={false}/>
+              <ThinkingBlock text="" label="Thinking" active/>
+              <ToolBlock call={{id:"annotation-shell",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:"Execution result"}]}}} live={false}/>
+              <ToolBlock call={scene().props.call} state={{status:"done"}} live={false}/>
+              <ToolGroup calls={[scene().props.call]} tools={{}} live={false}/>
+              <div class="after-label"><Markdown text="More response content"/></div>
+              <div class="response-footer"><strong>Finished</strong><time>12:00</time></div>
+              <button type="button">Show work</button>
+            </article>
+            <AnnotationPopover onAdd={()=>{}}/>
+          </Match>
+          <Match when={scene().kind==="tool-annotations"}>
+            <Show when={String(scene().props.grouped)} keyed>{groupKey=><ToolAnnotationFixture grouped={scene().props.grouped}/>}</Show>
+          </Match>
+          <Match when={scene().kind==="card-swatches"}>
+            <div><For each={scene().props.classes}>{name=><div class={name}>Card text</div>}</For></div>
+          </Match>
+          <Match when={scene().kind==="preview-contract"}>
+            <Show when={scene().props.viewKey} keyed>{viewKey=>
+              <article class="message assistant" style={{width:scene().props.width+"px"}}>
+                <ToolBlock call={{id:"contract-shell",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:scene().props.output}]}}} live={false}/>
+                <ToolBlock call={{id:"contract-edit",name:"edit",arguments:{path:"file.ts"}}} state={{status:"done",result:{details:{diff:scene().props.output}}}} live={false}/>
+              </article>
+            }</Show>
+          </Match>
+          <Match when={scene().kind==="more-chats"}>
+            <Show when={scene().props.viewKey} keyed>{viewKey=>
+              <div class="project-threads" style={{width:scene().props.width+"px"}}><SessionList cwd={scene().props.cwd}/></div>
+            }</Show>
+          </Match>
+          <Match when={scene().kind==="sidebar-footer"}>
+            <aside class="sidebar" style={{height:"180px"}}><div class="project-list"/><div class="sidebar-footer"><button class="sidebar-icon">A</button><button class="sidebar-icon">B</button></div></aside>
+          </Match>
+          <Match when={scene().kind==="scrollbar-audit"}>
+            <div class="scrollbar-audit" style={{width:scene().props.width+"px"}} innerHTML={scene().props.html}/>
+          </Match>
+          <Match when={scene().kind==="blank"}><div/></Match>
+        </Switch>;
+      }
+      function EmptyRenderer(){return null;}
+      const testHostDisposers=new Set();
+      const disposeRoot=render(()=><TranscriptScene/>,document.getElementById("root"));
+      window.__fixtureDispose=()=>{
+        for(const dispose of testHostDisposers)dispose();
+        testHostDisposers.clear();
+        disposeRoot();flush();
+      };
+      const showScene=async(kind,props={})=>{
+        setScene({kind,props});flush();await wait();
+        check(!document.querySelector('#root [title]'),'chat UI must not render native title tooltips');
+      };
       const metrics=window.__transcriptMetrics={wheels:[],loaded:[],stageTimes:[]};
       let currentStage='setup',stageStarted=performance.now();
       Object.defineProperty(metrics,'stage',{enumerable:true,get:()=>currentStage,set:next=>{
@@ -495,9 +791,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const rowTop=row?.getBoundingClientRect().top;
         let received;
         element.addEventListener("wheel",event=>{received=event;},{once:true,passive:true});
-        window.__transcriptWheel={type:"mouseWheel",x:rect.left+(element.matches(".thread-scroll")?12:rect.width/2),y:rect.top+Math.min(rect.height,innerHeight-rect.top)/2,deltaX:0,deltaY};
+        const x=rect.left+(element.matches(".thread-scroll")?12:rect.width/2),y=(Math.max(0,rect.top)+Math.min(rect.bottom,innerHeight))/2;
+        const hit=document.elementFromPoint(x,y);
+        check(element.contains(hit),"wheel input must hit its scroll container: "+JSON.stringify({target:element.className,hit:hit?.outerHTML.slice(0,400),rect,x,y}));
+        window.__transcriptWheel={type:"mouseMoved",x,y,buttons:0};
+        await until(()=>!window.__transcriptWheel,"CDP did not move to the wheel target");
+        window.__transcriptWheel={type:"mouseWheel",x,y,deltaX:0,deltaY};
         await until(()=>!window.__transcriptWheel,"CDP did not dispatch wheel input");
-        await until(()=>Math.abs(element.scrollTop-before)>2,"native wheel did not move the scroll container");
+        await until(()=>Math.abs(element.scrollTop-before)>2,"native wheel did not move the scroll container: "+JSON.stringify({target:element.className,before,expected,rect,x,y,received:!!received}));
         let previous=element.scrollTop,stable=0;
         for(let frame=0;frame<120 && stable<4;frame++){await wait();const top=element.scrollTop;stable=Math.abs(top-previous)<0.5?stable+1:0;previous=top;}
         const after=element.scrollTop;
@@ -509,7 +810,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       }
       // Production usage dock: sidebar width, 8px framed bars, display preference, stale data and scrolling.
       for(const width of [240,210]){
-        await render(<div style={{width}}><ProviderUsageView entries={usageFixtures} now={usageFixtureTime}/></div>);
+        await showScene("usage",{width,entries:usageFixtures,now:usageFixtureTime});
         const card=document.querySelector('.provider-usage-card');
         const rows=[...card.querySelectorAll('.provider-usage-row')];
         check(card.getBoundingClientRect().width===width,'usage dock must follow available sidebar width');
@@ -518,10 +819,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check([...card.querySelectorAll('.provider-usage-percent')].every(p=>p.textContent.endsWith('%')&&Number.isFinite(parseFloat(p.textContent))),'usage rows must show only the bar and its percentage');
         check(!card.querySelector('.provider-usage-reset'),'usage reset time must stay out of the row text');
         check(!card.textContent.includes('NaN'),'unknown reset/duration must not be invented');
-        await render(<div style={{width}}><ProviderUsageView entries={usageFixtures} now={usageFixtureTime} display="used"/></div>);
+        await showScene("usage",{width,entries:usageFixtures,now:usageFixtureTime,display:"used"});
         check([...document.querySelectorAll('.provider-usage-row')].some(r=>r.getAttribute('aria-label').includes('88%')),'usage preference must change the reported percentage');
         const lots=Array.from({length:30},(_,i)=>({...usageFixtures[0],key:'usage-'+i,label:'Account '+i}));
-        await render(<div style={{width}}><ProviderUsageView entries={lots} now={usageFixtureTime}/></div>);
+        await showScene("usage",{width,entries:lots,now:usageFixtureTime});
         const list=document.querySelector('.provider-usage-list');
         check(list.scrollHeight>list.clientHeight,'many accounts must scroll inside the usage dock');
         list.scrollTop=list.scrollHeight;await wait();
@@ -533,13 +834,16 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const transcript=records=>({records,tools:{},history:{revision:"branch"},current:null,running:false,liveToEntry:{}});
       const user=i=>record("r"+i,i,{role:"user",content:"Question "+i+" "+(i===5?"needle-search ":"")+"wrapping words ".repeat(20),timestamp:i});
       const assistant=(id,order,content)=>record(id,order,{role:"assistant",content,api:"openai-responses",provider:"fixture",model:"fixture",usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},stopReason:"stop",timestamp:order});
-      function StoredChat({id}){const snapshot=useStore(state=>state.snapshots[id]);return <Chat snapshot={snapshot}/>;}
-      const show=async snapshot=>{flushSync(()=>useStore.setState(state=>({snapshots:{...state.snapshots,[snapshot.info.id]:snapshot},settings:{...state.settings,language:"en"}})));await render(<StoredChat key={snapshot.info.id+":"+snapshot.address.epoch} id={snapshot.info.id}/>);};
+      function StoredChat(props){const snapshot=useStore(state=>state.snapshots[props.id]);return <Chat snapshot={snapshot()}/>;}
+      const show=async snapshot=>{
+        useStore.setState(state=>({snapshots:{...state.snapshots,[snapshot.info.id]:snapshot},settings:{...state.settings,language:"en"}}));flush();
+        await showScene("stored-chat",{id:snapshot.info.id,viewKey:snapshot.info.id+":"+snapshot.address.epoch});
+      };
       let snapshot;
       const beforeStatus=useStore.getState();
       const statusSnapshot={...base,ready:true,transcript:{...transcript([]),running:true}};
-      flushSync(()=>useStore.setState({settings:{...beforeStatus.settings,language:'en'},sessions:{fixture:[base.info]},snapshots:{chat:statusSnapshot},pendingUI:[],pendingOpens:{},bootstrap:{...beforeStatus.bootstrap,desktop:{sessions:{}}}}));
-      await render(<SessionList cwd="fixture"/>);
+      useStore.setState({settings:{...beforeStatus.settings,language:'en'},sessions:{fixture:[base.info]},snapshots:{chat:statusSnapshot},pendingUI:[],pendingOpens:{},bootstrap:{...beforeStatus.bootstrap,desktop:{sessions:{}}}});flush();
+      await showScene("session-list",{cwd:"fixture"});
       const statusRow=document.querySelector('.thread');
       const statusBounds=statusRow.getBoundingClientRect();
       check(!!statusRow.querySelector('.session-dot.running'),'running chat must start with a working dot');
@@ -553,11 +857,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const bounds=statusRow.getBoundingClientRect();
         check(bounds.x===statusBounds.x && bounds.y===statusBounds.y && bounds.width===statusBounds.width && bounds.height===statusBounds.height,'failure must not move or resize the chat row');
       };
-      flushSync(()=>useStore.setState({snapshots:{chat:{...statusSnapshot,failure:'WebSocket closed 1012'}}}));await wait();checkFailedDot();
-      flushSync(()=>useStore.setState({snapshots:{chat:{...statusSnapshot,failure:'WebSocket closed 1012',transcript:transcript([])}},bootstrap:{...beforeStatus.bootstrap,desktop:{sessions:{chat:{completion:{id:'failed',outcome:'error'},readCompletionId:'failed'}}}}}));await wait();checkFailedDot();
-      flushSync(()=>useStore.setState({snapshots:{chat:statusSnapshot}}));await wait();
+      useStore.setState({snapshots:{chat:{...statusSnapshot,failure:'WebSocket closed 1012'}}});flush();await wait();checkFailedDot();
+      useStore.setState({snapshots:{chat:{...statusSnapshot,failure:'WebSocket closed 1012',transcript:transcript([])}},bootstrap:{...beforeStatus.bootstrap,desktop:{sessions:{chat:{completion:{id:'failed',outcome:'error'},readCompletionId:'failed'}}}}});flush();await wait();checkFailedDot();
+      useStore.setState({snapshots:{chat:statusSnapshot}});flush();await wait();
       check(!!statusRow.querySelector('.session-dot.running'),'restarting the chat must restore the working dot');
-      await render(null);flushSync(()=>useStore.setState(beforeStatus,true));
+      await showScene("empty");useStore.setState(beforeStatus,true);flush();
       // Real-chat titlebar geometry/retention checks run unchanged in the
       // dedicated titlebar fixture above, rather than consuming this deadline.
       metrics.stage="response-errors";
@@ -585,7 +889,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         for(const width of [900,360]){
           spacingThread.style.width=width+"px";await wait();
           const turn=document.querySelector('[data-record-id="spacing-first"]');
-          const footer=turn.querySelector(".response-footer"),meta=footer.querySelector(".response-meta"),actions=footer.querySelector(".response-actions");
+          const footer=turn.querySelector(".response-footer"),meta=footer.querySelector(".response-summary"),actions=footer.querySelector(".response-actions");
           const next=document.querySelector('[data-record-id="r2"]');
           const boundary=next.querySelector(changed?".model-divider":".user-bubble");
           if(changed){
@@ -595,7 +899,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             check(labels[0].getAttribute('aria-description')==='anthropic/claude-opus-5-5'&&labels[1].getAttribute('aria-description')==='openai-codex/gpt-6.1-sol','full model identities remain accessible without native tooltips');
           }
           const metaRect=meta.getBoundingClientRect(),actionsRect=actions.getBoundingClientRect();
-          check(actionsRect.top>=metaRect.top-1 && actionsRect.bottom<=metaRect.bottom+3 && actionsRect.left>=metaRect.right-1,"response actions must share the metadata row, not reserve a hidden row or overlap metadata");
+          check(actionsRect.top>=metaRect.top-1 && actionsRect.bottom<=metaRect.bottom+3 && actionsRect.left>=metaRect.right-1,"response actions must share the summary row, not reserve a hidden row or overlap the summary");
           const gap=boundary.getBoundingClientRect().top-footer.getBoundingClientRect().bottom;
           check(Math.abs(gap-28)<=1,"response spacing must be a single 28px gap, including before a model divider: "+gap);
           if(changed) check(Math.abs(next.querySelector(".user-bubble").getBoundingClientRect().top-boundary.getBoundingClientRect().bottom-1.5*parseFloat(getComputedStyle(document.documentElement).fontSize))<=1,"model divider must retain its normal bottom spacing");
@@ -624,7 +928,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const tableScale=document.documentElement.style.getPropertyValue('--font-scale');
       for(const width of [280,740])for(const scale of [1,1.25]){
         document.documentElement.style.setProperty('--font-scale',String(scale));
-        await render(<article className="message assistant" style={{width}}><div className="prose table-fixture"><Markdown text={tableText}/></div></article>);
+        await showScene("markdown-table",{width,text:tableText,assistant:true});
         await until(()=>document.querySelector('.markdown-table-scroll td code'),'Markdown table must finish rendering');
         const host=document.querySelector('.table-fixture'),scroller=host.querySelector('.markdown-table-scroll'),table=scroller.querySelector('table');
         check(host.scrollWidth<=width && scroller.getBoundingClientRect().width<=width,'tables must not widen the conversation');
@@ -643,17 +947,17 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         metrics.markdownTables.push({width,scale,height:table.getBoundingClientRect().height});
       }
       const wideTable=['| commit | path | result |','| --- | --- | --- |','| '+String.fromCharCode(96)+'a'.repeat(80)+String.fromCharCode(96)+' | src/output.ts | Last column |'].join('\\n');
-      await render(<article className="message" style={{width:280}}><div className="prose table-fixture"><Markdown text={wideTable}/></div></article>);
+      await showScene("markdown-table",{width:280,text:wideTable,assistant:false});
       await until(()=>document.querySelector('.markdown-table-scroll td')?.textContent==='a'.repeat(80),'wide table must finish rendering');
       const wideScroller=document.querySelector('.markdown-table-scroll');
       check(wideScroller.scrollWidth>wideScroller.clientWidth && document.querySelector('.table-fixture').scrollWidth<=280,'unbreakable wide tables must scroll inside their own frame');
       wideScroller.scrollLeft=wideScroller.scrollWidth;await wait();
       check(wideScroller.querySelector('tr:last-child td:last-child').getBoundingClientRect().right<=wideScroller.getBoundingClientRect().right,'last table column must remain reachable');
       if(tableScale)document.documentElement.style.setProperty('--font-scale',tableScale);else document.documentElement.style.removeProperty('--font-scale');
-      await render(<Markdown text={'~~~javascript\\nconst fixed = 1;\\n~~~\\n\\nBefore'}/>);
+      await showScene("markdown",{text:'~~~javascript\\nconst fixed = 1;\\n~~~\\n\\nBefore'});
       await until(()=>document.querySelector("code"),"initial Markdown must finish through its worker");
       const streamingCode=document.querySelector(".syntax-token")?.closest("code")??document.querySelector("code");
-      await render(<Markdown text={'~~~javascript\\nconst fixed = 1;\\n~~~\\n\\nAfter'}/>);
+      await showScene("markdown",{text:'~~~javascript\\nconst fixed = 1;\\n~~~\\n\\nAfter'});
       check(streamingCode===document.querySelector("code"),"streaming Markdown must preserve unchanged code DOM, not remount its highlighter");
       // Check the pending commit itself, before the worker can conceal a layout flash.
       metrics.retainedMarkdown=[];
@@ -663,8 +967,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         '## Streaming nested list\\n\\n- Parent\\n  - **Stable** item',
         '> **Stable** quote'
       ]){
-        const makeNode=text=><article className="message"><div className="prose markdown-stability" style={{width:800}}><Markdown text={text}/></div></article>;
-        await render(makeNode(initial));
+        await showScene("markdown-stability",{text:initial});
         await until(()=>!document.querySelector('.markdown-pending-source'),"initial Markdown must finish before measuring pending geometry");
         const host=document.querySelector('.markdown-stability'),stable=host.querySelector('strong')??host.querySelector('h2');
         const height=host.getBoundingClientRect().height;
@@ -674,7 +977,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         let latest;
         for(const suffix of [' appended',' appended again',' appended again finally']){
           latest=initial+suffix;
-          flushSync(()=>root.render(makeNode(latest)));
+          setScene({kind:"markdown-stability",props:{text:latest}});flush();
           check(stable.isConnected && (host.querySelector('strong')??host.querySelector('h2'))===stable && selection.toString()===selected,'pending Markdown must keep formatted DOM and selection, including after paragraph separators: '+JSON.stringify({initial,suffix,connected:stable.isConnected,same:(host.querySelector('strong')??host.querySelector('h2'))===stable,selected,actual:selection.toString(),html:host.innerHTML}));
           check(!host.querySelector('.markdown-pending-source') && host.textContent.includes(suffix),'pending Markdown must append the latest text within its existing block');
           check(Math.abs(host.getBoundingClientRect().height-height)<0.01,'pending heading/list/quote text must not jump onto a temporary extra line');
@@ -687,7 +990,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       }
       // Replay IPC clones: immutable saved tools must not rerender on every token.
       let toolRenders=0;
-      installChatRenderers([{id:"perf-tools",kind:"tool",component:({DefaultRenderer})=>{toolRenders++;return <DefaultRenderer/>;}}]);
+      function MeasuredTool(props){
+        const data=createMemo(()=>[props.data.call,props.data.state,props.data.live,props.data.card],{
+          equals:(previous,next)=>previous?.length===next.length&&previous.every((value,index)=>value===next[index]),
+        });
+        createEffect(data,()=>{toolRenders++;});
+        return <props.DefaultRenderer/>;
+      }
+      installChatRenderers([{id:"perf-tools",kind:"tool",component:MeasuredTool}]);flush();
       const perfRecords=[user(0)],perfTools={};
       for(let i=0;i<40;i++){
         const call={type:"toolCall",id:"perf-call-"+i,name:i%2?"read":"bash",arguments:i%2?{path:"fixture.ts"}:{command:"echo fixture"}};
@@ -745,7 +1055,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       perfSnapshot=newerSnapshot(perfSnapshot,changedTool);await show(perfSnapshot);
       check(toolRenders===1 && document.querySelector(".tool-group-body .tool-row.error"),"group memoization must still update exactly the changed tool");
       metrics.streamingReplay.groupChangedToolRenders=toolRenders;
-      installChatRenderers([]);
+      installChatRenderers([]);flush();
       for(const count of [50,1000]){
         snapshot={...base,transcript:transcript(Array.from({length:count},(_,i)=>user(i)))};
         const started=performance.now();await show(snapshot);
@@ -769,20 +1079,24 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       metrics.workerInput=[];
       async function workerInputProbe(kind,start,worker){
         const host=document.createElement("div");host.className="chat-shell";host.style.cssText="position:fixed;left:0;top:0;width:700px;height:300px;z-index:10000";document.body.append(host);
-        const probeRoot=createRoot(host),probe={...base,address:{...base.address,sessionId:"worker-probe-"+kind},info:{...base.info,id:"worker-probe-"+kind}};
-        flushSync(()=>probeRoot.render(<OpeningComposer preview={probe}/>));await wait();
-        const editor=host.querySelector("textarea");editor.focus({preventScroll:true});
-        let finished=false,received=false,receivedBeforeCompletion=false,trusted=false,ticks=0;
-        const posted=worker.stats().posted;
-        const task=start().finally(()=>{finished=true;});
-        await until(()=>worker.stats().posted>posted,"the real "+kind+" worker must start its task: "+JSON.stringify({stats:worker.stats(),errors:window.__fixtureWorkerErrors}));
-        const timer=setInterval(()=>ticks++,5),begin=performance.now();
-        editor.addEventListener("input",event=>{received=true;receivedBeforeCompletion=!finished;trusted=event.isTrusted;},{once:true});
-        window.__transcriptInput={text:"worker probe"};
-        try{await until(()=>received,"trusted input must be delivered while "+kind+" runs");const inputMs=performance.now()-begin;await task;
+        const probe={...base,address:{...base.address,sessionId:"worker-probe-"+kind},info:{...base.info,id:"worker-probe-"+kind}};
+        let disposeProbe,timer;
+        const releaseProbe=()=>{clearInterval(timer);disposeProbe?.();disposeProbe=undefined;host.remove();};
+        testHostDisposers.add(releaseProbe);
+        try{
+          disposeProbe=render(()=><OpeningComposer preview={probe}/>,host);flush();await wait();
+          const editor=host.querySelector("textarea");editor.focus({preventScroll:true});
+          let finished=false,received=false,receivedBeforeCompletion=false,trusted=false,ticks=0;
+          const posted=worker.stats().posted;
+          const task=start().finally(()=>{finished=true;});
+          await until(()=>worker.stats().posted>posted,"the real "+kind+" worker must start its task: "+JSON.stringify({stats:worker.stats(),errors:window.__fixtureWorkerErrors}));
+          timer=setInterval(()=>ticks++,5);const begin=performance.now();
+          editor.addEventListener("input",event=>{received=true;receivedBeforeCompletion=!finished;trusted=event.isTrusted;},{once:true});
+          window.__transcriptInput={text:"worker probe"};
+          await until(()=>received,"trusted input must be delivered while "+kind+" runs");const inputMs=performance.now()-begin;await task;
           check(receivedBeforeCompletion && trusted && ticks>0 && !worker.stats().failed,"input/heartbeat must run before the heavy worker completes: "+kind);
           metrics.workerInput.push({kind,inputBeforeCompletion:receivedBeforeCompletion,trusted,inputMs,ticks,worker:worker.stats()});
-        }finally{clearInterval(timer);probeRoot.unmount();host.remove();drafts.discard(probe.address,true);await wait();}
+        }finally{testHostDisposers.delete(releaseProbe);releaseProbe();drafts.discard(probe.address,true);flush();await wait();}
       }
       await workerInputProbe("syntax",()=>highlightCode("export const value = <span data-test='fixture'>content</span>;\\n".repeat(1000),"tsx"),syntaxWorker);
       await workerInputProbe("markdown",()=>prepareMarkdown("$$ x^2 + y^2 = z^2 $$\\n\\n".repeat(250)),markdownWorker);
@@ -896,8 +1210,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       metrics.historyRows=document.querySelectorAll("[data-record-id]").length;
       const values={};
       const diff=Array.from({length:10000},(_,i)=>"+"+i+" changed").join("\\n");
-      const edit=<DisclosureScope id="edit" values={values}><ToolBlock call={{id:"edit",name:"edit",arguments:{path:"file.ts"}}} state={{status:"done",result:{details:{diff}}}} live={false}/></DisclosureScope>;
-      await render(edit);
+      const edit={scopeId:"edit",values,tool:{call:{id:"edit",name:"edit",arguments:{path:"file.ts"}},state:{status:"done",result:{details:{diff}}},live:false}};
+      await showScene("scoped-tool",edit);
       check(document.querySelector("details").open && visible(document.querySelector(".tool-diff")),"edits must start expanded");
       metrics.diffSpans=document.querySelectorAll(".tool-diff > span").length;
       check(metrics.diffSpans===10000 && visible(document.querySelector(".tool-diff")) && !document.querySelector(".text-range"),"expanded diff must show every line in the original scrollable preview");
@@ -914,71 +1228,77 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       checkPreviewRows(document.querySelector(".tool-diff"));
       await wheel(document.querySelector(".tool-diff"),320);
       const diffTop=document.querySelector(".tool-diff").scrollTop;
-      await click(document.querySelector("summary"));check(!document.querySelector(".tool-diff"),"closing an unannotated diff must release its body");
+      await click(document.querySelector("summary"));
+      await until(()=>!document.querySelector(".tool-diff"),"the diff's closing motion must finish");
+      check(!document.querySelector(".tool-diff"),"closing an unannotated diff must release its body");
       await click(document.querySelector("summary"));
       check(document.querySelector(".tool-diff").scrollTop===diffTop,"reopening a diff must restore its internal scroll position");
       await click(document.querySelector("summary"));
-      await render(<div/>);await render(edit);
+      await showScene("blank");await showScene("scoped-tool",edit);
       check(!visible(document.querySelector(".tool-diff")),"closing a diff must survive navigation");
       await click(document.querySelector("summary"));
       check(document.querySelector(".tool-diff").scrollTop===diffTop,"diff scroll coordinates must survive navigation without retaining its DOM");
       const plainLog=Array.from({length:10000},(_,i)=>"complete log line "+i).join("\\n");
-      await render(<pre className="tool-term-output"><TerminalOutput text={plainLog}/></pre>);
+      await showScene("terminal",{text:plainLog});
       const compactLog=document.querySelector(".tool-term-output");
+      checkPreviewRows(compactLog);
+      check(compactLog.scrollHeight>compactLog.clientHeight,"the production terminal owner must provide an inner scrollbar");
       check(compactLog.textContent===plainLog && compactLog.querySelectorAll("span").length===1,"large plain logs must retain every byte with compact native text DOM");
       const logRange=document.createRange();logRange.selectNodeContents(compactLog);getSelection().removeAllRanges();getSelection().addRange(logRange);
       check(getSelection().toString()===plainLog,"compacted terminal text must remain completely selectable/copyable");getSelection().removeAllRanges();
       compactLog.scrollTop=compactLog.scrollHeight;await wait();check(compactLog.scrollTop>0 && compactLog.textContent.endsWith("complete log line 9999"),"the last compacted log line must remain reachable");
+      const logWalker=document.createTreeWalker(compactLog,NodeFilter.SHOW_TEXT);let logTail;
+      while(logWalker.nextNode())logTail=logWalker.currentNode;
+      const lastLogLine="complete log line 9999",tailRange=document.createRange();
+      tailRange.setStart(logTail,logTail.data.length-lastLogLine.length);tailRange.setEnd(logTail,logTail.data.length);
+      const tailBox=tailRange.getBoundingClientRect(),logBox=compactLog.getBoundingClientRect();
+      check(tailRange.toString()===lastLogLine&&tailBox.top>=logBox.top+compactLog.clientTop&&tailBox.bottom<=logBox.top+compactLog.clientTop+compactLog.clientHeight&&tailBox.top>=0&&tailBox.bottom<=innerHeight,"the complete final log line must be visibly reachable inside the scroller and viewport");
       metrics.compactTerminal={lines:10000,spans:compactLog.querySelectorAll("span").length};
-      await render(<ThinkingBlock text="# actual thinking" label="Thinking" active={false}/>);
+      await showScene("thinking",{text:"# actual thinking",label:"Thinking",active:false});
       check(document.querySelector("details").open && document.getElementById("root").textContent.includes("actual thinking"),"thinking content must remain visible while formatting");
       await until(()=>visible(document.querySelector("h1")),"thinking formatting must finish through its worker");
       check(document.querySelector("details").open && visible(document.querySelector("h1")),"thinking must start expanded with formatted content");
       await click(document.querySelector("summary"));
+      await until(()=>!visible(document.querySelector("h1")),"the thinking block's closing motion must finish");
       check(!visible(document.querySelector("h1")),"thinking must still close manually");
       const output=Array.from({length:600},(_,i)=>"line "+i+" "+"original output ".repeat(4)+"end").join("\\n");
-      await render(<ToolBlock call={{id:"shell",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:output}]}}} live={false}/>);
-      const peek=document.querySelector(".tool-peek");
-      check(peek?.tagName==="PRE" && peek.parentElement.matches("details.tool-term") && peek.textContent===output.split("\\n").slice(-2).join("\\n"),"shell preview must keep the original separate two-line preformatted block");
-      check(document.querySelector(".tool-term.done .tool-term-dot")?.getAttribute("aria-label")==="exit 0" && !document.querySelector(".tool-term-time"),"completed shell must show its status dot and no time without a reported run time");
-      check(document.querySelector(".tool-term").open,"bash must start expanded");
-      const shell=document.querySelector(".tool-term-output");
-      check(shell.textContent===output && visible(shell) && !visible(peek) && !document.querySelector(".text-range"),"expanded shell must retain the complete output in its scrollable preview");
+      await showScene("tool",{call:{id:"shell",name:"bash",arguments:{command:"echo fixture"}},state:{status:"done",result:{content:[{type:"text",text:output}]}},live:false});
+      check(document.querySelector("details.tool-row.done .tool-verb") && !document.querySelector(".tool-peek") && !document.querySelector(".tool-term-time"),"completed shell must use the shared tool row with no time without a reported run time");
+      check(document.querySelector("details.tool-row").open,"bash must start expanded");
+      const shell=document.querySelector(".tool-body > .tool-term-output");
+      check(shell.textContent===output && visible(shell) && !document.querySelector(".text-range"),"expanded shell must retain the complete output in its scrollable preview");
       checkPreviewRows(shell);
       await wheel(shell,240);
       const shellTop=shell.scrollTop;
-      await click(document.querySelector(".tool-term > summary"));
-      check(!document.querySelector(".tool-term-output") && document.querySelector(".tool-peek"),"closing a shell must release its complete body, retaining the small preview");
-      await click(document.querySelector(".tool-term > summary"));
+      await click(document.querySelector(".tool-row > summary"));
+      await until(()=>!document.querySelector(".tool-term-output"),"the shell's closing motion must finish");
+      check(!document.querySelector(".tool-term-output"),"closing a shell must release its complete body");
+      await click(document.querySelector(".tool-row > summary"));
       check(document.querySelector(".tool-term-output").textContent===output,"reopening a shell must restore its complete output");
       check(document.querySelector(".tool-term-output").scrollTop===shellTop,"reopening a shell must restore its internal scroll position");
-      await render(<ToolBlock call={{id:"timed",name:"bash",arguments:{command:"pnpm test"}}} state={{status:"done",result:{content:[{type:"text",text:"ok"}],structuredContent:{exit_code:0,wall_time_seconds:2.1}}}} live={false}/>);
-      check(document.querySelector(".tool-term-status .tool-term-time")?.textContent==="2.1s","completed shell must show the run time the SDK reported");
-      await render(<ToolBlock call={{id:"failed",name:"bash",arguments:{command:"false"}}} state={{status:"error",result:{content:[{type:"text",text:"boom\\nCommand exited with code 3"}]}}} live={false}/>);
-      check(document.querySelector(".tool-term.error .tool-term-time")?.textContent==="exit 3" && !document.querySelector(".tool-term-caret"),"failed shell must show its exit code without a caret");
-      await render(<ToolBlock call={{id:"live",name:"bash",arguments:{command:"sleep 9"}}} state={{status:"running",result:{content:[{type:"text",text:"step 1"}]}}} live/>);
-      const liveOutput=document.querySelector(".tool-term.running .tool-term-output"),caret=liveOutput?.querySelector(".tool-term-caret");
+      await showScene("tool",{call:{id:"timed",name:"bash",arguments:{command:"pnpm test"}},state:{status:"done",result:{content:[{type:"text",text:"ok"}],structuredContent:{exit_code:0,wall_time_seconds:2.1}}},live:false});
+      check(document.querySelector(".tool-meta .tool-term-time")?.textContent==="2.1s","completed shell must show the run time the SDK reported");
+      await showScene("tool",{call:{id:"failed",name:"bash",arguments:{command:"false"}},state:{status:"error",result:{content:[{type:"text",text:"boom\\nCommand exited with code 3"}]}},live:false});
+      check(document.querySelector(".tool-row.error .tool-failed") && !document.querySelector(".tool-term-caret"),"failed shell must show the shared failure label without a caret");
+      await showScene("tool",{call:{id:"live",name:"bash",arguments:{command:"sleep 9"}},state:{status:"running",result:{content:[{type:"text",text:"step 1"}]}},live:true});
+      const liveOutput=document.querySelector(".tool-row.running .tool-term-output"),caret=liveOutput?.querySelector(".tool-term-caret");
       check(caret && liveOutput.textContent==="step 1","running shell must retain a block caret after the log");
       const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
       const animation=getComputedStyle(caret).animationName;
       check(animation===(reducedMotion?"none":"tool-term-caret"),"running caret animation must respect reduced motion: "+JSON.stringify({reducedMotion,animation}));
-      const elapsed=document.querySelector(".tool-term-time").textContent;
-      check(/^\\d+(?:\\.\\d)?s$/.test(elapsed),"running shell must count its elapsed time: "+elapsed);
-      // Output publications and live-to-saved commits must preserve status clocks.
+      // Output publications and live-to-saved commits must preserve the running caret.
       metrics.shellStatusContinuity=[];
       for(const name of ['bash','powershell']){
         const call={type:'toolCall',id:'status-'+name,name,arguments:{command:'echo progress'}};
         const liveId='live:'+call.id,savedId='saved:'+call.id;
         let statusSnapshot={...base,address:{...base.address,sessionId:call.id},info:{...base.info,id:call.id},transcript:{...transcript([assistant(liveId,1,[call])]),current:liveId,running:true,tools:{[call.id]:{status:'running'}}}};
         await show(statusSnapshot);
-        const term=document.querySelector('.tool-term');
+        const term=document.querySelector('details.tool-row');
         if(!term.open)await click(term.querySelector('summary'));
-        const dot=term.querySelector('.tool-term-dot'),caret=term.querySelector('.tool-term-caret'),clock=term.querySelector('.tool-term-time');
-        // The dot's glow/ring layers animate as children (compositor-only opacity).
-        const animations=[dot,caret].map(node=>node.getAnimations({subtree:true})[0]);
+        const caret=term.querySelector('.tool-term-caret');
+        const animations=[caret].map(node=>node.getAnimations({subtree:true})[0]);
         await Promise.all(animations.filter(Boolean).map(animation=>animation.ready));
         const starts=animations.map(animation=>animation?.startTime);
-        const started=performance.now(),elapsed=parseFloat(clock.textContent);
         for(let i=0;i<8;i++){
           const incoming=structuredClone(statusSnapshot);incoming.snapshotSeq++;
           if(i===4){
@@ -987,55 +1307,55 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           }
           incoming.transcript.tools[call.id].result={content:[{type:'text',text:'progress '+i+'\\n'+'log line\\n'.repeat(i)}]};
           statusSnapshot=newerSnapshot(statusSnapshot,incoming);await show(statusSnapshot);await pause(40);
-          check(dot===term.querySelector('.tool-term-dot') && caret===term.querySelector('.tool-term-caret') && clock===term.querySelector('.tool-term-time') && term.isConnected,'output updates and live-to-saved commits must preserve the shell dot, caret and elapsed-time DOM');
-          check(term.closest('[data-record-id]').dataset.recordId===(i<4?liveId:savedId),'preserving React identity must still publish the canonical saved record ID');
-          for(const [index,node] of [dot,caret].entries()){
+          check(caret===term.querySelector('.tool-term-caret') && term.isConnected,'output updates and live-to-saved commits must preserve the shell caret DOM');
+          check(term.closest('[data-record-id]').dataset.recordId===(i<4?liveId:savedId),'preserving native identity must still publish the canonical saved record ID');
+          for(const [index,node] of [caret].entries()){
             const current=node.getAnimations({subtree:true})[0];
             check(reducedMotion?!current:current===animations[index] && current.startTime===starts[index],'output updates must not restart shell status animations');
           }
           check(term.querySelector('.tool-term-output').textContent.startsWith('progress '+i),'status continuity must not suppress new output');
         }
-        const delta=parseFloat(clock.textContent)-elapsed;
-        check(Math.abs(delta-(performance.now()-started)/1000)<0.25,'elapsed time must continue across output publications, not reset: '+delta);
-        metrics.shellStatusContinuity.push({name,updates:8,committed:true,seconds:delta});
+        metrics.shellStatusContinuity.push({name,updates:8,committed:true});
       }
       const wideOutput=Array.from({length:80},(_,i)=>i+" "+"wide output ".repeat(150)).join("\\n");
-      await render(<DisclosureScope id="multi-scroll" reveal={1}><ToolBlock call={{id:"multi-scroll",name:"extension",arguments:{}}} state={{status:"done"}} live={false} card={{title:"Scroll positions",body:[{type:"code",text:wideOutput},{type:"code",text:wideOutput}]}}/></DisclosureScope>);
+      await showScene("scoped-tool",{scopeId:"multi-scroll",reveal:1,tool:{call:{id:"multi-scroll",name:"extension",arguments:{}},state:{status:"done"},live:false,card:{title:"Scroll positions",body:[{type:"code",text:wideOutput},{type:"code",text:wideOutput}]}}});
       let scrollPreviews=document.querySelectorAll(".tool-code");
       scrollPreviews[0].scrollTop=90;scrollPreviews[0].scrollLeft=120;
       scrollPreviews[1].scrollTop=180;scrollPreviews[1].scrollLeft=240;await wait();
       const previewPositions=[...scrollPreviews].map(pre=>({top:pre.scrollTop,left:pre.scrollLeft}));
       check(previewPositions.every(pos=>pos.top>0 && pos.left>0),"multi-output fixture must scroll both axes");
-      await click(document.querySelector("summary"));check(!document.querySelector(".tool-code"),"closed card bodies must still be released");
+      await click(document.querySelector("summary"));
+      await until(()=>!document.querySelector(".tool-code"),"the card's closing motion must finish");
+      check(!document.querySelector(".tool-code"),"closed card bodies must still be released");
       await click(document.querySelector("summary"));
       scrollPreviews=document.querySelectorAll(".tool-code");
       check(JSON.stringify([...scrollPreviews].map(pre=>({top:pre.scrollTop,left:pre.scrollLeft})))===JSON.stringify(previewPositions),"each output must restore its own vertical and horizontal coordinates");
       const syntaxCode='const message = "<script>literal</script>";\\nconst count = 42;';
-      await render(<ToolBlock call={{id:"syntax-write",name:"write",arguments:{path:"file.ts",content:syntaxCode}}} state={{status:"done"}} live={false}/>);
+      await showScene("tool",{call:{id:"syntax-write",name:"write",arguments:{path:"file.ts",content:syntaxCode}},state:{status:"done"},live:false});
       check(document.querySelector("details").open && visible(document.querySelector(".tool-code")),"writes must start expanded");
       checkPreviewRows(document.querySelector(".tool-code"));
       await until(()=>document.querySelector(".tool-code .syntax-source")&&syntaxReady(),"file writes must eventually highlight");
       check(document.querySelector(".tool-code").textContent===syntaxCode && !document.querySelector(".tool-code script"),"syntax tokens must preserve literal copied code, never HTML");
       const syntaxDiff='-1 /*\\n-2 old comment\\n-3 */\\n+1 const count = 42;\\n 4 const same = true;';
-      await render(<ToolBlock call={{id:"syntax-edit",name:"edit",arguments:{path:"file.ts"}}} state={{status:"done",result:{details:{diff:syntaxDiff}}}} live={false}/>);
+      await showScene("tool",{call:{id:"syntax-edit",name:"edit",arguments:{path:"file.ts"}},state:{status:"done",result:{details:{diff:syntaxDiff}}},live:false});
       await until(()=>document.querySelector(".tool-diff .add .syntax-source") && document.querySelector(".tool-diff .del .syntax-source")&&syntaxReady(),"both sides of edits must highlight");
       const syntaxLines=[...document.querySelectorAll(".tool-diff > span")];
       check(document.querySelector(".tool-diff").textContent===syntaxDiff && syntaxLines.length===5,"diff prefixes, line breaks and code must remain copyable");
       check(Math.abs(syntaxLines[1].getBoundingClientRect().top-syntaxLines[0].getBoundingClientRect().top-parseFloat(getComputedStyle(syntaxLines[0]).lineHeight))<2,"diff token spans must not add blank display lines");
       check(getComputedStyle(document.querySelector(".tool-diff .add")).backgroundColor!=="rgba(0, 0, 0, 0)","syntax colors must retain the addition background");
       const ansiOutput='\\u001b[1;32mPASS\\ncontinued\\u001b[0m plain\\n\\u001b]8;;https://example.com\\u0007link\\u001b]8;;\\u0007';
-      await render(<ToolBlock call={{id:"syntax-ansi",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:ansiOutput}]}}} live={false}/>);
+      await showScene("tool",{call:{id:"syntax-ansi",name:"bash",arguments:{command:"echo fixture"}},state:{status:"done",result:{content:[{type:"text",text:ansiOutput}]}},live:false});
       await until(()=>document.querySelector(".tool-term-output .syntax-token"),"shell ANSI output must eventually use colored tokens");
-      check(document.querySelector(".tool-term-output").textContent==='PASS\\ncontinued plain\\nlink' && document.querySelector(".tool-peek").textContent==='continued plain\\nlink' && !document.querySelector(".tool-term-output a"),"ANSI controls must not leak into shell text or create links");
-      await render(<CodeText text="old source" language="python"/>);
-      await render(<CodeText text="print(42)" language="python"/>);
+      check(document.querySelector(".tool-term-output").textContent==='PASS\\ncontinued plain\\nlink' && !document.querySelector(".tool-term-output a"),"ANSI controls must not leak into shell text or create links");
+      await showScene("code",{text:"old source",language:"python"});
+      await showScene("code",{text:"print(42)",language:"python"});
       await until(()=>syntaxReady(),"a changed source must eventually highlight");
       check(document.getElementById("root").textContent==="print(42)","an older asynchronous highlight must not overwrite new source");
-      await render(<CodeText text="plain replacement" language="unknown"/>);
+      await showScene("code",{text:"plain replacement",language:"unknown"});
       check(document.getElementById("root").textContent==="plain replacement" && syntaxPainted(document.getElementById("root"),0,17).every(value=>!value),"changing to an unsupported language must immediately discard old tokens");
       // Inspect the synchronous commit, before asynchronous tokenization can hide a flash.
-      async function verifyRetainedHighlight(makeNode,selector,initial,plain=text=>text){
-        await render(makeNode(initial));
+      async function verifyRetainedHighlight(kind,selector,initial,plain=text=>text){
+        await showScene(kind,{text:initial});
         await until(()=>{const part=document.querySelector(selector+" .syntax-token,"+selector+" .syntax-text");return part&&syntaxPainted(part,0,1).every(Boolean)&&syntaxPainted(part,0,1).length;},"streaming fixture must initially highlight");
         const host=document.querySelector(selector),token=host.querySelector(".syntax-token,.syntax-text"),color=syntaxStyle(token.firstChild,0).color;
         const range=document.createRange();range.selectNodeContents(token);
@@ -1044,7 +1364,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         let latest;
         for(const suffix of [" = 78431;"," = 78432;"," = 78433;"]){
           latest=initial+suffix;
-          flushSync(()=>root.render(makeNode(latest)));
+          setScene({kind,props:{text:latest}});flush();
           check(document.querySelector(selector)===host && host.querySelector(".syntax-token,.syntax-text")===token && syntaxStyle(token.firstChild,0).color===color,"pending highlighting must preserve unchanged colored DOM: "+selector);
           check(host.textContent===plain(latest),"pending highlighting must show only the latest source: "+selector);
           check(selection.toString()===selected && token.isConnected,"streaming must retain selection in unchanged tokens: "+selector);
@@ -1054,15 +1374,15 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         await until(()=>{const painted=syntaxPainted(host,host.textContent.lastIndexOf(" = 78433;"),host.textContent.length);return painted.length&&painted.every(Boolean);},"latest streaming source must eventually highlight: "+selector);
         check(host.textContent===plain(latest),"stale async results must never restore old source: "+selector);
       }
-      await verifyRetainedHighlight(text=><pre><CodeText text={text} language="ts"/></pre>,"pre","const stableDirect = 1;\\nconst growingDirect");
-      await verifyRetainedHighlight(text=><Markdown text={'~~~ts\\n'+text+'\\n~~~'}/>,"pre code","const stableMarkdown = 1;\\nconst growingMarkdown",text=>text+"\\n");
-      await verifyRetainedHighlight(text=><ToolBlock call={{id:"stream-write",name:"write",arguments:{path:"stream.ts",content:text}}} live/> ,".tool-code","const stableWrite = 1;\\nconst growingWrite");
-      await verifyRetainedHighlight(text=><ToolBlock call={{id:"stream-edit",name:"edit",arguments:{path:"stream.ts"}}} state={{status:"done",result:{details:{diff:text}}}} live={false}/>,".tool-diff","-1 const oldDiff = 1;\\n+1 const stableDiff = 1;\\n+2 const growingDiff");
-      await verifyRetainedHighlight(text=><ToolBlock call={{id:"stream-ansi",name:"bash",arguments:{command:"echo stream"}}} state={{status:"running",result:{content:[{type:"text",text}]}}} live/>,".tool-term-output","\\u001b[32mStable ANSI\\ngrowing ANSI",text=>text.replace("\\u001b[32m",""));
+      await verifyRetainedHighlight("highlight-direct","pre","const stableDirect = 1;\\nconst growingDirect");
+      await verifyRetainedHighlight("highlight-markdown","pre code","const stableMarkdown = 1;\\nconst growingMarkdown",text=>text+"\\n");
+      await verifyRetainedHighlight("highlight-write",".tool-code","const stableWrite = 1;\\nconst growingWrite");
+      await verifyRetainedHighlight("highlight-edit",".tool-diff","-1 const oldDiff = 1;\\n+1 const stableDiff = 1;\\n+2 const growingDiff");
+      await verifyRetainedHighlight("highlight-ansi",".tool-term-output","\\u001b[32mStable ANSI\\ngrowing ANSI",text=>text.replace("\\u001b[32m",""));
       metrics.syntaxHighlighting=true;
       metrics.retainedHighlighting=true;
       const calls=Array.from({length:500},(_,i)=>({id:"call"+i,name:"read",arguments:{path:"file"+i}}));
-      await render(<ToolGroup calls={calls} tools={{}} live={false}/>);
+      await showScene("tool-group",{calls,tools:{},live:false});
       check(!document.querySelector(".tool-group-body"),"collapsed exploration groups must not mount child tools");
       await click(document.querySelector("summary"));
       metrics.groupCalls=document.querySelectorAll(".tool-group-body > details").length;
@@ -1070,48 +1390,65 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await click(document.querySelector('.tool-group-body > details > summary'));
       check(document.querySelector('.tool-group-body > details').open,"child tool must open");
       await click(document.querySelector('.tool-group > summary'));
+      await until(()=>!document.querySelector('.tool-group-body'),"the group's closing motion must finish");
       check(!document.querySelector('.tool-group-body'),"closing a group must unmount its child tools");
       await click(document.querySelector('.tool-group > summary'));
       check(document.querySelector('.tool-group-body > details').open,"reopening a group must preserve child expansion");
-      await render(<ToolGroup calls={calls.slice(0,2)} tools={{}} live={false}/>);
+      await showScene("tool-group",{calls:calls.slice(0,2),tools:{},live:false});
       check(document.querySelectorAll(".tool-group-body > details").length===2,"a reconciled shorter group must show all remaining calls");
       const nestedCall={id:"nested-scroll",name:"read",arguments:{path:"file.txt"}};
-      await render(<DisclosureScope id="nested-scroll"><ToolGroup calls={[nestedCall]} tools={{[nestedCall.id]:{status:"done",result:{content:[{type:"text",text:wideOutput}]}}}} live={false}/></DisclosureScope>);
+      await showScene("scoped-group",{scopeId:"nested-scroll",calls:[nestedCall],tools:{[nestedCall.id]:{status:"done",result:{content:[{type:"text",text:wideOutput}]}}},live:false});
       await click(document.querySelector(".tool-group > summary"));
       await click(document.querySelector(".tool-group-body > details > summary"));
       const nestedPreview=document.querySelector(".tool-body pre");nestedPreview.scrollTop=180;nestedPreview.scrollLeft=240;await wait();
       const nestedPosition={top:nestedPreview.scrollTop,left:nestedPreview.scrollLeft};
       await click(document.querySelector(".tool-group > summary"));
+      await until(()=>!document.querySelector(".tool-group-body"),"the group's closing motion must finish");
       check(!nestedPreview.isConnected && !document.querySelector(".tool-group-body"),"closed unannotated groups must release their child DOM");
       await click(document.querySelector(".tool-group > summary"));
       const restoredPreview=document.querySelector(".tool-body pre");
       check(restoredPreview.scrollTop===nestedPosition.top && restoredPreview.scrollLeft===nestedPosition.left,"parent group collapse must not discard child output coordinates");
       metrics.toolScrollRestored={shell:shellTop,diff:diffTop,multiple:previewPositions,nested:nestedPosition};
       let parses=0;
-      installChatRenderers([{id:"counter",kind:"markdown",component:({DefaultRenderer})=>{parses++;return <DefaultRenderer/>;}}]);
-      await render(<Markdown text={"start"} streaming/>);
+      function MeasuredMarkdown(props){
+        createEffect(createMemo(()=>props.data.text),()=>{parses++;});
+        return <props.DefaultRenderer/>;
+      }
+      installChatRenderers([{id:"counter",kind:"markdown",component:MeasuredMarkdown}]);flush();
+      await showScene("markdown",{text:"start",streaming:true});
       const before=parses;
-      for(let i=0;i<100;i++) flushSync(()=>root.render(<Markdown text={"# token "+i} streaming/>));
+      for(let i=0;i<100;i++){setScene({kind:"markdown",props:{text:"# token "+i,streaming:true}});flush();}
       check(parses===before,"streaming updates must not reparse unchanged samples");
       await pause(130);
       await until(()=>document.querySelector("h1")?.textContent==="token 99","the sampled latest Markdown must finish without an extra user action");
       check(parses===before+1 && document.querySelector("h1")?.textContent==="token 99","streaming must publish the latest sample once per interval");
-      const final=["| A | B |","| - | - |","| 1 | 2 |","","[go][ref]","","[ref]: https://example.com","","\u0060\u0060\u0060ts","const x=1","\u0060\u0060\u0060","","$x^2$"].join("\\n");
-      await render(<Markdown text={final}/>);
+      const final=markdownSamples[0];
+      await showScene("markdown",{text:final});
       await until(()=>document.querySelector("pre code.language-ts .syntax-token"),"Markdown code fences must eventually highlight");
       const complete=document.getElementById("root").innerHTML;
       const comparison=document.createElement("div");document.body.append(comparison);
-      const other=createRoot(comparison);flushSync(()=>other.render(<SyntaxRangesContext.Provider value={false}><BuiltinMarkdown data={{text:final}} DefaultRenderer={()=>null}/></SyntaxRangesContext.Provider>));
+      let disposeComparison;
+      const releaseComparison=()=>{disposeComparison?.();disposeComparison=undefined;comparison.remove();};
+      testHostDisposers.add(releaseComparison);
+      disposeComparison=render(()=><SyntaxRangesContext value={()=>false}><BuiltinMarkdown data={{text:final}} DefaultRenderer={EmptyRenderer}/></SyntaxRangesContext>,comparison);
+      flush();
       check(complete===comparison.innerHTML && document.querySelector("table td")?.textContent==="1" && document.querySelector('a[href="https://example.com"]') && document.querySelector("pre code.language-ts") && document.querySelector(".katex"),"final Markdown must preserve ordinary tables, references, code and math");
       await pause(130);check(document.getElementById("root").innerHTML===complete,"old streaming samples must not overwrite final Markdown");
       metrics.streamParses=parses-before;
-      for(const text of [final,"A &amp; B &copy; &NotEqualTilde;","$x^2$\\n\\n$$ x = \\\\frac{-b \\\\pm \\\\sqrt{b^2 - 4ac}}{2a} $$","$\\\\notARealCommand{x}$","<script>alert(1)</script>\\n\\n[bad](javascript:alert) [chat](pi://session/opaque-session-id)"]){
-        await render(<Markdown text={text}/>);await until(()=>!document.querySelector("#root .markdown-pending-source"),"worker Markdown must complete before independent DOM comparison");
-        flushSync(()=>other.render(<SyntaxRangesContext.Provider value={false}><ReactMarkdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[[rehypeKatex,{throwOnError:false}]]} components={markdownComponents} urlTransform={markdownUrl}>{normalizeMath(text)}</ReactMarkdown></SyntaxRangesContext.Provider>));
-        await until(()=>document.getElementById("root").innerHTML===comparison.innerHTML,"worker DOM must equal the original browser Markdown/GFM/KaTeX pipeline");
+      disposeComparison();disposeComparison=undefined;
+      for(const [index,text] of markdownSamples.entries()){
+        await showScene("markdown",{text});await until(()=>!document.querySelector("#root .markdown-pending-source"),"worker Markdown must complete before independent DOM comparison");
+        comparison.innerHTML=markdownReference[index];
+        await until(()=>{
+          const actual=JSON.stringify(comparableDOM(document.getElementById("root")).at(-1)),expected=JSON.stringify(comparableDOM(comparison).at(-1));
+          if(actual===expected){delete metrics.markdownMismatch;return true;}
+          let at=0;while(at<actual.length&&actual[at]===expected[at])at++;
+          metrics.markdownMismatch={index,at,actual:actual.slice(Math.max(0,at-100),at+500),expected:expected.slice(Math.max(0,at-100),at+500)};
+          return false;
+        },"worker content, structure, attributes and styles must match the fixed Markdown/GFM/KaTeX output");
       }
-      metrics.markdownDomParity=5;other.unmount();comparison.remove();installChatRenderers([]);
-      await render(<Markdown text={"# Large\\n\\n"+"wrapping words ".repeat(10000)+"\\n\\n**End marker**"}/>);
+      metrics.markdownDomParity=5;testHostDisposers.delete(releaseComparison);releaseComparison();installChatRenderers([]);flush();
+      await showScene("markdown",{text:"# Large\\n\\n"+"wrapping words ".repeat(10000)+"\\n\\n**End marker**"});
       check(document.getElementById("root").textContent.includes("End marker"),"a pending large parse must still expose the complete latest text");
       await until(()=>document.querySelector("h1")?.textContent==="Large" && document.querySelector("strong")?.textContent==="End marker","the worker must finish the original large Markdown appearance without another action");
       check(!button(document,"Render full Markdown") && !document.querySelector(".text-range"),"large messages must not require paging or a render-full action");
@@ -1121,7 +1458,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       snapshot={...base,address:{...base.address,sessionId:"work"},info:{...base.info,id:"work"},transcript:{...transcript(workRecords),tools}};await show(snapshot);
       check(document.querySelector(".work-toggle")?.getAttribute("aria-expanded")==="false" && document.querySelector('[data-record-id="final"]').textContent.includes("Final answer"),"finished work must stay folded above the final answer");
       await click(document.querySelector(".work-toggle"));
-      check(document.querySelectorAll(".tool-term").length===150 && !document.querySelector(".text-range"),"unfolded work must contain every tool record");
+      check(document.querySelectorAll(".tool-term-output").length===150 && !document.querySelector(".text-range"),"unfolded work must contain every tool record");
       for(const grouped of [true,false]){
         metrics.stage="nested-"+grouped;
         const nestedCalls=Array.from({length:150},(_,i)=>({id:"nested"+i,name:grouped?"read":"bash",arguments:grouped?{path:"file"+i}:{command:"echo "+i}}));
@@ -1149,7 +1486,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       window.__requests={listSlashCommands:()=>[{name:"hello",category:"extension"},{name:"other",category:"extension"}],completeSlashArguments:params=>{const read=deferred();completions.push({...params,read});return read.promise;}};
       const composerSnapshot={...base,ready:true,address:{hostId:"completion",sessionId:"completion",epoch:1},info:{...base.info,id:"completion"},transcript:transcript([])};
       drafts.edit(composerSnapshot.address,content=>({...content,text:"/hello a"}));
-      await render(<div className="chat-shell" style={{height:300}}><Composer snapshot={composerSnapshot}/></div>);
+      await showScene("composer-shell",{height:300,snapshot:composerSnapshot});
       const editor=document.querySelector("textarea");editor.setSelectionRange(editor.value.length,editor.value.length);editor.focus();document.dispatchEvent(new Event("selectionchange"));await until(()=>completions.some(read=>read.argumentPrefix==="a"),"initial completion did not start");
       completions.find(read=>read.argumentPrefix==="a").read.resolve([{label:"alpha",value:"alpha"}]);await until(()=>document.querySelector(".slash-options"),"missing initial suggestions");
       const popup=document.querySelector(".slash-options");await type(editor,"/hello ab");await until(()=>completions.some(read=>read.argumentPrefix==="ab"),"updated completion did not start");
@@ -1161,17 +1498,17 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       completions.find(read=>read.argumentPrefix==="ab").read.resolve([{label:"stale",value:"old"}]);await wait();check(!popup.textContent.includes("stale"),"late completions must not replace the current query");
       await click(popup.querySelector('[role="option"]'));check(editor.value==="/hello abcd","confirmed current suggestion must still work: "+JSON.stringify({value:editor.value,start:editor.selectionStart,end:editor.selectionEnd,queries:completions.map(read=>read.argumentPrefix),popup:popup.textContent,busy:popup.getAttribute("aria-busy")}));
       await type(editor,"/other a");await wait();check(!document.querySelector(".slash-options"),"another command must not inherit the previous command's suggestions");
-      await render(<div/>);
+      await showScene("blank");
       metrics.stage="composer-keys";
       window.__sendModes=[];
       drafts.edit(composerSnapshot.address,content=>({...content,text:"message"}));
-      await render(<div className="chat-shell" style={{height:350}}><Composer snapshot={{...composerSnapshot,modelCatalog:[{provider:"fixture",id:"fixture",name:"Fixture",input:["text"]}]}}/></div>);
+      await showScene("composer-shell",{height:350,snapshot:{...composerSnapshot,modelCatalog:[{provider:"fixture",id:"fixture",name:"Fixture",input:["text"]}]}});
       let keyEditor=document.querySelector("textarea");keyEditor.focus();
       const press=async(key,modifiers={})=>{const event=new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true,...modifiers});keyEditor.dispatchEvent(event);await wait();return event;};
       await press("Enter");check(window.__sendModes.length===0 && keyEditor.value.includes("\\n"),"Enter must insert a newline, never send");
       await press("Enter",{shiftKey:true});
       check(JSON.stringify(window.__sendModes)==='["steer"]',"idle Shift+Enter must send immediately without entering the queue");
-      await render(<div className="chat-shell" style={{height:350}}><Composer snapshot={{...composerSnapshot,transcript:{...composerSnapshot.transcript,running:true},modelCatalog:[{provider:"fixture",id:"fixture",name:"Fixture",input:["text"]}]}}/></div>);
+      await showScene("composer-shell",{height:350,snapshot:{...composerSnapshot,transcript:{...composerSnapshot.transcript,running:true},modelCatalog:[{provider:"fixture",id:"fixture",name:"Fixture",input:["text"]}]}});
       keyEditor=document.querySelector("textarea");keyEditor.focus();
       await press("Enter",{shiftKey:true});await press("Enter",{ctrlKey:true});
       check(JSON.stringify(window.__sendModes)==='["steer","followUp","steer"]',"while responding Shift+Enter must queue and Ctrl+Enter must steer");
@@ -1180,61 +1517,62 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const altEnter=await press("Enter",{altKey:true});check(!altEnter.defaultPrevented && window.__sendModes.length===3,"Alt+Enter must have no app shortcut binding");
       await type(keyEditor,"message");keyEditor.setSelectionRange(3,3);await press("Enter");
       check(keyEditor.value==="mes\\nsage" && keyEditor.selectionStart===4,"Enter must insert at the caret without sending");
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,keybindings:{"composer.steer":"Ctrl+S","composer.newline":"Ctrl+J"}}})));await wait();
+      useStore.setState(state=>({settings:{...state.settings,keybindings:{"composer.steer":"Ctrl+S","composer.newline":"Ctrl+J"}}}));flush();await wait();
       await press("j",{ctrlKey:true});check(window.__sendModes.length===3,"custom newline must not send");
       await press("s",{ctrlKey:true});check(window.__sendModes.length===4 && window.__sendModes[3]==="steer","custom steering binding must work in the real composer");
       check(!document.querySelector(".composer-dock kbd"),"the composer must not display shortcut instructions");
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,keybindings:{}}})));
+      useStore.setState(state=>({settings:{...state.settings,keybindings:{}}}));flush();
       metrics.stage="opening-composer-keys";
       const previousOpening=useStore.getState();
       for(const running of [false,true]){
         const target={cwd:"fixture",id:"completion"};
-        flushSync(()=>useStore.setState({openId:"key-test",openingTarget:target,pendingOpens:{"key-test":target}}));
+        useStore.setState({openId:"key-test",openingTarget:target,pendingOpens:{"key-test":target}});flush();
         drafts.edit(composerSnapshot.address,content=>({...content,text:"opening message"}));
-        await render(<OpeningComposer preview={{...composerSnapshot,transcript:{...composerSnapshot.transcript,running}}}/>);
+        await showScene("opening-composer",{preview:{...composerSnapshot,transcript:{...composerSnapshot.transcript,running}}});
         keyEditor=document.querySelector("textarea");keyEditor.focus();await press("Enter",{shiftKey:true});
         const send=useStore.getState().pendingOpens["key-test"].queued[0];
         check(send.delivery===(running?"followUp":"steer"),"opening composer must queue only while responding");
         check(!!document.querySelector(".message-queue")===running,"idle opening sends must not flash a queue row");
       }
-      flushSync(()=>useStore.setState({openId:previousOpening.openId,openingTarget:previousOpening.openingTarget,pendingOpens:previousOpening.pendingOpens,newChatDrafts:previousOpening.newChatDrafts}));
+      useStore.setState({openId:previousOpening.openId,openingTarget:previousOpening.openingTarget,pendingOpens:previousOpening.pendingOpens,newChatDrafts:previousOpening.newChatDrafts});flush();
       metrics.stage="composer-no-footer";
-      const renderComposer=async modelCatalog=>render(<div className="chat-shell" style={{height:350}}><Composer snapshot={{...composerSnapshot,modelCatalog}}/></div>);
+      const showComposer=async modelCatalog=>showScene("composer-shell",{height:350,snapshot:{...composerSnapshot,modelCatalog}});
       const catalog=[{provider:"fixture",id:"fixture",name:"Fixture",input:["text"]}];
-      await renderComposer(catalog);
+      await showComposer(catalog);
       await type(document.querySelector("textarea"),"initial draft");
       const dock=document.querySelector(".composer-dock"),composer=document.querySelector("form.composer"),composerRect=composer.getBoundingClientRect(),dockHeight=dock.getBoundingClientRect().height;
       const checkComposer=()=>{
         check(dock.lastElementChild===composer && !dock.querySelector(".belowEditor"),"nothing may render below the composer form");
-        check(composer.getBoundingClientRect().top===composerRect.top && composer.getBoundingClientRect().height===composerRect.height && dock.getBoundingClientRect().height===dockHeight,"composer status changes must not shift or resize the dock");
+        const form=composer.getBoundingClientRect(),box=dock.getBoundingClientRect(),tray=dock.querySelector('.composer-tray-panel')?.getBoundingClientRect().height??0;
+        check(Math.abs(form.top-composerRect.top)<.1 && Math.abs(form.height-composerRect.height)<.1 && Math.abs(box.height-dockHeight-tray)<.1,"status changes must preserve the editor; only an opened tray may grow above it: "+JSON.stringify({form,baseline:composerRect,dockHeight,actualDockHeight:box.height,tray}));
       };
       for(const state of ["sending","checking","unknown","rejected","accepted"]){
-        window.__sendState={state,message:"Send status must not appear below the editor"};await renderComposer(catalog);checkComposer();
+        window.__sendState={state,message:"Send status must not appear below the editor"};await showComposer(catalog);checkComposer();
         check(!dock.textContent.includes(window.__sendState.message),"send status must not render in the composer");
       }
       window.__sendState=undefined;
-      flushSync(()=>useStore.setState({extensionStatuses:{[addressKey(composerSnapshot.address)]:{statuses:[],widgets:[{key:"footer",placement:"belowEditor",lines:["Extension footer must not render"]}]}}}));
-      await renderComposer([]);checkComposer();
+      useStore.setState({extensionStatuses:{[addressKey(composerSnapshot.address)]:{statuses:[],widgets:[{key:"footer",placement:"belowEditor",lines:["Extension footer must not render"]}]}}});flush();
+      await showComposer([]);checkComposer();
       check(!dock.textContent.includes("Extension footer") && !dock.textContent.includes("Choose an enabled model") && composer.querySelector('[aria-label="Send"]').disabled,"no-model state and extension footers must not add a message row");
       metrics.stage="composer-session-indicators";
       const pickerRect=()=>JSON.stringify(composer.querySelector(".composer-pickers").getBoundingClientRect());
-      flushSync(()=>useStore.setState({extensionStatuses:{}}));await wait();
+      useStore.setState({extensionStatuses:{}});flush();await wait();
       const bareRect=pickerRect();check(!composer.querySelector(".session-indicators"),"no extension state must render no indicators");
-      flushSync(()=>useStore.setState({extensionStatuses:{[addressKey(composerSnapshot.address)]:{statuses:[{key:"lint",text:"2 warnings"}],widgets:[{key:"plan",placement:"aboveEditor",lines:["step one","step two"]}]}}}));await wait();
+      useStore.setState({extensionStatuses:{[addressKey(composerSnapshot.address)]:{statuses:[{key:"lint",text:"2 warnings"}],widgets:[{key:"plan",placement:"aboveEditor",lines:["step one","step two"]}]}}});flush();await wait();
       checkComposer();
-      const indicators=[...composer.querySelectorAll(".session-indicator")],indicatorPanel=composer.querySelector(".session-indicator-panel");
+      const indicators=[...composer.querySelectorAll(".session-indicator")],indicatorPanel=()=>dock.querySelector(".session-indicator-panel"),settleTray=()=>new Promise(resolve=>setTimeout(resolve,450));
       check(indicators.length===2 && pickerRect()===bareRect,"status/widget counters must sit in the toolbar without moving the pickers");
       check(!dock.textContent.includes("step one") && !dock.textContent.includes("2 warnings"),"indicator contents stay unrendered until opened");
-      await click(indicators[1]);
-      const indicatorRect=indicatorPanel.getBoundingClientRect(),formRect=composer.getBoundingClientRect();
-      check(indicatorPanel.matches(":popover-open") && indicatorPanel.textContent.includes("step two") && indicators[1].getAttribute("aria-expanded")==="true","the widget counter must open the top-layer panel");
-      check(Math.abs(indicatorRect.left-formRect.left)<1 && Math.abs(indicatorRect.right-formRect.right)<1 && indicatorRect.bottom<=formRect.top && indicatorRect.top>=0,"the panel must sit above the composer with matching left/right edges");
+      await click(indicators[1]);await settleTray();
+      const indicatorRect=indicatorPanel().getBoundingClientRect(),formRect=composer.getBoundingClientRect();
+      check(indicatorPanel().textContent.includes("step two") && indicators[1].getAttribute("aria-expanded")==="true" && pickerRect()===bareRect,"the widget counter must open the composer tray without moving the pickers");
+      check(Math.abs(indicatorRect.left-formRect.left-18)<1 && Math.abs(formRect.right-indicatorRect.right-18)<1 && Math.abs(indicatorRect.bottom-formRect.top)<1 && indicatorRect.top>=0,"the tray must rest on the composer's top edge, 18px inside it");
       checkComposer();
-      await click(indicators[0]);
-      check(indicatorPanel.matches(":popover-open") && indicatorPanel.textContent.includes("2 warnings") && !indicatorPanel.textContent.includes("step two"),"switching counters must reuse the one panel");
-      await click(indicators[0]);
-      check(!indicatorPanel.matches(":popover-open") && indicators[0].getAttribute("aria-expanded")==="false","the open counter must close its panel");
-      flushSync(()=>useStore.setState({extensionStatuses:{}}));await wait();checkComposer();
+      await click(indicators[0]);await settleTray();
+      check(dock.querySelectorAll(".session-indicator-panel").length===1 && indicatorPanel().textContent.includes("2 warnings") && !indicatorPanel().textContent.includes("step two"),"switching counters must show one section");
+      await click(indicators[0]);await settleTray();
+      check(!indicatorPanel() && indicators[0].getAttribute("aria-expanded")==="false","the open counter must close its section");
+      useStore.setState({extensionStatuses:{}});flush();await wait();checkComposer();
       window.__requests.syncDraft=async()=>{throw new Error("Composer mirror fixture failure");};
       await type(document.querySelector("textarea"),"unsaved draft");
       await until(()=>useStore.getState().noticeHistory.some(notice=>notice.message.includes("Composer mirror fixture failure")),"mirror errors must reach the existing notification UI");
@@ -1246,10 +1584,17 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const data=new DataTransfer();for(const file of files)data.items.add(file);
         document.querySelector("textarea").dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
       };
-      const clearAttachments=async()=>{drafts.edit(composerSnapshot.address,content=>({...content,images:[],files:[]}));await wait();};
+      const clearAttachments=async()=>{drafts.edit(composerSnapshot.address,content=>({...content,images:[],files:[]}));flush();await wait();};
+      const attachmentPaint=document.createElement("canvas").getContext("2d");
       const attachmentBounds=()=>{
         const item=document.querySelector(".composer-attachment"),row=document.querySelector(".composer-attachments"),form=document.querySelector("form.composer");
         check(item && row && getComputedStyle(item).position==="relative","attachment must stay in normal flow, never use the page loading overlay");
+        if(item.matches(".file,.pending")){
+          const style=getComputedStyle(item);
+          attachmentPaint.clearRect(0,0,1,1);attachmentPaint.fillStyle=style.backgroundColor;attachmentPaint.fillRect(0,0,1,1);
+          const alpha=attachmentPaint.getImageData(0,0,1,1).data[3];
+          check(item.dataset.uiSurface==="card" && alpha>0 && alpha<255 && style.opacity==="1","file and pending attachment cards must have a translucent background without fading their contents");
+        }
         const a=item.getBoundingClientRect(),r=row.getBoundingClientRect(),f=form.getBoundingClientRect();
         const style=getComputedStyle(form),inset=parseFloat(style.paddingLeft)+parseFloat(style.borderLeftWidth)+12;
         check(Math.abs(a.left-r.left-12)<=1 && Math.abs(a.top-r.top-4)<=1 && Math.abs(a.left-f.left-inset)<=1,"pending attachments must start in the composer's top-left attachment slot: "+JSON.stringify({item:a.toJSON(),row:r.toJSON(),form:f.toJSON(),inset}));
@@ -1259,7 +1604,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const after=attachmentBounds();
         check(Object.keys(before).every(key=>Math.abs(before[key]-after[key])<=1),"attachment must keep its slot and dimensions after loading: "+JSON.stringify({before,after}));
       };
-      await renderComposer(catalog);await clearAttachments();
+      await showComposer(catalog);await clearAttachments();
       const storedFile=deferred();window.__requests.storeAttachment=()=>storedFile.promise;
       pasteFiles([new File(["fixture"],"fixture.txt",{type:"text/plain"})]);
       await until(()=>document.querySelector('.composer-attachment[aria-busy="true"]'),"file placeholder must render");
@@ -1290,14 +1635,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       metrics.composerAttachments=true;
       const queueActions=[];
       const queueContent={text:"A quiet follow-up",pastes:[],images:[]};
-      await render(<div style={{width:340}}><MessageQueue items={[{id:"one",content:queueContent},{id:"two",content:{...queueContent,text:"Another message"}}]} onEdit={id=>queueActions.push("edit:"+id)} onDelete={id=>queueActions.push("delete:"+id)}/></div>);
+      await showScene("queue",{items:[{id:"one",content:queueContent},{id:"two",content:{...queueContent,text:"Another message"}}],recordActions:true});
       check(document.querySelectorAll(".message-queue li").length===2 && document.querySelector(".message-queue").scrollWidth<=340,"queue rows must fit a narrow composer without horizontal overflow");
       await click(document.querySelector('.message-queue button[aria-label="Edit queued message in composer"]'));
       await click(document.querySelector('.message-queue button[aria-label="Delete queued message"]'));
       check(JSON.stringify(queueActions)==='["edit:one","delete:one"]',"queue edit/delete controls must target the correct message");
-      await render(<div style={{width:340}}><MessageQueue steering={[{id:"s",content:{...queueContent,text:"Steer now"}}]} items={[{id:"one",content:queueContent}]} onEdit={()=>{}} onDelete={()=>{}}/></div>);
-      {const rows=document.querySelectorAll(".message-queue li");check(rows.length===2&&rows[0].classList.contains("message-queue-steer")&&!rows[0].querySelector("button")&&rows[1].hasAttribute("data-group-start")&&rows[0].getBoundingClientRect().height===rows[1].getBoundingClientRect().height,"steering must lead the same tray as read-only rows of the queue's height");}
-      metrics.composerKeys=true;await render(<div/>);
+      await showScene("queue",{steering:[{id:"s",content:{...queueContent,text:"Steer now"}}],items:[{id:"one",content:queueContent}],recordActions:false});
+      {const rows=document.querySelectorAll(".message-queue li");check(rows.length===2&&rows[0].classList.contains("message-queue-steer")&&!rows[0].querySelector("button")&&rows[1].hasAttribute("data-group-start")&&rows[1].querySelector(".ui-divider[data-dashed]")&&!rows[0].querySelector(".ui-divider")&&rows[0].getBoundingClientRect().height===rows[1].getBoundingClientRect().height,"steering must lead the same tray as read-only rows of the queue's height");}
+      metrics.composerKeys=true;await showScene("blank");
       metrics.stage="model-picker-height";
       const originalBootstrap=useStore.getState().bootstrap;
       const pickerProvider={id:"openai-codex",name:"OpenAI Codex",configured:true,accounts:[{id:"work",provider:"openai-codex",label:"Work",configured:true},{id:"old",provider:"openai-codex",label:"Signed out",configured:false}]};
@@ -1307,8 +1652,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const beforeNewChat=useStore.getState();
       let catalogReads=0;
       const largeCatalog=Array.from({length:1000},(_,i)=>Object.defineProperty({...pickerModels[0],id:"large-"+i,name:"Large model "+i},"provider",{enumerable:true,get(){catalogReads++;return pickerProvider.id;}}));
-      flushSync(()=>useStore.setState({bootstrap:{...pickerBootstrap,providers:[{...pickerProvider,accounts:undefined}],models:largeCatalog,accountCatalogs:undefined},openingTarget:{cwd:"perf-new-chat",selection:pickerSelection}}));
-      const newChatStarted=performance.now();await render(<OpeningComposer/>);
+      useStore.setState({bootstrap:{...pickerBootstrap,providers:[{...pickerProvider,accounts:undefined}],models:largeCatalog,accountCatalogs:undefined},openingTarget:{cwd:"perf-new-chat",selection:pickerSelection}});flush();
+      const newChatStarted=performance.now();await showScene("opening-composer");
       check(!document.querySelector(".model-picker summary").hasAttribute("title") && !!document.querySelector(".model-picker summary").getAttribute("aria-label"),"model triggers must keep an accessible label without a native tooltip");
       check(!document.querySelector(".model-option"),"a new composer must not mount a thousand hidden model options");
       const newChatMountMs=performance.now()-newChatStarted;
@@ -1317,14 +1662,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(newEditor.value==="typing input" && catalogReads===0,"typing in a new chat must not recompute the model catalog: "+catalogReads);
       metrics.newChatInput={catalogModels:1000,catalogReadsDuringTyping:catalogReads,hiddenModelOptions:document.querySelectorAll(".model-option").length,mountMs:newChatMountMs};
       const readyInputSnapshot={...base,address:{...base.address,sessionId:"perf-ready-input"},info:{...base.info,id:"perf-ready-input"},ready:true,model:pickerModels[0],modelCatalog:largeCatalog,transcript:transcript([])};
-      await render(<Composer snapshot={readyInputSnapshot}/>);catalogReads=0;
+      await showScene("composer",{snapshot:readyInputSnapshot});catalogReads=0;
       check(!document.querySelector(".model-picker summary").hasAttribute("title") && !!document.querySelector(".model-picker summary").getAttribute("aria-label"),"ready composer model triggers must keep an accessible label without a native tooltip");
       const readyEditor=document.querySelector("textarea");readyEditor.focus();
       for(let i=1;i<=12;i++)await type(readyEditor,"typing ready".slice(0,i));
       check(readyEditor.value==="typing ready" && catalogReads===0,"typing in a ready composer must not refilter its model catalog: "+catalogReads);
       metrics.newChatInput.readyCatalogReadsDuringTyping=catalogReads;
       for(let token=0;token<100;token++){
-        await render(<Composer snapshot={{...readyInputSnapshot,snapshotSeq:token+2,transcript:{...readyInputSnapshot.transcript,running:true,records:[assistant("live",1000,[{type:"text",text:"Streaming "+token}])]}}}/>);
+        await showScene("composer",{snapshot:{...readyInputSnapshot,snapshotSeq:token+2,transcript:{...readyInputSnapshot.transcript,running:true,records:[assistant("live",1000,[{type:"text",text:"Streaming "+token}])]}}});
       }
       check(catalogReads===0,"closed model pickers must not scan catalogs during 100 snapshot updates: "+catalogReads);
       check(document.querySelector("textarea")===readyEditor && readyEditor.value==="typing ready","streaming must preserve the editor and draft");
@@ -1336,7 +1681,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(document.querySelectorAll(".model-option").length<80,"long search results must mount only the viewport");
       catalogReads=0;
       for(let token=0;token<100;token++){
-        await render(<Composer snapshot={{...readyInputSnapshot,snapshotSeq:token+102,address:{...readyInputSnapshot.address},model:{...readyInputSnapshot.model},effortLevels:[...readyInputSnapshot.effortLevels],contextUsage:{tokens:token,contextWindow:1000,percent:token/10},transcript:{...readyInputSnapshot.transcript,running:true,records:[assistant("live",1000,[{type:"text",text:"Streaming "+token}])]}}}/>);
+        await showScene("composer",{snapshot:{...readyInputSnapshot,snapshotSeq:token+102,address:{...readyInputSnapshot.address},model:{...readyInputSnapshot.model},effortLevels:[...readyInputSnapshot.effortLevels],contextUsage:{tokens:token,contextWindow:1000,percent:token/10},transcript:{...readyInputSnapshot.transcript,running:true,records:[assistant("live",1000,[{type:"text",text:"Streaming "+token}])]}}});
       }
       check(catalogReads===0,"an open picker must not rescan its catalog during 100 body/context updates: "+catalogReads);
       check(document.querySelector(".model-search input")===streamingSearch && streamingSearch.value==="Large model 9" && document.activeElement===streamingSearch,"streaming must preserve open picker search, focus and DOM");
@@ -1344,13 +1689,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       streamingSearch.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}));
       await until(()=>document.querySelector('.model-option[data-highlighted="true"]')?.getAttribute("data-model-index")==="110","keyboard wrap must reveal the last of 111 matching models");
       await click(document.querySelector(".model-picker summary"));
-      await render(<div/>);
-      flushSync(()=>useStore.setState({bootstrap:pickerBootstrap,openingTarget:beforeNewChat.openingTarget,newChatDrafts:beforeNewChat.newChatDrafts}));
-      await render(<div className="chat-shell" style={{height:500}}><div style={{marginTop:"auto",alignSelf:"flex-end"}}><ModelPicker selection={pickerSelection} onSelect={()=>{}}/></div></div>);
+      await showScene("blank");
+      useStore.setState({bootstrap:pickerBootstrap,openingTarget:beforeNewChat.openingTarget,newChatDrafts:beforeNewChat.newChatDrafts});flush();
+      await showScene("model-picker",{layout:"dock",selection:pickerSelection});
       check(!document.querySelector(".model-panel") && !document.querySelector(".model-option"),"closed model pickers must not mount hidden model lists on a new chat");
       await click(document.querySelector(".model-picker summary"));
       check(document.activeElement===document.querySelector(".model-search input"),"lazily mounted model search must receive focus");
       const panel=document.querySelector(".model-panel"),browser=document.querySelector(".model-browser"),reasoning=document.querySelector(".model-reasoning");
+      await until(()=>panel.getAnimations().every(animation=>animation.playState!=="running"),"model picker entry settles before measuring its fixed size");
       const panelRect=panel.getBoundingClientRect(),browserHeight=browser.getBoundingClientRect().height,reasoningTop=reasoning.getBoundingClientRect().top;
       const checkPickerHeight=()=>{
         const rect=panel.getBoundingClientRect();
@@ -1376,28 +1722,29 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await click(sourceButton("Signed out"));checkPickerHeight();
       check(document.querySelector(".model-account-action"),"signed-out account must show its action inside the fixed browser");
       const extraAccounts=Array.from({length:15},(_,i)=>({id:"extra-"+i,provider:pickerProvider.id,label:"Extra "+i,configured:false}));
-      flushSync(()=>useStore.setState({bootstrap:{...pickerBootstrap,providers:[{...pickerProvider,accounts:[...pickerProvider.accounts,...extraAccounts]}]}}));await wait();checkPickerHeight();
+      useStore.setState({bootstrap:{...pickerBootstrap,providers:[{...pickerProvider,accounts:[...pickerProvider.accounts,...extraAccounts]}]}});flush();await wait();checkPickerHeight();
       const sourceRail=document.querySelector(".model-source-rail");
       check(sourceRail.scrollHeight>sourceRail.clientHeight,"many accounts must scroll instead of stretching the picker");
       await wheel(sourceRail,sourceRail.scrollHeight);checkPickerHeight();
       check(sourceButton("Extra 14").getBoundingClientRect().bottom<=sourceRail.getBoundingClientRect().bottom,"the last account must remain reachable");
       metrics.modelPickerFixedHeight=panelRect.height;
       await click(document.querySelector(".model-picker summary"));
-      flushSync(()=>useStore.setState({bootstrap:pickerBootstrap}));
-      await render(<div className="pane-view" style={{position:"absolute",overflow:"hidden",left:200,top:0,width:330,height:500}}><div style={{position:"absolute",right:60,bottom:20}}><ModelPicker selection={pickerSelection} onSelect={()=>{}}/></div></div>);
+      useStore.setState({bootstrap:pickerBootstrap});flush();
+      await showScene("model-picker",{layout:"narrow",selection:pickerSelection});
       await click(document.querySelector(".model-picker summary"));await wait();
+      await until(()=>document.querySelector(".model-panel").getAnimations().every(animation=>animation.playState!=="running"),"narrow model picker entry settles");
       const narrowPanel=document.querySelector(".model-panel").getBoundingClientRect(),narrowPane=document.querySelector(".pane-view").getBoundingClientRect();
       check(narrowPanel.left>=narrowPane.left && narrowPanel.right<=narrowPane.right,"a narrow pane must not clip the model picker: "+narrowPanel.left+"/"+narrowPane.left);
       const railButton=document.querySelector(".model-source-rail button");
       check(railButton.getBoundingClientRect().width<=28 && getComputedStyle(railButton.querySelector(":scope > span")).display==="none" && railButton.getAttribute("aria-label"),"narrow pickers must collapse the account rail to labelled icons");
       const narrowName=document.querySelector(".model-option-name");
       check(narrowName.getBoundingClientRect().width>=80,"narrow pickers must leave room for model names");
-      await render(<div/>);
+      await showScene("blank");
       metrics.stage="default-model-settings";
-      flushSync(()=>useStore.setState({bootstrap:pickerBootstrap}));
+      useStore.setState({bootstrap:pickerBootstrap});flush();
       const defaultCalls=[];
       window.__requests.setDefaultModel=async({model})=>{defaultCalls.push(model);return model;};
-      await render(<Settings/>);
+      await showScene("settings");
       const defaultSelect=document.querySelector(".utility-model-select select"),defaultLabel=document.querySelector(".utility-model-select label");
       check(visible(defaultSelect) && defaultLabel.textContent==="Default model" && defaultLabel.htmlFor===defaultSelect.id,"General settings must visibly expose the default model selector with an associated label");
       check(defaultSelect.options.length===4 && defaultSelect.selectedOptions[0].textContent==="Automatic","default settings must offer Automatic and enabled default-account models");
@@ -1410,21 +1757,21 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       window.__requests.setDefaultModel=async({model})=>{defaultCalls.push(model);return model;};
       await chooseDefault("");
       check(defaultCalls.at(-1)===null && useStore.getState().bootstrap.defaultModel===null,"Automatic must clear the saved default from Settings");
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,language:"ja"}})));await wait();
+      useStore.setState(state=>({settings:{...state.settings,language:"ja"}}));flush();await wait();
       check(document.querySelector(".utility-model-select label").textContent==="デフォルトモデル","default selection must also be discoverable in Japanese settings");
       window.__scrollbarCapture=true;await until(()=>typeof window.__scrollbarCapture==="string","missing default model settings screenshot");window.__defaultModelScreenshot=window.__scrollbarCapture;delete window.__scrollbarCapture;
       delete window.__requests.setDefaultModel;
-      flushSync(()=>useStore.setState({bootstrap:originalBootstrap}));
+      useStore.setState({bootstrap:originalBootstrap});flush();
       metrics.defaultModelSettings=true;
       metrics.stage="annotations";
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,language:"ja"}})));
+      useStore.setState(state=>({settings:{...state.settings,language:"ja"}}));flush();
       function AnnotationFixture(){
-        const [items,setItems]=useState([]);
-        return <TooltipLayer><article className="message assistant"><p>Repeated passage</p><p>Repeated passage</p></article>
+        const [items,setItems]=createSignal([]);
+        return <TooltipLayer><article class="message assistant"><p>Repeated passage</p><p>Repeated passage</p></article>
           <AnnotationPopover onAdd={(annotation,range)=>{const id=crypto.randomUUID();rememberAnnotationRange(id,range);setItems(items=>[...items,{id,...annotation}]);}}/>
-          <AnnotationDrafts annotations={items} onRemove={id=>setItems(items=>items.filter(item=>item.id!==id))}/></TooltipLayer>;
+          <AnnotationDrafts annotations={items()} onRemove={id=>setItems(items=>items.filter(item=>item.id!==id))}/></TooltipLayer>;
       }
-      await render(<AnnotationFixture/>);
+      await showScene("annotation-editor");
       const paragraphs=document.querySelectorAll("article.message.assistant p");
       const pointer=(element,event)=>element.dispatchEvent(new PointerEvent(event,{bubbles:true,button:0,pointerId:1}));
       const selectPassage=async index=>{
@@ -1461,13 +1808,13 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const firstChip=document.querySelector(".composer-annotation");
       check(firstChip.textContent==="Repeated passage","the draft chip must show only the quote, not the comment");
       firstChip.dispatchEvent(new MouseEvent("mouseenter"));
-      firstChip.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));
+      firstChip.dispatchEvent(new PointerEvent("pointerenter",{pointerType:"mouse"}));
       check(CSS.highlights.get("pig-annotation-active")?.has(savedRange),"hovering a chip must emphasize its source");
       await until(()=>document.querySelector(".ui-tooltip:popover-open"),"hovering a chip must open the shared tooltip");
       const quoteTip=document.querySelector(".ui-tooltip:popover-open");
       check(quoteTip.textContent.includes("Repeated passage")&&quoteTip.textContent.includes("Second occurrence only"),"the tooltip must preview the quote and its comment");
       firstChip.dispatchEvent(new MouseEvent("mouseleave"));
-      firstChip.dispatchEvent(new PointerEvent("pointerout",{bubbles:true,pointerType:"mouse"}));
+      firstChip.dispatchEvent(new PointerEvent("pointerleave",{pointerType:"mouse"}));
       await until(()=>!document.querySelector(".ui-tooltip:popover-open"),"leaving the chip must dismiss the tooltip");
       check(!CSS.highlights.has("pig-annotation-active"),"leaving a chip must soften its source");
       getSelection().removeAllRanges();
@@ -1480,10 +1827,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(CSS.highlights.get("pig-annotation-saved")?.size===2,"multiple annotations must retain independent source marks");
       await click(document.querySelector(".annotation-remove"));
       check(CSS.highlights.get("pig-annotation-saved")?.size===1 && !CSS.highlights.has("pig-annotation-active"),"removing a card must clear only its mark and active state");
-      await render(<div/>);
+      await showScene("blank");
       check(!CSS.highlights.has("pig-annotation-saved") && !CSS.highlights.has("pig-annotation-active"),"leaving the draft must clean up all source marks");
       const manyQuotes=Array.from({length:12},(_,i)=>({id:String(i),quote:"Long selection ".repeat(8)+i}));
-      await render(<div className="composer" style={{width:260}}><AnnotationDrafts annotations={manyQuotes} onRemove={()=>{}}/><textarea/></div>);
+      await showScene("annotation-drafts",{annotations:manyQuotes});
       const chips=document.querySelector(".composer-annotations");
       const chipBox=chips.querySelector("li").getBoundingClientRect();
       check(chips.children.length===12&&chips.scrollHeight>chips.clientHeight&&chips.scrollWidth===chips.clientWidth,"many quotes must scroll inside the composer without overflowing horizontally");
@@ -1491,31 +1838,21 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       chips.lastElementChild.focus();
       await wait();
       check(chips.scrollTop>0&&chips.lastElementChild.getBoundingClientRect().bottom<=chips.getBoundingClientRect().bottom,"keyboard focus must reveal quotes below the fold");
-      flushSync(()=>useStore.setState(state=>({settings:{...state.settings,language:"en"}})));
+      useStore.setState(state=>({settings:{...state.settings,language:"en"}}));flush();
       metrics.annotations=true;
       metrics.stage="annotation-targets";
       const annotationCall={id:"annotation-target",name:"read",arguments:{path:"fixture.txt"}};
-      await render(<><article className="message assistant">
-        <div className="before-label"><Markdown text="Response content"/></div>
-        <ThinkingBlock text="Reasoning content" label="Thinking" active={false}/>
-        <ThinkingBlock text="" label="Thinking" active/>
-        <ToolBlock call={{id:"annotation-shell",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:"Execution result"}]}}} live={false}/>
-        <ToolBlock call={annotationCall} state={{status:"done"}} live={false}/>
-        <ToolGroup calls={[annotationCall]} tools={{}} live={false}/>
-        <div className="after-label"><Markdown text="More response content"/></div>
-        <div className="response-footer"><strong>Finished</strong><time>12:00</time></div>
-        <button type="button">Show work</button>
-      </article><AnnotationPopover onAdd={()=>{}}/></>);
+      await showScene("annotation-targets",{call:annotationCall});
       const selectAnnotationTarget=async selector=>{
         const element=document.querySelector(selector),range=document.createRange();
         check(element,"missing annotation target: "+selector);range.selectNodeContents(element);
         getSelection().removeAllRanges();getSelection().addRange(range);await wait();
       };
-      for(const selector of [".before-label p",".thinking-body p",".tool-cmd",".tool-term-output",".tool-row:not(.tool-group) .tool-target"]){
+      for(const selector of [".before-label p",".thinking-body p",".tool-term-output",".tool-row:not(.tool-group) .tool-target"]){
         await selectAnnotationTarget(selector);
         check(document.querySelector(".annotation-popover > button"),"response and execution content must remain annotatable: "+selector);
       }
-      for(const selector of [".thinking > summary",".thinking.active",".tool-verb",".tool-term-status",".tool-prompt",".tool-group > summary .tool-target",".response-footer strong",".response-footer time","article > button"]){
+      for(const selector of [".thinking > summary",".thinking.active",".tool-verb",".tool-meta",".tool-group > summary .tool-target",".response-footer strong",".response-footer time","article > button"]){
         await selectAnnotationTarget(selector);
         check(!document.querySelector(".annotation-popover"),"UI labels must not offer annotation: "+selector);
       }
@@ -1525,16 +1862,16 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       getSelection().removeAllRanges();
       metrics.annotationTargets=true;
       metrics.stage="tool-annotations";
-      function ToolAnnotationFixture({grouped}){
-        const [items,setItems]=useState([]);
-        const call={id:"annotated-tool",name:grouped?"read":"bash",arguments:grouped?{path:"file.txt"}:{command:"echo repeated"}};
+      function ToolAnnotationFixture(props){
+        const [items,setItems]=createSignal([]);
+        const call=createMemo(()=>({id:"annotated-tool",name:props.grouped?"read":"bash",arguments:props.grouped?{path:"file.txt"}:{command:"echo repeated"}}));
         const state={status:"done",result:{content:[{type:"text",text:"Repeated tool passage\\nRepeated tool passage"}]}};
-        return <><article className="message assistant">{grouped?<ToolGroup calls={[call]} tools={{[call.id]:state}} live={false}/>:<ToolBlock call={call} state={state} live={false}/>}</article>
+        return <><article class="message assistant">{props.grouped?<ToolGroup calls={[call()]} tools={{[call().id]:state}} live={false}/>:<ToolBlock call={call()} state={state} live={false}/>}</article>
           <AnnotationPopover onAdd={(annotation,range)=>{const id=crypto.randomUUID();rememberAnnotationRange(id,range);setItems(items=>[...items,{id,...annotation}]);}}/>
-          <AnnotationDrafts annotations={items} onRemove={id=>setItems(items=>items.filter(item=>item.id!==id))}/></>;
+          <AnnotationDrafts annotations={items()} onRemove={id=>setItems(items=>items.filter(item=>item.id!==id))}/></>;
       }
       for(const grouped of [false,true]){
-        await render(<ToolAnnotationFixture key={String(grouped)} grouped={grouped}/>);
+        await showScene("tool-annotations",{grouped});
         if(grouped){await click(document.querySelector(".tool-group > summary"));await click(document.querySelector(".tool-group-body > details > summary"));}
         const source=document.querySelector(grouped?".tool-body pre":".tool-term-output");
         const walker=document.createTreeWalker(source,NodeFilter.SHOW_TEXT);let selectedText;
@@ -1571,12 +1908,16 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         await click(document.querySelector(".annotation-remove"));
         await until(()=>!source.isConnected,"removing the last annotation must release the closed protected body");
         check(!CSS.highlights.has("pig-annotation-saved") && !CSS.highlights.has("pig-annotation-active"),"last annotation removal must clear all highlights");
-        if(grouped)check(!document.querySelector(".tool-group-body"),"annotation removal must also release the closed parent group");
+        if(grouped){
+          await until(()=>!document.querySelector(".tool-group-body"),"the unprotected parent group's closing motion must finish");
+          check(!document.querySelector(".tool-group-body"),"annotation removal must also release the closed parent group");
+        }
       }
       metrics.toolAnnotationsPreserved=true;
       metrics.stage="ui-design-contracts";
-      const cardClasses=["settings-card","market-card","installed-card","annotation-card","session-indicator-panel","response-error","provider-usage-card"];
-      await render(<div>{cardClasses.map(name=><div key={name} className={name}>Card text</div>)}</div>);
+      const cardClasses=["settings-card","market-card","installed-card","annotation-card","composer-tray-panel","response-error","provider-usage-card"];
+      await showScene("card-swatches",{classes:cardClasses});
+      await until(()=>document.getAnimations().every(animation=>animation.playState!=="running"||!Number.isFinite(animation.effect.getComputedTiming().endTime)),"card entrance motion must settle before checking permanent opacity");
       const swatch=document.createElement("canvas");swatch.width=swatch.height=1;const paint=swatch.getContext("2d");
       for(const name of cardClasses){
         const style=getComputedStyle(document.querySelector("."+name));paint.clearRect(0,0,1,1);paint.fillStyle=style.backgroundColor;paint.fillRect(0,0,1,1);
@@ -1588,22 +1929,18 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const oldFontScale=document.documentElement.style.getPropertyValue("--font-scale");
       for(const width of [280,760])for(const scale of [1,1.25]){
         document.documentElement.style.setProperty("--font-scale",String(scale));
-        await render(<article key={width+":"+scale} className="message assistant" style={{width}}>
-          <ToolBlock call={{id:"contract-shell",name:"bash",arguments:{command:"echo fixture"}}} state={{status:"done",result:{content:[{type:"text",text:contractOutput}]}}} live={false}/>
-          <ToolBlock call={{id:"contract-edit",name:"edit",arguments:{path:"file.ts"}}} state={{status:"done",result:{details:{diff:contractOutput}}}} live={false}/>
-        </article>);
-        const frame=document.querySelector(".tool-term").getBoundingClientRect(),preview=document.querySelector(".tool-term-output").getBoundingClientRect(),diffRect=document.querySelector(".tool-diff").getBoundingClientRect();
+        await showScene("preview-contract",{viewKey:width+":"+scale,width,output:contractOutput});
+        const frame=document.querySelector(".tool-term-output").getBoundingClientRect(),diffRect=document.querySelector(".tool-diff").getBoundingClientRect();
         check(Math.abs(frame.left-diffRect.left)<=1 && Math.abs(frame.right-diffRect.right)<=1,"terminal and file frames must align at narrow/wide widths and changed font sizes");
-        check(preview.left-frame.left>=1 && frame.right-preview.right>=1 && frame.bottom-preview.bottom>=1,"terminal scroller must leave at least 1px inside the Card ring");
         checkPreviewRows(document.querySelector(".tool-term-output"));checkPreviewRows(document.querySelector(".tool-diff"));
       }
       if(oldFontScale)document.documentElement.style.setProperty("--font-scale",oldFontScale);else document.documentElement.style.removeProperty("--font-scale");
       const beforeMoreChats=useStore.getState();
       const moreChatsCwd="centered-more-chats-fixture";
-      flushSync(()=>useStore.setState({sessions:{...beforeMoreChats.sessions,[moreChatsCwd]:Array.from({length:8},(_,i)=>({id:"centered-chat-"+i,cwd:moreChatsCwd,title:"Chat "+i,modified:8-i}))}}));
+      useStore.setState({sessions:{...beforeMoreChats.sessions,[moreChatsCwd]:Array.from({length:8},(_,i)=>({id:"centered-chat-"+i,cwd:moreChatsCwd,title:"Chat "+i,modified:8-i}))}});flush();
       for(const width of [180,240])for(const scale of [1,1.25]){
         document.documentElement.style.setProperty("--font-scale",String(scale));
-        await render(<div key={width+":"+scale} className="project-threads" style={{width}}><SessionList cwd={moreChatsCwd}/></div>);
+        await showScene("more-chats",{viewKey:width+":"+scale,width,cwd:moreChatsCwd});
         const toggle=document.querySelector(".more-chats");
         const checkCentered=()=>{
           const bounds=toggle.getBoundingClientRect(),icon=toggle.querySelector("svg").getBoundingClientRect();
@@ -1619,11 +1956,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(toggle.getBoundingClientRect().height===height,"toggle height must not change on expansion");
         await click(toggle);checkCentered();
       }
-      await render(null);
-      flushSync(()=>useStore.setState(beforeMoreChats,true));
+      await showScene("empty");
+      useStore.setState(beforeMoreChats,true);flush();
       if(oldFontScale)document.documentElement.style.setProperty("--font-scale",oldFontScale);else document.documentElement.style.removeProperty("--font-scale");
       metrics.moreChatsCentered=true;
-      await render(<aside className="sidebar" style={{height:180}}><div className="project-list"/><div className="sidebar-footer"><button className="sidebar-icon">A</button><button className="sidebar-icon">B</button></div></aside>);
+      await showScene("sidebar-footer");
       const sidebar=document.querySelector(".sidebar").getBoundingClientRect(),footer=document.querySelector(".sidebar-footer").getBoundingClientRect(),list=document.querySelector(".project-list").getBoundingClientRect();
       check(Math.abs(footer.top-list.bottom-(sidebar.bottom-footer.bottom))<=1 && footer.top-list.bottom>=12,"sidebar icons need equal top/bottom breathing room");
       metrics.uiDesignContracts={translucentCards:cardClasses.length,alignedPreviewVariants:4,terminalRingInset:1,sidebarSpacing:true};
@@ -1634,9 +1971,9 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       scrollbarStyle.textContent='::-webkit-scrollbar-thumb{background-color:rgb(255,0,255)!important}.scrollbar-audit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px}.scrollbar-audit section{min-width:0}.scrollbar-audit .audit-scroller{position:relative;inset:auto;width:100%;height:100px;min-height:0;max-height:100px;max-width:none;margin:0;flex:none}.scrollbar-audit main{display:block;height:auto;margin:0;box-shadow:none}.scrollbar-audit dialog{display:block}.scrollbar-audit .slash-options{position:relative;bottom:auto}.scrollbar-audit .composer{padding:10px 12px}.scrollbar-audit label{display:block;font-size:11px}.scrollbar-audit .audit-scroller[data-axis="x"]{overflow-x:auto;overflow-y:hidden}.scrollbar-audit .audit-scroller[data-axis="y"]{overflow-x:hidden;overflow-y:auto}';
       document.head.append(scrollbarStyle);
       const cases=[
-        ["shell-both",'<details class="tool-term done" open><summary>$ fixture</summary><pre class="tool-term-output audit-scroller"></pre></details>'],
-        ["shell-horizontal",'<details class="tool-term done" open><summary>$ fixture</summary><pre class="tool-term-output audit-scroller" data-axis="x"></pre></details>'],
-        ["shell-vertical",'<details class="tool-term done" open><summary>$ fixture</summary><pre class="tool-term-output audit-scroller" data-axis="y"></pre></details>'],
+        ["shell-both",'<div class="tool-body"><pre class="tool-term-output audit-scroller"></pre></div>'],
+        ["shell-horizontal",'<div class="tool-body"><pre class="tool-term-output audit-scroller" data-axis="x"></pre></div>'],
+        ["shell-vertical",'<div class="tool-body"><pre class="tool-term-output audit-scroller" data-axis="y"></pre></div>'],
         ["horizontal-stable-gutter",'<pre class="audit-scroller" data-axis="x" style="scrollbar-gutter:stable;white-space:pre"></pre>'],
         ["edit",'<div class="tool-body"><pre class="tool-diff audit-scroller"></pre></div>'],
         ["grep",'<div class="tool-body"><pre class="tool-code tool-grep-output audit-scroller"></pre></div>'],
@@ -1652,14 +1989,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         ["provider-utility",'<div class="provider-utility-panel audit-scroller"></div>'],
         ["provider-filters",'<fieldset class="provider-filters audit-scroller" data-axis="x"></fieldset>'],
         ["settings-nav",'<nav class="settings-nav audit-scroller" data-axis="x"></nav>'],
+        ["settings-nav-vertical",'<nav class="settings-nav audit-scroller" data-axis="y"></nav>'],
+        ["settings-content",'<section class="settings-content audit-scroller" data-axis="y"></section>'],
         ["slash-options",'<div class="slash-options audit-scroller"></div>'],
-        ["queue",'<div class="message-queue"><ol class="audit-scroller"></ol></div>'],
         ["models",'<div class="picker-panel model-panel" style="position:static;width:100%"><div class="model-results audit-scroller"></div></div>'],
         ["fonts",'<div class="font-picker-panel" style="padding:6px"><div class="font-picker-list audit-scroller"></div></div>'],
         ["notification-history",'<div class="notification-panel" style="position:static;width:100%"><div class="notification-history audit-scroller"></div></div>'],
         ["oauth",'<dialog class="dialog-frame audit-scroller" open></dialog>'],
         ["sdk-dialog",'<dialog class="sdk-request audit-scroller" open></dialog>'],
-        ["session-activity",'<div class="session-indicator-panel session-panel audit-scroller" style="position:static;width:100%"></div>'],
         ["session-task",'<div class="session-task-output"><pre class="audit-scroller"></pre></div>'],
         ["session-document",'<div class="session-document audit-scroller"></div>'],
         ["composer-editor",'<form class="composer"><textarea class="audit-scroller" data-axis="y"></textarea></form>'],
@@ -1694,7 +2031,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       }
       metrics.scrollbars=[];
       for(const width of [960,720])for(let batch=0;batch<cases.length;batch+=9){
-        await render(<div className="scrollbar-audit" style={{width}} dangerouslySetInnerHTML={{__html:cases.slice(batch,batch+9).map(([name,html])=>'<section><label>'+name+'</label>'+html+'</section>').join("")}}/>);
+        await showScene("scrollbar-audit",{width,html:cases.slice(batch,batch+9).map(([name,html])=>'<section><label>'+name+'</label>'+html+'</section>').join("")});
         const scrollers=[...document.querySelectorAll(".audit-scroller")];
         scrollers.forEach((element,index)=>{
           element.dataset.name=cases[batch+index][0];
@@ -1724,7 +2061,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         });
       }
       scrollbarStyle.remove();
+      if(window.__renderError)throw Error(window.__renderError);
       window.__transcriptReport={ok:true,metrics};
+      }
+      void runTranscriptFixture().catch(error=>window.__transcriptFail(error));
     `,
       );
       const cssFiles = new Set([
@@ -1734,17 +2074,16 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const built = await Bun.build({
         entrypoints: [entry],
         target: "browser",
+        format: "esm",
         minify: true,
         define: { "process.env.NODE_ENV": '"production"' },
         loader: { ".svg": "text" },
         plugins: [
+          solidBunPlugin(),
           await renderWorkerFixturePlugin(),
           {
             name: "isolated-host",
             setup(build) {
-              build.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({
-                path: fileURLToPath(import.meta.resolve("react/jsx-runtime")),
-              }));
               build.onLoad({ filter: /\.css$/ }, ({ path }) => {
                 cssFiles.add(path);
                 return { loader: "js", contents: "" };
@@ -1759,7 +2098,12 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             if(method==="syncDraft")return {applied:true,draft:{...params.content,revision:params.expectedRevision+1}};
             return {};
           }}),send:new Proxy({},{get:()=>noop})};
-          export const sends={subscribe:()=>noop,getTick:()=>0,read:()=>window.__sendState,optimistic:()=>[],pendingSteering:()=>[],queued:()=>[],retained:()=>[],send:async(_address,_content,_attachments,delivery)=>{window.__sendCount=(window.__sendCount??0)+1;window.__sendModes?.push(delivery);}};
+          const sendListeners=new Set();let sendTick=0,sendState;
+          Object.defineProperty(window,"__sendState",{configurable:true,get:()=>sendState,set:value=>{
+            sendState=value;sendTick++;
+            for(const notify of [...sendListeners])notify();
+          }});
+          export const sends={subscribe:notify=>{sendListeners.add(notify);return()=>sendListeners.delete(notify);},getTick:()=>sendTick,read:()=>sendState,optimistic:()=>[],pendingSteering:()=>[],queued:()=>[],retained:()=>[],send:async(_address,_content,_attachments,delivery)=>{window.__sendCount=(window.__sendCount??0)+1;window.__sendModes?.push(delivery);}};
           export const ensureSessionRuntime=()=>Promise.resolve();
           export const updateAppearance=noop,updateSettings=noop,updateUiPreferences=noop,refreshSessions=noop,refresh=()=>window.__refresh?.()??Promise.resolve(),requestSelection=(_address,request)=>request(),connectRuntime=noop,initRuntimeConnection=noop,cancelOpening=noop,openChat=noop,openRemoteDraft=noop,startOpeningChat=noop,showPendingOpen=noop,openChatLink=noop,forkChat=noop,regenerate=noop,initSessionLinks=noop,initSessionReadTracking=noop,reconnectRuntime=noop;
         `,
@@ -1770,10 +2114,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       });
       expect(built.success, built.logs.map(String).join("\n")).toBe(true);
       const script = await built.outputs[0].text();
-      await Bun.write(
-        join(dir, "fixture.js"),
-        `const fail=error=>{window.__transcriptReport={ok:false,error:String(error),stack:error?.stack,metrics:window.__transcriptMetrics};};window.addEventListener("error",event=>fail(event.error??event.message));window.addEventListener("unhandledrejection",event=>fail(event.reason));void (async()=>{try{${script}}catch(error){fail(error);}})()`,
-      );
+      await Bun.write(join(dir, "fixture.js"), script);
       const cssEntry = join(dir, "styles.css");
       await Bun.write(
         cssEntry,
@@ -1803,9 +2144,23 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         throw new Error("Missing production stylesheet");
       await Bun.write(join(dir, "fixture.css"), css.source);
       const html = join(dir, "index.html");
+      const errorBootstrap = `
+      (()=>{
+        const fail=error=>{
+          window.__renderError??=String(error?.stack??error);
+          window.__transcriptReport={ok:false,error:String(error),stack:error?.stack,metrics:window.__transcriptMetrics};
+        };
+        window.__transcriptFail=fail;
+        window.addEventListener("error",event=>{
+          if(event instanceof ErrorEvent||event.target instanceof HTMLScriptElement)
+            fail(event.error??event.message??"Fixture script error");
+        },true);
+        window.addEventListener("unhandledrejection",event=>fail(event.reason));
+      })();
+      `;
       await Bun.write(
         html,
-        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>',
+        `<!doctype html><meta charset="utf-8"><script>${errorBootstrap}</script><link rel="stylesheet" href="fixture.css"><div id="root"></div><script type="module" src="fixture.js"></script>`,
       );
       const browser = await fixtureBrowser(
         edge,
@@ -1931,7 +2286,11 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         );
         passed = true;
       } finally {
-        await browser.close();
+        try {
+          await browser.evaluate("window.__fixtureDispose?.()");
+        } finally {
+          await browser.close();
+        }
       }
     } finally {
       if (passed) await removeFixtureDirectory(dir);

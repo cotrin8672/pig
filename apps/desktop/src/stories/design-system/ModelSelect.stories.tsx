@@ -1,39 +1,45 @@
-import type { Meta } from "@storybook/react-vite";
-import { type ComponentProps, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { ComponentProps } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import { ModelSelect } from "../../mainview/UtilityModelSettings";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/ModelSelect",
   component: ModelSelect,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ModelSelect>;
-
 type ModelSelectProps = ComponentProps<typeof ModelSelect>;
 const models = [
-  { provider: "OpenAI", id: "gpt-5", name: "GPT-5" },
-  { provider: "Anthropic", id: "claude-sonnet", name: "Claude Sonnet" },
+  {
+    provider: "OpenAI",
+    id: "gpt-5",
+    name: "GPT-5",
+  },
+  {
+    provider: "Anthropic",
+    id: "claude-sonnet",
+    name: "Claude Sonnet",
+  },
 ];
-
-function ModelExample({
-  initial = null,
-  options = models,
-}: {
+function ModelExample(_props: {
   initial?: ModelSelectProps["value"];
   options?: ModelSelectProps["models"];
 }) {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = createSignal(_props.initial ?? null);
   return (
     <ModelSelect
       label="使用するモデル"
       emptyLabel="指定しない"
-      models={options}
-      value={value}
+      models={_props.options ?? models}
+      value={value()}
       onChange={setValue}
     />
   );
 }
-
 export const States = {
   name: "ModelSelect",
   render: () => (
@@ -47,7 +53,12 @@ export const States = {
         {
           label: "保存済みのモデルが利用不可",
           sample: (
-            <ModelExample initial={{ provider: "OpenAI", id: "gpt-4" }} />
+            <ModelExample
+              initial={{
+                provider: "OpenAI",
+                id: "gpt-4",
+              }}
+            />
           ),
         },
         {

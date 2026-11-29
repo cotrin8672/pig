@@ -12,16 +12,15 @@ test("Grep in Edge: shared geometry, grouped output, disclosure, search and anno
   await runUiFixture(
     "grep",
     `
-    const {createElement:h}=await import(${fixtureImport(import.meta.resolve("react"))});
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,Show,flush}=await import("solid-js");
     const {ToolBlock,ToolGroup}=await import(${source("./ToolBlock.tsx")});
     const {PiLensRenderer}=await import(${source("./PiLensRenderer.tsx")});
     const {DisclosureScope}=await import(${source("./patterns/LazyDetails.tsx")});
     const {rememberAnnotationRange}=await import(${source("./annotation-highlights.ts")});
     const {installChatRenderers}=await import(${source("./chat-renderer-registry.ts")});
     const {grep,edit,ls}=${JSON.stringify({ grep, edit, ls })};
-    const Grep=({data})=>h(ToolBlock,data);
+    const Grep=props=><ToolBlock {...props.data}/>;
     const result=text=>({...grep.tool,state:{status:'done',result:{content:[{type:'text',text}]}}});
     const references=Array.from({length:18},(_,i)=>'src/session.ts:'+(i+1)+':1').join('\\n');
     const lens={call:{id:'lens',name:'lsp_navigation',arguments:{operation:'references',path:'src/session.ts'}},
@@ -29,15 +28,30 @@ test("Grep in Edge: shared geometry, grouped output, disclosure, search and anno
     await import(${source("./styles.css")});
     await import(${source("../stories/glass-stage.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
-    let generation=0;
-    const render=(children,width=760)=>flushSync(()=>root.render(h('div',{key:++generation,className:'glass-stage'},
-      h('div',{className:'glass-wallpaper'}),h('div',{className:'app-shell glass-shell',style:{'--window-opacity':0.78}},
-      h('div',{className:'transcript',style:{width:'100%',maxWidth:width,padding:24}},children)))));
+    const root=document.getElementById('root');
+    const [scene,setScene]=createSignal();
+    // Each scene intentionally starts a fresh tool/disclosure lifetime.
+    const disposeRoot=render(()=><Show when={scene()} keyed>{current=>
+      <div class="glass-stage">
+        <div class="glass-wallpaper"/>
+        <div class="app-shell glass-shell" style={{'--window-opacity':'0.78'}}>
+          <div class="transcript" style={{width:'100%','max-width':(current.width??760)+'px',padding:'24px'}}>
+            {current.view==='overview'?<>
+              <Grep data={grep.tool}/><ToolBlock {...edit.tool}/>
+              <ToolBlock {...ls.tool}/><PiLensRenderer data={lens}/>
+            </>:current.view==='group'?
+              <DisclosureScope id="fixture" values={current.values} reveal={1}>
+                <ToolGroup calls={current.calls} tools={current.tools} live={false} target={{toolCallId:'grep',serial:1}}/>
+              </DisclosureScope>:
+              <Grep data={current.data}/>}
+          </div>
+        </div>
+      </div>
+    }</Show>,root);
+    try {
     for(const [width,scale] of [[760,1],[360,1],[360,1.4]]){
-      document.documentElement.style.setProperty('--font-scale',scale);
-      render([h(Grep,{key:'grep',data:grep.tool}),h(ToolBlock,{key:'edit',...edit.tool}),
-        h(ToolBlock,{key:'ls',...ls.tool}),h(PiLensRenderer,{key:'lens',data:lens})],width);
+      document.documentElement.style.setProperty('--font-scale',String(scale));
+      setScene({view:'overview',width});flush();
       await wait();
       const rows=[...document.querySelectorAll('.tool-row')];
       rows[2].querySelector('summary').click();await wait();
@@ -61,7 +75,7 @@ test("Grep in Edge: shared geometry, grouped output, disclosure, search and anno
       check(document.documentElement.scrollWidth<=innerWidth,'no page overflow');
       check(rows[0].dataset.toolCallId==='grep','real tool identity retained');
     }
-    render(h(Grep,{data:result([
+    setScene({view:'grep',width:360,data:result([
       'src/app.ts-2- // Set the header',
       'src/app.ts:3: import { greeting } from "./i18n/greeting";',
       'src/app.ts-4- const user = getUser();',
@@ -70,7 +84,7 @@ test("Grep in Edge: shared geometry, grouped output, disclosure, search and anno
       'src/app.ts:18:   header.textContent = greeting(user.locale, user.name);',
       'src/app.ts-19- }',
       '[2 matches limit reached. Use limit=4 for more.]',
-    ].join('\\n'))}),360);await wait();
+    ].join('\\n'))});flush();await wait();
     check(document.querySelectorAll('.tool-grep-file').length===1,'repeated file/context grouped');
     check(document.querySelectorAll('.tool-grep-context').length===4,'context retained');
     check(document.querySelector('.tool-grep-count').textContent==='2','count excludes context');
@@ -79,43 +93,47 @@ test("Grep in Edge: shared geometry, grouped output, disclosure, search and anno
     check(document.querySelectorAll('.tool-grep-context mark').length===0,'context is not highlighted');
     check(document.querySelectorAll('.tool-grep-line')[4].querySelector('code').textContent.startsWith('  header'),'source indentation retained');
 
-    render(h(Grep,{data:result(Array.from({length:24},(_,index)=>'src/components/navigation/deeply/nested/Header.tsx:'+(index+1)+':   const text = greeting(user.locale, user.name); // '+'long value '.repeat(12)).join('\\n'))}),360);await wait();
+    setScene({view:'grep',width:360,data:result(Array.from({length:24},(_,index)=>'src/components/navigation/deeply/nested/Header.tsx:'+(index+1)+':   const text = greeting(user.locale, user.name); // '+'long value '.repeat(12)).join('\\n'))});flush();await wait();
     let output=document.querySelector('.tool-grep-output');
     check(output.scrollWidth>output.clientWidth&&output.scrollHeight>output.clientHeight,'both axes scroll inside output');
     output.scrollTop=output.scrollHeight;output.scrollLeft=output.scrollWidth;await wait();
     const top=output.scrollTop,left=output.scrollLeft;
     const summary=document.querySelector('.tool-row > summary');summary.click();await wait();
+    await until(()=>!document.querySelector('.tool-grep-output'),'the closing disclosure must finish releasing its body');
     check(!document.querySelector('.tool-grep-output'),'unannotated collapsed body is released');
     summary.click();await wait();output=document.querySelector('.tool-grep-output');
     check(output.scrollTop===top&&output.scrollLeft===left,'shared disclosure restores both scroll positions');
 
-    render(h(Grep,{data:result('No matches found')}));await wait();
+    setScene({view:'grep',data:result('No matches found')});flush();await wait();
     check(document.querySelector('.tool-body').textContent==='No matches found','empty result is not a fabricated group');
-    render(h(Grep,{data:result('unrecognized <output>')}));await wait();
+    setScene({view:'grep',data:result('unrecognized <output>')});flush();await wait();
     check(document.querySelector('.tool-body').textContent==='unrecognized <output>','unfamiliar output stays escaped and complete');
     for(const phase of ['running','error']){
       const data=phase==='running'?{...grep.tool,live:true,state:undefined}:{...grep.tool,state:{status:'error',result:{content:[{type:'text',text:grep.error}]}}};
-      render(h(Grep,{data}));await wait();
+      setScene({view:'grep',data});flush();await wait();
       check(!document.querySelector('.tool-grep-file'),'no stale results');
       check(phase==='running'?!!document.querySelector('.tool-meta .spinner'):document.querySelector('.tool-body').textContent.includes(grep.error),'shared running/error state');
     }
     const calls=[{...grep.tool.call,type:'toolCall'},{...ls.tool.call,type:'toolCall'}];
     const tools={grep:grep.tool.state,ls:ls.tool.state};
     const values={'/fixture/group:grep':false,'/fixture/call:grep/tool:grep/body':false};
-    render(h(DisclosureScope,{id:'fixture',values,reveal:1},h(ToolGroup,{calls,tools,live:false,target:{toolCallId:'grep',serial:1}})));await wait();
+    setScene({view:'group',calls,tools,values});flush();await wait();
     check(!!document.querySelector('[data-tool-call-id="grep"] .tool-grep-output'),'search reveal opens the group and Grep');
 
-    installChatRenderers([{id:'grep-override',kind:'tool',match:data=>data.call.name==='grep',component:({DefaultRenderer})=>h('div',{'data-custom':'grep'},h(DefaultRenderer))}]);
-    render(h(Grep,{data:grep.tool}));await wait();
+    installChatRenderers([{id:'grep-override',kind:'tool',match:data=>data.call.name==='grep',component:props=><div data-custom="grep"><props.DefaultRenderer/></div>}]);
+    setScene({view:'grep',data:grep.tool});flush();await wait();
     check(!!document.querySelector('[data-custom="grep"] .tool-grep-output'),'custom renderer can decorate the new builtin');
     installChatRenderers([]);
-    render(h(Grep,{data:grep.tool}));await wait();
+    setScene({view:'grep',data:grep.tool});flush();await wait();
     const mark=document.querySelector('.tool-grep-line mark'),range=document.createRange();range.selectNodeContents(mark);
     rememberAnnotationRange('grep-selection',range);await wait();
     document.querySelector('.tool-row > summary').click();await wait();
     check(mark.isConnected&&range.toString()==='greeting','annotation protects the grouped DOM while collapsed');
-    document.documentElement.style.setProperty('--font-scale',1);
-    render(h(Grep,{data:grep.tool}));await wait();
+    document.documentElement.style.setProperty('--font-scale','1');
+    setScene({view:'grep',data:grep.tool});flush();await wait();
+    } finally {
+      disposeRoot();
+    }
     `,
     { viewport: { width: 900, height: 800 } },
   );

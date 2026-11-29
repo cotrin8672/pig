@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import type { Root } from "hast";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
+import { fromHtml } from "hast-util-from-html";
+import { toHtml } from "hast-util-to-html";
+import { visit } from "unist-util-visit";
+import { normalizeMarkup, renderMarkup } from "../../scripts/ssr-markup";
 import { normalizeMath } from "../shared/math";
+import reference from "./fixtures/markdown-reference.json";
 import { parseMarkdown } from "./markdown-engine";
 import {
   appendOpenCodeFence,
@@ -15,7 +15,7 @@ import {
   prepareMarkdown,
   retainedMarkdown,
 } from "./markdown-processing";
-import { markdownUrl } from "./markdown-url";
+import { NativeMarkdownTree } from "./NativeMarkdownTree";
 
 test("cached completed math matches uncached trees, including all source positions", () => {
   const cache = new Map();
@@ -41,25 +41,60 @@ test("cached completed math matches uncached trees, including all source positio
   expect(cache.size).toBe(32);
 });
 
+const canonicalMarkup = (html: string) => {
+  const tree = fromHtml(html, { fragment: true });
+  visit(tree, "element", (node) => {
+    if (["table", "thead", "tbody", "tfoot", "tr"].includes(node.tagName))
+      node.children = node.children.filter(
+        (child) => child.type !== "text" || child.value.trim() !== "",
+      );
+    node.properties = Object.fromEntries(
+      Object.entries(node.properties).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    if (typeof node.properties.style === "string")
+      node.properties.style = node.properties.style.replace(/;$/, "");
+  });
+  return toHtml(tree);
+};
+test("Markdown comparisons preserve content, attributes, structure and style values, not serialization order", () => {
+  expect(
+    canonicalMarkup(
+      "<table>\\n<tbody>\\n<tr><td>x</td></tr>\\n</tbody>\\n</table>".replaceAll(
+        "\\n",
+        "\n",
+      ),
+    ),
+  ).toBe(canonicalMarkup("<table><tbody><tr><td>x</td></tr></tbody></table>"));
+  expect(
+    canonicalMarkup(
+      '<span title="a&#x27;b" style="color:red;" class="a">x</span>',
+    ),
+  ).toBe(
+    canonicalMarkup('<span class="a" style="color:red" title="a\'b">x</span>'),
+  );
+  for (const html of [
+    '<span title="different" style="color:red" class="a">x</span>',
+    '<span title="a\'b" style="color:blue" class="a">x</span>',
+    '<span title="a\'b" style="color:red" class="a">y</span>',
+    '<div title="a\'b" style="color:red" class="a">x</div>',
+  ])
+    expect(canonicalMarkup(html)).not.toBe(
+      canonicalMarkup(
+        '<span title="a\'b" style="color:red" class="a">x</span>',
+      ),
+    );
+});
 const renderTree = (tree: Root | undefined) => {
   if (!tree) throw new Error("Expected a parsed Markdown tree");
-  return renderToStaticMarkup(
-    ReactMarkdown({
-      children: "",
-      rehypePlugins: [() => () => tree],
-      urlTransform: markdownUrl,
-    }),
-  );
+  return canonicalMarkup(renderMarkup(() => NativeMarkdownTree({ tree })));
 };
-const baseline = (text: string) =>
-  renderToStaticMarkup(
-    ReactMarkdown({
-      children: text,
-      remarkPlugins: [remarkGfm, remarkMath],
-      rehypePlugins: [[rehypeKatex, { throwOnError: false }]],
-      urlTransform: markdownUrl,
-    }),
-  );
+const referenceMarkup: Record<string, string> = reference.markup;
+const baseline = (text: string) => {
+  const markup = referenceMarkup[text];
+  if (markup === undefined)
+    throw new Error(`Missing Markdown reference: ${JSON.stringify(text)}`);
+  return canonicalMarkup(normalizeMarkup(markup));
+};
 test("worker HAST renders identically to the original Markdown/GFM/KaTeX pipeline", () => {
   for (const text of [
     "# Heading\n\nParagraph **strong** and _emphasis_.",
@@ -74,7 +109,7 @@ test("worker HAST renders identically to the original Markdown/GFM/KaTeX pipelin
   ])
     expect(renderTree(parseMarkdown(text).tree)).toBe(baseline(text));
 });
-test("file destinations survive worker and React URL processing only on links", () => {
+test("file destinations survive worker and native URL processing only on links", () => {
   const text =
     "[Drive](C:/work/docs/note.md) [File URL](file:///C:/work/note.md)\n\n" +
     "![Not an image](file:///C:/work/note.md) [Script](javascript:blocked)";

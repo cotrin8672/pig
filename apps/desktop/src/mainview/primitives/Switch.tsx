@@ -1,28 +1,29 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { attributeValue } from "../element-attributes";
 import "./switch.css";
 
 /** The surrounding label names the control and makes its track clickable. */
-export function Switch({
-  mixed = false,
-  ...props
-}: Omit<ComponentPropsWithoutRef<"input">, "type" | "role" | "className"> & {
-  mixed?: boolean;
-}) {
+export function Switch(
+  props: Omit<
+    JSX.IntrinsicElements["input"],
+    "type" | "role" | "class" | "prop:indeterminate"
+  > & { mixed?: boolean },
+) {
+  const input = omit(props, "mixed");
   return (
     <>
       <input
-        {...props}
+        {...input}
         type="checkbox"
-        className="ui-switch-input"
-        role={mixed ? "checkbox" : "switch"}
-        aria-checked={mixed ? "mixed" : props.checked}
-        ref={(node) => {
-          if (node) node.indeterminate = mixed;
-        }}
+        class="ui-switch-input"
+        role={props.mixed ? "checkbox" : "switch"}
+        aria-checked={props.mixed ? "mixed" : attributeValue(props.checked)}
+        prop:indeterminate={props.mixed ?? false}
       />
       <span
-        className="model-switch"
-        data-mixed={mixed || undefined}
+        class="model-switch"
+        data-mixed={props.mixed ? "true" : undefined}
         aria-hidden="true"
       />
     </>

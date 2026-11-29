@@ -1,6 +1,6 @@
 # Windows Tauri 版
 
-Tauri 2 / WebView2 で既存の React 画面を開き、別プロセスの Bun で既存の Pi SDK を動かす。
+Tauri 2 / WebView2 でネイティブ Solid 2 画面を開き、別プロセスの Bun で既存の Pi SDK を動かす。
 会話、下書き、モデル、認証、拡張は従来の Bun ホストを使う。ウィンドウ、メニュー、
 ダイアログ等は Tauri 側が担当する。ホバー式タイトルバーと背景設定は共通 UI のまま。
 
@@ -44,7 +44,7 @@ mise exec -- pnpm --filter @pig/desktop tauri:smoke
 mise exec -- pnpm --filter @pig/desktop tauri:smoke:package
 ```
 
-実際の WebView2 と React 画面を起動し、隔離したテストプロファイルとローカルの模擬モデルで、
+実際の WebView2 と Solid 2 画面を起動し、隔離したテストプロファイルとローカルの模擬モデルで、
 Pi への送信、返答のストリーム、保存・再表示、最大化／復元、通知クリック時の復元処理、正常終了を検査する。
 ポータブル版の検査では一式を作業ツリー外に移し、Node や Bun の開発 PATH を外す。
 正規のプロバイダーへのログイン、Snap Layouts・混在 DPI・タスクバー自動非表示・IME、

@@ -1,248 +1,376 @@
 import type { ChatRendererProps } from "@pig/chat-renderers";
+import { Portal } from "@solidjs/web";
 import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Download,
-  X,
-} from "lucide-react";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { ChatContent } from "./ChatContent";
-import { useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { Check, ChevronLeft, ChevronRight, Copy, Download, X } from "./lucide";
 import { rpc } from "./rpc";
 import { showError } from "./store";
+
+const imageIndex = (value: number, count: number) =>
+  Math.max(0, Math.min(Math.trunc(value) || 0, count - 1));
 
 // Right-click opens the native Copy/Save menu instead of the webview's default menu.
 function openImageMenu(event: MouseEvent, src: string) {
   event.preventDefault();
   event.stopPropagation();
-  rpc.send.imageMenu({ src });
+  rpc.send.imageMenu({
+    src,
+  });
 }
 
 /** One large preview plus a vertical thumbnail rail for multiple images (PI-Desktop style). */
-export function ImageGallery({
-  sources,
-  alt,
-}: ChatRendererProps<"image">["data"]) {
+export function ImageGallery(_props: ChatRendererProps<"image">["data"]) {
   return (
     <ChatContent
       kind="image"
-      data={{ sources, alt }}
+      data={{
+        sources: _props.sources,
+        alt: _props.alt,
+      }}
       builtin={BuiltinImageGallery}
     />
   );
 }
-
-export function BuiltinImageGallery({
-  data: { sources, alt },
-}: ChatRendererProps<"image">) {
-  const t = useT();
-  const [current, setCurrent] = useState(0);
-  const index = Math.min(current, sources.length - 1);
-  const src = sources[index];
-  if (!src) return null;
+export function BuiltinImageGallery(_props2: ChatRendererProps<"image">) {
+  const translationDictionary = useTranslationDictionary();
+  const [current, setCurrent] = createSignal(0);
+  const sources = createMemo(() => _props2.data.sources);
+  const alt = createMemo(() => _props2.data.alt);
+  const index = createMemo(() => imageIndex(current(), sources().length));
+  const src = createMemo(() => sources()[index()]);
   return (
-    <span className={`image-set${sources.length > 1 ? " is-multiple" : ""}`}>
-      <ImagePreview
-        sources={sources}
-        index={index}
-        alt={alt}
-        onViewed={setCurrent}
-      />
-      {sources.length > 1 && (
-        <span className="image-thumbnails">
-          {sources.map((thumb, i) => (
-            <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
-              key={i}
-              type="button"
-              className="image-thumb"
-              aria-label={t.imageN(i + 1, sources.length)}
-              aria-current={i === index}
-              onClick={() => setCurrent(i)}
-              onContextMenu={(e) => openImageMenu(e, thumb)}
-            >
-              <img src={thumb} alt="" loading="lazy" />
-            </button>
-          ))}
+    <>
+      {!src() ? null : (
+        <span class={`image-set${sources().length > 1 ? " is-multiple" : ""}`}>
+          <ImagePreview
+            sources={sources()}
+            index={index()}
+            alt={alt()}
+            onViewed={setCurrent}
+          />
+          {sources().length > 1 && (
+            <span class="image-thumbnails">
+              {
+                <For each={sources()} keyed={false}>
+                  {(_item, _index) => (
+                    <button
+                      // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
+                      type="button"
+                      class="image-thumb"
+                      aria-label={attributeValue(
+                        translationDictionary().imageN(
+                          _index + 1,
+                          sources().length,
+                        ),
+                      )}
+                      aria-current={attributeValue(_index === index())}
+                      onClick={() => setCurrent(_index)}
+                      onContextMenu={(e) => openImageMenu(e, _item())}
+                    >
+                      <img src={_item()} alt="" loading="lazy" />
+                    </button>
+                  )}
+                </For>
+              }
+            </span>
+          )}
         </span>
       )}
-    </span>
+    </>
   );
 }
 
 /** Shared trigger and viewer for message images and unsent attachments. */
-export function ImagePreview({
-  sources,
-  index = 0,
-  alt,
-  onViewed,
-}: {
+export function ImagePreview(_props3: {
   sources: string[];
   index?: number;
   alt?: string;
   onViewed?: (index: number) => void;
 }) {
-  const t = useT();
-  const [viewing, setViewing] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const src = sources[index];
-  if (!src) return null;
+  const translationDictionary = useTranslationDictionary();
+  const [viewing, setViewing] = createSignal(false);
+  const trigger: { current: HTMLButtonElement | null } = {
+    current: null,
+  };
+  let disposed = false,
+    focusFrame: number | undefined;
+  const index = createMemo(() =>
+    imageIndex(_props3.index ?? 0, _props3.sources.length),
+  );
+  const src = createMemo(() => _props3.sources[index()]);
+  const available = createMemo(() => !!src());
+  createEffect(available, (next) => {
+    if (!next) setViewing(false);
+  });
+  onCleanup(() => {
+    disposed = true;
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
+  });
+  function open() {
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
+    focusFrame = undefined;
+    setViewing(true);
+  }
   return (
     <>
-      <button
-        type="button"
-        className="image-preview"
-        ref={trigger}
-        aria-label={alt ? `${t["Open image"]}: ${alt}` : t["Open image"]}
-        onClick={() => setViewing(true)}
-        onContextMenu={(e) => openImageMenu(e, src)}
-      >
-        <img src={src} alt={alt ?? t.Image} loading="lazy" />
-      </button>
-      {viewing &&
-        createPortal(
-          <ImageViewer
-            sources={sources}
-            start={index}
-            alt={alt}
-            onClose={(last) => {
-              onViewed?.(last);
-              setViewing(false);
-              requestAnimationFrame(() => trigger.current?.focus());
+      {!src() ? null : (
+        <>
+          <button
+            type="button"
+            class="image-preview"
+            ref={(_element) => (trigger.current = _element)}
+            aria-label={attributeValue(
+              _props3.alt
+                ? `${translationDictionary()["Open image"]}: ${_props3.alt}`
+                : translationDictionary()["Open image"],
+            )}
+            onClick={open}
+            onContextMenu={(e) => {
+              const source = src();
+              if (source) openImageMenu(e, source);
             }}
-          />,
-          document.body,
-        )}
+          >
+            <img
+              src={src()}
+              alt={_props3.alt ?? translationDictionary().Image}
+              loading="lazy"
+            />
+          </button>
+          {viewing() && (
+            <Portal mount={document.body}>
+              {
+                <ImageViewer
+                  sources={_props3.sources}
+                  start={index()}
+                  alt={_props3.alt}
+                  onClose={(last) => {
+                    if (disposed) return;
+                    const target = trigger.current;
+                    _props3.onViewed?.(last);
+                    if (disposed) return;
+                    setViewing(false);
+                    if (focusFrame !== undefined)
+                      cancelAnimationFrame(focusFrame);
+                    focusFrame = requestAnimationFrame(() => {
+                      focusFrame = undefined;
+                      if (
+                        !disposed &&
+                        !viewing() &&
+                        target?.isConnected &&
+                        trigger.current === target
+                      )
+                        target.focus();
+                    });
+                  }}
+                />
+              }
+            </Portal>
+          )}
+        </>
+      )}
     </>
   );
 }
-
-function ImageViewer({
-  sources,
-  start,
-  alt,
-  onClose,
-}: {
+export function ImageViewer(_props4: {
   sources: string[];
   start: number;
   alt?: string;
   onClose: (index: number) => void;
 }) {
-  const t = useT();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [index, setIndex] = useState(start);
-  const [actualSize, setActualSize] = useState(false);
-  const [copied, setCopied] = useState<string>();
-  const src = sources[index];
-  const multiple = sources.length > 1;
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  function go(step: number) {
-    setIndex((i) => (i + step + sources.length) % sources.length);
+  const translationDictionary = useTranslationDictionary();
+  const dialog: { current: HTMLDialogElement | null } = {
+    current: null,
+  };
+  let disposed = false,
+    closed = false,
+    copyRequest = 0;
+  onCleanup(() => {
+    disposed = true;
+    copyRequest++;
+  });
+  const [current, setIndex] = createSignal(untrack(() => _props4.start));
+  const [actualSize, setActualSize] = createSignal(false);
+  const [copied, setCopied] = createSignal<string>();
+  const count = createMemo(() => _props4.sources.length);
+  const index = createMemo(() => imageIndex(current(), count()));
+  const src = createMemo(() => _props4.sources[index()]);
+  const multiple = createMemo(() => count() > 1);
+  const caption = createMemo(() =>
+    multiple()
+      ? translationDictionary().imageN(index() + 1, count())
+      : translationDictionary().Image,
+  );
+  createEffect(count, (length) => {
+    setIndex((value) => imageIndex(value, length));
+  });
+  createEffect(src, () => {
     setActualSize(false);
+  });
+  onSettled(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (node.isConnected && !node.open) node.showModal();
+    return () => {
+      if (node.open) node.close();
+    };
+  });
+  function close() {
+    if (disposed || closed) return;
+    closed = true;
+    copyRequest++;
+    const last = index();
+    if (dialog.current?.open) dialog.current.close();
+    _props4.onClose(last);
+  }
+  function go(step: number) {
+    const length = count();
+    if (disposed || closed || !length) return;
+    setIndex((value) => (imageIndex(value, length) + step + length) % length);
+    setActualSize(false);
+  }
+  function copy() {
+    const source = src();
+    if (disposed || closed || !source) return;
+    const request = ++copyRequest;
+    void rpc.request
+      .copyImage({ src: source })
+      .then(() => {
+        if (!disposed && !closed && request === copyRequest) setCopied(source);
+      })
+      .catch(showError);
+  }
+  function save() {
+    const source = src();
+    if (!disposed && !closed && source)
+      void rpc.request.saveImage({ src: source }).catch(showError);
   }
   return (
     <dialog
-      ref={dialog}
-      className="image-viewer window-no-drag"
-      aria-label={multiple ? t.imageN(index + 1, sources.length) : t.Image}
+      ref={(_element2) => (dialog.current = _element2)}
+      class="image-viewer window-no-drag"
+      aria-label={attributeValue(caption())}
       onCancel={(e) => {
         e.preventDefault();
-        onClose(index);
+        close();
       }}
+      onClose={close}
       onKeyDown={(e) => {
-        if (multiple && e.key === "ArrowLeft") go(-1);
-        else if (multiple && e.key === "ArrowRight") go(1);
+        if (e.isComposing || e.keyCode === 229) return;
+        if (multiple() && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+          e.preventDefault();
+          go(e.key === "ArrowLeft" ? -1 : 1);
+        }
       }}
       onClick={(e) => {
-        if (!(e.target as Element).closest("button")) onClose(index);
+        if (!(e.target instanceof Element) || !e.target.closest("button"))
+          close();
       }}
     >
-      <header className="image-viewer-header">
-        <strong>
-          {multiple ? t.imageN(index + 1, sources.length) : t.Image}
-        </strong>
+      <header class="image-viewer-header">
+        <strong>{caption()}</strong>
         <button
           type="button"
-          aria-label={t["Copy image"]}
-          onClick={() =>
-            void rpc.request
-              .copyImage({ src })
-              .then(() => setCopied(src))
-              .catch(showError)
-          }
+          aria-label={attributeValue(translationDictionary()["Copy image"])}
+          onClick={copy}
         >
-          {copied === src ? <Check size={18} /> : <Copy size={18} />}
+          {copied() === src() ? <Check size={18} /> : <Copy size={18} />}
         </button>
         <button
           type="button"
-          aria-label={t["Save image"]}
-          onClick={() => void rpc.request.saveImage({ src }).catch(showError)}
+          aria-label={attributeValue(translationDictionary()["Save image"])}
+          onClick={save}
         >
           <Download size={18} />
         </button>
         <button
           type="button"
-          aria-label={t["Close image viewer"]}
-          onClick={() => onClose(index)}
+          aria-label={attributeValue(
+            translationDictionary()["Close image viewer"],
+          )}
+          onClick={close}
         >
           <X size={18} />
         </button>
       </header>
-      <div className="image-viewer-body">
-        {multiple && (
-          <div className="image-viewer-thumbs">
-            {sources.map((thumb, i) => (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
-                key={i}
-                type="button"
-                className="image-thumb"
-                aria-label={t.imageN(i + 1, sources.length)}
-                aria-current={i === index}
-                onClick={() => {
-                  setIndex(i);
-                  setActualSize(false);
-                }}
-              >
-                <img src={thumb} alt="" />
-              </button>
-            ))}
+      <div class="image-viewer-body">
+        {multiple() && (
+          <div class="image-viewer-thumbs">
+            {
+              <For each={_props4.sources} keyed={false}>
+                {(_item2, _index2) => (
+                  <button
+                    // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
+                    type="button"
+                    class="image-thumb"
+                    aria-label={attributeValue(
+                      translationDictionary().imageN(
+                        _index2 + 1,
+                        _props4.sources.length,
+                      ),
+                    )}
+                    aria-current={attributeValue(_index2 === index())}
+                    onClick={() => {
+                      setIndex(_index2);
+                      setActualSize(false);
+                    }}
+                  >
+                    <img src={_item2()} alt="" />
+                  </button>
+                )}
+              </For>
+            }
           </div>
         )}
-        <div className="image-viewer-viewport">
+        <div class="image-viewer-viewport">
           <button
             type="button"
-            className="image-viewer-zoom"
-            data-actual={actualSize}
-            aria-pressed={actualSize}
-            aria-label={t["Toggle actual size"]}
-            onClick={() => setActualSize(!actualSize)}
-            onContextMenu={(e) => openImageMenu(e, src)}
+            class="image-viewer-zoom"
+            data-actual={attributeValue(actualSize())}
+            aria-pressed={attributeValue(actualSize())}
+            aria-label={attributeValue(
+              translationDictionary()["Toggle actual size"],
+            )}
+            onClick={() => setActualSize((value) => !value)}
+            onContextMenu={(e) => {
+              const source = src();
+              if (source) openImageMenu(e, source);
+            }}
           >
-            <img src={src} alt={alt ?? t.Image} />
+            <img
+              src={src()}
+              alt={_props4.alt ?? translationDictionary().Image}
+            />
           </button>
         </div>
       </div>
-      {multiple && (
-        <footer className="image-viewer-footer">
+      {multiple() && (
+        <footer class="image-viewer-footer">
           <button
             type="button"
-            aria-label={t["Previous image"]}
+            aria-label={attributeValue(
+              translationDictionary()["Previous image"],
+            )}
             onClick={() => go(-1)}
           >
             <ChevronLeft size={18} />
           </button>
           <output>
-            {index + 1} / {sources.length}
+            {index() + 1} / {_props4.sources.length}
           </output>
           <button
             type="button"
-            aria-label={t["Next image"]}
+            aria-label={attributeValue(translationDictionary()["Next image"])}
             onClick={() => go(1)}
           >
             <ChevronRight size={18} />

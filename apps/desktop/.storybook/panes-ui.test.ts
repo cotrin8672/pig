@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
+import { solidJsx } from "../scripts/solid-jsx";
 import { fixtureBrowser, removeFixtureDirectory } from "../scripts/ui-browser";
 
 const edge =
@@ -23,18 +24,26 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     try {
       await Bun.write(
         join(dir, "index.html"),
-        '<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="./entry.js"></script>',
+        '<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="./entry.tsx"></script>',
       );
       await Bun.write(
         join(dir, "rpc.js"),
-        `export async function openChat(cwd){return window.openPaneSession(cwd)};export function showPendingOpen(){};export function updateAppearance(){};export const rpc={request:{invokeSessionAction:async()=>{}}};`,
+        `
+        const noop=()=>{};
+        export async function openChat(cwd){return window.openPaneSession(cwd)}
+        export const showPendingOpen=noop,updateAppearance=noop;
+        export const rpc={request:{invokeSessionAction:async()=>{}},send:new Proxy({},{get:()=>noop})};
+        export const ensureSessionRuntime=()=>Promise.resolve();
+        export const updateSettings=noop,updateUiPreferences=noop,refreshSessions=noop,refresh=()=>Promise.resolve(),requestSelection=(_address,request)=>request(),connectRuntime=noop,initRuntimeConnection=noop,cancelOpening=noop,openRemoteDraft=noop,startOpeningChat=noop,forkChat=noop,initSessionLinks=noop,initSessionReadTracking=noop,reconnectRuntime=noop;
+        export const sends={subscribe:()=>noop,getTick:()=>0,read:()=>undefined,optimistic:()=>[],pendingSteering:()=>[],queued:()=>[],retained:()=>[],send:async()=>{}};
+        export const openChatLink=async()=>{},regenerate=async()=>{};
+        `,
       );
       await Bun.write(
-        join(dir, "entry.js"),
+        join(dir, "entry.tsx"),
         `
-        import {createElement} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react")))};
-        import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
-        import {flushSync} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom")))};
+        import {render} from "@solidjs/web";
+        import {createSignal,Show,flush} from "solid-js";
         import {PanePreview,paneLayouts} from ${source("../src/stories/panes/PanePreview.tsx")};
         import {PaneWorkspace} from ${source("../src/mainview/PaneWorkspace.tsx")};
         import {useStore} from ${source("../src/mainview/store.ts")};
@@ -42,19 +51,30 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         import {initShortcuts} from ${source("../src/mainview/shortcuts.ts")};
         import ${source("../src/mainview/styles.css")};
         import ${source("../src/stories/glass-stage.css")};
-        const root=createRoot(document.getElementById('root'));
-        let generation=0;
-        window.renderPane=(layout,sidebar=true)=>flushSync(()=>root.render(createElement('div',{className:'glass-stage'},
-          createElement('div',{className:'glass-wallpaper'}),
-          createElement('div',{className:'app-shell glass-shell',style:{'--window-opacity':0.78}},
-            createElement(PanePreview,{key:++generation,initialLayout:layout,sidebar})))));
+        const root=document.getElementById('root');
+        const [preview,setPreview]=createSignal();
+        const [production,setProduction]=createSignal(false);
+        render(()=>
+          <Show when={production()} fallback={
+            <div class="glass-stage">
+              <div class="glass-wallpaper"/>
+              <div class="app-shell glass-shell" style={{'--window-opacity':0.78}}>
+                <Show when={preview()} keyed>{sample=>
+                  <PanePreview initialLayout={sample.layout} sidebar={sample.sidebar}/>
+                }</Show>
+              </div>
+            </div>
+          }>
+            <div class="app-shell"><div style={{width:'100%',height:'100%'}}><Production/></div></div>
+          </Show>,root);flush();
+        window.renderPane=(layout,sidebar=true)=>{setPreview({layout,sidebar});setProduction(false);flush();};
         window.paneLayouts=paneLayouts;
         let session=0;
         window.openPaneSession=cwd=>{const id='pane-session-'+(++session),snapshot={info:{id,cwd,title:id},address:{hostId:'fixture',sessionId:id,epoch:1},transcript:{running:false,records:[]}};
           useStore.setState(s=>({active:id,snapshots:{...s.snapshots,[id]:snapshot},...selectPaneSession(s,id)}));return snapshot};
-        const renderChat=snapshot=>createElement('textarea',{key:snapshot.info.id,'data-session':snapshot.info.id,defaultValue:'draft '+snapshot.info.id});
-        function Production(){const snapshot=useStore(s=>s.snapshots[s.active]);return createElement(PaneWorkspace,{renderChat},snapshot?renderChat(snapshot):null)}
-        window.renderProduction=()=>{useStore.setState(s=>({initialized:true,page:'chat',searchOpen:false,activePane:1,paneTree:{type:'pane',id:1},panes:{1:{}},bootstrap:{...s.bootstrap,generalCwd:'fixture'}}));window.openPaneSession('fixture');flushSync(()=>root.render(createElement('div',{className:'app-shell'},createElement('div',{style:{width:'100%',height:'100%'}},createElement(Production)))));};
+        function RenderChat(props){return <Show when={props.snapshot.info.id} keyed>{id=><textarea data-session={id}>{'draft '+id}</textarea>}</Show>;}
+        function Production(){const snapshot=useStore(s=>s.active?s.snapshots[s.active]:undefined);return <PaneWorkspace snapshot={snapshot()} renderChat={RenderChat}>{null}</PaneWorkspace>;}
+        window.renderProduction=()=>{useStore.setState(s=>({initialized:true,page:'chat',searchOpen:false,activePane:1,paneTree:{type:'pane',id:1},panes:{1:{}},bootstrap:{...s.bootstrap,generalCwd:'fixture'}}));window.openPaneSession('fixture');setProduction(true);flush();};
         initShortcuts();
         window.renderPane('stacked');
       `,
@@ -63,7 +83,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         configFile: false,
         root: dir,
         logLevel: "silent",
-        plugins: [tailwindcss()],
+        plugins: [solidJsx(), tailwindcss()],
         resolve: {
           alias: [{ find: /^\.\/rpc$/, replacement: join(dir, "rpc.js") }],
         },
@@ -286,7 +306,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
             const panes=[...document.querySelectorAll('.pane-view')],bounds=panes.map(p=>p.getBoundingClientRect());
             check(panes.length===3&&bounds[0].width>bounds[1].width&&Math.abs(bounds[1].y-bounds[2].y)<1,'real focused nested split');
             check(!document.querySelector('.pane-header'),'no pane headers after splitting');
-            check(panes.every(p=>{const pane=p.getBoundingClientRect(),content=p.querySelector('.pane-content').getBoundingClientRect();return Math.abs(pane.y-content.y)<1&&Math.abs(pane.height-content.height)<1}),'pane content uses full height without a reserved header');
+            check(panes.every(p=>{const pane=p.getBoundingClientRect(),bar=p.querySelector('.pane-winbar').getBoundingClientRect(),content=p.querySelector('.pane-content').getBoundingClientRect();return Math.abs(pane.y-bar.y)<1&&Math.abs(content.y-bar.bottom)<1&&Math.abs(pane.bottom-content.bottom)<1}),'pane content fills the remaining height below its project/title winbar without an extra header');
             key('ArrowLeft');await wait();check(document.activeElement===panes[1].querySelector('textarea'),'focus shortcut');
             key('w');await wait();
             check(document.querySelectorAll('.pane-view').length===2,'close shortcut');

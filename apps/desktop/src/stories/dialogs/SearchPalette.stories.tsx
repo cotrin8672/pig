@@ -1,4 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import { For } from "solid-js";
 import { SearchPalette } from "../../mainview/SearchPalette";
 import { useStore } from "../../mainview/store";
 import type { ConversationHit, SessionInfo } from "../../shared/rpc-schema";
@@ -14,7 +16,12 @@ const chat = (
   id: string,
   title: string,
   hoursAgo: number,
-): SessionInfo => ({ id, cwd, title, modified: now - hoursAgo * 3_600_000 });
+): SessionInfo => ({
+  id,
+  cwd,
+  title,
+  modified: now - hoursAgo * 3_600_000,
+});
 const sessions: Record<string, SessionInfo[]> = {
   [general]: [
     chat(general, "g1", "週末の旅行プランを相談", 2),
@@ -64,19 +71,17 @@ const hits: ConversationHit[] = [
       "…長いコードでもスクロール中に入力が止まらないよう、解析をWorkerへ移しました…",
   },
 ];
-
 interface Args {
   query: string;
   language: "ja" | "en";
   /** Content search keeps reporting an index refresh in progress. */
   indexing: boolean;
 }
-
-function PaletteStory({ query, language, indexing }: Args) {
+function PaletteStory(_props: Args) {
   setStoryConversationSearch(({ query: text }) => {
     const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
     return {
-      indexing,
+      indexing: _props.indexing,
       hits: terms.some((term) => term.length >= 2)
         ? hits.filter((hit) =>
             terms.every((term) => hit.snippet.toLowerCase().includes(term)),
@@ -87,21 +92,28 @@ function PaletteStory({ query, language, indexing }: Args) {
   const open = useStore((s) => s.searchOpen);
   return (
     <>
-      {!open && (
+      {!open() && (
         <button
           type="button"
-          className="primary"
-          style={{ margin: 24 }}
-          onClick={() => useStore.setState({ searchOpen: true })}
+          class="primary"
+          style={{
+            margin: `${24}px`,
+          }}
+          onClick={() =>
+            useStore.setState({
+              searchOpen: true,
+            })
+          }
         >
           Ctrl+K
         </button>
       )}
-      <SearchPalette key={`${language}:${query}`} initialQuery={query} />
+      <For each={[`${_props.language}:${_props.query}`]}>
+        {() => <SearchPalette initialQuery={_props.query} />}
+      </For>
     </>
   );
 }
-
 const meta = {
   title: "Dialogs/Search Palette",
   component: PaletteStory,
@@ -114,9 +126,16 @@ const meta = {
       },
     },
   },
-  args: { query: "", language: "ja", indexing: false },
+  args: {
+    query: "",
+    language: "ja",
+    indexing: false,
+  },
   argTypes: {
-    language: { control: "inline-radio", options: ["ja", "en"] },
+    language: {
+      control: "inline-radio",
+      options: ["ja", "en"],
+    },
   },
   loaders: [
     async ({ args }) => {
@@ -128,7 +147,10 @@ const meta = {
           generalCwd: general,
           projects: [pig, compare],
         },
-        settings: { ...state.settings, language: args.language },
+        settings: {
+          ...state.settings,
+          language: args.language,
+        },
       }));
       return {};
     },
@@ -136,25 +158,38 @@ const meta = {
 } satisfies Meta<typeof PaletteStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-export const Recent: Story = { name: "01 · 最近のチャット（空クエリ）" };
+export const Recent: Story = {
+  name: "01 · 最近のチャット（空クエリ）",
+};
 export const FuzzySettings: Story = {
   name: "02 · 設定・操作のfuzzy一致",
-  args: { query: "win op" },
+  args: {
+    query: "win op",
+  },
 };
 export const ChatsAndMessages: Story = {
   name: "03 · チャット名 + 会話本文",
-  args: { query: "スクロール" },
+  args: {
+    query: "スクロール",
+  },
 };
 export const Indexing: Story = {
   name: "04 · 索引作成中",
-  args: { query: "スクロール", indexing: true },
+  args: {
+    query: "スクロール",
+    indexing: true,
+  },
 };
 export const NoResults: Story = {
   name: "05 · 該当なし",
-  args: { query: "zzzz" },
+  args: {
+    query: "zzzz",
+  },
 };
 export const English: Story = {
   name: "06 · English UI",
-  args: { query: "short", language: "en" },
+  args: {
+    query: "short",
+    language: "en",
+  },
 };

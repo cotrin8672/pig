@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { remoteChat } from "./remote-chat";
 
 test("remote image previews are host-local and bound to the peer, view, epoch and shared assistant references", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "pig-remote-images-"));
+  const outside = await mkdtemp(join(tmpdir(), "pig-remote-image-private-"));
   try {
     const path = join(cwd, "screen.png"),
       other = join(cwd, "private.png");
@@ -16,6 +17,14 @@ test("remote image previews are host-local and bound to the peer, view, epoch an
     );
     await Bun.write(path, png);
     await Bun.write(other, png);
+    const secret = join(outside, "secret.png");
+    await Bun.write(secret, png);
+    await symlink(outside, join(cwd, "escape"), "junction");
+    const excluded = [
+      pathToFileURL(secret).href,
+      relative(cwd, secret).replaceAll("\\", "/"),
+      pathToFileURL(join(cwd, "escape", "secret.png")).href,
+    ];
     const href = pathToFileURL(path).href;
     let scopes = [cwd],
       epoch = 1;
@@ -31,7 +40,7 @@ test("remote image previews are host-local and bound to the peer, view, epoch an
             kind: "message",
             message: {
               role: "assistant",
-              content: `![preview][screen]\n\n[screen]: ${href}`,
+              content: `![preview][screen]\n\n[screen]: ${href}\n\n${excluded.map((href) => `![outside](${href})`).join("\n\n")}`,
             },
           },
           {
@@ -64,6 +73,10 @@ test("remote image previews are host-local and bound to the peer, view, epoch an
     expect(await call(query)).toBe(
       `data:image/png;base64,${png.toString("base64")}`,
     );
+    for (const href of excluded)
+      await expect(call({ ...query, href })).rejects.toThrow(
+        "Not a supported file in this project.",
+      );
     await expect(run("other-peer", query, () => {})).rejects.toThrow("Invalid");
     await expect(call({ ...query, view: "unknown" })).rejects.toThrow(
       "Invalid",
@@ -90,5 +103,6 @@ test("remote image previews are host-local and bound to the peer, view, epoch an
     await expect(call(query)).rejects.toThrow("Invalid");
   } finally {
     await rm(cwd, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   }
 });

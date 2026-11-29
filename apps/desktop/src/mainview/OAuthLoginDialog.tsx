@@ -1,6 +1,9 @@
-import { Check, Copy, ExternalLink, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { getT, useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { attributeValue } from "./element-attributes";
+import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
+import { Check, Copy, ExternalLink, X } from "./lucide";
 import { ProviderIcon } from "./ProviderIcon";
 import { DialogFrame } from "./patterns/DialogFrame";
 import { ErrorAlert } from "./patterns/ErrorAlert";
@@ -9,61 +12,115 @@ import { Spinner } from "./primitives/Spinner";
 import { TextField } from "./primitives/TextField";
 import { rpc } from "./rpc";
 import { type LoginState, useStore } from "./store";
-
-export function OAuthLoginDialog({ login }: { login: LoginState }) {
-  const t = useT();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState("");
-  const [copied, setCopied] = useState<string>();
-  const [copyError, setCopyError] = useState<string>();
-  const { prompt, authUrl, deviceCode, event } = login;
+export function OAuthLoginDialog(_props: { login: LoginState }) {
+  const translationDictionary = useTranslationDictionary();
+  const dialog = {
+    current: null,
+  } as {
+    current: HTMLDialogElement | null;
+  };
+  const input = {
+    current: null,
+  } as {
+    current: HTMLInputElement | null;
+  };
+  const [value, setValue] = createSignal("");
+  const [copied, setCopied] = createSignal<string>();
+  const [copyError, setCopyError] = createSignal<string>();
+  const _value = createMemo(() => _props.login);
   const name = useStore((state) => {
     const provider = state.bootstrap.providers.find(
-      (p) => p.id === login.provider,
+      (p) => p.id === _props.login.provider,
     );
-    if (!provider) return login.provider;
-    if (login.addAccount) return provider.name;
-    return login.accountId
-      ? (provider.accounts?.find((account) => account.id === login.accountId)
-          ?.label ?? provider.name)
+    if (!provider) return _props.login.provider;
+    if (_props.login.addAccount) return provider.name;
+    return _props.login.accountId
+      ? (provider.accounts?.find(
+          (account) => account.id === _props.login.accountId,
+        )?.label ?? provider.name)
       : (provider.accountLabel ?? provider.name);
   });
-  useEffect(() => {
-    dialog.current?.show();
-  }, []);
-  useEffect(() => {
-    if (prompt) {
-      setValue("");
-      if (prompt.type === "select")
-        dialog.current
-          ?.querySelector<HTMLButtonElement>(".oauth-option")
-          ?.focus();
-      else input.current?.focus();
-    }
-  }, [prompt]);
+  let live = true;
+  createEffect(
+    () => [],
+    () => {
+      dialog.current?.show();
+      return () => {
+        live = false;
+      };
+    },
+  );
+  createEffect(
+    createMemo(() => _value().prompt),
+    (prompt) => {
+      if (prompt) {
+        setValue("");
+        if (prompt.type === "select")
+          dialog.current
+            ?.querySelector<HTMLButtonElement>(".oauth-option")
+            ?.focus();
+        else input.current?.focus();
+      }
+    },
+  );
   function cancel() {
-    rpc.send.cancelLogin({ loginId: login.loginId });
-    useStore.setState({ login: undefined });
+    rpc.send.cancelLogin({
+      loginId: _props.login.loginId,
+    });
+    useStore.setState({
+      login: undefined,
+    });
   }
   function answer(answer: string) {
-    rpc.send.resolveLogin({ loginId: login.loginId, value: answer });
-    useStore.setState({ login: { ...login, prompt: undefined } });
+    rpc.send.resolveLogin({
+      loginId: _props.login.loginId,
+      value: answer,
+    });
+    useStore.setState({
+      login: {
+        ..._props.login,
+        prompt: undefined,
+      },
+    });
   }
   async function copy(text: string) {
-    const t = getT();
+    const loginId = _props.login.loginId;
+    const translationDictionary = getTranslationDictionary();
     try {
       await navigator.clipboard.writeText(text);
+      if (!live || _props.login.loginId !== loginId) return;
       setCopied(text);
       setCopyError(undefined);
     } catch {
-      setCopyError(t["Could not copy. Try opening the sign-in page again."]);
+      if (!live || _props.login.loginId !== loginId) return;
+      setCopyError(
+        translationDictionary[
+          "Could not copy. Try opening the sign-in page again."
+        ],
+      );
     }
   }
-  const status = event && "message" in event ? event.message : t["Signing in…"];
+  const status = createMemo(() => {
+    const event = _value().event;
+    return event && "message" in event
+      ? event.message
+      : translationDictionary()["Signing in…"];
+  });
+  const selectPrompt = createMemo(() => {
+    const prompt = _value().prompt;
+    return prompt?.type === "select" ? prompt : undefined;
+  });
+  const inputPrompt = createMemo(() => {
+    const prompt = _value().prompt;
+    return prompt && prompt.type !== "select" ? prompt : undefined;
+  });
+  const links = createMemo(() => {
+    const event = _value().event;
+    return event?.type === "info" ? event.links : undefined;
+  });
   return (
     <DialogFrame
-      ref={dialog}
+      ref={(_element) => (dialog.current = _element)}
       onDismiss={cancel}
       onCancel={(e) => {
         e.preventDefault();
@@ -71,14 +128,18 @@ export function OAuthLoginDialog({ login }: { login: LoginState }) {
       }}
       title={
         <>
-          <ProviderIcon provider={login.provider} size={22} />
-          {login.method === "oauth" ? t.signIn(name) : t.setUp(name)}
+          <ProviderIcon provider={_props.login.provider} size={22} />
+          {_props.login.method === "oauth"
+            ? translationDictionary().signIn(name())
+            : translationDictionary().setUp(name())}
         </>
       }
       closeAction={
         <button
           type="button"
-          aria-label={t["Close sign-in dialog"]}
+          aria-label={attributeValue(
+            translationDictionary()["Close sign-in dialog"],
+          )}
           onClick={cancel}
         >
           <X size={16} aria-hidden="true" />
@@ -86,150 +147,203 @@ export function OAuthLoginDialog({ login }: { login: LoginState }) {
       }
       footer={
         <button type="button" onClick={cancel}>
-          {login.error ? t.Close : t.Cancel}
+          {_props.login.error
+            ? translationDictionary().Close
+            : translationDictionary().Cancel}
         </button>
       }
     >
-      {login.error ? (
-        <ErrorAlert>{login.error}</ErrorAlert>
+      {_props.login.error ? (
+        <ErrorAlert>{_props.login.error}</ErrorAlert>
       ) : (
-        <div className="oauth-status status" role="status">
+        <div class="oauth-status status" role="status">
           <Spinner size={14} />
-          {status}
+          {status()}
         </div>
       )}
-      {!login.error && (
+      {!_props.login.error && (
         <>
-          {authUrl && (
-            <div className="oauth-block">
-              <p role={login.browserOpened === false ? "alert" : undefined}>
-                {login.browserOpened === undefined
-                  ? t["Opening your browser…"]
-                  : login.browserOpened
-                    ? t["Browser opened — finish signing in there"]
-                    : t[
-                        "Couldn't open your browser. Copy the link and open it manually."
-                      ]}
-              </p>
-              {authUrl.instructions && (
-                <p className="muted">{authUrl.instructions}</p>
-              )}
-              <div className="inline-actions">
-                <button type="button" onClick={() => void copy(authUrl.url)}>
-                  {copied === authUrl.url ? (
-                    <Check size={13} />
-                  ) : (
-                    <Copy size={13} />
+          <Show when={_value().authUrl}>
+            {(authUrl) => (
+              <div class="oauth-block">
+                <p
+                  role={
+                    _props.login.browserOpened === false ? "alert" : undefined
+                  }
+                >
+                  {_props.login.browserOpened === undefined
+                    ? translationDictionary()["Opening your browser…"]
+                    : _props.login.browserOpened
+                      ? translationDictionary()[
+                          "Browser opened — finish signing in there"
+                        ]
+                      : translationDictionary()[
+                          "Couldn't open your browser. Copy the link and open it manually."
+                        ]}
+                </p>
+                {authUrl().instructions && (
+                  <p class="muted">{authUrl().instructions}</p>
+                )}
+                <div class="inline-actions">
+                  <button
+                    type="button"
+                    onClick={() => void copy(authUrl().url)}
+                  >
+                    {copied() === authUrl().url ? (
+                      <Check size={13} />
+                    ) : (
+                      <Copy size={13} />
+                    )}
+                    {copied() === authUrl().url
+                      ? translationDictionary().Copied
+                      : translationDictionary()["Copy link"]}
+                  </button>
+                  <button
+                    class="accent-link"
+                    type="button"
+                    onClick={() =>
+                      rpc.send.openExternal({
+                        url: authUrl().url,
+                      })
+                    }
+                  >
+                    <ExternalLink size={13} />{" "}
+                    {translationDictionary()["Open again"]}
+                  </button>
+                </div>
+              </div>
+            )}
+          </Show>
+          <Show when={_value().deviceCode}>
+            {(deviceCode) => (
+              <div class="oauth-block">
+                <p>
+                  {
+                    translationDictionary()[
+                      "Enter this code on the verification page"
+                    ]
+                  }
+                </p>
+                <button
+                  type="button"
+                  class="device-code"
+                  aria-label={attributeValue(
+                    translationDictionary().copyCode(deviceCode().userCode),
                   )}
-                  {copied === authUrl.url ? t.Copied : t["Copy link"]}
+                  onClick={() => void copy(deviceCode().userCode)}
+                >
+                  {deviceCode().userCode}
+                  {copied() === deviceCode().userCode ? (
+                    <Check size={16} />
+                  ) : (
+                    <Copy size={16} />
+                  )}
                 </button>
                 <button
-                  className="accent-link"
+                  class="accent-link"
                   type="button"
-                  onClick={() => rpc.send.openExternal({ url: authUrl.url })}
+                  onClick={() =>
+                    rpc.send.openExternal({
+                      url: deviceCode().verificationUri,
+                    })
+                  }
                 >
-                  <ExternalLink size={13} /> {t["Open again"]}
+                  <ExternalLink size={13} />
+                  {deviceCode().verificationUri}
                 </button>
               </div>
-            </div>
-          )}
-          {deviceCode && (
-            <div className="oauth-block">
-              <p>{t["Enter this code on the verification page"]}</p>
+            )}
+          </Show>
+          <Show when={_value().prompt}>
+            {(prompt) => (
+              <div class="oauth-block">
+                <p>{prompt().message}</p>
+                <Show when={selectPrompt()}>
+                  {(selection) => (
+                    <div class="oauth-options">
+                      {
+                        <For
+                          each={selection().options}
+                          keyed={(option) => option.id}
+                        >
+                          {(_item, _index) => (
+                            <button
+                              type="button"
+                              class="oauth-option"
+                              onClick={() => answer(_item().id)}
+                            >
+                              <span>{_item().label}</span>
+                              {_item().description && (
+                                <small class="muted">
+                                  {_item().description}
+                                </small>
+                              )}
+                            </button>
+                          )}
+                        </For>
+                      }
+                    </div>
+                  )}
+                </Show>
+                <Show when={inputPrompt()}>
+                  {(entry) => (
+                    <form
+                      class="input-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        // Some text prompts only ask to press Enter (e.g. Bedrock credential chain).
+                        if (value().trim() || entry().type === "text")
+                          answer(value().trim());
+                      }}
+                    >
+                      <TextField
+                        ref={(_element2) => (input.current = _element2)}
+                        aria-label={attributeValue(entry().message)}
+                        autocomplete="off"
+                        class={
+                          entry().type === "manual_code"
+                            ? "manual-code"
+                            : undefined
+                        }
+                        type={entry().type === "secret" ? "password" : "text"}
+                        placeholder={entry().placeholder}
+                        value={value()}
+                        onInput={(e) => setValue(e.currentTarget.value)}
+                      />
+                      <Button
+                        variant="primary"
+                        type="submit"
+                        disabled={!value().trim() && entry().type !== "text"}
+                      >
+                        {translationDictionary().Submit}
+                      </Button>
+                    </form>
+                  )}
+                </Show>
+              </div>
+            )}
+          </Show>
+          <For each={links()} keyed={(link) => link.url}>
+            {(link) => (
               <button
                 type="button"
-                className="device-code"
-                aria-label={t.copyCode(deviceCode.userCode)}
-                onClick={() => void copy(deviceCode.userCode)}
-              >
-                {deviceCode.userCode}
-                {copied === deviceCode.userCode ? (
-                  <Check size={16} />
-                ) : (
-                  <Copy size={16} />
-                )}
-              </button>
-              <button
-                className="accent-link"
-                type="button"
+                class="accent-link"
                 onClick={() =>
-                  rpc.send.openExternal({ url: deviceCode.verificationUri })
+                  rpc.send.openExternal({
+                    url: link().url,
+                  })
                 }
               >
-                <ExternalLink size={13} />
-                {deviceCode.verificationUri}
-              </button>
-            </div>
-          )}
-          {prompt && (
-            <div className="oauth-block">
-              <p>{prompt.message}</p>
-              {prompt.type === "select" ? (
-                <div className="oauth-options">
-                  {prompt.options.map((option) => (
-                    <button
-                      type="button"
-                      className="oauth-option"
-                      key={option.id}
-                      onClick={() => answer(option.id)}
-                    >
-                      <span>{option.label}</span>
-                      {option.description && (
-                        <small className="muted">{option.description}</small>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <form
-                  className="input-row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    // Some text prompts only ask to press Enter (e.g. Bedrock credential chain).
-                    if (value.trim() || prompt.type === "text")
-                      answer(value.trim());
-                  }}
-                >
-                  <TextField
-                    ref={input}
-                    aria-label={prompt.message}
-                    autoComplete="off"
-                    className={
-                      prompt.type === "manual_code" ? "manual-code" : undefined
-                    }
-                    type={prompt.type === "secret" ? "password" : "text"}
-                    placeholder={prompt.placeholder}
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                  />
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    disabled={!value.trim() && prompt.type !== "text"}
-                  >
-                    {t.Submit}
-                  </Button>
-                </form>
-              )}
-            </div>
-          )}
-          {event?.type === "info" &&
-            event.links?.map((link) => (
-              <button
-                key={link.url}
-                type="button"
-                className="accent-link"
-                onClick={() => rpc.send.openExternal({ url: link.url })}
-              >
-                {link.label || t["More information"]}
+                {link().label || translationDictionary()["More information"]}
                 <ExternalLink size={13} />
               </button>
-            ))}
+            )}
+          </For>
         </>
       )}
-      {copyError && (
-        <p className="error" role="alert">
-          {copyError}
+      {copyError() && (
+        <p class="error" role="alert">
+          {copyError()}
         </p>
       )}
     </DialogFrame>

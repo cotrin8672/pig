@@ -1,37 +1,56 @@
+/** @jsxImportSource @solidjs/web */
+
 import type { ChatRenderData, ChatRendererProps } from "@pig/chat-renderers";
-import { FoldVertical, LoaderCircle } from "lucide-react";
+import { Dynamic } from "@solidjs/web";
+import { createMemo } from "solid-js";
 import type { TranscriptRecord } from "../shared/transcript";
 import { ChatContent } from "./ChatContent";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { FoldVertical, LoaderCircle } from "./lucide";
 import { Markdown } from "./MessageContent";
 import { LazyDetails } from "./patterns/LazyDetails";
 import "./transcript-notices.css";
-
-export function BuiltinCompaction({ data }: ChatRendererProps<"compaction">) {
-  const t = useT();
-  const Icon = data.active ? LoaderCircle : FoldVertical;
+export function BuiltinCompaction(_props: ChatRendererProps<"compaction">) {
+  const translationDictionary = useTranslationDictionary();
+  const Icon = createMemo(() =>
+    _props.data.active ? LoaderCircle : FoldVertical,
+  );
   return (
     <section
-      className="compaction-card"
-      data-active={data.active ? "" : undefined}
-      aria-label={data.active ? t.compactionWorking : t.compactionDone}
+      class="compaction-card"
+      data-active={attributeValue(_props.data.active ? "" : undefined)}
+      aria-label={attributeValue(
+        _props.data.active
+          ? translationDictionary().compactionWorking
+          : translationDictionary().compactionDone,
+      )}
     >
-      <div className="compaction-heading" role="status">
-        <Icon size={16} aria-hidden="true" />
-        <strong>{data.active ? t.compactionWorking : t.compactionDone}</strong>
+      <div class="compaction-heading" role="status">
+        <Dynamic component={Icon()} size={16} aria-hidden="true" />
+        <strong>
+          {_props.data.active
+            ? translationDictionary().compactionWorking
+            : translationDictionary().compactionDone}
+        </strong>
       </div>
       <p>
-        {data.active
-          ? t.compactionDescription
-          : data.tokensBefore !== undefined
-            ? t.compactionTokens(data.tokensBefore.toLocaleString())
-            : t.compactionFinished}
+        {_props.data.active
+          ? translationDictionary().compactionDescription
+          : _props.data.tokensBefore !== undefined
+            ? translationDictionary().compactionTokens(
+                _props.data.tokensBefore.toLocaleString(),
+              )
+            : translationDictionary().compactionFinished}
       </p>
-      {!data.active && data.summary && (
-        <LazyDetails summary={t.compactionSummary} name="compaction">
+      {!_props.data.active && _props.data.summary && (
+        <LazyDetails
+          summary={translationDictionary().compactionSummary}
+          name="compaction"
+        >
           {() => (
-            <div className="prose">
-              <Markdown text={data.summary ?? ""} />
+            <div class="prose">
+              <Markdown text={_props.data.summary ?? ""} />
             </div>
           )}
         </LazyDetails>
@@ -39,32 +58,32 @@ export function BuiltinCompaction({ data }: ChatRendererProps<"compaction">) {
     </section>
   );
 }
-
 export function Compaction(data: ChatRenderData["compaction"]) {
   return (
     <ChatContent kind="compaction" data={data} builtin={BuiltinCompaction} />
   );
 }
-
-export function CompactionRecord({ record }: { record: TranscriptRecord }) {
-  const data = record.kind === "session-entry" ? record.data : undefined;
-  const entry = data && typeof data === "object" ? data : {};
+export function CompactionRecord(_props2: { record: TranscriptRecord }) {
+  const entry = createMemo(() => {
+    const record = _props2.record,
+      data = record.kind === "session-entry" ? record.data : undefined;
+    if (!data || typeof data !== "object")
+      return { summary: undefined, tokensBefore: undefined };
+    const summary = "summary" in data ? data.summary : undefined,
+      tokens = "tokensBefore" in data ? data.tokensBefore : undefined;
+    return {
+      summary: typeof summary === "string" ? summary : undefined,
+      tokensBefore:
+        typeof tokens === "number" && Number.isFinite(tokens) && tokens >= 0
+          ? tokens
+          : undefined,
+    };
+  });
   return (
     <Compaction
       active={false}
-      summary={
-        "summary" in entry && typeof entry.summary === "string"
-          ? entry.summary
-          : undefined
-      }
-      tokensBefore={
-        "tokensBefore" in entry &&
-        typeof entry.tokensBefore === "number" &&
-        Number.isFinite(entry.tokensBefore) &&
-        entry.tokensBefore >= 0
-          ? entry.tokensBefore
-          : undefined
-      }
+      summary={entry().summary}
+      tokensBefore={entry().tokensBefore}
     />
   );
 }

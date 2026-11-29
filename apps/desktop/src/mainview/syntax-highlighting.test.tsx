@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import {
   CodeText,
   diffHunks,
@@ -18,7 +18,6 @@ import {
 
 const sourceText = (tokens: Awaited<ReturnType<typeof highlightCode>>) =>
   tokens?.map((line) => line.map((token) => token.content).join("")).join("\n");
-
 test("language aliases and Windows/POSIX file names are explicit, not guessed from output", () => {
   expect(codeLanguage("TS")).toBe("typescript");
   expect(codeLanguage("bash")).toBe("shellscript");
@@ -41,7 +40,6 @@ test("language aliases and Windows/POSIX file names are explicit, not guessed fr
     expect(codeLanguage(unknown)).toBeUndefined();
   expect(languageFromPath("build.log")).toBeUndefined();
 });
-
 test("Shiki colors actual keywords, strings, numbers and comments and reuses tokens", async () => {
   const text =
     'const greeting: string = "こんにちは"; // comment\nconst count = 42;\n';
@@ -55,15 +53,14 @@ test("Shiki colors actual keywords, strings, numbers and comments and reuses tok
   ).not.toBe(tokens?.flat().find((token) => token.content === "42")?.color);
   expect(await highlightCode(text, "typescript")).toBe(tokens);
   expect(cachedHighlight(text, "TS")).toBe(tokens);
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <pre>
       <CodeText text={text} language="ts" />
-    </pre>,
-  );
+    </pre>
+  ));
   expect(html).toContain('class="syntax-token"');
   expect(html).toContain("こんにちは");
 });
-
 test("a cold TSX grammar highlights the complete first line instead of timing out halfway", async () => {
   const text = 'const ExampleWidget = () => <div title="hello">{42}</div>;';
   const tokens = await highlightCode(text, "tsx");
@@ -73,7 +70,6 @@ test("a cold TSX grammar highlights the complete first line instead of timing ou
   ).toBeGreaterThan(3);
   expect(tokens?.flat().some((token) => token.content === "42")).toBe(true);
 });
-
 test("tokenization preserves blank lines, tabs, Unicode and CRLF exactly", async () => {
   for (const text of [
     "\tconst 日本語 = 1;\n\n",
@@ -86,12 +82,11 @@ test("tokenization preserves blank lines, tabs, Unicode and CRLF exactly", async
   const tokens = await highlightCode(text, "ts");
   expect(tokens === undefined || sourceText(tokens) === text).toBe(true);
 });
-
 test("unknown, unlabelled and oversized code stays complete and plain", async () => {
   const text = "<script>alert('not HTML')</script>";
   expect(await highlightCode(text, "unknown")).toBeUndefined();
   expect(await highlightCode(text)).toBeUndefined();
-  expect(renderToStaticMarkup(<CodeText text={text} />)).toContain(
+  expect(renderMarkup(() => <CodeText text={text} />)).toContain(
     "&lt;script&gt;",
   );
   for (const large of [
@@ -99,12 +94,11 @@ test("unknown, unlabelled and oversized code stays complete and plain", async ()
     "x\n".repeat(MAX_HIGHLIGHT_LINES),
   ]) {
     expect(await highlightCode(large, "ts")).toBeUndefined();
-    expect(renderToStaticMarkup(<CodeText text={large} language="ts" />)).toBe(
+    expect(renderMarkup(() => <CodeText text={large} language="ts" />)).toBe(
       large,
     );
   }
 });
-
 test("bounded token cache evicts old snapshots", async () => {
   const first = 'const cacheTest = "first";';
   await highlightCode(first, "ts");
@@ -112,7 +106,6 @@ test("bounded token cache evicts old snapshots", async () => {
     await highlightCode(`const cacheTest = ${i};`, "ts");
   expect(cachedHighlight(first, "ts")).toBeUndefined();
 });
-
 test("terminal text removes OSC links, cursor controls and incomplete streaming sequences", () => {
   const text =
     "\u001b]8;;https://example.com\u0007label\u001b]8;;\u0007\u001b[2K\u001b[31mred\u001b[m";
@@ -131,7 +124,6 @@ test("terminal text removes OSC links, cursor controls and incomplete streaming 
     "\u001b[32mgreen\u001b[0m",
   );
 });
-
 test("ANSI colors, backgrounds, decorations and reset survive newlines without raw escapes", async () => {
   const text =
     "\u001b[1;32mPASS\ncontinued\u001b[0m plain\n\u001b[38;2;12;34;56;48;5;196;4;9mRGB\u001b[m reset";
@@ -144,23 +136,21 @@ test("ANSI colors, backgrounds, decorations and reset survive newlines without r
   expect(rgb?.color).toBe("#0c2238");
   expect(rgb?.bgColor).toBeDefined();
   expect(Number(rgb?.fontStyle)).toBe(12);
-  const html = renderToStaticMarkup(<TerminalOutput text={text} />);
+  const html = renderMarkup(() => <TerminalOutput text={text} />);
   expect(html).toContain("syntax-bold");
   expect(html).toContain("syntax-underline syntax-strike");
   expect(html).not.toContain("\u001b");
   expect(html).not.toContain("[32m");
 });
-
 test("plain terminal verdicts and untrusted text remain literal, not syntax-guessed", () => {
-  const html = renderToStaticMarkup(
-    <TerminalOutput text={'✓ passed\n✗ <img src=x onerror="bad">'} />,
-  );
+  const html = renderMarkup(() => (
+    <TerminalOutput text={'✓ passed\n✗ <img src=x onerror="bad">'} />
+  ));
   expect(html).toContain('<span class="ok">✓ passed\n</span>');
   expect(html).toContain('<span class="bad">✗ &lt;img');
   expect(html).not.toContain("syntax-token");
   expect(html).not.toContain("<img");
 });
-
 test("SDK display diffs keep line numbers outside code and reset at gaps", async () => {
   const text =
     '-1 /*\n-2 old comment\n-3 */\n+1 const value = "new";\n 4 const next = 42;\n    ...\n+20 const tail = true;';
@@ -186,9 +176,9 @@ test("SDK display diffs keep line numbers outside code and reset at gaps", async
       );
     }
   }
-  const html = renderToStaticMarkup(
-    <HighlightedDiff text={text} path="src/file.ts" numbered />,
-  );
+  const html = renderMarkup(() => (
+    <HighlightedDiff text={text} path="src/file.ts" numbered />
+  ));
   expect(html).toContain('<span class="del">-1 <span class="syntax-token"');
   expect(html).toContain('<span class="add">+20 <span class="syntax-token"');
   expect(html).toContain("old comment");
@@ -198,7 +188,6 @@ test("SDK display diffs keep line numbers outside code and reset at gaps", async
   );
   expect(comment?.[1][0].color).toBe(comment?.[0][0].color);
 });
-
 test("unified diff headers are not parsed as source and unknown paths retain every byte", () => {
   const text =
     "--- a/file.ts\n+++ b/file.ts\n@@ -1 +1 @@\n-123 old\n+123 new\n";
@@ -215,9 +204,9 @@ test("unified diff headers are not parsed as source and unknown paths retain eve
       .map((line) => line.prefix + line.text)
       .join("\n"),
   ).toBe(text);
-  const html = renderToStaticMarkup(
-    <HighlightedDiff text={text} path="unknown.log" />,
-  );
+  const html = renderMarkup(() => (
+    <HighlightedDiff text={text} path="unknown.log" />
+  ));
   expect(html).not.toContain("syntax-token");
   expect(html).toContain("@@ -1 +1 @@");
 });

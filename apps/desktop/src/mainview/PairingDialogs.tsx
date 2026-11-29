@@ -1,23 +1,24 @@
-import { Check, CircleAlert, Link2, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, onCleanup } from "solid-js";
+import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
-import { ConfirmButton } from "./patterns/ConfirmButton";
+import { Check, CircleAlert, Link2, Trash2 } from "./lucide";
 import { CopyButton } from "./patterns/CopyButton";
 import { ErrorAlert } from "./patterns/ErrorAlert";
+import { IconConfirmButton } from "./patterns/IconConfirmButton";
 import { Button } from "./primitives/Button";
 import { Spinner } from "./primitives/Spinner";
 import { TextField } from "./primitives/TextField";
 import "./pairing-dialogs.css";
-
-function SpinnerCheck({ done }: { done: boolean }) {
-  return done ? <Check size={16} /> : <Spinner />;
+function SpinnerCheck(_props: { done: boolean }) {
+  return <>{_props.done ? <Check size={16} /> : <Spinner />}</>;
 }
-
 const clock = (seconds: number) => {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
 };
-
 export const CONNECT_STEPS = [
   "コードを確認",
   "接続先のPCを探す",
@@ -25,55 +26,38 @@ export const CONNECT_STEPS = [
   "このPCを登録",
 ];
 export type ConnectState = "input" | "connecting" | "connected" | "error";
-
-export function RemoveButton({
-  name,
-  onRemove,
-}: {
-  name: string;
-  onRemove: () => void;
-}) {
+export function RemoveButton(_props2: { name: string; onRemove: () => void }) {
   return (
-    <ConfirmButton
-      className="mac-remove"
-      aria-description={name}
-      onConfirm={onRemove}
-    >
-      <Trash2 size={13} aria-hidden="true" />
-      削除
-    </ConfirmButton>
+    <IconConfirmButton
+      class="mac-remove"
+      aria-label="削除"
+      aria-description={attributeValue(_props2.name)}
+      icon={<Trash2 size={14} aria-hidden="true" />}
+      onConfirm={_props2.onRemove}
+    />
   );
 }
 
 /** Connected / offline line shared by every layout. */
-export function Presence({
-  online,
-  children,
-}: {
-  online: boolean;
-  children?: ReactNode;
-}) {
+export function Presence(_props3: { online: boolean; children?: JSX.Element }) {
   return (
     <>
-      {online && <IndicatorDot state="completed" />}
-      {online ? "接続中" : "オフライン"}
-      {children}
+      {_props3.online && <IndicatorDot state="completed" />}
+      {_props3.online ? "接続中" : "オフライン"}
+      {_props3.children}
     </>
   );
 }
-
-function InviteCodeCopy({
-  text,
-  onCopy,
-}: {
-  text: string;
-  onCopy: () => void;
-}) {
-  const [failed, setFailed] = useState(false);
+function InviteCodeCopy(_props4: { text: string; onCopy: () => void }) {
+  const [failed, setFailed] = createSignal(false);
+  let alive = true;
+  onCleanup(() => {
+    alive = false;
+  });
   return (
-    <span className="mac-copy">
-      {failed && (
-        <span className="mac-row-detail">選択してコピーしてください</span>
+    <span class="mac-copy">
+      {failed() && (
+        <span class="mac-row-detail">選択してコピーしてください</span>
       )}
       <CopyButton
         variant="icon"
@@ -81,78 +65,84 @@ function InviteCodeCopy({
         copiedLabel="コピー済み"
         persistent
         copy={async () => {
+          const text = _props4.text,
+            onCopy = _props4.onCopy;
           await navigator.clipboard.writeText(text);
+          if (!alive || _props4.text !== text) return;
           setFailed(false);
           onCopy();
         }}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (alive) setFailed(true);
+        }}
       />
     </span>
   );
 }
-
 export type InviteStage = "idle" | "waiting" | "paired";
 /** Adopted invite sheet: the status line changes, the code row stays put. */
-export function InviteBody({
-  code,
-  peer,
-  left,
-  stage,
-  onCopy,
-}: {
+export function InviteBody(_props5: {
   code: string;
   peer?: string;
   left: number;
   stage: InviteStage;
   onCopy: () => void;
 }) {
-  const paired = stage === "paired";
+  const paired = createMemo(() => _props5.stage === "paired");
   return (
     <>
-      <div className="mac-invite-status" role="status">
-        <span className="mac-invite-glyph" aria-hidden="true">
-          {stage === "idle" ? (
+      <div class="mac-invite-status" role="status">
+        <span class="mac-invite-glyph" aria-hidden="true">
+          {_props5.stage === "idle" ? (
             <Link2 size={16} />
           ) : (
-            <SpinnerCheck done={paired} />
+            <SpinnerCheck done={paired()} />
           )}
         </span>
         <strong>
-          {paired
-            ? `${peer} を追加しました`
-            : stage === "waiting"
+          {paired()
+            ? `${_props5.peer} を追加しました`
+            : _props5.stage === "waiting"
               ? "追加するPCを待っています…"
               : "招待の準備ができました"}
         </strong>
       </div>
-      <p className="mac-note">
-        別のPCの「PCに接続…」に招待コードを貼り付けます。
-      </p>
-      <div className="mac-invite-token">
-        <div className="mac-invite-token-head">
+      <p class="mac-note">別のPCの「PCに接続…」に招待コードを貼り付けます。</p>
+      <div class="mac-invite-token">
+        <div class="mac-invite-token-head">
           <strong>招待コード</strong>
-          <span className="mac-row-detail" role="timer">
-            {paired ? "使用済み" : `残り ${clock(left)} · 1回限り`}
+          <span class="mac-row-detail" role="timer">
+            {paired() ? "使用済み" : `残り ${clock(_props5.left)} · 1回限り`}
           </span>
         </div>
-        <div className="mac-invite-code-line">
-          {paired ? (
-            <span className="mac-row-detail">この招待はもう使えません</span>
+        <div class="mac-invite-code-line">
+          {paired() ? (
+            <span class="mac-row-detail">この招待はもう使えません</span>
           ) : (
             <>
-              <code>{code}</code>
-              <InviteCodeCopy key={code} text={code} onCopy={onCopy} />
+              <code>{_props5.code}</code>
+              <For
+                each={[
+                  {
+                    key: _props5.code,
+                  },
+                ]}
+                keyed={(_identity) => _identity.key}
+              >
+                {() => (
+                  <InviteCodeCopy text={_props5.code} onCopy={_props5.onCopy} />
+                )}
+              </For>
             </>
           )}
         </div>
       </div>
-      <p className="mac-note">
+      <p class="mac-note">
         追加したPCはチャットを開き、このPCでモデルやツールを実行できます。
       </p>
     </>
   );
 }
-
 interface Connect {
   value: string;
   step: number;
@@ -161,94 +151,107 @@ interface Connect {
   host?: string;
   errorText?: string;
 }
-
 function connectStatus(c: Connect) {
   if (c.state === "connected") return `${c.host || "相手のPC"} に接続しました`;
   if (c.state === "connecting") return `${CONNECT_STEPS[c.step]}…`;
   if (c.state === "error") return `${CONNECT_STEPS[c.step]}に失敗`;
   return "招待コードを入力してください";
 }
-
-function ConnectProgressLine({ c }: { c: Connect }) {
+function ConnectProgressLine(_props6: { c: Connect }) {
   return (
-    <div className="mac-connect-status" data-state={c.state}>
+    <div
+      class="mac-connect-status"
+      data-state={attributeValue(_props6.c.state)}
+    >
       <span aria-hidden="true">
-        {c.state === "error" ? (
+        {_props6.c.state === "error" ? (
           <CircleAlert size={16} />
-        ) : c.state === "input" ? (
+        ) : _props6.c.state === "input" ? (
           <Link2 size={16} />
         ) : (
-          <SpinnerCheck done={c.state === "connected"} />
+          <SpinnerCheck done={_props6.c.state === "connected"} />
         )}
       </span>
-      {c.state === "connected" ? "すべての手順が完了" : connectStatus(c)}
+      {_props6.c.state === "connected"
+        ? "すべての手順が完了"
+        : connectStatus(_props6.c)}
     </div>
   );
 }
-
-function ConnectSegmentedProgress({ c }: { c: Connect }) {
+function ConnectSegmentedProgress(_props7: { c: Connect }) {
   return (
-    <div className="mac-connect-progress">
-      <div className="mac-connect-progress-heading">
-        <ConnectProgressLine c={c} />
-        <span className="mac-connect-count">
-          {Math.max(0, c.step)} / {CONNECT_STEPS.length} 完了
+    <div class="mac-connect-progress">
+      <div class="mac-connect-progress-heading">
+        <ConnectProgressLine c={_props7.c} />
+        <span class="mac-connect-count">
+          {Math.max(0, _props7.c.step)} / {CONNECT_STEPS.length} 完了
         </span>
       </div>
-      <div className="mac-connect-segments" aria-hidden="true">
-        {CONNECT_STEPS.map((label, index) => (
-          <span
-            key={label}
-            data-done={index < c.step || undefined}
-            data-current={index === c.step ? c.state : undefined}
-          />
-        ))}
+      <div class="mac-connect-segments" aria-hidden="true">
+        {
+          <For each={CONNECT_STEPS} keyed={(label) => label}>
+            {(_item, _index) => (
+              <span
+                data-done={attributeValue(
+                  _index() < _props7.c.step || undefined,
+                )}
+                data-current={attributeValue(
+                  _index() === _props7.c.step ? _props7.c.state : undefined,
+                )}
+              />
+            )}
+          </For>
+        }
       </div>
     </div>
   );
 }
 
 /** Code input with the segmented connection progress. */
-export function ConnectBody({ c, submit }: { c: Connect; submit: () => void }) {
-  const locked = c.state === "connecting" || c.state === "connected";
+export function ConnectBody(_props8: { c: Connect; submit: () => void }) {
+  const locked = createMemo(
+    () => _props8.c.state === "connecting" || _props8.c.state === "connected",
+  );
   return (
     <>
       <form
-        className="input-row"
+        class="input-row"
         onSubmit={(event) => {
           event.preventDefault();
-          submit();
+          _props8.submit();
         }}
       >
         <TextField
-          className="mac-code-input"
+          class="mac-code-input"
           aria-label="招待コード"
           placeholder="pig-pair:1:…"
-          autoComplete="off"
-          spellCheck={false}
-          value={c.value}
-          disabled={locked}
-          aria-invalid={c.state === "error" || undefined}
-          onChange={(event) => c.setValue(event.target.value)}
+          autocomplete="off"
+          spellcheck="false"
+          value={_props8.c.value}
+          disabled={locked()}
+          aria-invalid={attributeValue(
+            _props8.c.state === "error" || undefined,
+          )}
+          onInput={(event) => _props8.c.setValue(event.currentTarget.value)}
         />
         <Button
           type="submit"
           variant="primary"
-          disabled={!c.value.trim() || locked}
+          disabled={!_props8.c.value.trim() || locked()}
         >
           接続
         </Button>
       </form>
-      <ConnectSegmentedProgress c={c} />
+      <ConnectSegmentedProgress c={_props8.c} />
       <span
-        className={c.state === "connected" ? "mac-row-detail" : "sr-only"}
+        class={_props8.c.state === "connected" ? "mac-row-detail" : "sr-only"}
         role="status"
       >
-        {locked ? connectStatus(c) : ""}
+        {locked() ? connectStatus(_props8.c) : ""}
       </span>
-      {c.state === "error" && (
+      {_props8.c.state === "error" && (
         <ErrorAlert>
-          {c.errorText ??
+          {_props8.c.errorText ??
             "このコードは使用済みか期限切れです。接続先のPCで新しいコードを作ってください。"}
         </ErrorAlert>
       )}

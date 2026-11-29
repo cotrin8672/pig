@@ -8,6 +8,60 @@ const tsx = (source: string) =>
   lintUiTsx(source, "src/mainview/Feature.tsx").map((issue) => issue.rule);
 
 describe("UI style policy", () => {
+  test("effect apply and settled callbacks return cleanup rather than registering another owner", () => {
+    expect(tsx("onSettled(() => { onCleanup(release); });")).toEqual([
+      "effect-cleanup-return",
+    ]);
+    expect(tsx("createEffect(value, () => { onCleanup(release); });")).toEqual([
+      "effect-cleanup-return",
+    ]);
+    expect(
+      tsx("onSettled(() => release); createEffect(value, () => release);"),
+    ).toEqual([]);
+  });
+
+  test("native JSX lists use owned For rows without imposing React keys on data", () => {
+    expect(tsx("<div>{items.map(item => <Row item={item}/>)}</div>")).toEqual([
+      "native-jsx-list",
+    ]);
+    expect(tsx("<div>{items?.map(item => <Row item={item}/>)}</div>")).toEqual([
+      "native-jsx-list",
+    ]);
+    expect(
+      tsx(
+        "<For each={items} keyed={item => item.id}>{item => <Row item={item()}/>}</For>",
+      ),
+    ).toEqual([]);
+    expect(
+      tsx("const rows = items.map(item => [item.path, <Icon/>]);"),
+    ).toEqual([]);
+    expect(
+      tsx('<pre>{lines.map(line => line + "\\n").join("")}</pre>'),
+    ).toEqual([]);
+  });
+
+  test("native ref callbacks do not register cleanup in a forbidden owner scope", () => {
+    expect(
+      tsx(
+        "<div ref={element => { createEffect(createMemo(() => value()), () => element.focus()); }} />",
+      ),
+    ).toEqual(["ref-cleanup-owner", "ref-cleanup-owner"]);
+    expect(
+      tsx("<div ref={element => { onCleanup(() => element.remove()); }} />"),
+    ).toEqual(["ref-cleanup-owner"]);
+    expect(
+      tsx(
+        "<SearchField ref={element => { search = element; onCleanup(clearSearch); }} />",
+      ),
+    ).toEqual(["ref-cleanup-owner"]);
+    expect(
+      tsx(
+        "function View() { let element; onCleanup(() => element?.remove()); return <div ref={node => element = node} />; }",
+      ),
+    ).toEqual([]);
+    expect(tsx('<div ref={bindElement} data-note="onCleanup" />')).toEqual([]);
+  });
+
   test("native tooltip attributes are rejected without banning component headings", () => {
     for (const source of [
       '<button title="New chat" aria-label="New chat" />',
@@ -150,6 +204,9 @@ describe("UI style policy", () => {
     expect(tsx('<div data-ui-surface="card" style={{opacity: .5}} />')).toEqual(
       ["card-inline-paint"],
     );
+    expect(tsx('<div class="example-card" style={{opacity: .5}} />')).toEqual([
+      "card-inline-paint",
+    ]);
     expect(
       tsx(
         '<div className="example-card" style={{width: 200, marginTop: 8}} />',

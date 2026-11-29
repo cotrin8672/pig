@@ -35,6 +35,7 @@ export function customPresentation(record: TranscriptRecord) {
       hidden:
         record.customType === "desktop.import" ||
         record.customType === "pig-subagent-state" ||
+        record.customType === "web-search-results" ||
         record.customType === "pig.rewind" ||
         record.customType === "piris.rewind",
     };

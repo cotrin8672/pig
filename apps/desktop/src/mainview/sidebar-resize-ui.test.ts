@@ -15,7 +15,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "sidebar-resize",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {App}=await import(${local("./App.tsx")});
     const {useStore}=await import(${local("./store.ts")});
     await import(${local("./styles.css")});
@@ -26,7 +27,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     // Real rpc.ts, so updateUiPreferences really writes the store and persists.
     window.__requests=new Proxy({setUiPreferences:p=>{saved.push(p);}},{get:(t,k)=>t[k]??(async()=>{throw Error('offline fixture');})});
     useStore.setState(s=>({initialized:true,page:'settings',settings:{...s.settings,language:'en'}}));
-    const root=createFixtureRoot(createRoot);root.render(<App/>);
+    const disposeRoot=render(()=><App/>,document.getElementById('root'));flush();
     await until(()=>document.querySelector('.sidebar-resizer'),'resizer must render beside an open sidebar');
     const sidebar=()=>document.querySelector('.sidebar').getBoundingClientRect();
     const main=()=>document.querySelector('.app-shell main').getBoundingClientRect();
@@ -63,9 +64,20 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const pause=ms=>new Promise(r=>setTimeout(r,ms));
     await pause(350);
     const collapsedMain=main().left;
-    await hover(3,400);
+    await hover(80,8);
+    await pause(350);
+    const zenToggle=document.querySelector('.window-sidebar-controls button').getBoundingClientRect();
+    check(document.elementFromPoint(zenToggle.left+8,zenToggle.top+zenToggle.height/2)?.closest('.window-sidebar-controls'),'the wider reveal zone must not cover the Zen bar toggle');
+    await hover(28,400);
+    await pause(350);
+    check(document.querySelector('.sidebar-peek-zone').getBoundingClientRect().width===24,'the reveal zone is 24px wide');
+    await hover(20,400);
+    await hover(28,400);
+    await pause(200);
+    check(!shell.dataset.peek,'leaving the wider reveal zone cancels the pending peek');
+    await hover(20,400);
     check(!shell.dataset.peek,'a pass over the edge does not open it at once');
-    await until(()=>shell.dataset.peek==='true','resting on the left edge peeks the sidebar');
+    await until(()=>shell.dataset.peek==='true','resting within the wider left edge peeks the sidebar');
     await pause(350);
     check(Math.abs(sidebar().left)<=1&&Math.round(sidebar().width)===340,'the peeked sidebar slides fully in at its width');
     check(main().left===collapsedMain,'peeking floats over the content without moving it');
@@ -122,7 +134,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     document.querySelector('.window-sidebar-controls button').click();
     await until(()=>!document.querySelector('.app-shell.sidebar-collapsed'),'toggle reopens the sidebar');
     await until(()=>Math.round(sidebar().width)===340&&sidebar().left>=-1,'reopens at the previous width');
-    root.unmount();
+    disposeRoot();
   `,
       { realRpc: true, viewport: { width: 1200, height: 800 } },
     ),

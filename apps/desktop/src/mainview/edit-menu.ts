@@ -80,12 +80,15 @@ export function editMenuRequest(input: {
     if (items.length) items.push("separator");
     items.push("copy");
   }
+  const search = input.selection.replace(/\s+/g, " ").trim();
+  if (search) items.push("separator", "searchGoogle");
   if (!items.length) return undefined;
   return {
     items,
     ...(disabled.length ? { disabled } : {}),
     ...(input.copied ? { text: input.copied } : {}),
     ...(input.url ? { url: input.url } : {}),
+    ...(search ? { search } : {}),
   };
 }
 

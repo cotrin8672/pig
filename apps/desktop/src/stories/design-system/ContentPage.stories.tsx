@@ -1,17 +1,18 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ContentPage } from "../../mainview/ContentPage";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";
 import { Button } from "../../mainview/primitives/Button";
 import { Select } from "../../mainview/primitives/Select";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ContentPage",
   component: ContentPage,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ContentPage>;
-
 export const States = {
   name: "ContentPage",
   render: () => (
@@ -26,7 +27,7 @@ export const States = {
           label: "説明付き",
           sample: (
             <ContentPage
-              className=""
+              class=""
               title="Provider"
               description="接続済みのアカウントを管理します。"
             >
@@ -37,21 +38,17 @@ export const States = {
         {
           label: "見出し横に操作",
           sample: (
-            <ContentPage
-              className=""
-              title="統計"
-              actions={<Button>更新</Button>}
-            >
+            <ContentPage class="" title="統計" actions={<Button>更新</Button>}>
               <p>集計結果はありません。</p>
             </ContentPage>
           ),
         },
       ]}
     >
-      <ContentPage className="settings-page" title="設定">
+      <ContentPage class="settings-page" title="設定">
         <SettingsCard>
           <SettingsRow label="言語">
-            <Select aria-label="言語" defaultValue="ja">
+            <Select aria-label="言語" value="ja">
               <option value="ja">日本語</option>
               <option value="en">English</option>
             </Select>

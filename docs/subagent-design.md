@@ -1,6 +1,6 @@
 # Pig / Pi 共通サブエージェント設計案
 
-**実装:** [`pi-subagent`](https://github.com/cotrin8672/pi-subagent)。以下は設計時の比較・判断記録。実装ではPiの `Agent` と `SessionManager` を組み合わせ、`ctx.modelRegistry.streamSimple` と `ctx.executeTool` で親の認証・権限を通す。PigのドックもPiと同じ読み取り専用 `/agents` を開く。履歴閲覧用に二つ目のランタイムは作らない。
+**実装:** [`pig-subagent`](https://github.com/cotrin8672/pig-subagent)（npm: `pig-subagent`）。以下は設計時の比較・判断記録。実装ではPiの `Agent` と `SessionManager` を組み合わせ、`ctx.modelRegistry.streamSimple` と `ctx.executeTool` で親の認証・権限を通す。Pigは子の現在の動作をチャットの起動行の下に表示する。履歴閲覧用に二つ目のランタイムは作らない。
 
 ## 決定と範囲
 

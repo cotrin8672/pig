@@ -10,6 +10,18 @@
 - Storybook: `Settings/Marketplace`、`Design System/Domain/SessionPanel` の「対応拡張の件数」。
 - アイドル休止: 実行中のsubagentや有効な予定のあるセッションは休止しない（休止はExtensionを破棄し、それらを失わせるため）。
 - セッションタイトル: `@pi-archimedes/session-name` を「pig対応」に掲載。導入後は設定の「一般」でタイトル用モデルを選べる。設定はPiの共有 `settings.json` の `"archimedes.sessionName".model` に保存する。2.14.0／2.15.0を隔離profileと模擬プロバイダーで確認済み。別モデルで返った日本語タイトルの一覧更新、会話モデルに戻す操作、手動名の保持を確認した。実モデルでの日本語品質は未検証。
+- Web検索: `pi-web-access@0.48.0` を「pig対応」に掲載。拡張本体は変更せず、既存のWeb検索行で
+  `structuredContent.queries[].results` をファビコン付きChipへ変換する。`pi-codex-search@0.1.6` は
+  `details.successes[].citations` を同じ表示に使う。検索中のアニメーション、部分失敗、通常エラーも共通処理。
+  SDKは`structuredContent`を履歴へ保存しないため、`sdk-projector.ts` が拡張の`web-search-results` custom entryを
+  `details.searchId`で読み取り専用に対応付ける。本文の切詰め・URLなしの要約でも保存済みの出典を復元できる。
+  対応entryがない古い履歴は本文の番号付きタイトル＋次行URLへfallbackし、切詰めたURLはリンクにしない。
+  隔離profileで実配布の`dist`をPigの`SessionHost`へロードし、Brave HTTPだけをモックして、
+  複数query・進捗・成功・部分失敗・全件失敗・保存履歴・`get_search_content`・`/search`の選択と取消を確認した。
+  `pi-codex-search@0.1.6` も隔離profileのダミーOAuth情報と模擬Responses SSEで実パッケージを実行し、
+  引用の抽出と保存履歴からの復元を確認した。
+  ユーザーのprofileや認証は変更していない。実検索API、各Provider、curatorの外部ブラウザー操作、
+  Pi TUI専用ショートカットは未検証。標準の検索・履歴表示に専用Adapterやフォークは不要。
 
 以下は当初の計画。
 

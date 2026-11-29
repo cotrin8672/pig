@@ -1,52 +1,73 @@
-import { ChevronDown, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   isModelEnabled,
   modelKey,
   replaceModelVisibility,
 } from "../shared/models";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { ChevronDown, RefreshCw } from "./lucide";
 import { formatTokens, ModelSettings } from "./ModelSettings";
 import { SearchField } from "./primitives/SearchField";
 import { Switch } from "./primitives/Switch";
 import { refresh, rpc } from "./rpc";
 import { showError, useStore } from "./store";
 import { modelVisibility } from "./ui-mutations";
-
-export function ProviderModels({
-  provider,
-  connected,
-}: {
+export function ProviderModels(_props: {
   provider: string;
   connected: boolean;
 }) {
-  const t = useT();
-  const { models, disabledModels, providers } = useStore((s) => s.bootstrap);
-  const name = providers.find((p) => p.id === provider)?.name ?? provider;
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string>();
-  const [refreshing, setRefreshing] = useState(false);
-  const refreshingRef = useRef(false);
-  const group = models.filter((model) => model.provider === provider);
-  const visible = group.filter((model) =>
-    `${model.name} ${model.id}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const translationDictionary = useTranslationDictionary();
+  const _value = useStore((s) => s.bootstrap);
+  const name = createMemo(
+    () =>
+      _value().providers.find((p) => p.id === _props.provider)?.name ??
+      _props.provider,
   );
-  const enabledCount = group.filter((model) =>
-    isModelEnabled(model, disabledModels),
-  ).length;
-  const visibleEnabledCount = visible.filter((model) =>
-    isModelEnabled(model, disabledModels),
-  ).length;
-  const allVisibleEnabled =
-    visible.length > 0 && visibleEnabledCount === visible.length;
-  const partiallyEnabled =
-    visibleEnabledCount > 0 && visibleEnabledCount < visible.length;
+  const [query, setQuery] = createSignal("");
+  const [open, setOpen] = createSignal<string>();
+  const [refreshing, setRefreshing] = createSignal(false);
+  let refreshingNow = false;
+  const group = createMemo(() =>
+    _value().models.filter((model) => model.provider === _props.provider),
+  );
+  const visible = createMemo(() =>
+    group().filter((model) =>
+      `${model.name} ${model.id}`
+        .toLowerCase()
+        .includes(query().trim().toLowerCase()),
+    ),
+  );
+  const enabledCount = createMemo(
+    () =>
+      group().filter((model) => isModelEnabled(model, _value().disabledModels))
+        .length,
+  );
+  const visibleEnabledCount = createMemo(
+    () =>
+      visible().filter((model) =>
+        isModelEnabled(model, _value().disabledModels),
+      ).length,
+  );
+  const allVisibleEnabled = createMemo(
+    () => visible().length > 0 && visibleEnabledCount() === visible().length,
+  );
+  const partiallyEnabled = createMemo(
+    () => visibleEnabledCount() > 0 && visibleEnabledCount() < visible().length,
+  );
   async function update(ids: string[], enabled: boolean) {
-    const keys = ids.map((id) => modelKey({ provider, id }));
+    const provider = _props.provider,
+      models = group();
+    const keys = ids.map((id) =>
+      modelKey({
+        provider,
+        id,
+      }),
+    );
     if (!keys.length) return;
-    const allKeys = group.map(modelKey);
+    const allKeys = models.map(modelKey);
     const before = useStore
       .getState()
       .bootstrap.disabledModels.filter((key) => allKeys.includes(key));
@@ -65,7 +86,7 @@ export function ProviderModels({
     await modelVisibility.change(provider, before, desired, merge, async () => {
       try {
         for (const value of [true, false]) {
-          const ids = group
+          const ids = models
             .filter((model) => desired.includes(modelKey(model)) !== value)
             .map((model) => model.id);
           for (let start = 0; start < ids.length; start += 1000)
@@ -85,132 +106,181 @@ export function ProviderModels({
     });
   }
   async function refreshModels() {
-    if (refreshingRef.current) return;
-    refreshingRef.current = true;
+    if (refreshingNow) return;
+    const provider = _props.provider;
+    refreshingNow = true;
     setRefreshing(true);
     try {
-      await rpc.request.refreshProviderModels({ provider });
+      await rpc.request.refreshProviderModels({
+        provider,
+      });
       await refresh();
     } catch (error) {
       showError(error);
     } finally {
-      refreshingRef.current = false;
+      refreshingNow = false;
       setRefreshing(false);
     }
   }
   return (
     <fieldset
-      className="provider-model-panel"
-      aria-label={t.providerModels(name)}
+      class="provider-model-panel"
+      aria-label={attributeValue(
+        translationDictionary().providerModels(name()),
+      )}
     >
-      <div className="provider-section-heading">
-        <h3>{t.Models}</h3>
-        {!!group.length && (
-          <small aria-description={t.modelsEnabled(enabledCount, group.length)}>
-            {enabledCount}/{group.length}
+      <div class="provider-section-heading">
+        <h3>{translationDictionary().Models}</h3>
+        {!!group().length && (
+          <small
+            aria-description={attributeValue(
+              translationDictionary().modelsEnabled(
+                enabledCount(),
+                group().length,
+              ),
+            )}
+          >
+            {enabledCount()}/{group().length}
           </small>
         )}
         <button
           type="button"
-          className="provider-model-refresh"
-          data-refreshing={refreshing || undefined}
-          aria-busy={refreshing}
-          aria-label={
-            refreshing ? t["Refreshing models…"] : t["Refresh models"]
-          }
-          disabled={refreshing}
+          class="provider-model-refresh"
+          data-refreshing={attributeValue(refreshing() || undefined)}
+          aria-busy={attributeValue(refreshing())}
+          aria-label={attributeValue(
+            refreshing()
+              ? translationDictionary()["Refreshing models…"]
+              : translationDictionary()["Refresh models"],
+          )}
+          disabled={refreshing()}
           onClick={() => void refreshModels()}
         >
           <RefreshCw
             size={14}
-            className="provider-model-refresh-icon"
+            class="provider-model-refresh-icon"
             aria-hidden="true"
           />
         </button>
       </div>
-      {!group.length ? (
-        <p className="model-list-empty">
-          {connected
-            ? t["No models available"]
-            : t["Connect this provider to choose its models."]}
+      {!group().length ? (
+        <p class="model-list-empty">
+          {_props.connected
+            ? translationDictionary()["No models available"]
+            : translationDictionary()[
+                "Connect this provider to choose its models."
+              ]}
         </p>
       ) : (
         <>
-          <div className="provider-model-toolbar">
+          <div class="provider-model-toolbar">
             <SearchField
               variant="inline"
-              className="provider-model-search"
-              aria-label={t.searchProviderModels(name)}
-              placeholder={t["Filter models"]}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              class="provider-model-search"
+              aria-label={attributeValue(
+                translationDictionary().searchProviderModels(name()),
+              )}
+              placeholder={translationDictionary()["Filter models"]}
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
               onClear={() => setQuery("")}
-              clearLabel={t["Clear model filter"]}
+              clearLabel={translationDictionary()["Clear model filter"]}
             />
-            <span className="provider-model-count">
-              {query.trim()
-                ? t.modelCount(visible.length, true)
-                : t.modelCount(group.length, false)}
+            <span class="provider-model-count">
+              {query().trim()
+                ? translationDictionary().modelCount(visible().length, true)
+                : translationDictionary().modelCount(group().length, false)}
             </span>
           </div>
-          <label className="provider-model-row provider-model-select-all">
-            <span className="provider-model-name">
-              {query.trim() ? t["All matching models"] : t["All models"]}
+          <label class="provider-model-row provider-model-select-all">
+            <span class="provider-model-name">
+              {query().trim()
+                ? translationDictionary()["All matching models"]
+                : translationDictionary()["All models"]}
             </span>
             <Switch
-              checked={allVisibleEnabled}
-              mixed={partiallyEnabled}
-              disabled={!visible.length}
+              checked={allVisibleEnabled()}
+              mixed={partiallyEnabled()}
+              disabled={!visible().length}
               onChange={(event) =>
                 void update(
-                  visible.map((model) => model.id),
-                  event.target.checked,
+                  visible().map((model) => model.id),
+                  event.currentTarget.checked,
                 )
               }
             />
           </label>
-          <div className="provider-model-list">
-            {visible.map((model) => {
-              const key = modelKey(model);
-              const expanded = open === key;
-              return (
-                <div className="provider-model-item" key={key}>
-                  <div className="provider-model-line">
-                    <label
-                      className="provider-model-row"
-                      aria-description={model.id}
-                    >
-                      <span className="provider-model-name">{model.name}</span>
-                      {model.contextWindow && (
-                        <small className="provider-model-limits">
-                          {formatTokens(model.contextWindow)}
-                          {model.maxTokens &&
-                            ` · ${formatTokens(model.maxTokens)}`}
-                        </small>
-                      )}
-                      <Switch
-                        checked={isModelEnabled(model, disabledModels)}
-                        onChange={(event) =>
-                          void update([model.id], event.target.checked)
-                        }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="provider-model-expand"
-                      aria-expanded={expanded}
-                      aria-label={t.modelSettings(model.name)}
-                      onClick={() => setOpen(expanded ? undefined : key)}
-                    >
-                      <ChevronDown size={14} />
-                    </button>
-                  </div>
-                  {expanded && <ModelSettings model={model} />}
-                </div>
-              );
-            })}
-            {!visible.length && (
-              <p className="model-list-empty">{t["No matching models"]}</p>
+          <div class="provider-model-list">
+            {
+              <For
+                each={visible()}
+                keyed={(model) => {
+                  const key = modelKey(model);
+                  return key;
+                }}
+              >
+                {(_item, _index) => {
+                  const key = createMemo(() => modelKey(_item()));
+                  const expanded = createMemo(() => open() === key());
+                  return (
+                    <div class="provider-model-item">
+                      <div class="provider-model-line">
+                        <label
+                          class="provider-model-row"
+                          aria-description={attributeValue(_item().id)}
+                        >
+                          <span class="provider-model-name">
+                            {_item().name}
+                          </span>
+                          <Show when={_item().contextWindow}>
+                            {(contextWindow) => (
+                              <small class="provider-model-limits">
+                                {formatTokens(contextWindow())}
+                                <Show when={_item().maxTokens}>
+                                  {(maxTokens) =>
+                                    ` · ${formatTokens(maxTokens())}`
+                                  }
+                                </Show>
+                              </small>
+                            )}
+                          </Show>
+                          <Switch
+                            checked={isModelEnabled(
+                              _item(),
+                              _value().disabledModels,
+                            )}
+                            onChange={(event) =>
+                              void update(
+                                [_item().id],
+                                event.currentTarget.checked,
+                              )
+                            }
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          class="provider-model-expand"
+                          aria-expanded={attributeValue(expanded())}
+                          aria-label={attributeValue(
+                            translationDictionary().modelSettings(_item().name),
+                          )}
+                          onClick={() =>
+                            setOpen(expanded() ? undefined : key())
+                          }
+                        >
+                          <ChevronDown size={14} />
+                        </button>
+                      </div>
+                      {expanded() && <ModelSettings model={_item()} />}
+                    </div>
+                  );
+                }}
+              </For>
+            }
+            {!visible().length && (
+              <p class="model-list-empty">
+                {translationDictionary()["No matching models"]}
+              </p>
             )}
           </div>
         </>

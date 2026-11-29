@@ -7,10 +7,7 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { classify, npmName } from "../shared/packages";
-import {
-  SUPPORTED_EXTENSIONS,
-  supportedExtension,
-} from "../shared/supported-extensions";
+import { SUPPORTED_EXTENSIONS } from "../shared/supported-extensions";
 import "./bun-package-manager";
 import type {
   InstalledPackage,
@@ -141,15 +138,13 @@ async function supportedPackages(query: string) {
   const items = await Promise.all(
     SUPPORTED_EXTENSIONS.filter((pkg) => pkg.name.includes(q)).map(
       async (pkg): Promise<MarketPackage> => {
-        if (!pkg.source) {
-          try {
-            const found = (await search(pkg.name, 20, 0)).items.find(
-              (item) => item.name === pkg.name,
-            );
-            if (found) return found;
-          } catch {
-            /* Fall through to the static entry. */
-          }
+        try {
+          const found = (await search(pkg.name, 20, 0)).items.find(
+            (item) => item.name === pkg.name,
+          );
+          if (found) return found;
+        } catch {
+          /* Fall through to the static entry. */
         }
         return {
           name: pkg.name,
@@ -158,10 +153,7 @@ async function supportedPackages(query: string) {
           date: "",
           monthlyDownloads: 0,
           types: ["extension"],
-          npmUrl: pkg.source
-            ? undefined
-            : `https://www.npmjs.com/package/${pkg.name}`,
-          repoUrl: pkg.repoUrl,
+          npmUrl: `https://www.npmjs.com/package/${pkg.name}`,
         };
       },
     ),
@@ -332,9 +324,7 @@ async function installed(entries: Configured): Promise<InstalledPackage[]> {
   return Promise.all(
     entries.map(async (entry) => {
       let pkg: ObjectValue = {};
-      const name =
-        SUPPORTED_EXTENSIONS.find((p) => p.source === entry.source)?.name ??
-        npmName(entry.source);
+      const name = npmName(entry.source);
       if (name && entry.installedPath) {
         try {
           pkg = object(
@@ -407,10 +397,7 @@ export async function packageOperation(
     throw new Error("Invalid package operation ID");
   const opId = value.opId;
   const name = text(value.name);
-  const source =
-    action === "install"
-      ? (supportedExtension(name)?.source ?? `npm:${name}`)
-      : text(value.source);
+  const source = action === "install" ? `npm:${name}` : text(value.source);
   const frame = { opId, source, action };
   const refreshWarning = (error: unknown) =>
     warn(

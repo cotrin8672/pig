@@ -1,10 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { ShellCommandTips, type ShellPhase } from "./ShellCommandTip";
 import { type Backdrop, TooltipShapes, TooltipStage } from "./TooltipPreview";
 import { TooltipSwitchLab } from "./TooltipSwitchLab";
 
-type Args = { backdrop: Backdrop };
-
+type Args = {
+  backdrop: Backdrop;
+};
 const meta = {
   title: "Components/Tooltip",
   parameters: {
@@ -18,7 +20,9 @@ const meta = {
       },
     },
   },
-  args: { backdrop: "text" },
+  args: {
+    backdrop: "text",
+  },
   argTypes: {
     backdrop: {
       control: "inline-radio",
@@ -29,7 +33,6 @@ const meta = {
 } satisfies Meta<Args>;
 export default meta;
 type Story = StoryObj<Args>;
-
 export const LighterSurface: Story = {
   name: "色比較：以前／薄め／ごく薄め／採用",
   parameters: {
@@ -40,28 +43,29 @@ export const LighterSurface: Story = {
       },
     },
   },
-  render: ({ backdrop }) => (
-    <div className="tt-page tt-surface-compare">
-      <section className="tt-surface-original">
-        <h2 className="tt-matrix-head">以前：背景のアクセント28%・枠40%</h2>
-        <TooltipShapes backdrop={backdrop} />
-      </section>
-      <section className="tt-surface-light">
-        <h2 className="tt-matrix-head">薄め：背景のアクセント14%・枠24%</h2>
-        <TooltipShapes backdrop={backdrop} />
-      </section>
-      <section className="tt-surface-faint">
-        <h2 className="tt-matrix-head">ごく薄め：背景のアクセント4%・枠16%</h2>
-        <TooltipShapes backdrop={backdrop} />
-      </section>
-      <section>
-        <h2 className="tt-matrix-head">採用：ごく薄め＋白み12%・枠16%</h2>
-        <TooltipShapes backdrop={backdrop} />
-      </section>
-    </div>
-  ),
+  render: (_props) => {
+    return (
+      <div class="tt-page tt-surface-compare">
+        <section class="tt-surface-original">
+          <h2 class="tt-matrix-head">以前：背景のアクセント28%・枠40%</h2>
+          <TooltipShapes backdrop={_props.backdrop} />
+        </section>
+        <section class="tt-surface-light">
+          <h2 class="tt-matrix-head">薄め：背景のアクセント14%・枠24%</h2>
+          <TooltipShapes backdrop={_props.backdrop} />
+        </section>
+        <section class="tt-surface-faint">
+          <h2 class="tt-matrix-head">ごく薄め：背景のアクセント4%・枠16%</h2>
+          <TooltipShapes backdrop={_props.backdrop} />
+        </section>
+        <section>
+          <h2 class="tt-matrix-head">採用：ごく薄め＋白み12%・枠16%</h2>
+          <TooltipShapes backdrop={_props.backdrop} />
+        </section>
+      </div>
+    );
+  },
 };
-
 export const RowSwitch: Story = {
   name: "提案：隙間のない行の切り替え",
   parameters: {
@@ -73,13 +77,14 @@ export const RowSwitch: Story = {
     },
   },
   render: () => (
-    <div className="tt-page">
+    <div class="tt-page">
       <TooltipSwitchLab />
     </div>
   ),
 };
-
-export const ShellCommand: StoryObj<{ phase: ShellPhase }> = {
+export const ShellCommand: StoryObj<{
+  phase: ShellPhase;
+}> = {
   name: "シェルコマンドの全文",
   parameters: {
     docs: {
@@ -89,25 +94,30 @@ export const ShellCommand: StoryObj<{ phase: ShellPhase }> = {
       },
     },
   },
-  args: { phase: "error" },
+  args: {
+    phase: "error",
+  },
   argTypes: {
     phase: {
       control: "inline-radio",
       options: ["running", "done", "error"],
     },
   },
-  render: ({ phase }) => (
-    <div className="tt-page">
-      <ShellCommandTips phase={phase} />
-    </div>
-  ),
+  render: (_props2) => {
+    return (
+      <div class="tt-page">
+        <ShellCommandTips phase={_props2.phase} />
+      </div>
+    );
+  },
 };
-
 export const InApp: Story = {
   name: "画面内でホバー",
-  render: ({ backdrop }) => (
-    <div className="tt-page">
-      <TooltipStage backdrop={backdrop} />
-    </div>
-  ),
+  render: (_props3) => {
+    return (
+      <div class="tt-page">
+        <TooltipStage backdrop={_props3.backdrop} />
+      </div>
+    );
+  },
 };

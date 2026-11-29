@@ -519,11 +519,6 @@ export type RPCSchema = {
       };
       attachmentPreview: { params: { path: string }; response: string | null };
       projectImagePreview: { params: ProjectFile; response: string | null };
-      openFileLink: { params: FileReveal; response: string | null };
-      localImagePreview: {
-        params: { href: string; cwd?: string };
-        response: string | null;
-      };
       /** Stores a dropped/pasted file and returns its absolute path. */
       storeAttachment: {
         params: { name: string; data: string };

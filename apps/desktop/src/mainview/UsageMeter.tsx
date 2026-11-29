@@ -1,38 +1,32 @@
-import type { CSSProperties } from "react";
+/** @jsxImportSource @solidjs/web */
+
 import { clampPercent } from "../shared/provider-usage";
+import { attributeValue } from "./element-attributes";
 import "./usage-meter.css";
 
 /** The fill shows quota; the outline recedes from the right as time runs out. */
-export function UsageMeter({
-  quotaPercent,
-  timePercent,
-  tone = "normal",
-  label,
-  className,
-}: {
+export function UsageMeter(_props: {
   quotaPercent: number;
   timePercent?: number;
   tone?: "normal" | "warning" | "critical";
   /** Include both values when they aren't already conveyed by the surrounding UI. */
   label?: string;
-  className?: string;
+  class?: string;
 }) {
   return (
     <span
-      className={className ? `usage-meter ${className}` : "usage-meter"}
-      data-tone={tone}
+      class={_props.class ? `usage-meter ${_props.class}` : "usage-meter"}
+      data-tone={_props.tone ?? "normal"}
       role="img"
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      style={
-        {
-          "--usage-quota": `${clampPercent(quotaPercent)}%`,
-          "--usage-time": `${clampPercent(timePercent ?? 0)}%`,
-        } as CSSProperties
-      }
+      aria-label={attributeValue(_props.label)}
+      aria-hidden={attributeValue(_props.label ? undefined : true)}
+      style={{
+        "--usage-quota": `${clampPercent(_props.quotaPercent)}%`,
+        "--usage-time": `${clampPercent(_props.timePercent ?? 0)}%`,
+      }}
     >
-      <span className="usage-meter-fill" />
-      {timePercent !== undefined && <span className="usage-meter-frame" />}
+      <span class="usage-meter-fill" />
+      {_props.timePercent !== undefined && <span class="usage-meter-frame" />}
     </span>
   );
 }

@@ -15,24 +15,31 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "effort-chip",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,For,Show,flush}=await import("solid-js");
       const {EffortChip}=await import(${local("./EffortChip.tsx")});
       const {effortLabels}=await import(${local("../shared/effort.ts")});
       await import(${local("./styles.css")});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
+      const root=document.getElementById('root');
       const levels=['off','minimal','low','medium','high','xhigh','max'];
       const metrics=[];
+      const [singleLevels,setSingleLevels]=createSignal();
+      const disposeRoot=render(()=><Show when={singleLevels()} fallback={
+        <div style={{padding:'20px'}}>
+          <For each={levels}>{effort=><div data-effort={effort} style={{display:'flex',gap:'20px','margin-bottom':'8px'}}>
+            <details class="picker"><summary class="picker-trigger"><EffortChip levels={levels} effort={effort}/></summary></details>
+            <button type="button" class="picker-trigger"><EffortChip levels={levels} effort={effort}/></button>
+            <EffortChip levels={levels} effort={effort}/>
+          </div>}</For>
+        </div>
+      }>
+        {choices=><EffortChip levels={choices()} effort="high"/>}
+      </Show>,root);
+      try {
       for(const scale of [1,1.25,1.5]) {
         document.documentElement.style.setProperty('--font-scale',String(scale));
-        flushSync(()=>root.render(<div style={{padding:20}}>
-          {levels.map(effort=><div key={effort} data-effort={effort} style={{display:'flex',gap:20,marginBottom:8}}>
-            <details className="picker"><summary className="picker-trigger"><EffortChip levels={levels} effort={effort}/></summary></details>
-            <button type="button" className="picker-trigger"><EffortChip levels={levels} effort={effort}/></button>
-            <EffortChip levels={levels} effort={effort}/>
-          </div>)}
-        </div>));
+        flush();
         await document.fonts.ready;await wait();
         const chips=[...document.querySelectorAll('.picker-effort-label')];
         const widths=chips.map(chip=>chip.getBoundingClientRect().width);
@@ -57,10 +64,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         metrics.push({scale,width:widths[0],labels:chips.length});
       }
       for(const levels of [[],['high']]) {
-        flushSync(()=>root.render(<EffortChip levels={levels} effort="high"/>));
+        setSingleLevels(levels);flush();
         check(!document.querySelector('.picker-effort-label'),'models without an effort choice must not show a chip');
       }
       window.__fixtureMetrics=metrics;
+      } finally {
+        disposeRoot();
+      }
       `,
       { viewport: { width: 640, height: 480 } },
     ),

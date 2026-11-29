@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useRef, useState } from "react";
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import { createEffect, createMemo, createSignal } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import { SegmentedControl } from "../../mainview/primitives/SegmentedControl";
 import { installPreview, previewDefaults } from "../current-ui/fixtures";
 import { DesktopPreview, PreviewTheme } from "../current-ui/Previews";
@@ -14,15 +15,18 @@ const profiles = [
 
 function DesktopMotion() {
   const [profile, setProfile] =
-    useState<(typeof profiles)[number]["value"]>("glide");
-  const stage = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (profile !== "current" && stage.current)
-      return previewExits(stage.current);
-  }, [profile]);
+    createSignal<(typeof profiles)[number]["value"]>("glide");
+  const [stage, setStage] = createSignal<HTMLDivElement | null>(null);
+  createEffect(
+    createMemo(() => [profile(), stage()] as const, { equals: shallow }),
+    ([selectedProfile, element]) => {
+      if (selectedProfile !== "current" && element)
+        return previewExits(element);
+    },
+  );
   return (
-    <div className="desktop-motion">
-      <header className="desktop-motion-guide">
+    <div class="desktop-motion">
+      <header class="desktop-motion-guide">
         <div>
           <strong>デスクトップの操作感</strong>
           <p>
@@ -37,11 +41,11 @@ function DesktopMotion() {
         <SegmentedControl
           aria-label="動きの比較"
           options={profiles}
-          value={profile}
+          value={profile()}
           onChange={setProfile}
         />
       </header>
-      <div className="desktop-motion-stage" data-motion={profile} ref={stage}>
+      <div class="desktop-motion-stage" data-motion={profile()} ref={setStage}>
         <PreviewTheme args={previewDefaults}>
           <DesktopPreview />
         </PreviewTheme>

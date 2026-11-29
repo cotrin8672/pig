@@ -114,6 +114,11 @@ export function createThemeTokens(
     "--ds-warning": warning,
     "--ds-info": primary(80),
     "--ds-purple": extended("#9b71dc"),
+    ...Object.fromEntries(
+      ["#3d7fd9", "#2fa39b", "#9b71dc", "#d0679e", "#7aa83a", "#c99a2e"].map(
+        (color, index) => [`--ds-pc-${index + 1}`, extended(color)],
+      ),
+    ),
     "--ds-scrollbar-thumb": `${ink}2e`,
     "--ds-scrollbar-thumb-hover": `${ink}52`,
     "--ds-syntax-keyword": primary(80),

@@ -1,12 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
-import { RotateCcw, X } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
+import { RotateCcw, X } from "../../mainview/lucide";
 import { IconButton } from "../../mainview/primitives/IconButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/IconButton",
   component: IconButton,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof IconButton>;
 export const States = {
   name: "IconButton",
@@ -42,7 +44,7 @@ export const States = {
         },
       ]}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         キー割り当て{" "}
         <IconButton aria-label="既定値に戻す">
           <RotateCcw size={14} />

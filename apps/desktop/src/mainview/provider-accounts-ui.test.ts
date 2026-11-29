@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { solidBunPlugin } from "../../scripts/solid-jsx";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -24,17 +25,17 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await Bun.write(
         entry,
         `
-      import {createRoot} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom/client")))};
-      import {flushSync} from ${JSON.stringify(fileURLToPath(import.meta.resolve("react-dom")))};
+      import {render} from "@solidjs/web";
+      import {For,Show,createSignal,flush} from "solid-js";
       import {Providers} from ${source("./Providers.tsx")};
       import {ModelPicker} from ${source("./ModelPicker.tsx")};
       import {useStore} from ${source("./store.ts")};
       import {accountSourceKey,accountModelKey} from ${source("../shared/account-models.ts")};
-      const root=createRoot(document.getElementById("root"));
+      const root=document.getElementById("root");
+      const [picker,setPicker]=createSignal();
       const wait=()=>new Promise(r=>setTimeout(r,40));
       const check=(value,message)=>{if(!value) throw new Error(message);};
-      const render=async node=>{flushSync(()=>root.render(node));await wait();};
-      const click=async node=>{check(node,"missing button");node.click();await wait();};
+      const click=async node=>{check(node,"missing button");node.click();flush();await wait();};
       const byLabel=label=>document.querySelector('[aria-label="'+label+'"]');
       const calls=window.calls=[];
       const provider={id:"openai-codex",name:"OpenAI Codex",oauth:{subscription:true},configured:true,stored:true,source:"OAuth",apiKey:false,extension:false,
@@ -43,21 +44,22 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const base=useStore.getState().bootstrap;
       const bootstrap={...base,providers:[provider],models:[model],accountCatalogs:{[accountSourceKey(provider.id)]:[model],[accountSourceKey(provider.id,"work")]:[model],[accountSourceKey(provider.id,"old")]:[]},disabledModels:[],desktop:{sessions:{},recentModels:[accountModelKey(model),accountModelKey(model,"work")]}};
       window.bootstrap=bootstrap;
-      window.refresh=()=>useStore.setState({bootstrap:window.bootstrap});
-      useStore.setState({bootstrap,settings:{...useStore.getState().settings,language:"en"}});
+      window.refresh=()=>{useStore.setState({bootstrap:window.bootstrap});flush();};
+      useStore.setState({bootstrap,settings:{...useStore.getState().settings,language:"en"}});flush();
       const address={hostId:"ui",sessionId:"chat",epoch:1};
       const snapshot={address,snapshotSeq:1,info:{id:"chat",cwd:"fixture",title:"Chat",modified:1},model,effort:"low",effortLevels:["low","high"],transcript:{records:[],tools:{},history:{revision:"a"},current:null,running:false,liveToEntry:{}},modelCatalog:[model],sessionAccounts:{},accountSwitchAllowed:true};
       window.selected=async params=>{calls.push(["setModel",params]);return {model,accountId:params.accountId??undefined,effort:"low",effortLevels:["low","high"]};};
       window.rename=async params=>{calls.push(["rename",params]);window.bootstrap={...window.bootstrap,providers:[{...provider,accounts:provider.accounts.map(a=>a.id===params.accountId?{...a,label:params.label}:a)}]};return {...provider.accounts[0],label:params.label};};
       window.main=async()=>{
-        await render(<Providers/>);
+        render(()=><Show when={picker()} fallback={<Providers/>}>{current=><For each={[current()]} keyed={entry=>entry.key}>{entry=><ModelPicker snapshot={entry().snapshot}/>}</For>}</Show>,root);
+        flush();await wait();
         check(document.querySelectorAll('.provider-account-row[data-nested]').length===3,"accounts must nest below canonical provider");
         check(!document.querySelector('.provider-account-group .acp-count'),"no count next to +");
         await click(byLabel("Add account to OpenAI Codex"));
         check(useStore.getState().login?.addAccount===true,"+ must immediately request existing login popup");
         check(!document.querySelector('input.inline-rename'),"adding must not ask for a name");
         check(document.querySelectorAll('.provider-account-row[data-nested]').length===3,"no placeholder account before successful auth");
-        useStore.setState({login:undefined});
+        useStore.setState({login:undefined});flush();
         const workRow=[...document.querySelectorAll('.provider-account-row[data-nested]')].find(r=>r.textContent.includes("Codex Work"));
         await click(workRow.querySelector('.provider-row'));
         check(document.querySelector('.provider-detail h2').textContent==="Codex Work","detail title identifies selected account");
@@ -67,14 +69,14 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const input=document.querySelector('input.inline-rename');
         check(input===document.activeElement,"rename must focus inline input like projects");
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Client Work");
-        input.dispatchEvent(new Event("input",{bubbles:true}));await wait();
-        input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));await wait();
+        input.dispatchEvent(new Event("input",{bubbles:true}));flush();await wait();
+        input.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));flush();await wait();
         check(calls.some(([kind,p])=>kind==="rename"&&p.accountId==="work"&&p.label==="Client Work"),"rename must use stable account id");
         check(document.querySelector('.provider-detail h2').textContent==="Client Work","rename must update detail without changing selection");
         const first=document.querySelector('.provider-account-row[data-nested]');
         check(first.querySelector('.provider-account-dot').compareDocumentPosition(first.querySelector('.provider-row-name'))&Node.DOCUMENT_POSITION_FOLLOWING,"status dot must lead account label");
         useStore.setState({snapshots:{chat:snapshot}});
-        await render(<ModelPicker snapshot={snapshot}/>);
+        setPicker({key:"default",snapshot});flush();await wait();
         await click(document.querySelector('summary'));
         let options=[...document.querySelectorAll('.model-option')];
         check(options.length===2,"recent same model must appear separately for default and work");
@@ -86,7 +88,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(calls.some(([kind,p])=>kind==="setModel"&&p.accountId===null),"default account must be explicit, not omitted");
         const locked={...snapshot,accountId:"work",sessionAccounts:{[provider.id]:"work"},accountSwitchAllowed:false};
         useStore.setState({snapshots:{chat:locked}});
-        await render(<ModelPicker key="locked" snapshot={locked}/>);
+        setPicker({key:"locked",snapshot:locked});flush();await wait();
         await click(document.querySelector('summary'));
         await click([...document.querySelectorAll('.model-source-rail button')].find(b=>b.textContent.includes("OpenAI Codex 1")));
         const before=calls.filter(c=>c[0]==="setModel").length;
@@ -94,7 +96,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(calls.filter(c=>c[0]==="setModel").length===before,"locked model choice must not issue a request");
         await click([...document.querySelectorAll('.model-account-action button')][0]);
         check(calls.some(([kind,args])=>kind==="openChat"&&args[0]==="fixture"&&args[3]?.model.id==="sol"&&!args[3]?.accountId),"new chat must carry the requested account/model before sends");
-        await render(<ModelPicker key="signed-out" snapshot={snapshot}/>);
+        setPicker({key:"signed-out",snapshot});flush();await wait();
         await click(document.querySelector('summary'));
         await click([...document.querySelectorAll('.model-source-rail button')].find(b=>b.textContent.includes("Old account")));
         await click(document.querySelector('.model-account-action button'));
@@ -108,12 +110,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         target: "browser",
         define: { "process.env.NODE_ENV": '"production"' },
         plugins: [
+          solidBunPlugin(),
           {
             name: "provider-fixture",
             setup(build) {
-              build.onResolve({ filter: /^react\/jsx-runtime$/ }, () => ({
-                path: fileURLToPath(import.meta.resolve("react/jsx-runtime")),
-              }));
               build.onResolve({ filter: /\.css$/ }, (args) => ({
                 path: args.path,
                 namespace: "fixture-css",

@@ -20,6 +20,10 @@
     "enabled": true,
     "rules": {
       "recommended": true,
+      "correctness": {
+        "useHookAtTopLevel": "off",
+        "useJsxKeyInIterable": "off"
+      },
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
@@ -30,5 +34,6 @@
       }
     }
   },
+  "javascript": { "jsxRuntime": "transparent" },
   "css": { "parser": { "tailwindDirectives": true } }
 }

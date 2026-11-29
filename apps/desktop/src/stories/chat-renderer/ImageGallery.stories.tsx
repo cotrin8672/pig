@@ -1,15 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ImageGallery } from "../../mainview/ImageGallery";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { designData } from "./response-data";
-
 export default {
   title: "ChatRenderer/Messages/ImageGallery",
   component: ImageGallery,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ImageGallery>;
-
 export const States = {
   name: "ImageGallery",
   render: () => (

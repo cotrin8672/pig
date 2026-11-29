@@ -1,29 +1,29 @@
-import { Archive } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { Archive } from "./lucide";
 import "./archive-toggle.css";
-
-export function ArchiveToggle({
-  active,
-  count,
-  archiveLabel,
-  backLabel,
-  onToggle,
-}: {
+export function ArchiveToggle(_props: {
   active: boolean;
   count: number;
   archiveLabel: string;
   backLabel: string;
   onToggle: () => void;
 }) {
-  if (count <= 0 && !active) return null;
   return (
-    <button
-      type="button"
-      className="archived-chats"
-      aria-pressed={active}
-      onClick={onToggle}
-    >
-      <Archive size={12} aria-hidden="true" />
-      {active ? backLabel : `${archiveLabel} (${count})`}
-    </button>
+    <>
+      {_props.count <= 0 && !_props.active ? null : (
+        <button
+          type="button"
+          class="archived-chats"
+          aria-pressed={attributeValue(_props.active)}
+          onClick={_props.onToggle}
+        >
+          <Archive size={12} aria-hidden="true" />
+          {_props.active
+            ? _props.backLabel
+            : `${_props.archiveLabel} (${_props.count})`}
+        </button>
+      )}
+    </>
   );
 }

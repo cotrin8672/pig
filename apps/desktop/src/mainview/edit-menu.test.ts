@@ -20,8 +20,17 @@ test("text fields always offer the edit commands; cut/copy need a selection", ()
       copied: "unfolded a",
     }),
   ).toEqual({
-    items: ["cut", "copy", "paste", "separator", "selectAll"],
+    items: [
+      "cut",
+      "copy",
+      "paste",
+      "separator",
+      "selectAll",
+      "separator",
+      "searchGoogle",
+    ],
     text: "unfolded a",
+    search: "a",
   });
   expect(
     editMenuRequest({
@@ -43,8 +52,22 @@ test("links open in the browser or copy; a selection adds Copy", () => {
       url: "https://example.com",
     }),
   ).toEqual({
-    items: ["openLink", "copyLink", "separator", "copy"],
+    items: [
+      "openLink",
+      "copyLink",
+      "separator",
+      "copy",
+      "separator",
+      "searchGoogle",
+    ],
     text: "docs",
     url: "https://example.com",
+    search: "docs",
   });
+});
+
+test("a whitespace-only selection offers no search", () => {
+  expect(
+    editMenuRequest({ ...base, selection: " \n ", copied: " \n " })?.items,
+  ).toEqual(["copy"]);
 });

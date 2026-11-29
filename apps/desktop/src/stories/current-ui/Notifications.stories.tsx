@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { Notifications } from "../../mainview/Notifications";
 import { Button } from "../../mainview/primitives/Button";
 import { useStore } from "../../mainview/store";
@@ -42,10 +43,11 @@ function showExample(warning = false) {
         ],
   }));
 }
-
 const meta = {
   title: "Design System/Domain/Notifications",
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
   args: previewDefaults,
   argTypes: previewArgTypes,
   beforeEach: ({ args }) => {
@@ -74,7 +76,7 @@ const meta = {
           },
         ]}
       >
-        <div className="current-ui-toast-sample">
+        <div class="current-ui-toast-sample">
           <Notifications />
         </div>
       </PrimitiveSpecimen>
@@ -82,5 +84,6 @@ const meta = {
   ),
 } satisfies Meta<PreviewArgs>;
 export default meta;
-
-export const States: StoryObj<typeof meta> = { name: "Notifications" };
+export const States: StoryObj<typeof meta> = {
+  name: "Notifications",
+};

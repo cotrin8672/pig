@@ -1,9 +1,14 @@
-import { Laptop, Monitor } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { createMemo, createSignal, For } from "solid-js";
 import { ContentPage } from "./ContentPage";
+import { attributeValue } from "./element-attributes";
+import { FolderPlus, Laptop, Monitor, Pencil } from "./lucide";
 import { Presence, RemoveButton } from "./PairingDialogs";
+import { InlineRename } from "./patterns/InlineRename";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { Button } from "./primitives/Button";
+import { IconButton } from "./primitives/IconButton";
 import { SearchField } from "./primitives/SearchField";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import { Switch } from "./primitives/Switch";
@@ -32,55 +37,68 @@ export function PairingTable(p: {
   addProjects?: (id: string) => void;
   removeHost: (id: string) => void;
   removeDevice: (id: string) => void;
+  rename: (id: string, name: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "out" | "in">("all");
-  const rows = p.rows.filter(
-    (row) =>
-      (filter === "all" || row.out === (filter === "out")) &&
-      row.name.toLowerCase().includes(query.trim().toLowerCase()),
+  const [query, setQuery] = createSignal("");
+  const [renaming, setRenaming] = createSignal<string>();
+  const [filter, setFilter] = createSignal<"all" | "out" | "in">("all");
+  const rows = createMemo(() =>
+    p.rows.filter(
+      (row) =>
+        (filter() === "all" || row.out === (filter() === "out")) &&
+        row.name.toLowerCase().includes(query().trim().toLowerCase()),
+    ),
   );
   return (
     <ContentPage
       title="Pairing"
-      className="settings-page layout-wide"
+      class="settings-page layout-wide"
       description={
         p.description ??
         "招待コードで自分のPC同士を接続し、登録済みのPCを管理します。"
       }
       actions={
-        <label className="layout-switch">
+        <label class="layout-switch">
           <span>{LABEL}</span>
           <Switch
-            aria-label={LABEL}
+            aria-label={attributeValue(LABEL)}
             checked={p.allow}
             disabled={p.disabled}
-            onChange={(event) => p.setAllow(event.target.checked)}
+            onChange={(event) => p.setAllow(event.currentTarget.checked)}
           />
         </label>
       }
     >
-      <div className="table-toolbar">
+      <div class="table-toolbar">
         <SearchField
-          className="table-search"
+          class="table-search"
           placeholder="PCを検索"
           aria-label="PCを検索"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
           onClear={() => setQuery("")}
           clearLabel="検索を消去"
         />
         <SegmentedControl
           aria-label="向き"
-          value={filter}
+          value={filter()}
           onChange={setFilter}
           options={[
-            { value: "all", label: "すべて" },
-            { value: "out", label: "接続先" },
-            { value: "in", label: "接続元" },
+            {
+              value: "all",
+              label: "すべて",
+            },
+            {
+              value: "out",
+              label: "接続先",
+            },
+            {
+              value: "in",
+              label: "接続元",
+            },
           ]}
         />
-        <span className="table-spacer" />
+        <span class="table-spacer" />
         <Button disabled={p.disabled} onClick={p.openConnect}>
           PCに接続…
         </Button>
@@ -92,8 +110,8 @@ export function PairingTable(p: {
           PCを追加…
         </Button>
       </div>
-      <SettingsCard className="table-card">
-        <table className="pairing-table">
+      <SettingsCard class="table-card">
+        <table class="pairing-table">
           <thead>
             <tr>
               <th>PC</th>
@@ -105,61 +123,92 @@ export function PairingTable(p: {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr
-                key={`${row.out}:${row.id}`}
-                data-leaving={p.leaving?.includes(row.id) || undefined}
-              >
-                <td>
-                  <span className="table-name">
-                    {row.out ? (
-                      <Monitor size={14} aria-hidden="true" />
-                    ) : (
-                      <Laptop size={14} aria-hidden="true" />
+            {
+              <For each={rows()} keyed={(row) => `${row.out}:${row.id}`}>
+                {(_item, _index) => (
+                  <tr
+                    data-leaving={attributeValue(
+                      p.leaving?.includes(_item().id) || undefined,
                     )}
-                    {row.name}
-                  </span>
-                </td>
-                <td>
-                  <span className="table-dir" data-out={row.out || undefined}>
-                    {row.out ? "接続先" : "接続元"}
-                  </span>
-                </td>
-                <td>
-                  <span className="mac-row-detail">
-                    {row.online === undefined ? (
-                      "登録済み"
-                    ) : (
-                      <Presence online={row.online} />
-                    )}
-                  </span>
-                </td>
-                <td className="table-muted">{row.seen || "—"}</td>
-                <td className="table-muted">{row.sidebar ?? "—"}</td>
-                <td>
-                  <span className="mac-row-actions">
-                    {row.out && p.addProjects && (
-                      <Button
-                        disabled={row.online === false}
-                        onClick={() => p.addProjects?.(row.id)}
+                  >
+                    <td>
+                      <span class="table-name">
+                        {_item().out ? (
+                          <Monitor size={14} aria-hidden="true" />
+                        ) : (
+                          <Laptop size={14} aria-hidden="true" />
+                        )}
+                        {renaming() === `${_item().out}:${_item().id}` ? (
+                          <InlineRename
+                            value={_item().name}
+                            label="PC名"
+                            allowEmpty
+                            onCommit={(name) => p.rename(_item().id, name)}
+                            onDone={() => setRenaming(undefined)}
+                          />
+                        ) : (
+                          _item().name
+                        )}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        class="table-dir"
+                        data-out={attributeValue(_item().out || undefined)}
                       >
-                        Project…
-                      </Button>
-                    )}
-                    <RemoveButton
-                      name={row.name}
-                      onRemove={() =>
-                        row.out ? p.removeHost(row.id) : p.removeDevice(row.id)
-                      }
-                    />
-                  </span>
-                </td>
-              </tr>
-            ))}
+                        {_item().out ? "接続先" : "接続元"}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="mac-row-detail">
+                        {_item().online === undefined ? (
+                          "登録済み"
+                        ) : (
+                          <Presence online={!!_item().online} />
+                        )}
+                      </span>
+                    </td>
+                    <td class="table-muted">{_item().seen || "—"}</td>
+                    <td class="table-muted">{_item().sidebar ?? "—"}</td>
+                    <td>
+                      <span class="mac-row-actions">
+                        {_item().out && p.addProjects && (
+                          <IconButton
+                            aria-label="Projectを選ぶ"
+                            disabled={_item().online === false}
+                            onClick={() => p.addProjects?.(_item().id)}
+                          >
+                            <FolderPlus size={14} aria-hidden="true" />
+                          </IconButton>
+                        )}
+                        <IconButton
+                          aria-label="名前を変更"
+                          aria-description={attributeValue(_item().name)}
+                          disabled={p.disabled}
+                          onClick={() =>
+                            setRenaming(`${_item().out}:${_item().id}`)
+                          }
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </IconButton>
+                        <RemoveButton
+                          name={_item().name}
+                          onRemove={() =>
+                            _item().out
+                              ? p.removeHost(_item().id)
+                              : p.removeDevice(_item().id)
+                          }
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                )}
+              </For>
+            }
           </tbody>
         </table>
-        {(p.notice || !rows.length) && (
-          <p className="settings-empty" role="status">
+        {(p.notice || !rows().length) && (
+          <p class="settings-empty" role="status">
             {p.notice ?? "該当するPCはありません。"}
           </p>
         )}

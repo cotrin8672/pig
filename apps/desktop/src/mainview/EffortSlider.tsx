@@ -1,128 +1,166 @@
-import { Brain } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { effortLabels } from "../shared/effort";
 import type { Effort } from "../shared/rpc-schema";
-import { useT } from "./i18n";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
+import { Brain } from "./lucide";
 
 // Drag/keyboard effort slider; commits only on release so drags don't spam saves.
-export function EffortSlider({
-  levels,
-  value,
-  disabled,
-  onCommit,
-}: {
+export function EffortSlider(_props: {
   levels: readonly Effort[];
   value: Effort;
   disabled?: boolean;
   onCommit: (level: Effort) => Promise<unknown>;
 }) {
-  const t = useT();
-  const id = useId();
-  const [draft, setDraft] = useState(value);
-  const [dragging, setDragging] = useState(false);
-  const revision = useRef(0);
-  const confirmed = useRef(value);
-  confirmed.current = value;
-  useEffect(() => setDraft(value), [value]);
-  if (levels.length < 2) return null;
-  const index = Math.max(0, levels.indexOf(draft));
-  const progress = index / (levels.length - 1);
-  function commit(level: Effort) {
-    if (disabled || level === value) return;
-    // On failure the parent keeps the old value; restore the thumb to it.
-    const current = ++revision.current;
-    void onCommit(level).catch(() => {
-      if (revision.current === current) setDraft(confirmed.current);
-    });
-  }
+  const translationDictionary = useTranslationDictionary();
+  const id = createUniqueId();
+  const [draft, setDraft] = createSignal(() => _props.value);
+  const [dragging, setDragging] = createSignal(false);
+  let revision = 0;
+  onCleanup(() => {
+    revision++;
+  });
+  createEffect(
+    () => !!_props.disabled || _props.levels.length < 2,
+    (blocked) => {
+      if (blocked) setDragging(false);
+    },
+  );
   return (
-    <div className="model-reasoning">
-      <label htmlFor={id}>
-        <Brain size={12} aria-hidden="true" />
-        <span className="sr-only">{t["Reasoning effort"]}</span>
-      </label>
-      <div
-        className="effort-slider"
-        data-disabled={disabled || undefined}
-        data-dragging={dragging || undefined}
-        style={
-          {
-            "--effort-position": `calc(${progress * 100}% + ${7 - progress * 14}px)`,
-          } as React.CSSProperties
+    <Show when={!(_props.levels.length < 2)}>
+      {(_visible) => {
+        const index = createMemo(() =>
+          Math.max(0, _props.levels.indexOf(draft())),
+        );
+        const progress = createMemo(() => index() / (_props.levels.length - 1));
+        function commit(level: Effort | undefined) {
+          if (level === undefined || _props.disabled || level === _props.value)
+            return;
+          // On failure the parent keeps the old value; restore the thumb to it.
+          const current = ++revision;
+          void _props.onCommit(level).catch(() => {
+            if (revision === current) setDraft(_props.value);
+          });
         }
-      >
-        <div className="effort-track" aria-hidden="true">
-          <span className="effort-fill" />
-        </div>
-        <span className="effort-thumb" aria-hidden="true" />
-        <div className="effort-ticks" aria-hidden="true">
-          {levels.map((level, stop) => (
-            <span
-              key={level}
-              style={{ left: `${(stop / (levels.length - 1)) * 100}%` }}
-              data-filled={stop <= index}
-            />
-          ))}
-        </div>
-        <input
-          id={id}
-          className="effort-range"
-          type="range"
-          min={0}
-          max={levels.length - 1}
-          step={1}
-          value={index}
-          disabled={disabled}
-          aria-label={t["Reasoning effort"]}
-          aria-valuetext={effortLabels[draft]}
-          onChange={(event) => setDraft(levels[Number(event.target.value)])}
-          onPointerDown={(event) => {
-            if (event.button === 0) {
-              setDragging(true);
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }
-          }}
-          onPointerUp={(event) => {
-            setDragging(false);
-            commit(levels[Number(event.currentTarget.value)]);
-          }}
-          onLostPointerCapture={() => setDragging(false)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              commit(draft);
-            }
-            if (event.key !== "Escape") event.stopPropagation();
-          }}
-          onKeyUp={(event) => {
-            if (
-              [
-                "ArrowLeft",
-                "ArrowRight",
-                "ArrowUp",
-                "ArrowDown",
-                "Home",
-                "End",
-                "PageUp",
-                "PageDown",
-              ].includes(event.key)
-            )
-              commit(levels[Number(event.currentTarget.value)]);
-          }}
-          onPointerCancel={() => {
-            setDragging(false);
-            setDraft(value);
-          }}
-        />
-      </div>
-      {/* Every label shares one grid cell so the widest fixes the width and the slider never shifts. */}
-      <output className="effort-value" htmlFor={id}>
-        {levels.map((level) => (
-          <span key={level} data-active={level === draft || undefined}>
-            {effortLabels[level]}
-          </span>
-        ))}
-      </output>
-    </div>
+        return (
+          <div class="model-reasoning">
+            <label for={id}>
+              <Brain size={12} aria-hidden="true" />
+              <span class="sr-only">
+                {translationDictionary()["Reasoning effort"]}
+              </span>
+            </label>
+            <div
+              class="effort-slider"
+              data-disabled={attributeValue(_props.disabled || undefined)}
+              data-dragging={attributeValue(dragging() || undefined)}
+              style={{
+                "--effort-position": `calc(${progress() * 100}% + ${7 - progress() * 14}px)`,
+              }}
+            >
+              <div class="effort-track" aria-hidden="true">
+                <span class="effort-fill" />
+              </div>
+              <span class="effort-thumb" aria-hidden="true" />
+              <div class="effort-ticks" aria-hidden="true">
+                {
+                  <For each={_props.levels} keyed={(level) => level}>
+                    {(_item, _index) => (
+                      <span
+                        style={{
+                          left: `${(_index() / (_props.levels.length - 1)) * 100}%`,
+                        }}
+                        data-filled={attributeValue(_index() <= index())}
+                      />
+                    )}
+                  </For>
+                }
+              </div>
+              <input
+                id={id}
+                class="effort-range"
+                type="range"
+                min={0}
+                max={_props.levels.length - 1}
+                step={1}
+                value={index()}
+                disabled={_props.disabled}
+                aria-label={attributeValue(
+                  translationDictionary()["Reasoning effort"],
+                )}
+                aria-valuetext={attributeValue(effortLabels[draft()])}
+                onInput={(event) => {
+                  const level =
+                    _props.levels[Number(event.currentTarget.value)];
+                  if (level !== undefined) setDraft(level);
+                }}
+                onPointerDown={(event) => {
+                  if (event.button === 0) {
+                    setDragging(true);
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }
+                }}
+                onPointerUp={(event) => {
+                  setDragging(false);
+                  commit(_props.levels[Number(event.currentTarget.value)]);
+                }}
+                onLostPointerCapture={() => setDragging(false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    commit(draft());
+                  }
+                  if (event.key !== "Escape") event.stopPropagation();
+                }}
+                onKeyUp={(event) => {
+                  if (
+                    [
+                      "ArrowLeft",
+                      "ArrowRight",
+                      "ArrowUp",
+                      "ArrowDown",
+                      "Home",
+                      "End",
+                      "PageUp",
+                      "PageDown",
+                    ].includes(event.key)
+                  )
+                    commit(_props.levels[Number(event.currentTarget.value)]);
+                }}
+                onPointerCancel={() => {
+                  setDragging(false);
+                  setDraft(_props.value);
+                }}
+              />
+            </div>
+            {/* Every label shares one grid cell so the widest fixes the width and the slider never shifts. */}
+            <output class="effort-value" for={id}>
+              {
+                <For each={_props.levels} keyed={(level) => level}>
+                  {(_item2, _index2) => (
+                    <span
+                      data-active={attributeValue(
+                        _item2() === draft() || undefined,
+                      )}
+                    >
+                      {effortLabels[_item2()]}
+                    </span>
+                  )}
+                </For>
+              }
+            </output>
+          </div>
+        );
+      }}
+    </Show>
   );
 }

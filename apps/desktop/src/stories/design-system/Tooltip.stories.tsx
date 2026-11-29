@@ -1,5 +1,6 @@
-import type { Meta } from "@storybook/react-vite";
-import { Puzzle } from "lucide-react";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
+import { Puzzle } from "../../mainview/lucide";
 import { IconButton } from "../../mainview/primitives/IconButton";
 import {
   TooltipBody,
@@ -10,7 +11,6 @@ import {
 } from "../../mainview/Tooltip";
 import { samples, tierNames } from "../tooltips/TooltipPreview";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/Tooltip",
   component: TooltipLayer,
@@ -20,19 +20,20 @@ export default {
     neutralWallpaper: true,
   },
 } satisfies Meta<typeof TooltipLayer>;
-
 function ExtensionButton() {
   const tip = useTooltip();
   return (
     <IconButton
       aria-label="拡張機能"
-      {...tip({ ...samples.label, side: "top" })}
+      {...tip({
+        ...samples.label,
+        side: "top",
+      })}
     >
       <Puzzle size={16} aria-hidden="true" />
     </IconButton>
   );
 }
-
 export const States = {
   name: "Tooltip",
   render: () => (
@@ -46,11 +47,11 @@ export const States = {
         label: tierNames[tier],
         sample: (
           <div
-            className={tooltipClass(tier)}
+            class={tooltipClass(tier)}
             style={{
               position: "static",
-              justifySelf: "start",
-              maxWidth: "min(100%, 280px)",
+              "justify-self": "start",
+              "max-width": "min(100%, 280px)",
             }}
           >
             <TooltipBody content={samples[tier]} />

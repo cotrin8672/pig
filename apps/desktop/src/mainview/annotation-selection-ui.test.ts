@@ -13,16 +13,23 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "annotation-selection",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {createSignal,Show,flush}=await import("solid-js");
       const {AnnotationPopover}=await import(${fixtureImport(new URL("./AnnotationPopover.tsx", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       const {TurnRail}=await import(${fixtureImport(new URL("./TurnRail.tsx", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const text='The quick brown fox jumps over the lazy dog and keeps running far away. '.repeat(4);
       const records=['one','two'].map(id=>({id,kind:'message',message:{role:'user',content:id}}));
-      flushSync(()=>root.render(<div style={{position:'relative',width:620,padding:'36px 24px',height:470,boxSizing:'border-box'}}><article className="message assistant"><p>{text}</p><div className="response-footer">done</div></article><TurnRail sessionId="fixture" records={records} thread={{current:null}}/><AnnotationPopover onAdd={()=>{}}/></div>));
+      let setLongRecords;
+      const disposeRoot=render(()=>{
+        const [longRecords,updateLongRecords]=createSignal(undefined);
+        setLongRecords=updateLongRecords;
+        return <Show when={longRecords()} fallback={<div style={{position:'relative',width:'620px',padding:'36px 24px',height:'470px',"box-sizing":'border-box'}}><article class="message assistant"><p>{text}</p><div class="response-footer">done</div></article><TurnRail sessionId="fixture" records={records} thread={{current:null}}/><AnnotationPopover onAdd={()=>{}}/></div>}>{entries=>
+          <div style={{position:'relative',"margin-left":'50px',width:'620px',height:'560px','--chat-width':'480px'}}><TurnRail sessionId="long" records={entries()} thread={{current:null}}/></div>
+        }</Show>;
+      },document.getElementById('root'));
+      flush();
       await wait();
       const node=document.querySelector('p').firstChild;
       const point=offset=>{const r=document.createRange();r.setStart(node,offset);r.setEnd(node,offset+1);const b=r.getBoundingClientRect();return {x:b.left+1,y:b.top+b.height/2};};
@@ -38,13 +45,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const selected=()=>{const r=getSelection().getRangeAt(0);return r.startOffset+'-'+r.endOffset;};
       const bubble=()=>document.querySelector('.annotation-popover > button');
       const tick=document.querySelector('.turn-rail-tick').getBoundingClientRect();
-      const move=y=>input({type:'mouseMoved',button:'none',buttons:0,x:tick.left+2,y});
+      const move=y=>input({type:'mouseMoved',button:'none',buttons:0,x:tick.right-2,y});
       const card=()=>document.querySelector('.turn-rail-card');
       await move(tick.top-12);
       check(!card(),'extra margin must not open the rail');
       await move(tick.top+4);await until(card,'hover opens preview');
       await move(tick.top-12);
-      check(card()&&!document.elementFromPoint(tick.left+2,tick.top-12)?.closest('.turn-rail'),'retain preview without a hit target');
+      check(card()&&!document.elementFromPoint(tick.right-2,tick.top-12)?.closest('.turn-rail'),'retain preview without a hit target');
       await move(tick.top-120);await until(()=>!card(),'leaving the margin closes preview');
       await drag(0,5);
       check(selected()==='0-5','the transparent turn rail must not take the first letter');
@@ -63,12 +70,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       for(const clickCount of [1,2,3]){await press(42,{clickCount});await release(word,{clickCount});}
       check(bubble(),'triple-click on the paragraph above the footer must still show the bubble');
       const many=Array.from({length:96},(_,i)=>({id:String(i),kind:'message',message:{role:'user',content:'Turn '+i}}));
-      flushSync(()=>root.render(<div style={{position:'relative',marginLeft:50,width:620,height:560,'--chat-width':'480px'}}><TurnRail sessionId="long" records={many} thread={{current:null}}/></div>));
+      setLongRecords(many);flush();
       const list=document.querySelector('.turn-rail-ticks'),bounds=list.getBoundingClientRect();
       const center=i=>{const r=list.children[i].getBoundingClientRect();return r.top+r.height/2;};
       const hover=(x,y)=>input({type:'mouseMoved',button:'none',buttons:0,x,y});
-      await hover(bounds.left+2,center(4));
-      await hover(bounds.left-12,center(8));
+      await hover(bounds.right-2,center(4));
+      await hover(bounds.right+12,center(8));
       const selectedTick=()=>list.querySelector('[data-open]');
       await until(()=>selectedTick()===list.children[8]&&card()?.querySelector('.turn-rail-card-title').textContent==='Turn 8','selection and preview follow in the margin');
       list.style.setProperty('--ds-accent','#64b589');
@@ -76,9 +83,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await until(()=>tickColor(selectedTick())==='rgb(100, 181, 137)','selection follows theme accent');
       check(tickColor(list.children[7])!==tickColor(selectedTick()),'neighbour stays neutral');
       check(getComputedStyle(list).scrollbarWidth==='none' && list.offsetWidth===list.clientWidth,'no visible scrollbar or gutter');
-      await hover(bounds.left-12,center(8));
-      await input({type:'mouseWheel',button:'none',buttons:0,x:bounds.left-12,y:center(8),deltaX:0,deltaY:200});
+      await hover(bounds.right+12,center(8));
+      await input({type:'mouseWheel',button:'none',buttons:0,x:bounds.right+12,y:center(8),deltaX:0,deltaY:200});
       await until(()=>list.scrollTop>0 && Number(selectedTick()?.dataset.index)>8,'wheel moves the index without a scrollbar');
+      disposeRoot();
       `,
       { viewport: { width: 900, height: 700 } },
     ),

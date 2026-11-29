@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import { en } from "../shared/i18n";
 import {
   hydrate,
@@ -10,7 +10,9 @@ import { customPresentation } from "./custom-data";
 import { scheduledUsers } from "./scheduled-prompt-model";
 
 mock.module("./rpc", () => ({
-  rpc: { send: {} },
+  rpc: {
+    send: {},
+  },
   openChatLink: async () => {},
   regenerate: async () => {},
 }));
@@ -25,12 +27,19 @@ const {
 const none = () => null;
 const done = (text: string, details?: unknown) => ({
   status: "done" as const,
-  result: { content: [{ type: "text", text }], details },
+  result: {
+    content: [
+      {
+        type: "text",
+        text,
+      },
+    ],
+    details,
+  },
 });
 const t = en.agentTools;
-
 test("ask_user keeps every option and marks the chosen one with the reply", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <AskUserRenderer
       DefaultRenderer={none}
       data={{
@@ -39,7 +48,14 @@ test("ask_user keeps every option and marks the chosen one with the reply", () =
           name: "ask_user",
           arguments: {
             question: "Where?",
-            options: [{ title: "Chips" }, { title: "Rail" }],
+            options: [
+              {
+                title: "Chips",
+              },
+              {
+                title: "Rail",
+              },
+            ],
           },
         },
         live: false,
@@ -52,8 +68,8 @@ test("ask_user keeps every option and marks the chosen one with the reply", () =
           cancelled: false,
         }),
       }}
-    />,
-  );
+    />
+  ));
   for (const text of ["Where?", "Chips", "Rail", "as before", t.question])
     expect(html).toContain(text);
   // A regular tool row like subagent and schedule_prompt, the answer in its summary.
@@ -61,13 +77,18 @@ test("ask_user keeps every option and marks the chosen one with the reply", () =
   expect(html).toContain('<span class="tool-meta">Chips');
   expect(html.match(/data-picked="true"/g)?.length).toBe(1);
 });
-
 test("subagent draws one lane per child with failures counted", () => {
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <SubagentRenderer
       DefaultRenderer={none}
       data={{
-        call: { id: "s", name: "subagent", arguments: { tasks: [] } },
+        call: {
+          id: "s",
+          name: "subagent",
+          arguments: {
+            tasks: [],
+          },
+        },
         live: false,
         state: done("", {
           results: [
@@ -79,18 +100,21 @@ test("subagent draws one lane per child with failures counted", () => {
               exitCode: 0,
               finalOutput: "ok",
             },
-            { agent: "tester", task: "test", exitCode: 1 },
+            {
+              agent: "tester",
+              task: "test",
+              exitCode: 1,
+            },
           ],
         }),
       }}
-    />,
-  );
+    />
+  ));
   for (const text of ["@scout", "@tester", t.succeeded(1, 2)])
     expect(html).toContain(text);
   expect(html).toContain('<span class="agent-model">openai/gpt-mini</span>');
   expect(html.match(/class="agent-model"/g)).toHaveLength(1);
 });
-
 test("schedule_prompt reads cron as words and parses the list", () => {
   expect(cadence("cron", "0 0 9 * * *", t)).toBe("Daily 9:00");
   expect(cadence("interval", "15m", t)).toBe("Every 15m");
@@ -102,7 +126,7 @@ test("schedule_prompt reads cron as words and parses the list", () => {
     ["a", true, "pending"],
     ["b", false, "error"],
   ]);
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <SchedulePromptRenderer
       DefaultRenderer={none}
       data={{
@@ -119,14 +143,17 @@ test("schedule_prompt reads cron as words and parses the list", () => {
         live: false,
         state: done("✓ Created"),
       }}
-    />,
-  );
+    />
+  ));
   for (const text of [t.actions.add, "ci", "Daily 9:00"])
     expect(html).toContain(text);
 });
-
 test("a fire marker folds into the user bubble carrying its prompt", () => {
-  const base = { branchId: "main", parentId: null, order: 0 };
+  const base = {
+    branchId: "main",
+    parentId: null,
+    order: 0,
+  };
   const marker = {
     ...base,
     id: "m",
@@ -136,7 +163,11 @@ test("a fire marker folds into the user bubble carrying its prompt", () => {
       customType: "scheduled_prompt",
       content: [],
       display: true,
-      details: { jobId: "j", jobName: "morning", prompt: "check CI" },
+      details: {
+        jobId: "j",
+        jobName: "morning",
+        prompt: "check CI",
+      },
       timestamp: 0,
     },
   } as unknown as TranscriptRecord;
@@ -144,31 +175,47 @@ test("a fire marker folds into the user bubble carrying its prompt", () => {
     ...base,
     id: "r",
     kind: "message",
-    message: { role: "assistant", content: [], timestamp: 0 },
+    message: {
+      role: "assistant",
+      content: [],
+      timestamp: 0,
+    },
   } as unknown as TranscriptRecord;
   const user = {
     ...base,
     id: "u",
     kind: "message",
-    message: { role: "user", content: "check CI", timestamp: 0 },
+    message: {
+      role: "user",
+      content: "check CI",
+      timestamp: 0,
+    },
   } as unknown as TranscriptRecord;
   expect(customPresentation(marker).hidden).toBe(true);
   expect([...scheduledUsers([marker, reply, user])]).toEqual([
     ["u", "morning"],
   ]);
 });
-
 test("fire markers claim only later prompts, once each and in marker order", () => {
   const marker = (jobName: string, prompt: string, mode?: string): Message => ({
     role: "custom",
     customType: "scheduled_prompt",
     content: [],
     display: true,
-    details: { jobName, prompt, mode },
+    details: {
+      jobName,
+      prompt,
+      mode,
+    },
     timestamp: 0,
   });
   const user = (
-    content: Extract<Message, { role: "user" }>["content"],
+    content: Extract<
+      Message,
+      {
+        role: "user";
+      }
+    >["content"],
   ): Message => ({
     role: "user",
     content,
@@ -181,7 +228,12 @@ test("fire markers claim only later prompts, once each and in marker order", () 
     marker("separate session", "repeat", "subagent_start"),
     marker("third", "repeat"),
     user("other"),
-    user([{ type: "text", text: "repeat\n" }]),
+    user([
+      {
+        type: "text",
+        text: "repeat\n",
+      },
+    ]),
     user("repeat"),
     marker("too late", "other"),
     user("repeat"),
@@ -193,7 +245,6 @@ test("fire markers claim only later prompts, once each and in marker order", () 
   ]);
   expect(scheduledUsers([records[0]])).toEqual(new Map());
 });
-
 test("pi-codex-subagents tools are one row each with child results as lanes", () => {
   const row = (
     name: string,
@@ -201,16 +252,20 @@ test("pi-codex-subagents tools are one row each with child results as lanes", ()
     state: unknown,
     live = false,
   ) =>
-    renderToStaticMarkup(
+    renderMarkup(() => (
       <CodexAgentRenderer
         DefaultRenderer={none}
         data={{
-          call: { id: name, name, arguments: args },
+          call: {
+            id: name,
+            name,
+            arguments: args,
+          },
           live,
           state: state as never,
         }}
-      />,
-    );
+      />
+    ));
   const spawn = row(
     "spawn_agent",
     {
@@ -236,7 +291,10 @@ test("pi-codex-subagents tools are one row each with child results as lanes", ()
   expect(spawn).toContain('class="tool-row done"');
   const starting = row(
     "spawn_agent",
-    { task_name: "review", model: "openai/requested-model" },
+    {
+      task_name: "review",
+      model: "openai/requested-model",
+    },
     undefined,
     true,
   );
@@ -249,8 +307,16 @@ test("pi-codex-subagents tools are one row each with child results as lanes", ()
       JSON.stringify({
         message: "done",
         responses: [
-          { agent_name: "a", status: "completed", finalResponse: "ok" },
-          { agent_name: "b", status: "failed", error: "boom" },
+          {
+            agent_name: "a",
+            status: "completed",
+            finalResponse: "ok",
+          },
+          {
+            agent_name: "b",
+            status: "failed",
+            error: "boom",
+          },
         ],
       }),
     ),
@@ -274,7 +340,6 @@ test("pi-codex-subagents tools are one row each with child results as lanes", ()
     expect(html).toContain('data-state="error"');
   }
 });
-
 test("extension messages draw as a sender bubble, subagent results by agent name", async () => {
   const { BuiltinCustomRecord } = await import("./CustomRecord");
   const record = (customType: string, content: unknown, details?: unknown) =>
@@ -294,17 +359,29 @@ test("extension messages draw as a sender bubble, subagent results by agent name
       },
     }) as TranscriptRecord;
   const draw = (raw: TranscriptRecord) =>
-    renderToStaticMarkup(
+    renderMarkup(() => (
       <BuiltinCustomRecord
         DefaultRenderer={none}
-        data={{ id: raw.id, customType: "", content: null, raw }}
-      />,
-    );
+        data={{
+          id: raw.id,
+          customType: "",
+          content: null,
+          raw,
+        }}
+      />
+    ));
   const completion = draw(
     record(
       "pi-codex-subagent-completion",
-      `<subagent_notification>\n${JSON.stringify({ agent_name: "review", status: "failed", final_response: "Found 2 bugs" })}\n</subagent_notification>`,
-      { agent_name: "review", status: "failed" },
+      `<subagent_notification>\n${JSON.stringify({
+        agent_name: "review",
+        status: "failed",
+        final_response: "Found 2 bugs",
+      })}\n</subagent_notification>`,
+      {
+        agent_name: "review",
+        status: "failed",
+      },
     ),
   );
   expect(completion).toContain('class="user-bubble sender-bubble"');

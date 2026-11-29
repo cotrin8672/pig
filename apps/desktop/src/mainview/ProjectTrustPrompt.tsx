@@ -1,3 +1,10 @@
+/** @jsxImportSource @solidjs/web */
+
+import { Dynamic, JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
+import type { UIRequest } from "../shared/extension-ui";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import {
   BookOpen,
   FileCode2,
@@ -6,18 +13,16 @@ import {
   Settings2,
   ShieldAlert,
   Sparkles,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import type { UIRequest } from "../shared/extension-ui";
-import { useT } from "./i18n";
+} from "./lucide";
 import { Button } from "./primitives/Button";
 import { Switch } from "./primitives/Switch";
 
 type Resource = Extract<
   UIRequest,
-  { kind: "project-trust" }
+  {
+    kind: "project-trust";
+  }
 >["resources"][number];
-
 const kindIcons: Record<Resource["kind"], LucideIcon> = {
   code: FileCode2,
   settings: Settings2,
@@ -37,80 +42,86 @@ export function projectRelative(cwd: string, path: string) {
     ? path.slice(root.length + 1)
     : path;
 }
-
 export function projectName(cwd: string) {
   return cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd;
 }
 
 /** Body of the project trust dialog: who asks, what runs, and the choices. */
-export function ProjectTrustPrompt({
-  cwd,
-  resources,
-  remember,
-  onRemember,
-  submitting,
-  error,
-  onCancel,
-  onSafe,
-  onAccept,
-}: {
+export function ProjectTrustPrompt(_props: {
   cwd: string;
   resources: Resource[];
   remember: boolean;
   onRemember: (remember: boolean) => void;
   submitting: boolean;
-  error?: ReactNode;
+  error?: JSX.Element;
   onCancel: () => void;
   onSafe: () => void;
   onAccept: () => void;
 }) {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   return (
     <>
-      <div className="trust-head">
-        <span className="trust-badge" aria-hidden="true">
+      <div class="trust-head">
+        <span class="trust-badge" aria-hidden="true">
           <ShieldAlert size={18} />
         </span>
-        <div className="trust-head-text">
-          <h2>{t.trustProjectTitle(projectName(cwd))}</h2>
-          <code>{cwd}</code>
+        <div class="trust-head-text">
+          <h2>
+            {translationDictionary().trustProjectTitle(projectName(_props.cwd))}
+          </h2>
+          <code>{_props.cwd}</code>
         </div>
       </div>
-      <p className="trust-body">{t.trustBody}</p>
-      {resources.length > 0 && (
-        <ul className="trust-files" aria-label={t.trustFiles(resources.length)}>
-          {resources.map((resource) => {
-            const Icon = kindIcons[resource.kind];
-            return (
-              <li
-                key={`${resource.kind}:${resource.path}`}
-                aria-description={resource.path}
-              >
-                <Icon size={14} aria-hidden="true" />
-                <code>{projectRelative(cwd, resource.path)}</code>
-                <span className="trust-kind">{t.trustKind[resource.kind]}</span>
-              </li>
-            );
-          })}
+      <p class="trust-body">{translationDictionary().trustBody}</p>
+      {_props.resources.length > 0 && (
+        <ul
+          class="trust-files"
+          aria-label={attributeValue(
+            translationDictionary().trustFiles(_props.resources.length),
+          )}
+        >
+          {
+            <For
+              each={_props.resources}
+              keyed={(resource) => `${resource.kind}:${resource.path}`}
+            >
+              {(_item, _index) => {
+                const Icon = createMemo(() => kindIcons[_item().kind]);
+                return (
+                  <li aria-description={attributeValue(_item().path)}>
+                    <Dynamic component={Icon()} size={14} aria-hidden="true" />
+                    <code>{projectRelative(_props.cwd, _item().path)}</code>
+                    <span class="trust-kind">
+                      {translationDictionary().trustKind[_item().kind]}
+                    </span>
+                  </li>
+                );
+              }}
+            </For>
+          }
         </ul>
       )}
-      {error}
-      <div className="dialog-actions trust-actions">
-        <label className="trust-remember">
+      {_props.error}
+      <div class="dialog-actions trust-actions">
+        <label class="trust-remember">
           <Switch
-            checked={remember}
-            onChange={(event) => onRemember(event.target.checked)}
+            checked={_props.remember}
+            onChange={(event) => _props.onRemember(event.currentTarget.checked)}
           />
-          {t.trustRemember}
+          {translationDictionary().trustRemember}
         </label>
-        <button type="button" onClick={onCancel}>
-          {t.cancel}
+        <button type="button" onClick={_props.onCancel}>
+          {translationDictionary().cancel}
         </button>
-        <Button disabled={submitting} onClick={onSafe}>
-          {t.trustOpenSafe}
+        <Button disabled={_props.submitting} onClick={_props.onSafe}>
+          {translationDictionary().trustOpenSafe}
         </Button>
-        <Button variant="primary" disabled={submitting} onClick={onAccept}>
-          {t.trustAccept}
+        <Button
+          variant="primary"
+          disabled={_props.submitting}
+          onClick={_props.onAccept}
+        >
+          {translationDictionary().trustAccept}
         </Button>
       </div>
     </>

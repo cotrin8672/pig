@@ -10,8 +10,8 @@ import {
 const local = (path: string) => fixtureImport(new URL(path, import.meta.url));
 
 const setup = `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
     const {ChatHistoryImport}=await import(${local("./ChatHistoryImportSettings.tsx")});
     const {ContentPage}=await import(${local("./ContentPage.tsx")});
     const {NotificationCenter}=await import(${local("./NotificationCenter.tsx")});
@@ -22,27 +22,25 @@ const setup = `
     await import(${local("./settings.css")});
     await import(${local("./content-page.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
+    const root=document.getElementById('root');
     const messages=[],calls=[];
     let complete;
     rpc.send=new Proxy({},{get:(_,name)=>payload=>messages.push({name,payload})});
     window.__requests={importChatHistory:input=>{calls.push(input);return new Promise(resolve=>complete=resolve);}};
     const piris='C:\\\\work\\\\piris',other='C:\\\\work\\\\other';
-    useStore.setState(s=>({settings:{...s.settings,language:'en'},bootstrap:{...s.bootstrap,generalCwd:'C:/general',projects:[piris]}}));
-    // The real settings page structure, so the page-height fit is exercised.
-    const mount=()=>flushSync(()=>root.render(<div style={{height:'100vh'}}><ContentPage className="settings-page" title="Settings"><div className="settings-layout"><nav className="settings-nav"><button type="button">General</button><NotificationCenter/></nav><section className="settings-content"><h2>Chat import</h2><ChatHistoryImport/></section></div></ContentPage></div>));
+    useStore.setState(s=>({settings:{...s.settings,language:'en'},bootstrap:{...s.bootstrap,generalCwd:'C:/general',projects:[piris]}}));flush();
     const fitsWindow=()=>{const page=document.querySelector('.content-page');check(page.scrollHeight<=page.clientHeight+1,'the page itself does not scroll');const submit=document.querySelector('.history-footer > button');check(submit.getBoundingClientRect().bottom<=innerHeight,'the import button stays inside the window');};
     const dialog=()=>document.querySelector('.history-import');
     const button=label=>[...document.querySelectorAll('button')].find(el=>el.textContent===label);
     const source=name=>[...document.querySelectorAll('.history-tabs button')].find(el=>el.querySelector(':scope > span').textContent===name);
-    const click=async el=>{check(el,'missing control');el.click();await wait();};
+    const click=async el=>{check(el,'missing control');el.click();flush();await wait();};
     const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
-    const search=async value=>{const input=dialog().querySelector('.history-search input');setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));await wait();};
-    const choose=async(label,value)=>{const el=dialog().querySelector('select[aria-label="'+label+'"]');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));await wait();};
+    const search=async value=>{const input=dialog().querySelector('.history-search input');setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));flush();await wait();};
+    const choose=async(label,value)=>{const el=dialog().querySelector('select[aria-label="'+label+'"]');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));flush();await wait();};
     const rows=()=>[...dialog().querySelectorAll('.history-list input[type=checkbox]')];
     const titles=()=>[...dialog().querySelectorAll('.history-item-title')].map(el=>el.textContent);
     const all=()=>dialog().querySelector('.history-listhead input');
-    const deliver=preview=>{window.__rpcHandlers.messages.chatHistoryFile({requestId:useStore.getState().chatHistoryFile.requestId,preview});return wait();};
+    const deliver=preview=>{window.__rpcHandlers.messages.chatHistoryFile({requestId:useStore.getState().chatHistoryFile.requestId,preview});flush();return wait();};
     // Hundreds of chats across projects, unsorted on arrival.
     const many=Array.from({length:300},(_,i)=>({id:'c'+i,source:'codex',title:'Chat '+String(i).padStart(3,'0'),modified:1_700_000_000_000+((i*7919)%300)*60_000,workspace:i%3===0?piris:i%3===1?other:undefined,warnings:[]}));
 `;
@@ -53,7 +51,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "local-chat-history",
       `${setup}
-    mount();await wait();
+    // The real settings page structure, so the page-height fit is exercised.
+    const dispose=render(()=><div style={{height:'100vh'}}><ContentPage class="settings-page" title="Settings"><div class="settings-layout"><nav class="settings-nav"><button type="button">General</button><NotificationCenter/></nav><section class="settings-content"><h2>Chat import</h2><ChatHistoryImport/></section></div></ContentPage></div>,root);
+    window.__fixtureDispose=()=>{dispose();flush();};
+    flush();await wait();
     check(dialog()&&!document.querySelector('dialog'),'import is a settings page, not a dialog');
     check(source('Codex').getAttribute('aria-pressed')==='true'&&dialog().querySelector('.history-tabs').classList.contains('segmented-control'),'source tabs reuse the shared segmented control');
     check(messages[0].name==='listChatHistory'&&messages[0].payload.source==='codex','opening lists Codex right away');
@@ -87,6 +88,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(dialog().textContent.includes(en.historyImportCount(0,300)),'imported selection is cleared');
     const list=dialog().querySelector('.history-list');
     check(list.scrollHeight>list.clientHeight&&list.scrollWidth<=list.clientWidth+1,'long lists scroll vertically only');
+    const toolbar=dialog().querySelector('.history-toolbar'),footer=dialog().querySelector('.history-footer'),nav=document.querySelector('.settings-nav');
+    const toolbarTop=toolbar.getBoundingClientRect().top,footerTop=footer.getBoundingClientRect().top,navTop=nav.getBoundingClientRect().top;
+    list.scrollTop=list.scrollHeight;await wait();
+    check(list.scrollTop>0&&list.lastElementChild.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1,'the final imported chat is reachable');
+    check(toolbar.getBoundingClientRect().top===toolbarTop&&footer.getBoundingClientRect().top===footerTop&&nav.getBoundingClientRect().top===navTop,'scrolling the chat list keeps its controls and settings navigation in place');
+    check(document.querySelector('.settings-content').scrollTop===0,'chat import scrolls only the list, not the settings content');
+    list.scrollTop=0;
     fitsWindow();
     const area=list.getBoundingClientRect(),title=list.querySelector('.history-item-title').getBoundingClientRect(),date=list.querySelector('.history-item-date').getBoundingClientRect();
     check(title.right<=date.left&&date.right<=area.right+1,'titles are ellipsized before the date');
@@ -102,7 +110,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await click(button(en.historyChooseFile));
     check(messages.at(-1).name==='chooseChatHistory','the file picker is only opened on request');
     await click(source('Codex'));
-    flushSync(()=>useStore.setState(s=>({settings:{...s.settings,language:'ja'}})));
+    useStore.setState(s=>({settings:{...s.settings,language:'ja'}}));flush();
     await deliver({id:'plan2',kind:'local',source:'codex',label:'Codex',rejected:0,conversations:many});
     check(dialog().textContent.includes(ja.historyAllProjects(300)),'Japanese labels render');
     const selects=[...dialog().querySelectorAll('select')];
@@ -123,6 +131,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     await click(document.querySelector('.notification-bell'));
     await click(source('Claude Code'));
     window.__rpcHandlers.messages.chatHistoryFile({requestId:useStore.getState().chatHistoryFile.requestId,error:'SQLITE_BUSY: database is locked'});
+    flush();
     await wait();
     check(dialog().textContent.includes(ja.historyLoadFailed)&&dialog().textContent.includes('SQLITE_BUSY: database is locked'),'list failures also retain their cause next to retry');
   `,
@@ -137,7 +146,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "chat-history-import",
       `${setup}
-    mount();await wait();
+    // The real settings page structure, so the page-height fit is exercised.
+    const dispose=render(()=><div style={{height:'100vh'}}><ContentPage class="settings-page" title="Settings"><div class="settings-layout"><nav class="settings-nav"><button type="button">General</button><NotificationCenter/></nav><section class="settings-content"><h2>Chat import</h2><ChatHistoryImport/></section></div></ContentPage></div>,root);
+    window.__fixtureDispose=()=>{dispose();flush();};
+    flush();await wait();
     await deliver({id:'plan',kind:'local',source:'codex',label:'Codex',rejected:0,conversations:many});
     const d=dialog().querySelector('.history-panel').getBoundingClientRect();
     check(d.right<=innerWidth+1,'the panel fits the window width');

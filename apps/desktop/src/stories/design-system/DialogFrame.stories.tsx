@@ -1,20 +1,26 @@
-import type { Meta } from "@storybook/react-vite";
-import { X } from "lucide-react";
-import { useRef, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
+import { X } from "../../mainview/lucide";
 import { DialogFrame } from "../../mainview/patterns/DialogFrame";
 import { Button } from "../../mainview/primitives/Button";
 import { TextField } from "../../mainview/primitives/TextField";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/DialogFrame",
   component: DialogFrame,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof DialogFrame>;
-
 function FrameExample() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [input, setInput] = useState(false);
+  const dialog = {
+    current: null,
+  } as {
+    current: HTMLDialogElement | null;
+  };
+  const [input, setInput] = createSignal(false);
   function show(input: boolean) {
     setInput(input);
     dialog.current?.show();
@@ -39,8 +45,8 @@ function FrameExample() {
     >
       <Button onClick={() => show(false)}>ダイアログを開く</Button>
       <DialogFrame
-        ref={dialog}
-        title={input ? "表示名を入力" : "設定内容の確認"}
+        ref={(_element) => (dialog.current = _element)}
+        title={input() ? "表示名を入力" : "設定内容の確認"}
         onDismiss={close}
         closeAction={
           <button type="button" aria-label="閉じる" onClick={close}>
@@ -53,7 +59,7 @@ function FrameExample() {
           </Button>
         }
       >
-        {input ? (
+        {input() ? (
           <TextField aria-label="表示名" placeholder="表示名" />
         ) : (
           <p>この設定を使って続行します。</p>
@@ -62,5 +68,7 @@ function FrameExample() {
     </PrimitiveSpecimen>
   );
 }
-
-export const States = { name: "DialogFrame", render: () => <FrameExample /> };
+export const States = {
+  name: "DialogFrame",
+  render: () => <FrameExample />,
+};

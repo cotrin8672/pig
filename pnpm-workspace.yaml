@@ -5,6 +5,13 @@ packages:
 onlyBuiltDependencies:
   - esbuild
 
+# Only vanilla/headless entrypoints are used; their optional React bindings are not shipped.
+overrides:
+  'smooth-stream-text>react': '-'
+  'zustand>react': '-'
+  'zustand>@types/react': '-'
+  'zustand>use-sync-external-store': '-'
+
 patchedDependencies:
   '@earendil-works/pi-ai@1.6.1': patches/@earendil-works__pi-ai@1.6.1.patch
   '@earendil-works/pi-coding-agent@1.6.1': patches/@earendil-works__pi-coding-agent@1.6.1.patch

@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import type { ComponentProps } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ComponentProps } from "@solidjs/web";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import { accountSourceKey } from "../shared/account-models";
 import type { DefaultModel } from "../shared/rpc-schema";
 import { ARCHIMEDES_SESSION_NAME } from "../shared/supported-extensions";
@@ -12,7 +12,10 @@ if (process.env.PIG_SESSION_TITLE_SETTINGS_CHILD !== "1") {
     const child = Bun.spawn(
       [process.execPath, "test", fileURLToPath(import.meta.url)],
       {
-        env: { ...process.env, PIG_SESSION_TITLE_SETTINGS_CHILD: "1" },
+        env: {
+          ...process.env,
+          PIG_SESSION_TITLE_SETTINGS_CHILD: "1",
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -48,18 +51,28 @@ if (process.env.PIG_SESSION_TITLE_SETTINGS_CHILD !== "1") {
   const { SessionTitleSettings } = await import("./SessionTitleSettings");
   const { useStore } = await import("./store");
   const { sessionTitlePreference } = await import("./ui-mutations");
-  const testModel = { provider: "test", id: "title", name: "Title model" };
-  const disabled = { provider: "test", id: "disabled", name: "Disabled" };
-  const secondary = { provider: "test", id: "other", name: "Other account" };
-
+  const testModel = {
+    provider: "test",
+    id: "title",
+    name: "Title model",
+  };
+  const disabled = {
+    provider: "test",
+    id: "disabled",
+    name: "Disabled",
+  };
+  const secondary = {
+    provider: "test",
+    id: "other",
+    name: "Other account",
+  };
   test("offers the title picker only after installing the supported extension", () => {
-    const html = renderToStaticMarkup(<SessionTitleSettings />);
+    const html = renderMarkup(() => <SessionTitleSettings />);
     expect(html).toContain('data-setting="session-title-model"');
     expect(html).toContain(ARCHIMEDES_SESSION_NAME);
     expect(select).toBeUndefined();
     expect(calls).toEqual([]);
   });
-
   test("lists eligible models and saves, resets and rolls back only the title selection", async () => {
     const state = useStore.getInitialState();
     state.installed = [
@@ -81,15 +94,19 @@ if (process.env.PIG_SESSION_TITLE_SETTINGS_CHILD !== "1") {
       sessionTitleModel: "manual/previous",
       defaultModel: secondary,
     };
-    useStore.setState({ bootstrap: state.bootstrap });
-    const html = renderToStaticMarkup(<SessionTitleSettings />);
+    useStore.setState({
+      bootstrap: state.bootstrap,
+    });
+    const html = renderMarkup(() => <SessionTitleSettings />);
     expect(html).toContain("part of the first exchange");
     if (!select) throw new Error("Expected the title model picker");
     expect(select.models).toEqual([testModel]);
     expect(select.value).toBe("manual/previous");
     expect(select.emptyLabel).toBe("Use the chat model");
-
-    const model = { provider: testModel.provider, id: testModel.id };
+    const model = {
+      provider: testModel.provider,
+      id: testModel.id,
+    };
     select.onChange(model);
     expect(useStore.getState().bootstrap.sessionTitleModel).toBe("test/title");
     await sessionTitlePreference.flush("session-title-model");

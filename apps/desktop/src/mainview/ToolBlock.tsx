@@ -1,28 +1,21 @@
 import type { ToolCall } from "@earendil-works/pi-ai";
 import type { ChatRenderData, ChatRendererProps } from "@pig/chat-renderers";
+import type { JSX } from "@solidjs/web";
 import {
-  Brain,
-  ChevronRight,
-  FilePlus,
-  FileText,
-  Folder,
-  Layers,
-  Pencil,
-  Plug,
-  Search,
-  Shapes,
-} from "lucide-react";
-import {
+  type Accessor,
   createContext,
-  memo,
-  type ReactNode,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  merge,
+  Show,
+  Switch,
+  untrack,
   useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type { ToolCard, ToolCardBlock } from "../../../../packages/config/src";
 import { parseGrepOutput } from "../shared/grep-output";
 import { type McpAppRef, mcpAppRef } from "../shared/mcp-app";
@@ -33,6 +26,7 @@ import {
   shellOutcome,
 } from "../shared/tool-view";
 import type { Transcript } from "../shared/transcript";
+import { webSearchErrors, webSources } from "../shared/web-sources";
 import { WIDGET_TOOLS, widgetFromTool } from "../shared/widget";
 import {
   annotationRevision,
@@ -41,6 +35,9 @@ import {
 } from "./annotation-highlights";
 import { ChatContent } from "./ChatContent";
 import { useDisclosureScroll } from "./disclosure-scroll";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+import { createExternal } from "./external-state";
 import { GrepOutput } from "./GrepOutput";
 import {
   CodeText,
@@ -48,11 +45,31 @@ import {
   SavedOutputContext,
   TerminalOutput,
 } from "./HighlightedCode";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import {
+  Brain,
+  ChevronRight,
+  FilePlus,
+  FileText,
+  Folder,
+  Globe,
+  Layers,
+  Pencil,
+  Plug,
+  Search,
+  Shapes,
+  SquareFunction,
+  Terminal,
+} from "./lucide";
 import { McpAppContext, McpAppPreview } from "./McpAppPreview";
 import { Markdown, MessageContent, ToolResultContent } from "./MessageContent";
-import { DisclosureContext, DisclosureScope } from "./patterns/LazyDetails";
+import {
+  createDisclosureMotion,
+  DisclosureContext,
+  DisclosureScope,
+} from "./patterns/LazyDetails";
 import { Spinner } from "./primitives/Spinner";
+import { rpc } from "./rpc";
 import { SyntaxRangesContext } from "./SyntaxText";
 import { languageFromPath, terminalText } from "./syntax-highlighting";
 import { type TooltipAnchor, useTooltip } from "./Tooltip";
@@ -61,6 +78,7 @@ import { tauriWidgets } from "./widget-frame";
 
 type ToolState = Transcript["tools"][string] | undefined;
 type Tone = "running" | "done" | "error";
+const noArgs: Record<string, unknown> = {};
 
 // A call without a final result is still running while the agent is live; afterwards it was interrupted.
 const tone = (state: ToolState, live: boolean): Tone =>
@@ -75,121 +93,151 @@ const resultContent = (result: unknown) =>
   typeof result === "object" &&
   "content" in result &&
   Array.isArray(result.content)
-    ? (result.content as Parameters<typeof MessageContent>[0]["content"])
+    ? (result.content as Exclude<
+        Parameters<typeof MessageContent>[0]["content"],
+        string
+      >)
     : undefined;
-
-const Chevron = () => <ChevronRight size={12} className="tool-chevron" />;
-
-const ToolCallContext = createContext<string | undefined>(undefined);
+const Chevron = () => <ChevronRight size={12} class="tool-chevron" />;
+const ToolCallContext = createContext<Accessor<string | undefined>>(
+  () => undefined,
+);
 
 /** Keep disclosure state and search identity on the original details node. */
-function Details({
-  className,
-  name = "body",
-  defaultOpen = false,
-  summary,
-  preview,
-  children,
-}: {
-  className: string;
+function Details(_props: {
+  class: string;
   name?: string;
   defaultOpen?: boolean;
-  summary: ReactNode;
-  preview?: ReactNode;
-  children: () => ReactNode;
+  summary: JSX.Element;
+  preview?: JSX.Element;
+  children: () => JSX.Element;
 }) {
+  _props = merge(
+    {
+      name: "body",
+      defaultOpen: false,
+    },
+    _props,
+  );
   const toolCallId = useContext(ToolCallContext);
   const parent = useContext(DisclosureContext);
-  const [localValues] = useState<Record<string, boolean>>({});
-  const values = parent.values ?? localValues;
-  const { scope, reveal } = parent;
-  const key = `${scope}/${name}`;
-  const [open, setOpen] = useState(
-    () => !!reveal || (values[key] ?? defaultOpen),
-  );
+  const localValues: Record<string, boolean> = untrack(() => ({}));
+  const values = createMemo(() => parent().values ?? localValues);
+  const _value = createMemo(() => parent());
+  const key = createMemo(() => `${_value().scope}/${_props.name}`);
+  const initialDefault = untrack(() => _props.defaultOpen ?? false);
+  const reveal = createMemo(() => _value().reveal);
+  const [open, setOpen] = createSignal<boolean>(() => {
+    const owner = values(),
+      name = key();
+    return !!reveal() || (owner[name] ?? initialDefault);
+  });
   const scroll = useDisclosureScroll(values, key, open);
-  useSyncExternalStore(
+  const annotationTick = createExternal(
     subscribeAnnotationRanges,
     annotationRevision,
-    annotationRevision,
   );
-  const keepBody = open || hasAnnotationRange(scroll.ref.current);
-  useLayoutEffect(() => {
-    if (reveal) {
-      setOpen(true);
-      values[key] = true;
-    }
-  }, [reveal, key, values]);
+  const motion = createDisclosureMotion();
+  const keepBody = createMemo(() => {
+    annotationTick();
+    return open() || motion.moving() || hasAnnotationRange(scroll.element());
+  });
+  createEffect(
+    createMemo(() => [reveal(), key(), values()] as const, {
+      equals: shallow,
+    }),
+    ([serial, name, owner]) => {
+      if (serial) owner[name] = true;
+    },
+  );
   return (
     <details
-      {...scroll}
-      className={className}
-      data-disclosure={name}
-      data-tool-call-id={toolCallId}
-      open={open}
+      ref={scroll.ref}
+      class={_props.class}
+      data-disclosure={attributeValue(_props.name)}
+      data-tool-call-id={attributeValue(toolCallId())}
+      data-moving={attributeValue(motion.moving() || undefined)}
+      open={open()}
       onToggle={(event) => {
         const next = event.currentTarget.open;
-        values[key] = next;
+        motion.toggle(event.currentTarget);
+        values()[key()] = next;
         setOpen(next);
       }}
     >
-      {summary}
-      {preview}
-      <DisclosureContext.Provider value={{ values, scope, reveal }}>
-        {keepBody && children()}
-      </DisclosureContext.Provider>
+      {_props.summary}
+      {_props.preview}
+      <DisclosureContext
+        value={() => ({
+          values: values(),
+          scope: _value().scope,
+          reveal: _value().reveal,
+        })}
+      >
+        {keepBody() && _props.children()}
+      </DisclosureContext>
     </details>
   );
 }
-
-function Output({ state, language }: { state: ToolState; language?: string }) {
-  const content = resultContent(state?.result);
-  return content?.length ? (
-    <div className="tool-output">
-      <MessageContent content={content} markdown={false} language={language} />
-    </div>
-  ) : null;
+function Output(_props2: { state: ToolState; language?: string }) {
+  const content = createMemo(() => resultContent(_props2.state?.result));
+  return (
+    <Show when={content()?.length ? content() : undefined}>
+      {(blocks) => (
+        <div class="tool-output">
+          <MessageContent
+            content={blocks()}
+            markdown={false}
+            language={_props2.language}
+          />
+        </div>
+      )}
+    </Show>
+  );
 }
 
 /** One-line row; expands to its body. */
-function Row({
-  icon,
-  verb,
-  target,
-  meta,
-  state,
-  status,
-  defaultOpen,
-  children,
-}: {
-  icon: ReactNode;
+function Row(_props3: {
+  icon: JSX.Element;
   verb: string;
   target: string;
-  meta?: ReactNode;
+  meta?: JSX.Element;
+  /** Tooltip props for the target, e.g. the full shell command. */
+  targetTip?: JSX.HTMLAttributes<HTMLElement>;
+  /** Shimmer the target while running, for long asynchronous calls. */
+  shimmer?: boolean;
   state: ToolState;
   status: Tone;
   defaultOpen?: boolean;
-  children?: ReactNode;
+  children?: JSX.Element;
 }) {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   return (
     <Details
-      className={`tool-row ${status}`}
-      defaultOpen={defaultOpen}
+      class={`tool-row ${_props3.status}`}
+      defaultOpen={_props3.defaultOpen}
       summary={
         <summary>
-          {icon}
-          <span className="tool-verb">{verb}</span>
-          <code className="tool-target" aria-description={target}>
-            {target}
+          {_props3.icon}
+          <span class="tool-verb">{_props3.verb}</span>
+          <code
+            class={
+              _props3.shimmer && _props3.status === "running"
+                ? "tool-target thinking-shimmer"
+                : "tool-target"
+            }
+            aria-description={attributeValue(_props3.target)}
+            {..._props3.targetTip}
+          >
+            {_props3.target}
           </code>
-          <span className="tool-meta">
-            {status === "running" ? (
+          <span class="tool-meta">
+            {_props3.status === "running" ? (
               <Spinner size={12} />
-            ) : status === "error" ? (
-              <span className="tool-failed">{t.Failed}</span>
+            ) : _props3.status === "error" ? (
+              <span class="tool-failed">{translationDictionary().Failed}</span>
             ) : (
-              meta
+              _props3.meta
             )}
             <Chevron />
           </span>
@@ -197,55 +245,63 @@ function Row({
       }
     >
       {() => (
-        <div className="tool-body">{children ?? <Output state={state} />}</div>
+        <div class="tool-body">
+          {_props3.children ?? <Output state={_props3.state} />}
+        </div>
       )}
     </Details>
   );
 }
-
-function Grep({
-  args,
-  state,
-  status,
-}: {
+function Grep(_props4: {
   args: Record<string, unknown>;
   state: ToolState;
   status: Tone;
 }) {
-  const t = useT();
-  const raw = resultText(state?.result);
+  const translationDictionary = useTranslationDictionary();
+  const raw = createMemo(() => resultText(_props4.state?.result));
   // Failed searches and non-text extension results retain the original literal output.
-  const content = resultContent(state?.result);
-  const canGroup =
-    status !== "error" &&
-    Array.isArray(content) &&
-    content.every((block) => block.type === "text");
-  const result = useMemo(
-    () => parseGrepOutput(canGroup ? raw : ""),
-    [raw, canGroup],
-  );
+  const content = createMemo(() => resultContent(_props4.state?.result));
+  const canGroup = createMemo(() => {
+    const blocks = content();
+    return (
+      _props4.status !== "error" &&
+      blocks !== undefined &&
+      blocks.every((block) => block.type === "text")
+    );
+  });
+  const result = createMemo(() => parseGrepOutput(canGroup() ? raw() : ""));
   return (
     <Row
       defaultOpen
       icon={<Search size={14} />}
-      verb={t.Search}
-      target={[str(args.pattern), str(args.path), str(args.glob)]
+      verb={translationDictionary().Search}
+      target={[
+        str(_props4.args.pattern),
+        str(_props4.args.path),
+        str(_props4.args.glob),
+      ]
         .filter(Boolean)
         .join("  ")}
       meta={
-        result.files.length > 0
-          ? t.grepSummary(result.files.length, result.matches)
+        result().files.length > 0
+          ? translationDictionary().grepSummary(
+              result().files.length,
+              result().matches,
+            )
           : undefined
       }
-      state={state}
-      status={status}
+      state={_props4.state}
+      status={_props4.status}
     >
-      {result.files.length > 0 ? (
-        <GrepOutput result={result} args={args} />
-      ) : status === "done" && !resultContent(state?.result)?.length ? (
-        <pre className="tool-code">{t["No matches found"]}</pre>
+      {result().files.length > 0 ? (
+        <GrepOutput result={result()} args={_props4.args} />
+      ) : _props4.status === "done" &&
+        !resultContent(_props4.state?.result)?.length ? (
+        <pre class="tool-code">
+          {translationDictionary()["No matches found"]}
+        </pre>
       ) : (
-        <Output state={state} />
+        <Output state={_props4.state} />
       )}
     </Row>
   );
@@ -262,37 +318,24 @@ export function shellDuration(seconds: number) {
     : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** Only this span re-renders while the command runs, not the output. */
-function ShellElapsed() {
-  const [started] = useState(() => Date.now());
-  const [now, setNow] = useState(started);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <span className="tool-term-time">
-      {shellDuration((now - started) / 1000)}
-    </span>
-  );
-}
-
 /** The SDK shell tools report their run time in `structuredContent`; history does not keep it. */
 function wallTime(result: unknown) {
   const seconds =
     result && typeof result === "object" && "structuredContent" in result
-      ? (result.structuredContent as { wall_time_seconds?: unknown } | null)
-          ?.wall_time_seconds
+      ? (
+          result.structuredContent as {
+            wall_time_seconds?: unknown;
+          } | null
+        )?.wall_time_seconds
       : undefined;
   return typeof seconds === "number" && Number.isFinite(seconds)
     ? seconds
     : undefined;
 }
-
-type Dictionary = ReturnType<typeof useT>;
+type Dictionary = ReturnType<ReturnType<typeof useTranslationDictionary>>;
 /** Full command plus run facts for a clipped shell header. */
 export function shellTip(
-  t: Dictionary,
+  translationDictionary: Dictionary,
   {
     command,
     language,
@@ -313,548 +356,717 @@ export function shellTip(
 ): TooltipAnchor {
   const state =
     status === "running"
-      ? t.Running
+      ? translationDictionary.Running
       : status === "done"
-        ? `${t.Succeeded} · exit 0`
+        ? `${translationDictionary.Succeeded} · exit 0`
         : exitCode === undefined
-          ? t.Failed
-          : `${t.Failed} · exit ${exitCode}`;
-  const rows: [string, ReactNode][] = [
+          ? translationDictionary.Failed
+          : `${translationDictionary.Failed} · exit ${exitCode}`;
+  const rows: [string, JSX.Element][] = [
     [
-      t.Status,
-      <span key="status" className={`tooltip-state ${status}`}>
-        {state}
-      </span>,
+      translationDictionary.Status,
+      <span class={`tooltip-state ${status}`}>{state}</span>,
     ],
   ];
-  if (seconds !== undefined) rows.push([t["Run time"], shellDuration(seconds)]);
-  rows.push([t.Shell, language === "powershell" ? "PowerShell" : "bash"]);
-  if (timeout) rows.push([t.Timeout, shellDuration(timeout)]);
-  if (status !== "running") rows.push([t.Output, t.outputLines(lines)]);
-  return { tier: "detail", side: "bottom", label: "", code: command, rows };
+  if (seconds !== undefined)
+    rows.push([translationDictionary["Run time"], shellDuration(seconds)]);
+  rows.push([
+    translationDictionary.Shell,
+    language === "powershell" ? "PowerShell" : "bash",
+  ]);
+  if (timeout)
+    rows.push([translationDictionary.Timeout, shellDuration(timeout)]);
+  if (status !== "running")
+    rows.push([
+      translationDictionary.Output,
+      translationDictionary.outputLines(lines),
+    ]);
+  return {
+    tier: "detail",
+    side: "bottom",
+    label: "",
+    code: command,
+    rows,
+  };
 }
+
+/** Common web search tool names across extensions (web_search, codex_search, brave_search, …). */
+export const isWebSearch = (name: string) =>
+  /(^|_)web_?search$|^search_?web$|^(codex|brave|exa|tavily)_search$/i.test(
+    name,
+  );
+/** Search tools take one `query` or several `queries`. */
+export const searchQueries = (args: Record<string, unknown>) =>
+  (Array.isArray(args.queries) ? args.queries : [args.query]).filter(
+    (query): query is string => typeof query === "string" && query !== "",
+  );
+
+/** The site's own icon; no third-party favicon service sees what was searched. */
+function Favicon(props: { host: string }) {
+  const [failed, setFailed] = createSignal(false);
+  return (
+    <Show when={!failed()} fallback={<Globe size={12} class="web-favicon" />}>
+      <img
+        class="web-favicon"
+        src={`https://${props.host}/favicon.ico`}
+        alt=""
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    </Show>
+  );
+}
+function WebSearch(props: {
+  args: Record<string, unknown>;
+  state: ToolState;
+  status: Tone;
+}) {
+  const translationDictionary = useTranslationDictionary();
+  const sources = createMemo(() =>
+    props.status === "error" ? [] : webSources(props.state?.result),
+  );
+  const errors = createMemo(() => webSearchErrors(props.state?.result));
+  // Only a search seen running animates its arriving sites; history renders still.
+  const animate = untrack(() => props.status === "running");
+  return (
+    <Row
+      defaultOpen
+      shimmer
+      icon={<Globe size={ICON} />}
+      verb={translationDictionary()["Web search"]}
+      target={searchQueries(props.args).join(" · ")}
+      meta={
+        sources().length > 0 && (
+          <>
+            <span class="web-favicon-stack" aria-hidden="true">
+              <For each={sources().slice(0, 4)} keyed={(source) => source.url}>
+                {(source) => <Favicon host={source().host} />}
+              </For>
+            </span>
+            {translationDictionary().webSources(sources().length)}
+          </>
+        )
+      }
+      state={props.state}
+      status={props.status}
+    >
+      <Show when={props.status === "running"}>
+        <div class="web-sources" aria-hidden="true">
+          <For each={[96, 132, 80]} keyed={false}>
+            {(width) => (
+              <span
+                class="web-source skeleton"
+                style={{ width: `${width()}px` }}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={sources().length > 0}>
+        <div class={animate ? "web-sources animate" : "web-sources"}>
+          <For each={sources()} keyed={(source) => source.url}>
+            {(source, index) => (
+              <a
+                class="web-source"
+                href={source().url}
+                style={{ "--i": index() }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  rpc.send.openExternal({ url: source().url });
+                }}
+              >
+                <Favicon host={source().host} />
+                <span class="web-source-title">{source().title}</span>
+                <Show when={source().title !== source().host}>
+                  <span class="web-source-host">{source().host}</span>
+                </Show>
+              </a>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={props.status === "error" || sources().length === 0}>
+        <Output state={props.state} />
+      </Show>
+      <Show
+        when={
+          props.status !== "error" &&
+          sources().length > 0 &&
+          errors().length > 0
+        }
+      >
+        <pre class="tool-code">{errors().join("\n")}</pre>
+      </Show>
+    </Row>
+  );
+}
+
+/** First script line for the header, skipping the `// @options:` line. */
+export const codeSummary = (code: string) =>
+  code
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("// @options:")) ?? "";
 
 // Multi-line commands collapse into one header line even when they fit.
 const clipped = (el: HTMLElement, command: string) =>
   el.scrollWidth > el.clientWidth || command.includes("\n");
-
-function Shell({
-  command,
-  state,
-  status,
-  language,
-  timeout,
-}: {
+function Shell(_props5: {
   command: string;
   state: ToolState;
   status: Tone;
   language: string;
   timeout?: number;
 }) {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const tooltip = useTooltip();
-  const { output, exitCode } = shellOutcome(resultText(state?.result));
-  const text = terminalText(output).trimEnd();
-  const lines = text ? text.split("\n") : [];
-  const seconds = wallTime(state?.result);
-  const statusLabel =
-    status === "running" ? t.Running : status === "done" ? "exit 0" : t.Failed;
-  const tip = tooltip(() =>
-    shellTip(t, {
-      command,
-      language,
-      status,
-      exitCode,
-      seconds,
-      timeout,
-      lines: lines.length,
-    }),
+  const _value2 = createMemo(() =>
+    shellOutcome(resultText(_props5.state?.result)),
   );
+  const text = createMemo(() => terminalText(_value2().output).trimEnd());
+  const lines = createMemo(() => (text() ? text().split("\n") : []));
+  const seconds = createMemo(() => wallTime(_props5.state?.result));
+  const tip = createMemo(() => {
+    const props = tooltip(() =>
+      shellTip(translationDictionary(), {
+        command: _props5.command,
+        language: _props5.language,
+        status: _props5.status,
+        exitCode: _value2().exitCode,
+        seconds: seconds(),
+        timeout: _props5.timeout,
+        lines: lines().length,
+      }),
+    );
+    return {
+      ...props,
+      onPointerEnter: (
+        event: PointerEvent & { currentTarget: HTMLElement },
+      ) => {
+        if (clipped(event.currentTarget, _props5.command))
+          props.onPointerEnter?.(event);
+      },
+    };
+  });
   return (
-    <Details
-      className={`tool-term ${status}`}
-      defaultOpen={language === "bash"}
-      summary={
-        <summary>
-          <span className="tool-prompt">$</span>
-          <code
-            className="tool-cmd"
-            aria-description={command}
-            {...tip}
-            onPointerEnter={(event) => {
-              if (clipped(event.currentTarget, command))
-                tip.onPointerEnter?.(event);
-            }}
-          >
-            <CodeText text={command} language={language} />
-          </code>
-          <span className="tool-meta">
-            <span className="tool-term-status">
-              <i className="tool-term-dot" role="img" aria-label={statusLabel}>
-                <i className="tool-term-glow" />
-                <i className="tool-term-ring" />
-              </i>
-              {status === "running" ? (
-                <ShellElapsed />
-              ) : status === "error" ? (
-                <span className="tool-term-time">
-                  {exitCode === undefined ? t.Failed : `exit ${exitCode}`}
-                </span>
-              ) : (
-                seconds !== undefined && (
-                  <span className="tool-term-time">
-                    {shellDuration(seconds)}
-                  </span>
-                )
-              )}
-            </span>
-            <Chevron />
-          </span>
-        </summary>
+    <Row
+      defaultOpen={_props5.language === "bash"}
+      icon={<Terminal size={ICON} />}
+      verb={translationDictionary()["Run command"]}
+      target={_props5.command}
+      targetTip={tip()}
+      meta={
+        seconds() !== undefined && (
+          <span class="tool-term-time">{shellDuration(seconds()!)}</span>
+        )
       }
-      preview={
-        text && <pre className="tool-peek">{lines.slice(-2).join("\n")}</pre>
-      }
+      state={_props5.state}
+      status={_props5.status}
     >
-      {() => (
-        <pre className="tool-term-output">
-          {lines.length > 0 && <TerminalOutput text={output.trimEnd()} />}
-          {/* Empty, so copying and the output text stay exactly the log. */}
-          {status === "running" ? (
-            <span className="tool-term-caret" aria-hidden="true" />
-          ) : (
-            lines.length === 0 && t["No output"]
-          )}
-        </pre>
-      )}
-    </Details>
+      <pre class="tool-term-output">
+        {lines().length > 0 && (
+          <TerminalOutput text={_value2().output.trimEnd()} />
+        )}
+        {/* Empty, so copying and the output text stay exactly the log. */}
+        {_props5.status === "running" ? (
+          <span class="tool-term-caret" aria-hidden="true" />
+        ) : (
+          lines().length === 0 && translationDictionary()["No output"]
+        )}
+      </pre>
+    </Row>
   );
 }
 
 /** Fixed templates for config-provided tool cards; card data never becomes markup. */
-function CardBlock({ block }: { block: ToolCardBlock }) {
-  switch (block.type) {
-    case "text":
-      return block.format === "markdown" ? (
-        <div className="prose">
-          <Markdown text={block.text} />
-        </div>
-      ) : (
-        <pre className="tool-code">{block.text}</pre>
-      );
-    case "code":
-      return <pre className="tool-code">{block.text}</pre>;
-    case "terminal":
-      return (
-        <pre className="tool-code">
-          <TerminalOutput text={block.text} />
-        </pre>
-      );
-    case "diff":
-      return <Diff text={block.text} />;
-    case "facts":
-      return (
-        <dl className="tool-facts">
-          {block.items.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: Labels may repeat; order is static.
-            <div key={index}>
-              <dt>{item.label}</dt>
-              <dd>{item.value}</dd>
-            </div>
-          ))}
-        </dl>
-      );
-    case "list":
-      return (
-        <ul className="tool-list">
-          {block.items.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: Titles may repeat; order is static.
-            <li key={index} className={item.state}>
-              <span className="tool-list-title">{item.title}</span>
-              {item.description && (
-                <span className="tool-list-description">
-                  {item.description}
-                </span>
+function CardBlock(props: { block: ToolCardBlock }) {
+  return (
+    <Switch>
+      <Match when={props.block.type === "text" ? props.block : undefined}>
+        {(block) => (
+          <>
+            {block().format === "markdown" ? (
+              <div class="prose">
+                <Markdown text={block().text} />
+              </div>
+            ) : (
+              <pre class="tool-code">{block().text}</pre>
+            )}
+          </>
+        )}
+      </Match>
+      <Match when={props.block.type === "code" ? props.block : undefined}>
+        {(block) => <pre class="tool-code">{block().text}</pre>}
+      </Match>
+      <Match when={props.block.type === "terminal" ? props.block : undefined}>
+        {(block) => (
+          <pre class="tool-code">
+            <TerminalOutput text={block().text} />
+          </pre>
+        )}
+      </Match>
+      <Match when={props.block.type === "diff" ? props.block : undefined}>
+        {(block) => <Diff text={block().text} />}
+      </Match>
+      <Match when={props.block.type === "facts" ? props.block : undefined}>
+        {(block) => (
+          <dl class="tool-facts">
+            <For each={block().items} keyed={false}>
+              {(item) => (
+                <div>
+                  <dt>{item().label}</dt>
+                  <dd>{item().value}</dd>
+                </div>
               )}
-            </li>
-          ))}
-        </ul>
-      );
-  }
+            </For>
+          </dl>
+        )}
+      </Match>
+      <Match when={props.block.type === "list" ? props.block : undefined}>
+        {(block) => (
+          <ul class="tool-list">
+            <For each={block().items} keyed={false}>
+              {(item) => (
+                <li class={item().state}>
+                  <span class="tool-list-title">{item().title}</span>
+                  {item().description && (
+                    <span class="tool-list-description">
+                      {item().description}
+                    </span>
+                  )}
+                </li>
+              )}
+            </For>
+          </ul>
+        )}
+      </Match>
+    </Switch>
+  );
 }
-
 const ICON = 14;
-
-function McpToolPreview({
-  appRef,
-  call,
-  result,
-}: {
+function McpToolPreview(props: {
   appRef: McpAppRef;
   call: ChatRenderData["tool"]["call"];
   result: unknown;
 }) {
-  const address = useContext(McpAppContext);
-  const t = useT();
-  if (!address) return null;
+  const address = useContext(McpAppContext),
+    translationDictionary = useTranslationDictionary();
   return (
-    <DisclosureScope id={`mcp-app:${appRef.id}`}>
-      <Row
-        defaultOpen
-        icon={<Shapes size={ICON} />}
-        verb="MCP App"
-        target={[!tauriWidgets() && t.mcpAppStatic, appRef.title]
-          .filter(Boolean)
-          .join(" · ")}
-        state={undefined}
-        status="done"
-      >
-        <McpAppPreview
-          address={address}
-          appRef={appRef}
-          toolCallId={call.id}
-          data={{ args: call.arguments, result }}
-        />
-      </Row>
-    </DisclosureScope>
+    <Show when={address()}>
+      {(current) => (
+        <DisclosureScope id={`mcp-app:${props.appRef.id}`}>
+          <Row
+            defaultOpen
+            icon={<Shapes size={ICON} />}
+            verb="MCP App"
+            target={[
+              !tauriWidgets() && translationDictionary().mcpAppStatic,
+              props.appRef.title,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            state={undefined}
+            status="done"
+          >
+            <McpAppPreview
+              address={current()}
+              appRef={props.appRef}
+              toolCallId={props.call.id}
+              data={{
+                args: props.call.arguments,
+                result: props.result,
+              }}
+            />
+          </Row>
+        </DisclosureScope>
+      )}
+    </Show>
   );
 }
-
-export const ToolBlock = memo(function ToolBlock(data: ChatRenderData["tool"]) {
-  const saved = useContext(SavedOutputContext);
-  const ranges = useContext(SyntaxRangesContext);
-  const final = data.state?.status === "done" || data.state?.status === "error";
-  const result = data.state?.result;
-  const app =
-    data.state?.status === "done" &&
-    result &&
-    typeof result === "object" &&
-    "details" in result
-      ? mcpAppRef(result.details)
-      : undefined;
-  return (
-    <ToolCallContext.Provider value={data.call.id}>
-      <SyntaxRangesContext.Provider value={ranges && !data.card}>
-        <SavedOutputContext.Provider value={saved && final && !data.card}>
-          <DisclosureScope id={`tool:${data.call.id}`}>
-            <ChatContent
-              kind="tool"
-              data={data}
-              contentKey={data.call.id}
-              builtin={BuiltinTool}
-            />
-            {app && (
-              <McpToolPreview appRef={app} call={data.call} result={result} />
-            )}
-          </DisclosureScope>
-        </SavedOutputContext.Provider>
-      </SyntaxRangesContext.Provider>
-    </ToolCallContext.Provider>
+export function ToolBlock(data: ChatRenderData["tool"]) {
+  const saved = useContext(SavedOutputContext),
+    ranges = useContext(SyntaxRangesContext);
+  const final = createMemo(
+    () => data.state?.status === "done" || data.state?.status === "error",
   );
-});
-
-export function BuiltinTool({
-  data: { call, state, live, card },
-}: ChatRendererProps<"tool">) {
-  const t = useT();
-  const status = tone(state, live);
-  if (card)
-    return (
-      <Row
-        icon={<Plug size={ICON} />}
-        verb={card.title}
-        target={card.target ?? ""}
-        meta={card.meta}
-        state={state}
-        status={status}
-      >
-        {card.body?.map((block, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: Card blocks are ordered data.
-          <CardBlock key={index} block={block} />
-        ))}
-      </Row>
-    );
-  const args = (call.arguments ?? {}) as Record<string, unknown>;
-  const path = str(args.path);
-  const widget = WIDGET_TOOLS.has(call.name) && widgetFromTool(args);
-  if (widget)
-    return (
-      <Row
-        defaultOpen
-        icon={<Shapes size={ICON} />}
-        verb={t.Visualize}
-        target={widget.title ?? ""}
-        state={state}
-        status={status}
-      >
-        <WidgetFrame block={widget} streaming={status === "running"} />
-      </Row>
-    );
-  if (SHELL_TOOLS.has(call.name))
-    return (
-      <Shell
-        command={str(args.command)}
-        state={state}
-        status={status}
-        language={call.name}
-        timeout={typeof args.timeout === "number" ? args.timeout : undefined}
-      />
-    );
-  switch (call.name) {
-    case "read": {
-      const offset = Number(args.offset) || 0;
-      const limit = Number(args.limit) || 0;
-      return (
+  const result = createMemo(() => data.state?.result);
+  const app = createMemo(() => {
+    const value = result();
+    return data.state?.status === "done" &&
+      value &&
+      typeof value === "object" &&
+      "details" in value
+      ? mcpAppRef(value.details)
+      : undefined;
+  });
+  return (
+    <For each={[data.call.id]} keyed={(id) => id}>
+      {(id) => (
+        <ToolCallContext value={id}>
+          <SyntaxRangesContext value={() => ranges() && !data.card}>
+            <SavedOutputContext value={() => saved() && final() && !data.card}>
+              <DisclosureScope id={`tool:${id()}`}>
+                <ChatContent
+                  kind="tool"
+                  data={data}
+                  contentKey={id()}
+                  builtin={BuiltinTool}
+                />
+                <Show when={app()}>
+                  {(appRef) => (
+                    <McpToolPreview
+                      appRef={appRef()}
+                      call={data.call}
+                      result={result()}
+                    />
+                  )}
+                </Show>
+              </DisclosureScope>
+            </SavedOutputContext>
+          </SyntaxRangesContext>
+        </ToolCallContext>
+      )}
+    </For>
+  );
+}
+export function BuiltinTool(props: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary(),
+    call = createMemo(() => props.data.call),
+    state = createMemo(() => props.data.state);
+  const card = createMemo(() => props.data.card),
+    status = createMemo(() => tone(state(), props.data.live));
+  const args = createMemo(() => call().arguments ?? noArgs),
+    path = createMemo(() => str(args().path));
+  const widget = createMemo(() =>
+    WIDGET_TOOLS.has(call().name) ? widgetFromTool(args()) : undefined,
+  );
+  const timeout = createMemo(() => {
+    const value = args().timeout;
+    return typeof value === "number" ? value : undefined;
+  });
+  const readRange = createMemo(() => {
+    const offset = Number(args().offset) || 0,
+      limit = Number(args().limit) || 0;
+    return offset || limit
+      ? `L${offset || 1}${limit ? `–${(offset || 1) + limit - 1}` : "+"}`
+      : undefined;
+  });
+  const diff = createMemo(() => {
+    const result = state()?.result;
+    if (!result || typeof result !== "object" || !("details" in result))
+      return "";
+    const details = result.details;
+    return details && typeof details === "object" && "diff" in details
+      ? str(details.diff)
+      : "";
+  });
+  const stats = createMemo(() => diffStats(diff())),
+    written = createMemo(() => str(args().content));
+  return (
+    <Switch
+      fallback={
+        <Row
+          icon={<Plug size={ICON} />}
+          verb={call().name}
+          target={JSON.stringify(args())}
+          state={state()}
+          status={status()}
+        >
+          <pre class="tool-code">{JSON.stringify(args(), null, 2)}</pre>
+          <ToolResultContent result={state()?.result} />
+        </Row>
+      }
+    >
+      <Match when={card()}>
+        {(current) => (
+          <Row
+            icon={<Plug size={ICON} />}
+            verb={current().title}
+            target={current().target ?? ""}
+            meta={current().meta}
+            state={state()}
+            status={status()}
+          >
+            <Show when={current().body} fallback={<Output state={state()} />}>
+              {(blocks) => (
+                <For each={blocks()} keyed={false}>
+                  {(block) => <CardBlock block={block()} />}
+                </For>
+              )}
+            </Show>
+          </Row>
+        )}
+      </Match>
+      <Match when={widget()}>
+        {(block) => (
+          <Row
+            defaultOpen
+            icon={<Shapes size={ICON} />}
+            verb={translationDictionary().Visualize}
+            target={block().title ?? ""}
+            state={state()}
+            status={status()}
+          >
+            <WidgetFrame block={block()} streaming={status() === "running"} />
+          </Row>
+        )}
+      </Match>
+      <Match when={SHELL_TOOLS.has(call().name)}>
+        <Shell
+          command={str(args().command)}
+          state={state()}
+          status={status()}
+          language={call().name}
+          timeout={timeout()}
+        />
+      </Match>
+      <Match when={isWebSearch(call().name)}>
+        <WebSearch args={args()} state={state()} status={status()} />
+      </Match>
+      <Match when={call().name === "codemode"}>
+        <Row
+          icon={<SquareFunction size={ICON} />}
+          verb="CodeMode"
+          target={codeSummary(str(args().code))}
+          state={state()}
+          status={status()}
+        >
+          <pre class="tool-code">
+            <CodeText
+              text={str(args().code)}
+              language={languageFromPath("script.js")}
+            />
+          </pre>
+          <Output state={state()} />
+        </Row>
+      </Match>
+      <Match when={call().name === "read"}>
         <Row
           icon={<FileText size={ICON} />}
-          verb={t.Read}
-          target={path}
-          meta={
-            offset || limit
-              ? `L${offset || 1}${limit ? `–${(offset || 1) + limit - 1}` : "+"}`
-              : undefined
-          }
-          state={state}
-          status={status}
+          verb={translationDictionary().Read}
+          target={path()}
+          meta={readRange()}
+          state={state()}
+          status={status()}
         >
           <Output
-            state={state}
-            language={status === "error" ? undefined : languageFromPath(path)}
+            state={state()}
+            language={
+              status() === "error" ? undefined : languageFromPath(path())
+            }
           />
         </Row>
-      );
-    }
-    case "grep":
-      return <Grep args={args} state={state} status={status} />;
-    case "find":
-      return (
+      </Match>
+      <Match when={call().name === "grep"}>
+        <Grep args={args()} state={state()} status={status()} />
+      </Match>
+      <Match when={call().name === "find"}>
         <Row
           icon={<Search size={ICON} />}
-          verb={t["Find files"]}
-          target={`${str(args.pattern)}${path ? `  ${path}` : ""}`}
-          state={state}
-          status={status}
+          verb={translationDictionary()["Find files"]}
+          target={`${str(args().pattern)}${path() ? `  ${path()}` : ""}`}
+          state={state()}
+          status={status()}
         />
-      );
-    case "ls":
-      return (
+      </Match>
+      <Match when={call().name === "ls"}>
         <Row
           icon={<Folder size={ICON} />}
-          verb={t.List}
-          target={path || "."}
-          state={state}
-          status={status}
+          verb={translationDictionary().List}
+          target={path() || "."}
+          state={state()}
+          status={status()}
         />
-      );
-    case "edit": {
-      const details = (state?.result as { details?: { diff?: unknown } })
-        ?.details;
-      const diff = str(details?.diff);
-      const { added, removed } = diffStats(diff);
-      return (
+      </Match>
+      <Match when={call().name === "edit"}>
         <Row
           defaultOpen
           icon={<Pencil size={ICON} />}
-          verb={t.Edit}
-          target={path}
+          verb={translationDictionary().Edit}
+          target={path()}
+          state={state()}
+          status={status()}
           meta={
-            diff && (
+            diff() && (
               <>
-                <span className="tool-add">+{added}</span>
-                <span className="tool-del">−{removed}</span>
+                <span class="tool-add">+{stats().added}</span>
+                <span class="tool-del">−{stats().removed}</span>
               </>
             )
           }
-          state={state}
-          status={status}
         >
-          {diff && state?.status === "done" ? (
-            <Diff text={diff} path={path} numbered />
-          ) : (
-            <Output state={state} />
-          )}
+          <Show
+            when={!!diff() && state()?.status === "done"}
+            fallback={<Output state={state()} />}
+          >
+            <Diff text={diff()} path={path()} numbered />
+          </Show>
         </Row>
-      );
-    }
-    case "write": {
-      const content = str(args.content);
-      return (
+      </Match>
+      <Match when={call().name === "write"}>
         <Row
           defaultOpen
           icon={<FilePlus size={ICON} />}
-          verb={t.Write}
-          target={path}
-          meta={<span className="tool-add">+{content.split("\n").length}</span>}
-          state={state}
-          status={status}
+          verb={translationDictionary().Write}
+          target={path()}
+          meta={<span class="tool-add">+{written().split("\n").length}</span>}
+          state={state()}
+          status={status()}
         >
-          {state?.status === "error" ? (
-            <Output state={state} />
-          ) : (
-            <pre className="tool-code">
-              <CodeText text={content} language={languageFromPath(path)} />
+          <Show
+            when={state()?.status !== "error"}
+            fallback={<Output state={state()} />}
+          >
+            <pre class="tool-code">
+              <CodeText text={written()} language={languageFromPath(path())} />
             </pre>
-          )}
+          </Show>
         </Row>
-      );
-    }
-    default:
-      return (
-        <Row
-          icon={<Plug size={ICON} />}
-          verb={call.name}
-          target={JSON.stringify(args)}
-          state={state}
-          status={status}
-        >
-          <pre className="tool-code">{JSON.stringify(args, null, 2)}</pre>
-          <ToolResultContent result={state?.result} />
-        </Row>
-      );
-  }
+      </Match>
+    </Switch>
+  );
 }
-
 type ToolGroupProps = {
   calls: ToolCall[];
   tools: Transcript["tools"];
   live: boolean;
   cards?: Record<string, ToolCard>;
-  target?: { toolCallId: string; serial: number };
+  target?: {
+    toolCallId: string;
+    serial: number;
+  };
 };
 
 /** Two or more consecutive read/grep/find/ls calls, collapsed into one row. */
-export const ToolGroup = memo(
-  function ToolGroup({ calls, tools, live, cards, target }: ToolGroupProps) {
-    const t = useT();
-    const tones = calls.map((call) => tone(tools[call.id], live));
-    const running = tones.includes("running");
-    const failed = tones.includes("error");
-    const count = (...names: string[]) =>
-      calls.filter((call) => names.includes(call.name)).length;
-    return (
-      <Details
-        name={`group:${calls[0]?.id}`}
-        className={`tool-row tool-group ${running ? "running" : failed ? "error" : "done"}`}
-        summary={
-          <summary>
-            <Layers size={ICON} />
-            <span className="tool-verb">{t.Explored}</span>
-            <span className="tool-target">
-              {t.exploreSummary(
-                count("read"),
-                count("grep", "find"),
-                count("ls"),
-              )}
-            </span>
-            <span className="tool-meta">
-              {running && <Spinner size={12} />}
-              {!running && failed && (
-                <span className="tool-failed">{t.Failed}</span>
-              )}
-              <Chevron />
-            </span>
-          </summary>
-        }
-      >
-        {() => (
-          <div className="tool-group-body">
-            {calls.map((call) => (
-              <DisclosureScope
-                key={call.id}
-                id={`call:${call.id}`}
-                reveal={target?.toolCallId === call.id ? target.serial : 0}
-              >
-                <ToolBlock
-                  call={call}
-                  state={tools[call.id]}
-                  live={live}
-                  card={cards?.[call.id]}
-                />
-              </DisclosureScope>
-            ))}
-          </div>
-        )}
-      </Details>
-    );
-  },
-  (previous, next) =>
-    previous.live === next.live &&
-    previous.target?.toolCallId === next.target?.toolCallId &&
-    previous.target?.serial === next.target?.serial &&
-    previous.calls.length === next.calls.length &&
-    previous.calls.every(
-      (call, index) =>
-        call === next.calls[index] &&
-        previous.tools[call.id] === next.tools[call.id] &&
-        previous.cards?.[call.id] === next.cards?.[call.id],
-    ),
-);
-
-export const ThinkingBlock = memo(function ThinkingBlock(
-  data: ChatRenderData["thinking"],
-) {
-  return <ChatContent kind="thinking" data={data} builtin={BuiltinThinking} />;
-});
-
-export function BuiltinThinking({
-  data: { text, label, active },
-}: ChatRendererProps<"thinking">) {
-  const t = useT();
-  if (active)
-    return (
-      <div className="thinking active">
-        <Brain size={ICON} />
-        <span className="thinking-shimmer">{t["Thinking…"]}</span>
-      </div>
-    );
+export const ToolGroup = function ToolGroup(_props9: ToolGroupProps) {
+  const translationDictionary = useTranslationDictionary();
+  const tones = createMemo(() =>
+    _props9.calls.map((call) => tone(_props9.tools[call.id], _props9.live)),
+  );
+  const running = createMemo(() => tones().includes("running"));
+  const failed = createMemo(() => tones().includes("error"));
+  const count = (...names: string[]) =>
+    _props9.calls.filter((call) => names.includes(call.name)).length;
+  const revealFor = (id: string) => {
+    const target = _props9.target;
+    return target?.toolCallId === id ? target.serial : 0;
+  };
   return (
     <Details
-      className="thinking"
-      defaultOpen
+      name={`group:${_props9.calls[0]?.id}`}
+      class={`tool-row tool-group ${running() ? "running" : failed() ? "error" : "done"}`}
       summary={
         <summary>
-          <Brain size={ICON} />
-          {label}
-          {text && <Chevron />}
+          <Layers size={ICON} />
+          <span class="tool-verb">{translationDictionary().Explored}</span>
+          <span class="tool-target">
+            {translationDictionary().exploreSummary(
+              count("read"),
+              count("grep", "find"),
+              count("ls"),
+            )}
+          </span>
+          <span class="tool-meta">
+            {running() && <Spinner size={12} />}
+            {!running() && failed() && (
+              <span class="tool-failed">{translationDictionary().Failed}</span>
+            )}
+            <Chevron />
+          </span>
         </summary>
       }
     >
-      {() =>
-        text && (
-          <div className="thinking-body">
-            <Markdown text={text} />
-          </div>
-        )
-      }
+      {() => (
+        <div class="tool-group-body">
+          {
+            <For each={_props9.calls} keyed={(call) => call.id}>
+              {(_item3, _index3) => (
+                <DisclosureScope
+                  id={`call:${_item3().id}`}
+                  reveal={revealFor(_item3().id)}
+                >
+                  <ToolBlock
+                    call={_item3()}
+                    state={_props9.tools[_item3().id]}
+                    live={_props9.live}
+                    card={_props9.cards?.[_item3().id]}
+                  />
+                </DisclosureScope>
+              )}
+            </For>
+          }
+        </div>
+      )}
     </Details>
   );
+};
+export const ThinkingBlock = function ThinkingBlock(
+  data: ChatRenderData["thinking"],
+) {
+  return <ChatContent kind="thinking" data={data} builtin={BuiltinThinking} />;
+};
+export function BuiltinThinking(props: ChatRendererProps<"thinking">) {
+  const translationDictionary = useTranslationDictionary();
+  return (
+    <>
+      {props.data.active ? (
+        <div class="thinking active">
+          <Brain size={ICON} />
+          <span class="thinking-shimmer">
+            {translationDictionary()["Thinking…"]}
+          </span>
+        </div>
+      ) : (
+        <Details
+          class="thinking"
+          defaultOpen
+          summary={
+            <summary>
+              <Brain size={ICON} />
+              {props.data.label}
+              {props.data.text && <Chevron />}
+            </summary>
+          }
+        >
+          {() => (
+            <>
+              {props.data.text && (
+                <div class="thinking-body">
+                  <Markdown text={props.data.text} />
+                </div>
+              )}
+            </>
+          )}
+        </Details>
+      )}
+    </>
+  );
 }
-
 /** Folds a finished response's work (thinking, tools, interim text) above its final answer. */
-export function WorkToggle({
-  open,
-  tools,
-  onToggle,
-}: {
+export function WorkToggle(_props1: {
   open: boolean;
   tools: number;
   onToggle: () => void;
 }) {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   return (
     <button
       type="button"
-      className="work-toggle"
-      aria-expanded={open}
-      onClick={onToggle}
+      class="work-toggle"
+      aria-expanded={attributeValue(_props1.open)}
+      onClick={_props1.onToggle}
     >
       <Chevron />
-      {open ? t["Hide work"] : t["Show work"]}
-      {tools > 0 && (
-        <span className="work-toggle-meta">{t.toolCalls(tools)}</span>
+      {_props1.open
+        ? translationDictionary()["Hide work"]
+        : translationDictionary()["Show work"]}
+      {_props1.tools > 0 && (
+        <span class="work-toggle-meta">
+          {translationDictionary().toolCalls(_props1.tools)}
+        </span>
       )}
     </button>
   );
 }
-
 export { Row as ToolRow, tone as toolTone };

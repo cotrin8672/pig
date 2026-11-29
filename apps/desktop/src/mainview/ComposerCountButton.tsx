@@ -1,31 +1,31 @@
-import type { LucideIcon } from "lucide-react";
-import type { ComponentPropsWithRef } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { ComponentProps, Dynamic } from "@solidjs/web";
+import { omit } from "solid-js";
+import { attributeValue } from "./element-attributes";
+import type { LucideIcon } from "./lucide";
 import "./primitives/button.css";
 import "./composer-count-button.css";
-
-export function ComposerCountButton({
-  icon: Icon,
-  count,
-  warning,
-  live,
-  ...button
-}: Omit<ComponentPropsWithRef<"button">, "children" | "className" | "type"> & {
-  icon: LucideIcon;
-  count: number | string;
-  "aria-label": string;
-  warning?: boolean;
-  live?: boolean;
-}) {
+export function ComposerCountButton(
+  _props: Omit<ComponentProps<"button">, "children" | "class" | "type"> & {
+    icon: LucideIcon;
+    count: number | string;
+    "aria-label": string;
+    warning?: boolean;
+    live?: boolean;
+  },
+) {
+  const button = omit(_props, "icon", "count", "warning", "live");
   return (
     <button
       {...button}
-      className="session-indicator"
+      class="session-indicator"
       type="button"
-      data-warning={warning}
-      data-live={live}
+      data-warning={attributeValue(_props.warning)}
+      data-live={attributeValue(_props.live)}
     >
-      <Icon size={13} aria-hidden="true" />
-      <span>{count}</span>
+      <Dynamic component={_props.icon} size={13} aria-hidden="true" />
+      <span>{_props.count}</span>
     </button>
   );
 }

@@ -1,12 +1,18 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./button.css";
 
-export function Button({
-  variant = "secondary",
-  type = "button",
-  ...props
-}: Omit<ComponentPropsWithoutRef<"button">, "className"> & {
-  variant?: "primary" | "secondary";
-}) {
-  return <button {...props} type={type} className={variant} />;
+export function Button(
+  props: Omit<JSX.IntrinsicElements["button"], "class"> & {
+    variant?: "primary" | "secondary";
+  },
+) {
+  const button = omit(props, "variant", "type");
+  return (
+    <button
+      {...button}
+      type={props.type ?? "button"}
+      class={props.variant ?? "secondary"}
+    />
+  );
 }

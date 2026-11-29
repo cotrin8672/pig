@@ -1,20 +1,24 @@
 import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { flushSync } from "react-dom";
-import type { ChatSnapshot } from "./chat-snapshot";
-import { addressKey, prependHistory, sameAddress } from "./chat-snapshot";
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  getOwner,
+  isDisposed,
+  onCleanup,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+import {
+  addressKey,
+  type ChatSnapshot,
+  prependHistory,
+  sameAddress,
+} from "./chat-snapshot";
 import { rpc } from "./rpc";
 import { isStaleSessionRead, showError, useStore } from "./store";
 
-// Publish each page atomically, but don't mount a whole page of rich text in one frame.
 const ROWS_PER_FRAME = 8;
-
 function cursorKey(snapshot: ChatSnapshot) {
   const cursor = snapshot.transcript.history;
   return cursor?.before
@@ -28,130 +32,151 @@ function cursorKey(snapshot: ChatSnapshot) {
 
 /** Prefetch one page near the top; retain all loaded history and native scrolling. */
 export function useHistoryPaging(
-  snapshot: ChatSnapshot,
-  thread: RefObject<HTMLElement | null>,
+  snapshot: Accessor<ChatSnapshot>,
+  thread: Accessor<HTMLElement | null | undefined>,
   preparePrepend: () => void,
 ) {
-  const edge = useRef<HTMLDivElement>(null);
-  const latest = useRef({ snapshot, preparePrepend });
-  latest.current = { snapshot, preparePrepend };
-  const generation = useRef(0);
-  const flights = useRef(
-    new Map<string, { generation: number; promise: Promise<void> }>(),
-  );
-  const failure = useRef<
-    { key: string; message: string; retryAt: number } | undefined
-  >(undefined);
-  const [error, setError] = useState<typeof failure.current>();
-  const [pending, setPending] = useState<string>();
-  const [reveal, setReveal] = useState<{
+  const owner = getOwner();
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
+  const alive = () => !disposed && (!owner || !isDisposed(owner));
+  const [edge, bindEdge] = createSignal<HTMLDivElement>();
+  const root = createMemo(() => {
+    edge();
+    return thread();
+  });
+  type Failure = { key: string; message: string; retryAt: number };
+  type Reveal = {
+    owner: string;
     first: string;
     revision: string;
     hidden: number;
-  }>();
-  const hiddenRecords =
-    reveal &&
-    reveal.revision === snapshot.transcript.history?.revision &&
-    reveal.first === snapshot.transcript.records[0]?.id
-      ? reveal.hidden
+  };
+  let failure: Failure | undefined,
+    scrollingUntil = 0,
+    batchSize = ROWS_PER_FRAME;
+  const flights = new Map<string, Promise<void>>();
+  const [error, setError] = createSignal<Failure>();
+  const [pending, setPending] = createSignal<string>();
+  const [reveal, setReveal] = createSignal<Reveal>();
+  const hiddenRecords = createMemo(() => {
+    const current = snapshot(),
+      batch = reveal();
+    return batch &&
+      batch.owner === addressKey(current.address) &&
+      batch.revision === current.transcript.history?.revision &&
+      batch.first === current.transcript.records[0]?.id
+      ? batch.hidden
       : 0;
-  const key = hiddenRecords ? undefined : cursorKey(snapshot);
-  const scrollingUntil = useRef(0);
-  const batchSize = useRef(ROWS_PER_FRAME);
-  useLayoutEffect(() => {
-    const root = thread.current;
-    if (!root) return;
+  });
+  const key = createMemo(() =>
+    hiddenRecords() ? undefined : cursorKey(snapshot()),
+  );
+  createEffect(root, (element) => {
+    if (!element) return;
     const scrolling = () => {
-      scrollingUntil.current = performance.now() + 120;
+      scrollingUntil = performance.now() + 120;
     };
     const events = ["wheel", "touchmove", "keydown"] as const;
     for (const event of events)
-      root.addEventListener(event, scrolling, { passive: true });
+      element.addEventListener(event, scrolling, { passive: true });
     return () => {
-      for (const event of events) root.removeEventListener(event, scrolling);
-      scrollingUntil.current = 0;
+      for (const event of events) element.removeEventListener(event, scrolling);
+      scrollingUntil = 0;
     };
-  }, [thread]);
+  });
+  createEffect(
+    createMemo(
+      () => ({ batch: reveal(), hidden: hiddenRecords(), root: root() }),
+      { equals: shallow },
+    ),
+    (state) => {
+      const batch = state.batch;
+      if (!batch || !state.hidden || !state.root) return;
+      let frame = 0,
+        cancelled = false;
+      const mountBatch = () => {
+        if (cancelled || !alive()) return;
+        const current = snapshot();
+        if (
+          addressKey(current.address) !== batch.owner ||
+          current.transcript.history?.revision !== batch.revision ||
+          current.transcript.records[0]?.id !== batch.first
+        )
+          return;
+        const element = thread();
+        if (
+          performance.now() < scrollingUntil &&
+          element &&
+          element.scrollTop > element.clientHeight
+        ) {
+          frame = requestAnimationFrame(mountBatch);
+          return;
+        }
+        const start = performance.now(),
+          count = batchSize;
+        preparePrepend();
+        flush(() =>
+          setReveal((current) =>
+            current !== batch
+              ? current
+              : current.hidden > count
+                ? { ...current, hidden: current.hidden - count }
+                : undefined,
+          ),
+        );
+        batchSize =
+          performance.now() - start > 8
+            ? Math.max(1, Math.floor(count / 2))
+            : Math.min(ROWS_PER_FRAME, count + 1);
+      };
+      frame = requestAnimationFrame(mountBatch);
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+      };
+    },
+  );
 
-  useLayoutEffect(() => {
-    if (!hiddenRecords) return;
-    let frame: number;
-    const mountBatch = () => {
-      const root = thread.current;
-      // Let the gesture run uninterrupted unless the reader needs more runway.
-      if (
-        performance.now() < scrollingUntil.current &&
-        root &&
-        root.scrollTop > root.clientHeight
-      ) {
-        frame = requestAnimationFrame(mountBatch);
-        return;
-      }
-      const start = performance.now();
-      const count = batchSize.current;
-      latest.current.preparePrepend();
-      flushSync(() =>
-        setReveal((batch) =>
-          batch && batch.hidden > count
-            ? { ...batch, hidden: batch.hidden - count }
-            : undefined,
-        ),
-      );
-      // Leave room for input and paint when a batch contains expensive turns.
-      batchSize.current =
-        performance.now() - start > 8
-          ? Math.max(1, Math.floor(count / 2))
-          : Math.min(ROWS_PER_FRAME, count + 1);
-    };
-    frame = requestAnimationFrame(mountBatch);
-    return () => cancelAnimationFrame(frame);
-  }, [hiddenRecords, thread]);
-
-  useLayoutEffect(() => {
-    generation.current++;
-    return () => {
-      generation.current++;
-    };
-  }, []);
-
-  const loadEarlier = useCallback((): Promise<void> => {
-    const current = latest.current.snapshot;
-    const cursor = current.transcript.history;
-    if (!key || key !== cursorKey(current) || !cursor?.before)
+  function loadEarlier(): Promise<void> {
+    if (!alive()) return Promise.resolve();
+    const current = snapshot(),
+      requestKey = key(),
+      cursor = current.transcript.history;
+    if (!requestKey || requestKey !== cursorKey(current) || !cursor?.before)
       return Promise.resolve();
     const saved = useStore.getState().snapshots[current.info.id];
     if (
       !saved ||
       !sameAddress(saved.address, current.address) ||
-      cursorKey(saved) !== key
+      cursorKey(saved) !== requestKey
     )
       return Promise.resolve();
-    const token = generation.current;
-    const existing = flights.current.get(key);
-    if (existing?.generation === token) return existing.promise;
-    const { before, revision } = cursor;
-    const owner = current.address;
-    const isCurrent = () =>
-      generation.current === token &&
-      cursorKey(latest.current.snapshot) === key;
-    failure.current = undefined;
+    const existing = flights.get(requestKey);
+    if (existing) return existing;
+    const { before, revision } = cursor,
+      address = current.address,
+      sessionId = current.info.id;
+    const isCurrent = () => alive() && cursorKey(snapshot()) === requestKey;
+    failure = undefined;
     setError(undefined);
-    setPending(key);
-    const flight = { generation: token, promise: Promise.resolve() };
-    flights.current.set(key, flight);
-    flight.promise = (async () => {
+    setPending(requestKey);
+    const flight = Promise.resolve().then(async () => {
       try {
+        if (!isCurrent()) return;
         const page = await rpc.request.getSessionHistory({
-          ...owner,
+          ...address,
           revision,
           before,
         });
         if (!isCurrent()) return;
-        const authoritative = useStore.getState().snapshots[current.info.id];
+        const authoritative = useStore.getState().snapshots[sessionId];
         if (
           !authoritative ||
-          !sameAddress(authoritative.address, owner) ||
-          cursorKey(authoritative) !== key
+          !sameAddress(authoritative.address, address) ||
+          cursorKey(authoritative) !== requestKey
         )
           return;
         if (!page.history || page.history.revision !== revision)
@@ -162,120 +187,138 @@ export function useHistoryPaging(
           throw new Error("History cursor did not advance");
         const next = prependHistory(authoritative, page, before);
         if (next === authoritative) return;
-        flushSync(() => {
-          latest.current.preparePrepend();
+        flush(() => {
+          preparePrepend();
           if (page.records.length)
             setReveal({
+              owner: addressKey(address),
               first: page.records[0].id,
               revision,
               hidden: page.records.length,
             });
           useStore.setState((state) => ({
-            snapshots: { ...state.snapshots, [current.info.id]: next },
+            snapshots: { ...state.snapshots, [sessionId]: next },
           }));
         });
       } catch (cause) {
         if (!isCurrent() || isStaleSessionRead(cause)) return;
         const failed = {
-          key,
+          key: requestKey,
           message: String(cause),
           retryAt: performance.now() + 500,
         };
-        failure.current = failed;
+        failure = failed;
         setError(failed);
         showError(cause);
       } finally {
-        if (flights.current.get(key) === flight) flights.current.delete(key);
-        if (generation.current === token)
-          setPending((active) => (active === key ? undefined : active));
+        if (flights.get(requestKey) === flight) flights.delete(requestKey);
+        if (alive())
+          setPending((active) => (active === requestKey ? undefined : active));
       }
-    })();
-    return flight.promise;
-  }, [key]);
-
-  useEffect(() => {
-    const root = thread.current;
-    const sentinel = edge.current;
-    if (!key || !root || !sentinel) return;
-    let disposed = false;
-    let nearTop = false;
-    let observedHeight: number | undefined;
-    let observer: IntersectionObserver;
-    const request = () => {
-      if (
-        !disposed &&
-        nearTop &&
-        root.clientHeight > 0 &&
-        failure.current?.key !== key
-      )
-        void loadEarlier();
-    };
-    const observe = () => {
-      if (disposed) return;
-      const height = root.clientHeight;
-      if (height === observedHeight) return;
-      observedHeight = height;
-      observer?.disconnect();
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (disposed) return;
-          nearTop = entries.some((entry) => entry.isIntersecting);
-          if (!nearTop && failure.current?.key === key) {
-            failure.current = undefined;
-            setError(undefined);
-          }
+    });
+    flights.set(requestKey, flight);
+    return flight;
+  }
+  createEffect(
+    createMemo(() => [key(), root(), edge()] as const, { equals: shallow }),
+    ([requestKey, element, sentinel]) => {
+      if (!requestKey || !element || !sentinel) return;
+      let disposed = false,
+        nearTop = false,
+        observedHeight: number | undefined,
+        observer: IntersectionObserver | undefined;
+      const request = () => {
+        if (
+          !disposed &&
+          alive() &&
+          cursorKey(snapshot()) === requestKey &&
+          nearTop &&
+          element.clientHeight > 0 &&
+          failure?.key !== requestKey
+        )
+          void loadEarlier();
+      };
+      const observe = () => {
+        if (disposed) return;
+        const height = element.clientHeight;
+        if (height === observedHeight) return;
+        observedHeight = height;
+        observer?.disconnect();
+        observer = new IntersectionObserver(
+          (entries) => {
+            if (disposed) return;
+            nearTop = entries.some((entry) => entry.isIntersecting);
+            if (!nearTop && failure?.key === requestKey) {
+              failure = undefined;
+              setError(undefined);
+            }
+            request();
+          },
+          {
+            root: element,
+            rootMargin: `${Math.max(320, 3 * height)}px 0px 0px 0px`,
+          },
+        );
+        observer.observe(sentinel);
+      };
+      observe();
+      const resize = new ResizeObserver(observe);
+      resize.observe(element);
+      const retry = () => {
+        if (failure?.key === requestKey) {
+          failure = undefined;
+          setError(undefined);
           request();
-        },
-        {
-          root,
-          rootMargin: `${Math.max(320, 3 * height)}px 0px 0px 0px`,
-        },
-      );
-      observer.observe(sentinel);
-    };
-    observe();
-    const resize = new ResizeObserver(observe);
-    resize.observe(root);
-    const retry = () => {
-      if (failure.current?.key === key) {
-        failure.current = undefined;
-        setError(undefined);
-        request();
-      }
-    };
-    const retryOnIntent = (event: Event) => {
-      if (event instanceof WheelEvent && event.deltaY >= 0) return;
-      if (
-        event instanceof KeyboardEvent &&
-        !["ArrowUp", "PageUp", "Home"].includes(event.key)
-      )
-        return;
-      const failed = failure.current;
-      if (nearTop && failed?.key === key && performance.now() >= failed.retryAt)
-        retry();
-    };
-    root.addEventListener("wheel", retryOnIntent, { passive: true });
-    root.addEventListener("keydown", retryOnIntent);
-    root.addEventListener("touchstart", retryOnIntent, { passive: true });
-    window.addEventListener("focus", retry);
-    window.addEventListener("online", retry);
-    return () => {
-      disposed = true;
-      observer.disconnect();
-      resize.disconnect();
-      root.removeEventListener("wheel", retryOnIntent);
-      root.removeEventListener("keydown", retryOnIntent);
-      root.removeEventListener("touchstart", retryOnIntent);
-      window.removeEventListener("focus", retry);
-      window.removeEventListener("online", retry);
-    };
-  }, [key, loadEarlier, thread]);
-
+        }
+      };
+      const retryOnIntent = (event: Event) => {
+        if (event instanceof WheelEvent && event.deltaY >= 0) return;
+        if (
+          event instanceof KeyboardEvent &&
+          !["ArrowUp", "PageUp", "Home"].includes(event.key)
+        )
+          return;
+        const failed = failure;
+        if (
+          nearTop &&
+          failed?.key === requestKey &&
+          performance.now() >= failed.retryAt
+        )
+          retry();
+      };
+      element.addEventListener("wheel", retryOnIntent, { passive: true });
+      element.addEventListener("keydown", retryOnIntent);
+      element.addEventListener("touchstart", retryOnIntent, { passive: true });
+      window.addEventListener("focus", retry);
+      window.addEventListener("online", retry);
+      return () => {
+        disposed = true;
+        observer?.disconnect();
+        resize.disconnect();
+        element.removeEventListener("wheel", retryOnIntent);
+        element.removeEventListener("keydown", retryOnIntent);
+        element.removeEventListener("touchstart", retryOnIntent);
+        window.removeEventListener("focus", retry);
+        window.removeEventListener("online", retry);
+      };
+    },
+  );
   return {
-    edge,
-    hiddenRecords,
+    edge: bindEdge,
+    get hiddenRecords() {
+      return hiddenRecords();
+    },
     loadEarlier,
-    loadingHistory: !!key && pending === key,
-    historyError: error?.key === key ? error?.message : undefined,
+    get loadingHistory() {
+      const current = key();
+      return current !== undefined && pending() === current;
+    },
+    get historyError() {
+      const current = key(),
+        failed = error();
+      return current !== undefined && failed?.key === current
+        ? failed.message
+        : undefined;
+    },
   };
 }

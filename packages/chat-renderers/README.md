@@ -11,16 +11,16 @@
 
 ```tsx
 import { defineChatRenderers, type ChatRendererProps } from "@pig/chat-renderers";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 
-function LensView({ data, DefaultRenderer }: ChatRendererProps<"tool">) {
-  const [expanded, setExpanded] = useState(false);
+function LensView(props: ChatRendererProps<"tool">) {
+  const [expanded, setExpanded] = createSignal(false);
   return <section>
-    <button type="button" onClick={() => setExpanded(!expanded)}>
-      {data.call.name} · {data.state?.status ?? "waiting"}
+    <button type="button" onClick={() => setExpanded(value => !value)}>
+      {props.data.call.name} · {props.data.state?.status ?? "waiting"}
     </button>
-    {expanded && <pre>{JSON.stringify(data.state?.result, null, 2)}</pre>}
-    <DefaultRenderer />
+    {expanded() && <pre>{JSON.stringify(props.data.state?.result, null, 2)}</pre>}
+    <props.DefaultRenderer />
   </section>;
 }
 
@@ -37,8 +37,9 @@ pi-lens 等の **実際の登録ツール名** と結果スキーマに条件を
 
 ## 共通シグネチャ
 
-すべて `ChatRendererProps<Kind>` の `{ data, DefaultRenderer }` を受け取る React コンポーネントです。
-Hooks、関数コンポーネント、class、memo/forwardRef を使用できます。`component` は通常の React 要素として描画されます。
+すべて `ChatRendererProps<Kind>` のpropsを受け取るネイティブ Solid 2 関数コンポーネントです。
+更新する値はJSX・memo内で `props.data` 等から読み、setup時にpropsを分割代入しないでください。
+状態には `createSignal`、派生値には `createMemo` を使います。React Hooks・class・memo/forwardRefや互換adapterは使用できません。
 
 | kind | data |
 |---|---|
@@ -65,25 +66,27 @@ Hooks、関数コンポーネント、class、memo/forwardRef を使用できま
 ### 組み込み pi-lens 表示
 
 pi-lens 4.4.11 の13個の登録ツールに組み込み `ChatRenderer` を用意しています。新規のカード用 CSS は使わず、既存 `ToolRow` と `ToolResultContent` を合成します。見出しは `pi-lens · references` 等の拡張名＋操作名とし、対象・件数・行範囲・プレビュー状態をまとめます。本文と usage footer は既存のコード風表示を使います。
-ユーザーの React 定義が最優先で、既存 `toolViews` のカードがある呼び出しは pi-lens の組み込み表示では捕捉しません。表示からツールを再実行したりファイルを変更したりはしません。
+ユーザー定義が最優先で、既存 `toolViews` のカードがある呼び出しは pi-lens の組み込み表示では捕捉しません。表示からツールを再実行したりファイルを変更したりはしません。
 `Tool details` の生 JSON 表示は汎用ツールを含めて行いません。`result.details` 自体は元データとして保持し、レンダラーの条件判定・状態や件数の表示に使います。
 
 ## Import と型補完
 
-`react` と JSX runtime はアプリの React と共有します。`@pig/chat-renderers` は実行時にローダーが提供します。
-相対 TS/TSX import とブラウザー用の JS 依存は bundle されます。`react-dom`、Node/Bun API、CSS・画像等の import はこの初版では非対応です。
+TSXはネイティブSolidコンパイラーで処理します。bare importの `solid-js` と `@solidjs/web` はアプリの実際のクライアントruntimeを共有し、`@pig/chat-renderers` は実行時にローダーが提供します。
+相対 TS/TSX import とブラウザー用の JS 依存は bundle されます。React／react-dom、Node/Bun API、CSS・画像等の import は非対応です。Solid runtimeの実ファイルを直接importしたり、別runtimeをbundleしたりしないでください。
 スタイルは inline style や既存の `--ds-*` CSS トークンを使ってください。CDN は不要です。
 
 設定ディレクトリに型補完用のローカル依存を入れる場合（このパッケージは未公開）:
 
 ```powershell
-mise exec -- pnpm add -D 'C:\path\to\pig\packages\chat-renderers' @types/react
+mise exec -- pnpm add -D 'C:\path\to\pig\packages\chat-renderers' solid-js@2.0.4 @solidjs/web@2.0.4
 ```
+
+型検査用のtsconfigは `jsx: "preserve"`、`jsxImportSource: "@solidjs/web"` を使います。
 
 ## 信頼境界
 
 **sandbox ではありません。** コンポーネントはアプリの WebView でコードとして実行され、ブラウザーが許す DOM・ネットワーク等にアクセスできます。
 Node/Bun import の拒否や Error Boundary はセキュリティ隔離ではなく、無限ループも止められません。
 出所不明のコードやモデル生成コードは確認せず配置しないでください。マッチ関数・描画でツールや操作を実行せず、top-level は宣言のみにします。
-コンポーネントの effect は適切に cleanup してください。CSS の全体変更や top-level の副作用は自動回収できません。
+購読・timer等は `createEffect` のapplyまたは `onSettled` からcleanupを返してください。CSS の全体変更や top-level の副作用は自動回収できません。
 TUI Widget にしか存在しない情報は取得できません。拡張の JSON 出力／custom entry など、実際に公開されたデータが必要です。

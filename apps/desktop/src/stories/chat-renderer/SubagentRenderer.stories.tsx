@@ -1,15 +1,16 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { SubagentRenderer } from "../../mainview/AgentToolRenderers";
 import { subagentParallel, subagentSingle } from "./agent-data";
 import { ToolSpecimen } from "./ToolSpecimen";
 import { atPhase } from "./tool-fixture";
-
 export default {
   title: "ChatRenderer/Extensions/SubagentRenderer",
   component: SubagentRenderer,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof SubagentRenderer>;
-
 export const States = {
   name: "SubagentRenderer",
   render: () => (
@@ -19,9 +20,18 @@ export const States = {
       example={subagentSingle.tool}
       renderer={SubagentRenderer}
       variants={[
-        { label: "複数エージェントの結果", tool: subagentParallel.tool },
-        { label: "実行中", tool: atPhase(subagentParallel, "running") },
-        { label: "実行失敗", tool: atPhase(subagentSingle, "error") },
+        {
+          label: "複数エージェントの結果",
+          tool: subagentParallel.tool,
+        },
+        {
+          label: "実行中",
+          tool: atPhase(subagentParallel, "running"),
+        },
+        {
+          label: "実行失敗",
+          tool: atPhase(subagentSingle, "error"),
+        },
       ]}
     />
   ),

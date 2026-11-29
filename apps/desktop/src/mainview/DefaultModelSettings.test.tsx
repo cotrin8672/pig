@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import type { ComponentProps } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ComponentProps } from "@solidjs/web";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type { DefaultModel } from "../shared/rpc-schema";
 import type { ModelSelect } from "./UtilityModelSettings";
 
@@ -10,7 +10,10 @@ if (process.env.PIG_DEFAULT_MODEL_SETTINGS_CHILD !== "1") {
     const child = Bun.spawn(
       [process.execPath, "test", fileURLToPath(import.meta.url)],
       {
-        env: { ...process.env, PIG_DEFAULT_MODEL_SETTINGS_CHILD: "1" },
+        env: {
+          ...process.env,
+          PIG_DEFAULT_MODEL_SETTINGS_CHILD: "1",
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -41,9 +44,16 @@ if (process.env.PIG_DEFAULT_MODEL_SETTINGS_CHILD !== "1") {
   const { DefaultModelSettings } = await import("./DefaultModelSettings");
   const { defaultModelPreference } = await import("./ui-mutations");
   const { useStore } = await import("./store");
-  const model = { provider: "openai-codex", id: "sol", name: "Sol" };
-  const hidden = { provider: "anthropic", id: "fable", name: "Fable" };
-
+  const model = {
+    provider: "openai-codex",
+    id: "sol",
+    name: "Sol",
+  };
+  const hidden = {
+    provider: "anthropic",
+    id: "fable",
+    name: "Fable",
+  };
   test("settings show the saved default and offer only enabled models", () => {
     const state = useStore.getInitialState();
     const previous = state.bootstrap;
@@ -54,7 +64,7 @@ if (process.env.PIG_DEFAULT_MODEL_SETTINGS_CHILD !== "1") {
       defaultModel: model,
     };
     try {
-      const html = renderToStaticMarkup(<DefaultModelSettings />);
+      const html = renderMarkup(() => <DefaultModelSettings />);
       expect(html).toContain("Default model");
       expect(html).toContain("Existing chats keep their model.");
       expect(select.value).toEqual(model);
@@ -64,11 +74,13 @@ if (process.env.PIG_DEFAULT_MODEL_SETTINGS_CHILD !== "1") {
       state.bootstrap = previous;
     }
   });
-
   test("choosing a default saves it immediately; failures roll back and Automatic clears it", async () => {
-    renderToStaticMarkup(<DefaultModelSettings />);
+    renderMarkup(() => <DefaultModelSettings />);
     const calls: DefaultModel[] = [];
-    const written = { provider: model.provider, id: model.id };
+    const written = {
+      provider: model.provider,
+      id: model.id,
+    };
     save = async (value) => {
       calls.push(value);
       return value;
@@ -79,7 +91,7 @@ if (process.env.PIG_DEFAULT_MODEL_SETTINGS_CHILD !== "1") {
     expect(calls).toEqual([written]);
     // SSR reads the initial state; refresh its selected value for this interaction.
     useStore.getInitialState().bootstrap = useStore.getState().bootstrap;
-    renderToStaticMarkup(<DefaultModelSettings />);
+    renderMarkup(() => <DefaultModelSettings />);
     save = async () => {
       throw new Error("Cannot save default");
     };

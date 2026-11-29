@@ -1,197 +1,222 @@
+import type { JSX } from "@solidjs/web";
 import {
-  ChevronDown,
-  Folder,
-  Laptop,
-  MessageSquare,
-  Monitor,
-  Plus,
-} from "lucide-react";
-import { type ReactNode, useCallback, useId, useRef, useState } from "react";
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+} from "solid-js";
+import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { ChevronDown, Folder, Laptop, MessageSquare, Plus } from "./lucide";
 import { usePicker } from "./Picker";
 import { PickerOption } from "./patterns/PickerOption";
 import { SearchField } from "./primitives/SearchField";
+import { RemoteFolderIcon, RemotePCIcon } from "./RemoteIcons";
+import { usePathTooltip } from "./Tooltip";
 import "./chat-target.css";
 
 type TargetOption = {
   id: string;
   name: string;
   detail?: string;
-  icon: ReactNode;
+  path?: string;
+  icon: JSX.Element;
   disabled?: boolean;
 };
-type TargetGroup = { title?: string; options: TargetOption[] };
+type TargetGroup = { title?: string; options: readonly TargetOption[] };
 
-/**
- * One chip of the tray: the shared picker (details + panel + inline search),
- * laid out like the model picker's result list.
- */
-function TargetPicker({
-  label,
-  description,
-  trigger,
-  groups,
-  value,
-  onSelect,
-  action,
-}: {
+/** One tray chip uses the shared picker and the model picker's result layout. */
+function TargetPicker(props: {
   label: string;
   description?: string;
-  trigger: ReactNode;
-  groups: TargetGroup[];
+  trigger: JSX.Element;
+  triggerPath?: string;
+  groups: readonly TargetGroup[];
   value: string;
   onSelect: (id: string) => void;
   action?: { label: string; onClick: () => void };
+  loading?: boolean;
 }) {
-  const t = useT();
-  const { ref, close } = usePicker();
-  const results = useRef<HTMLDivElement>(null);
-  const focusSearch = useCallback(
-    (input: HTMLInputElement | null) => input?.focus(),
-    [],
+  const translationDictionary = useTranslationDictionary();
+  const pathTip = usePathTooltip();
+  const { ref, close, open, present, toggle } = usePicker();
+  let resultsElement: HTMLDivElement | undefined,
+    searchElement: HTMLInputElement | undefined;
+  const listId = createUniqueId();
+  const [query, setQuery] = createSignal("");
+  const [activeIndex, setActiveIndex] = createSignal(0);
+  createEffect(open, (isOpen) => {
+    if (isOpen) searchElement?.focus();
+  });
+  const searchQuery = createMemo(() => query().trim().toLowerCase());
+  const visibleGroups = createMemo(() =>
+    (present() ? props.groups : [])
+      .map((group) => ({
+        ...group,
+        options: group.options.filter((option) =>
+          option.name.toLowerCase().includes(searchQuery()),
+        ),
+      }))
+      .filter((group) => group.options.length),
   );
-  const listId = useId();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const q = query.trim().toLowerCase();
-  const visible = (open ? groups : [])
-    .map((group) => ({
-      ...group,
-      options: group.options.filter((o) => o.name.toLowerCase().includes(q)),
-    }))
-    .filter((group) => group.options.length);
-  const flat = visible
-    .flatMap((group) => group.options)
-    .filter((o) => !o.disabled);
-  const positions = new Map(flat.map((option, i) => [option, i]));
-  function choose(option?: TargetOption) {
+  const selectableOptions = createMemo(() =>
+    visibleGroups()
+      .flatMap((group) => group.options)
+      .filter((option) => !option.disabled),
+  );
+  const optionPositions = createMemo(
+    () => new Map(selectableOptions().map((option, index) => [option, index])),
+  );
+  function chooseOption(option?: TargetOption) {
     if (!option || option.disabled) return;
-    onSelect(option.id);
+    props.onSelect(option.id);
     close();
   }
   return (
     <details
       ref={ref}
-      className="picker chat-target-picker"
-      onToggle={() => {
-        const isOpen = !!ref.current?.open;
-        setOpen(isOpen);
+      class="picker chat-target-picker"
+      onToggle={(event) => {
+        const isOpen = event.currentTarget.open;
+        toggle();
         if (isOpen) {
           setQuery("");
-          setActive(
+          setActiveIndex(
             Math.max(
               0,
-              groups
-                .flatMap((g) => g.options)
-                .filter((o) => !o.disabled)
-                .findIndex((o) => o.id === value),
+              props.groups
+                .flatMap((group) => group.options)
+                .filter((option) => !option.disabled)
+                .findIndex((option) => option.id === props.value),
             ),
           );
         }
       }}
     >
       <summary
-        className="picker-trigger"
-        aria-label={label}
-        aria-description={description}
+        class="picker-trigger"
+        aria-label={props.label}
+        aria-description={props.description}
+        {...pathTip(() => props.triggerPath)}
       >
-        {trigger}
-        <ChevronDown size={12} aria-hidden="true" />
+        {props.trigger}
+        <ChevronDown size={12} class="picker-chevron" aria-hidden="true" />
       </summary>
-      {open && (
-        <div className="picker-panel model-panel chat-target-panel">
+      {present() && (
+        <div class="picker-panel model-panel chat-target-panel" inert={!open()}>
           <SearchField
             variant="inline"
-            className="model-search"
-            ref={focusSearch}
+            class="model-search"
+            ref={(element) => {
+              searchElement = element;
+            }}
             role="combobox"
-            aria-expanded={open}
+            aria-expanded={attributeValue(open())}
             aria-controls={listId}
             aria-activedescendant={
-              flat[active] ? `${listId}-${active}` : undefined
+              selectableOptions()[activeIndex()]
+                ? `${listId}-${activeIndex()}`
+                : undefined
             }
-            aria-label={`${t.Search}: ${label}`}
-            placeholder={t.Search}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
+            aria-label={`${translationDictionary().Search}: ${props.label}`}
+            placeholder={translationDictionary().Search}
+            value={query()}
+            onInput={(event) => {
+              setQuery(event.currentTarget.value);
+              setActiveIndex(0);
             }}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
+              if (event.isComposing || event.keyCode === 229) return;
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
-                const step = event.key === "ArrowDown" ? 1 : -1;
-                const next =
-                  (Math.max(active, 0) + step + flat.length) %
-                  Math.max(1, flat.length);
-                setActive(next);
-                results.current
+                const step = event.key === "ArrowDown" ? 1 : -1,
+                  count = selectableOptions().length;
+                const nextIndex =
+                  (Math.max(activeIndex(), 0) + step + count) %
+                  Math.max(1, count);
+                setActiveIndex(nextIndex);
+                resultsElement
                   ?.querySelectorAll('[role="option"]:not(:disabled)')
-                  [next]?.scrollIntoView({ block: "nearest" });
+                  [nextIndex]?.scrollIntoView({ block: "nearest" });
               } else if (event.key === "Enter") {
                 event.preventDefault();
-                choose(flat[active]);
+                chooseOption(selectableOptions()[activeIndex()]);
               }
             }}
           />
           <div
             id={listId}
-            ref={results}
-            className="model-results chat-target-results"
+            ref={(element) => {
+              resultsElement = element;
+            }}
+            class="model-results chat-target-results"
             role="listbox"
-            aria-label={label}
+            aria-label={props.label}
           >
-            {visible.map((group) => (
-              <fieldset
-                key={group.title ?? "all"}
-                className="chat-target-group"
-                aria-label={group.title}
-              >
-                {group.title && (
-                  <div className="picker-group-title">{group.title}</div>
-                )}
-                {group.options.map((option) => (
-                  <PickerOption
-                    key={option.id}
-                    id={
-                      !option.disabled
-                        ? `${listId}-${positions.get(option)}`
-                        : undefined
-                    }
-                    label={option.name}
-                    icon={option.icon}
-                    detail={option.detail && <small>{option.detail}</small>}
-                    selected={option.id === value}
-                    disabled={option.disabled}
-                    highlighted={flat[active]?.id === option.id}
-                    onMouseEnter={() => {
-                      setActive(positions.get(option) ?? active);
-                    }}
-                    onClick={() => choose(option)}
-                  />
-                ))}
-              </fieldset>
-            ))}
-            {!visible.length && (
-              <p className="picker-empty">{t.chatTargetNoMatches}</p>
+            <For each={visibleGroups()} keyed={(group) => group.title ?? "all"}>
+              {(group) => (
+                <fieldset class="chat-target-group" aria-label={group().title}>
+                  <Show when={group().title}>
+                    {(title) => <div class="picker-group-title">{title()}</div>}
+                  </Show>
+                  <For each={group().options} keyed={(option) => option.id}>
+                    {(option) => (
+                      <PickerOption
+                        id={
+                          !option().disabled
+                            ? `${listId}-${optionPositions().get(option())}`
+                            : undefined
+                        }
+                        label={option().name}
+                        icon={option().icon}
+                        detail={
+                          option().detail && <small>{option().detail}</small>
+                        }
+                        selected={option().id === props.value}
+                        disabled={option().disabled}
+                        highlighted={
+                          selectableOptions()[activeIndex()]?.id === option().id
+                        }
+                        onMouseEnter={() =>
+                          setActiveIndex(
+                            optionPositions().get(option()) ?? activeIndex(),
+                          )
+                        }
+                        onClick={() => chooseOption(option())}
+                        {...pathTip(() => option().path)}
+                      />
+                    )}
+                  </For>
+                </fieldset>
+              )}
+            </For>
+            {!visibleGroups().length && (
+              <p class="picker-empty">
+                {props.loading
+                  ? translationDictionary()["Loading…"]
+                  : translationDictionary().chatTargetNoMatches}
+              </p>
             )}
           </div>
-          {action && (
-            <button
-              type="button"
-              className="model-option chat-target-action"
-              onClick={() => {
-                close();
-                action.onClick();
-              }}
-            >
-              <Plus size={13} aria-hidden="true" />
-              {action.label}
-            </button>
-          )}
+          <Show when={props.action}>
+            {(action) => (
+              <button
+                type="button"
+                class="model-option chat-target-action"
+                onClick={() => {
+                  const selectedAction = props.action;
+                  close();
+                  selectedAction?.onClick();
+                }}
+              >
+                <Plus size={13} aria-hidden="true" />
+                {action().label}
+              </button>
+            )}
+          </Show>
         </div>
       )}
     </details>
@@ -206,112 +231,150 @@ export type ChatPC = {
 };
 export type ChatTarget = { pc: string; project?: string };
 
-/**
- * Shown on the composer of a new chat only: where it will run (PC) and in which
- * project. Once the first message is sent the chat is bound and the tray goes away.
- */
-export function ChatTargetTray({
-  pcs,
-  projects,
-  value,
-  onChange,
-  onConnect,
-  onAddProject,
-  busy,
-}: {
-  pcs: ChatPC[];
-  /** Project paths per PC; a missing project means "chat without a project". */
-  projects: Record<string, { id: string; name: string; detail?: string }[]>;
+/** A new chat's PC/project are bound when its first message is sent. */
+export function ChatTargetTray(props: {
+  pcs: readonly ChatPC[];
+  /** undefined while a PC's list is still loading. */
+  projects: Record<
+    string,
+    | readonly { id: string; name: string; detail?: string; path?: string }[]
+    | undefined
+  >;
   value: ChatTarget;
   onChange: (target: ChatTarget) => void;
   onConnect?: () => void;
   onAddProject: (pc: string) => void;
   busy?: boolean;
 }) {
-  const t = useT();
-  const pc = pcs.find((item) => item.id === value.pc) ?? pcs[0];
-  const list = projects[pc.id] ?? [];
-  const project = list.find((item) => item.id === value.project);
-  const projectName =
-    project?.name ??
-    (pc.local ? t.chatTargetNoProject : t.chatTargetChooseProject);
-  const pcIcon = (item: ChatPC) =>
-    item.local ? (
-      <Laptop size={13} aria-hidden="true" />
+  const translationDictionary = useTranslationDictionary();
+  const selectedPC = createMemo(
+    () => props.pcs.find((pc) => pc.id === props.value.pc) ?? props.pcs[0],
+  );
+  const projectsForPC = createMemo(() => props.projects[selectedPC().id] ?? []);
+  const selectedProject = createMemo(() =>
+    projectsForPC().find((project) => project.id === props.value.project),
+  );
+  const projectName = createMemo(
+    () =>
+      selectedProject()?.name ??
+      (selectedPC().local
+        ? translationDictionary().chatTargetNoProject
+        : translationDictionary().chatTargetChooseProject),
+  );
+  const renderPCIcon = (pc: ChatPC) => (
+    <>
+      {pc.local ? (
+        <Laptop size={13} aria-hidden="true" />
+      ) : (
+        <RemotePCIcon host={pc.id} />
+      )}
+    </>
+  );
+  // Remote projects carry their PC's colour; local ones keep the plain folder.
+  const renderProjectIcon = () =>
+    selectedPC().local ? (
+      <Folder size={13} aria-hidden="true" />
     ) : (
-      <Monitor size={13} aria-hidden="true" />
+      <RemoteFolderIcon host={selectedPC().id} />
     );
+  const addProjectAction = createMemo(() => {
+    const currentPC = selectedPC(),
+      pcId = currentPC.id,
+      onAddProject = props.onAddProject;
+    return currentPC.online
+      ? {
+          label: translationDictionary().chatTargetAddProject(currentPC.name),
+          onClick: () => onAddProject(pcId),
+        }
+      : undefined;
+  });
   return (
     <fieldset
-      className="message-queue chat-target"
-      aria-label={t.chatTargetLabel}
-      inert={busy}
+      class="message-queue chat-target"
+      aria-label={translationDictionary().chatTargetLabel}
+      inert={props.busy}
     >
       <TargetPicker
-        label={`PC: ${pc.name}`}
-        description={pc.online ? t.Connected : t.chatTargetOffline}
+        label={`PC: ${selectedPC().name}`}
+        description={
+          selectedPC().online
+            ? translationDictionary().Connected
+            : translationDictionary().chatTargetOffline
+        }
         trigger={
           <>
-            <span className="chat-target-pc">
-              {pcIcon(pc)}
+            <span class="chat-target-pc">
+              {renderPCIcon(selectedPC())}
               <IndicatorDot
-                state={pc.online ? "connected" : "offline"}
-                className="chat-target-status"
+                state={selectedPC().online ? "connected" : "offline"}
+                class="chat-target-status"
               />
             </span>
-            <span className="chat-target-label">{pc.name}</span>
+            <span class="chat-target-label">{selectedPC().name}</span>
           </>
         }
-        value={pc.id}
+        value={selectedPC().id}
         groups={[
           {
-            options: pcs
-              .filter((item) => item.local)
-              .map((item) => ({
-                ...item,
-                icon: pcIcon(item),
-              })),
+            options: props.pcs
+              .filter((pc) => pc.local)
+              .map((pc) => ({ ...pc, icon: renderPCIcon(pc) })),
           },
           {
-            title: t.chatTargetRemotePcs,
-            options: pcs
-              .filter((item) => !item.local)
-              .map((item) => ({
-                ...item,
-                icon: pcIcon(item),
-                detail: item.online ? t.Connected : t.chatTargetOffline,
-                disabled: !item.online,
+            title: translationDictionary().chatTargetRemotePcs,
+            options: props.pcs
+              .filter((pc) => !pc.local)
+              .map((pc) => ({
+                ...pc,
+                icon: renderPCIcon(pc),
+                detail: pc.online
+                  ? translationDictionary().Connected
+                  : translationDictionary().chatTargetOffline,
+                disabled: !pc.online,
               })),
           },
         ]}
-        onSelect={(id) => {
-          if (id !== pc.id)
-            onChange({ pc: id, project: projects[id]?.[0]?.id });
+        onSelect={(pcId) => {
+          if (pcId !== selectedPC().id)
+            props.onChange({
+              pc: pcId,
+              project: props.projects[pcId]?.[0]?.id,
+            });
         }}
-        action={onConnect && { label: t.chatTargetConnect, onClick: onConnect }}
-      />
-      <span className="chat-target-sep" aria-hidden="true" />
-      <TargetPicker
-        label={`Project: ${projectName}`}
-        trigger={
-          <span key={`${pc.id}:${value.project}`} className="chat-target-swap">
-            {project ? (
-              <Folder size={13} aria-hidden="true" />
-            ) : (
-              <MessageSquare size={13} aria-hidden="true" />
-            )}
-            <span className="chat-target-label">{projectName}</span>
-          </span>
+        action={
+          props.onConnect && {
+            label: translationDictionary().chatTargetConnect,
+            onClick: props.onConnect,
+          }
         }
-        value={value.project ?? ""}
+      />
+      <span class="chat-target-sep" aria-hidden="true" />
+      <TargetPicker
+        label={`Project: ${projectName()}`}
+        triggerPath={selectedProject()?.path}
+        trigger={
+          <For each={[`${selectedPC().id}:${props.value.project}`]}>
+            {() => (
+              <span class="chat-target-swap">
+                {selectedProject() ? (
+                  renderProjectIcon()
+                ) : (
+                  <MessageSquare size={13} aria-hidden="true" />
+                )}
+                <span class="chat-target-label">{projectName()}</span>
+              </span>
+            )}
+          </For>
+        }
+        value={props.value.project ?? ""}
         groups={[
-          ...(pc.local
+          ...(selectedPC().local
             ? [
                 {
                   options: [
                     {
                       id: "",
-                      name: t.chatTargetNoProject,
+                      name: translationDictionary().chatTargetNoProject,
                       icon: <MessageSquare size={13} aria-hidden="true" />,
                     },
                   ],
@@ -319,22 +382,23 @@ export function ChatTargetTray({
               ]
             : []),
           {
-            title: t.chatTargetProjects(pc.name),
-            options: list.map((item) => ({
-              ...item,
-              icon: <Folder size={13} aria-hidden="true" />,
+            title: translationDictionary().chatTargetProjects(
+              selectedPC().name,
+            ),
+            options: projectsForPC().map((project) => ({
+              ...project,
+              icon: renderProjectIcon(),
             })),
           },
         ]}
-        onSelect={(id) => onChange({ pc: pc.id, project: id || undefined })}
-        action={
-          pc.online
-            ? {
-                label: t.chatTargetAddProject(pc.name),
-                onClick: () => onAddProject(pc.id),
-              }
-            : undefined
+        loading={!props.projects[selectedPC().id]}
+        onSelect={(projectId) =>
+          props.onChange({
+            pc: selectedPC().id,
+            project: projectId || undefined,
+          })
         }
+        action={addProjectAction()}
       />
     </fieldset>
   );

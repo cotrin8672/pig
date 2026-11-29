@@ -1,12 +1,16 @@
+import { createEffect, createMemo, createSignal, For } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
+
 // biome-ignore-all lint/suspicious/noArrayIndexKey: Questions and options keep their order.
 
-import { Check, MessageCircleQuestion } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import type { AskAnswer, AskQuestion } from "../shared/ask-user";
 import type { UIReply, UIRequest } from "../shared/extension-ui";
 import type { SessionAddress } from "../shared/runtime-contract";
 import { sameAddress } from "./chat-snapshot";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { Check, MessageCircleQuestion } from "./lucide";
 import { Button } from "./primitives/Button";
 import { TextField } from "./primitives/TextField";
 import { rpc } from "./rpc";
@@ -14,12 +18,21 @@ import { SolidBlurFilter } from "./SolidBlurFilter";
 import { showError, useStore } from "./store";
 import { uiKey, validReply } from "./ui-request-state";
 import "./agent-tools.css";
-
-type Ask = Extract<UIRequest, { kind: "ask" }>;
+type Ask = Extract<
+  UIRequest,
+  {
+    kind: "ask";
+  }
+>;
 /** `text` is the free answer, or the comment once an option is picked. */
-type Draft = { picked: string[]; text: string };
-const empty: Draft = { picked: [], text: "" };
-
+type Draft = {
+  picked: string[];
+  text: string;
+};
+const empty: Draft = {
+  picked: [],
+  text: "",
+};
 function answerOf(
   entry: AskQuestion,
   draft: Draft,
@@ -30,10 +43,17 @@ function answerOf(
     return {
       kind: "selection",
       selections: draft.picked,
-      ...(allowComment && text ? { comment: text } : {}),
+      ...(allowComment && text
+        ? {
+            comment: text,
+          }
+        : {}),
     };
   if (text && (entry.allowFreeform || !entry.options.length))
-    return { kind: "freeform", text };
+    return {
+      kind: "freeform",
+      text,
+    };
 }
 
 /**
@@ -42,36 +62,50 @@ function answerOf(
  * or the comment. Absolutely placed, so it never moves the Composer or the
  * conversation.
  */
-export function AskUserPanel({ address }: { address: SessionAddress }) {
+export function AskUserPanel(_props: { address: SessionAddress }) {
   const request = useStore((s) =>
     s.pendingUI.find(
-      (item): item is Ask => item.kind === "ask" && sameAddress(item, address),
+      (item): item is Ask =>
+        item.kind === "ask" && sameAddress(item, _props.address),
     ),
   );
-  return request ? <AskForm key={uiKey(request)} request={request} /> : null;
-}
-
-export function AskForm({ request }: { request: Ask }) {
-  const t = useT();
-  const at = t.agentTools;
-  const [drafts, setDrafts] = useState<Draft[]>(() =>
-    request.questions.map(() => empty),
+  const requests = createMemo(() => {
+    const currentRequest = request();
+    return currentRequest ? [currentRequest] : [];
+  });
+  return (
+    <For each={requests()} keyed={uiKey}>
+      {(currentRequest) => <AskForm request={currentRequest()} />}
+    </For>
   );
-  const [step, setStep] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const sent = useRef(false);
-  const total = request.questions.length;
+}
+export function AskForm(_props2: { request: Ask }) {
+  const translationDictionary = useTranslationDictionary();
+  const agentToolTranslations = createMemo(
+    () => translationDictionary().agentTools,
+  );
+  const [drafts, setDrafts] = createSignal<Draft[]>(
+    (() => _props2.request.questions.map(() => empty))(),
+  );
+  const [step, setStep] = createSignal(0);
+  const [submitting, setSubmitting] = createSignal(false);
+  const sent = {
+    current: false,
+  };
+  const total = createMemo(() => _props2.request.questions.length);
   const answersOf = (list: Draft[]) =>
-    request.questions.map((entry, i) =>
-      answerOf(entry, list[i] ?? empty, request.allowComment),
+    _props2.request.questions.map((entry, i) =>
+      answerOf(entry, list[i] ?? empty, _props2.request.allowComment),
     );
-  const answers = answersOf(drafts);
-  const entry = request.questions[step];
-  const draft = drafts[step] ?? empty;
-  const free = entry.allowFreeform || !entry.options.length;
-  const complete = answers.every(Boolean);
+  const answers = createMemo(() => answersOf(drafts()));
+  const entry = createMemo(() => _props2.request.questions[step()]);
+  const draft = createMemo(() => drafts()[step()] ?? empty);
+  const free = createMemo(
+    () => entry().allowFreeform || !entry().options.length,
+  );
+  const complete = createMemo(() => answers().every(Boolean));
   async function reply(answer: UIReply) {
-    if (sent.current || !validReply(request, answer)) return;
+    if (sent.current || !validReply(_props2.request, answer)) return;
     sent.current = true;
     setSubmitting(true);
     try {
@@ -83,25 +117,42 @@ export function AskForm({ request }: { request: Ask }) {
     }
   }
   const submit = (value: (AskAnswer | undefined)[]) =>
-    void reply({ ...request, kind: "ask", value: value as AskAnswer[] });
-  const cancel = () => void reply({ ...request, kind: "cancel" });
-  useEffect(() => {
-    if (request.expiresAt === undefined) return;
-    // Deadline is cancellation, as for every other extension dialog.
-    const timer = setTimeout(
-      () => {
-        if (sent.current) return;
-        sent.current = true;
-        void rpc.request
-          .resolveExtensionUI({ ...request, kind: "cancel" })
-          .catch(showError);
-      },
-      Math.max(0, request.expiresAt - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [request]);
+    void reply({
+      ..._props2.request,
+      kind: "ask",
+      value: value as AskAnswer[],
+    });
+  const cancel = () =>
+    void reply({
+      ..._props2.request,
+      kind: "cancel",
+    });
+  createEffect(
+    createMemo(() => [_props2.request], {
+      equals: shallow,
+    }),
+    () => {
+      const _current = _props2.request;
+      if (_current.expiresAt === undefined) return;
+      // Deadline is cancellation, as for every other extension dialog.
+      const timer = setTimeout(
+        () => {
+          if (sent.current) return;
+          sent.current = true;
+          void rpc.request
+            .resolveExtensionUI({
+              ..._current,
+              kind: "cancel",
+            })
+            .catch(showError);
+        },
+        Math.max(0, _current.expiresAt - Date.now()),
+      );
+      return () => clearTimeout(timer);
+    },
+  );
   const edit = (index: number, change: (draft: Draft) => Draft) => {
-    const next = drafts.map((draft, i) =>
+    const next = drafts().map((draft, i) =>
       i === index ? change(draft) : draft,
     );
     setDrafts(next);
@@ -111,15 +162,15 @@ export function AskForm({ request }: { request: Ask }) {
   function advance(list: Draft[]) {
     const value = answersOf(list);
     if (value.every(Boolean)) return submit(value);
-    const order = [...value.keys()].map((i) => (step + 1 + i) % total);
-    setStep(order.find((i) => !value[i]) ?? step);
+    const order = [...value.keys()].map((i) => (step() + 1 + i) % total());
+    setStep(order.find((i) => !value[i]) ?? step());
   }
   function pick(index: number, entry: AskQuestion, title: string) {
     if (!entry.allowMultiple)
       return advance(
         edit(index, (draft) => ({
           picked: [title],
-          text: request.allowComment ? draft.text : "",
+          text: _props2.request.allowComment ? draft.text : "",
         })),
       );
     edit(index, (draft) => ({
@@ -131,14 +182,14 @@ export function AskForm({ request }: { request: Ask }) {
   }
   return (
     <form
-      className="ask-panel"
-      aria-label={request.title}
+      class="ask-panel"
+      aria-label={attributeValue(_props2.request.title)}
       onSubmit={(event) => {
         event.preventDefault();
-        if (answers[step]) advance(drafts);
+        if (answers()[step()]) advance(drafts());
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+        if (event.key === "Escape" && !event.isComposing) {
           event.preventDefault();
           cancel();
         }
@@ -146,84 +197,115 @@ export function AskForm({ request }: { request: Ask }) {
     >
       {/* Panels in other panes repeat the same filter; any copy resolves. */}
       <SolidBlurFilter id="ask-panel-solid" />
-      <fieldset key={step} disabled={submitting}>
-        {/* The question is the header: no separate title row. */}
-        <legend>
-          <MessageCircleQuestion size={13} aria-hidden="true" />
-          <span>{entry.question}</span>
-          {total > 1 && (
-            <small>
-              {step + 1}/{total}
-            </small>
-          )}
-        </legend>
-        <div className="ask-panel-body">
-          {total > 1 && request.title && (
-            <p className="agent-context">{request.title}</p>
-          )}
-          {entry.context && <p className="agent-context">{entry.context}</p>}
-          {entry.options.length > 0 && (
-            <ul className="agent-options">
-              {entry.options.map((option, i) => {
-                const picked = draft.picked.includes(option.title);
-                return (
-                  <li key={i} data-picked={picked}>
-                    <button
-                      type="button"
-                      aria-pressed={picked}
-                      onClick={() => pick(step, entry, option.title)}
-                    >
-                      <span className="agent-key" aria-hidden="true">
-                        {picked ? <Check size={11} /> : i + 1}
-                      </span>
-                      <strong>{option.title}</strong>
-                      {option.description && (
-                        <small>{option.description}</small>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </fieldset>
+      <For
+        each={[
+          {
+            key: step(),
+          },
+        ]}
+        keyed={(_identity2) => _identity2.key}
+      >
+        {() => (
+          <fieldset disabled={submitting()}>
+            {/* The question is the header: no separate title row. */}
+            <legend>
+              <MessageCircleQuestion size={13} aria-hidden="true" />
+              <span>{entry().question}</span>
+              {total() > 1 && (
+                <small>
+                  {step() + 1}/{total()}
+                </small>
+              )}
+            </legend>
+            <div class="ask-panel-body">
+              {total() > 1 && _props2.request.title && (
+                <p class="agent-context">{_props2.request.title}</p>
+              )}
+              {entry().context && (
+                <p class="agent-context">{entry().context}</p>
+              )}
+              {entry().options.length > 0 && (
+                <ul class="agent-options">
+                  {
+                    <For each={entry().options} keyed={false}>
+                      {(_item, _index) => {
+                        const picked = createMemo(() =>
+                          draft().picked.includes(_item().title),
+                        );
+                        return (
+                          <li data-picked={attributeValue(picked())}>
+                            <button
+                              type="button"
+                              aria-pressed={attributeValue(picked())}
+                              onClick={() =>
+                                pick(step(), entry(), _item().title)
+                              }
+                            >
+                              <span class="agent-key" aria-hidden="true">
+                                {picked() ? <Check size={11} /> : _index + 1}
+                              </span>
+                              <strong>{_item().title}</strong>
+                              {_item().description && (
+                                <small>{_item().description}</small>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      }}
+                    </For>
+                  }
+                </ul>
+              )}
+            </div>
+          </fieldset>
+        )}
+      </For>
       {/* Text field and actions share one row. */}
-      <div className="ask-panel-actions">
-        {(free || request.allowComment) && (
+      <div class="ask-panel-actions">
+        {(free() || _props2.request.allowComment) && (
           <TextField
-            aria-label={free ? at.answer : at.comment}
-            placeholder={free ? at.answer : at.comment}
-            value={draft.text}
-            disabled={submitting}
-            onChange={(event) => {
-              const text = event.target.value;
+            aria-label={attributeValue(
+              free()
+                ? agentToolTranslations().answer
+                : agentToolTranslations().comment,
+            )}
+            placeholder={
+              free()
+                ? agentToolTranslations().answer
+                : agentToolTranslations().comment
+            }
+            value={draft().text}
+            disabled={submitting()}
+            onInput={(event) => {
+              const text = event.currentTarget.value;
               // Without comments, typing switches to a free answer.
-              edit(step, (current) => ({
-                picked: request.allowComment ? current.picked : [],
+              edit(step(), (current) => ({
+                picked: _props2.request.allowComment ? current.picked : [],
                 text,
               }));
             }}
           />
         )}
-        <button type="button" onClick={cancel} disabled={submitting}>
-          {t.cancel}
+        <button type="button" onClick={cancel} disabled={submitting()}>
+          {translationDictionary().cancel}
         </button>
-        {step > 0 && (
+        {step() > 0 && (
           <button
             type="button"
-            onClick={() => setStep(step - 1)}
-            disabled={submitting}
+            onClick={() => setStep(step() - 1)}
+            disabled={submitting()}
           >
-            {t.Back}
+            {translationDictionary().Back}
           </button>
         )}
         <Button
           type="submit"
           variant="primary"
-          disabled={submitting || !answers[step]}
+          disabled={submitting() || !answers()[step()]}
         >
-          {complete ? t.Send : at.nextQuestion}
+          {complete()
+            ? translationDictionary().Send
+            : agentToolTranslations().nextQuestion}
         </Button>
       </div>
     </form>

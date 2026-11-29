@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { shallow } from "zustand/shallow";
+import { shallow } from "zustand/vanilla/shallow";
 import type { UIRequest } from "../shared/extension-ui";
 import type { Snapshot } from "../shared/rpc-schema";
 import { emptyTranscript, hydrate } from "../shared/transcript";
@@ -163,7 +163,12 @@ test("pane headings use their own metadata and ignore streaming bodies and focus
     panes: { 1: { sessionId: "a" }, 2: { sessionId: "b" } },
   };
   const a = selectPaneHeading(state, 1);
-  expect(a).toEqual({ project: "project", general: false, title: "a" });
+  expect(a).toEqual({
+    project: "project",
+    path: "project",
+    general: false,
+    title: "a",
+  });
   state.snapshots.b = { ...state.snapshots.b, snapshotSeq: 9 };
   state.activePane = 2;
   state.snapshots.a = { ...state.snapshots.a, snapshotSeq: 5 };
@@ -200,6 +205,7 @@ test("pane headings show local projects and listed titles before a snapshot exis
   };
   expect(selectPaneHeading(state, 1)).toEqual({
     project: "local",
+    path: "C:\\work\\local",
     general: false,
     title: undefined,
   });

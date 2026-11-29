@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { lazy, useEffect } from "react";
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import { createEffect, lazy, Show } from "solid-js";
 import { useStore } from "../../mainview/store";
 import {
   installPreview,
@@ -20,22 +20,25 @@ const Chat = lazy(() =>
 );
 
 /** Production page and navigation with fixture data and no statistics requests. */
-function StatisticsScreen({
-  data,
-  open: initial,
-}: {
-  data: StatisticsFixture;
-  open: boolean;
-}) {
+function StatisticsScreen(props: { data: StatisticsFixture; open: boolean }) {
   const open = useStore((state) => state.page === "statistics");
   const snapshot = useStore((state) => state.snapshots[state.active ?? ""]);
-  useEffect(() => {
-    useStore.setState({ page: initial ? "statistics" : "chat" });
-  }, [initial]);
+  createEffect(
+    () => props.open,
+    (initial) => {
+      useStore.setState({ page: initial ? "statistics" : "chat" });
+    },
+  );
   return (
     <SidebarPreview
       main={
-        open ? <StatisticsPage data={data} /> : <Chat snapshot={snapshot} />
+        open() ? (
+          <StatisticsPage data={props.data} />
+        ) : (
+          <Show when={snapshot()}>
+            {(currentSnapshot) => <Chat snapshot={currentSnapshot()} />}
+          </Show>
+        )
       }
     />
   );

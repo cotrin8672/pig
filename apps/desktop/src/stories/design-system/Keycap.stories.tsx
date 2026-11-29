@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { Keycap } from "../../mainview/primitives/Keycap";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/Keycap",
   component: Keycap,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Keycap>;
-
 export const States = {
   name: "Keycap",
   render: () => (
@@ -26,7 +27,7 @@ export const States = {
         sample: <Keycap>{key}</Keycap>,
       }))}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <Keycap>Enter</Keycap> 開く
         <Keycap>Esc</Keycap> 閉じる
       </div>

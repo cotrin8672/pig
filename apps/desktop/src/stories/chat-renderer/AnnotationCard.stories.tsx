@@ -1,23 +1,23 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { AnnotationCard } from "../../mainview/AnnotationCards";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { designData } from "./response-data";
-
 export default {
   title: "ChatRenderer/Messages/AnnotationCard",
   component: AnnotationCard,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof AnnotationCard>;
-
 const draw = ({ quote, comment }: (typeof designData.annotations)[number]) => (
   <StoryTurn speaker="user">
-    <ul className="user-annotations">
+    <ul class="user-annotations">
       <AnnotationCard quote={quote} comment={comment} />
     </ul>
   </StoryTurn>
 );
-
 export const States = {
   name: "AnnotationCard",
   render: () => (
@@ -31,7 +31,10 @@ export const States = {
           label: "長い引用とコメント",
           sample: draw(designData.annotations[1]),
         },
-        { label: "コメントなし", sample: draw(designData.annotations[2]) },
+        {
+          label: "コメントなし",
+          sample: draw(designData.annotations[2]),
+        },
       ]}
     >
       {draw(designData.annotations[0])}

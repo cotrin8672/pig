@@ -1,4 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta, StoryObj } from "@pig/storybook-solid";
 import {
   installPreview,
   type PreviewArgs,
@@ -31,22 +32,36 @@ const meta = {
 } satisfies Meta<PreviewArgs>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-export const Conversation: Story = { name: "01 · 会話画面" };
+export const Conversation: Story = {
+  name: "01 · 会話画面",
+};
 export const Running: Story = {
   name: "02 · 実行中と活動パネル",
-  args: { scene: "running" },
+  args: {
+    scene: "running",
+  },
 };
 export const Approval: Story = {
   name: "03 · 入力・確認待ち",
-  args: { scene: "approval" },
+  args: {
+    scene: "approval",
+  },
 };
 export const Empty: Story = {
   name: "04 · 空のチャット",
-  args: { scene: "empty" },
+  args: {
+    scene: "empty",
+  },
 };
 export const Settings: Story = {
   name: "05 · 設定画面",
-  args: { scene: "settings" },
+  args: {
+    scene: "settings",
+  },
 };
-export const Split: Story = { name: "06 · 分割画面", args: { scene: "split" } };
+export const Split: Story = {
+  name: "06 · 分割画面",
+  args: {
+    scene: "split",
+  },
+};

@@ -317,6 +317,15 @@ const kinds: Record<SessionView["kind"], Check> = {
           previousRunId: id,
           task: text,
           model: short,
+          activity: (v, p) => {
+            const kind = record(v, p).kind;
+            if (kind === "tool")
+              shape({ kind: oneOf("tool"), id, name: id, arguments: record })(
+                v,
+                p,
+              );
+            else shape({ kind: oneOf("thinking", "responding"), id })(v, p);
+          },
         }),
         "id",
       ),

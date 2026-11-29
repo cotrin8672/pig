@@ -1,39 +1,49 @@
-import type { Meta } from "@storybook/react-vite";
-import { useEffect, useId, useState } from "react";
+import type { Meta } from "@pig/storybook-solid";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import {
   ComposerEditor,
   forgetEditorView,
 } from "../../mainview/ComposerEditor";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "../../mainview/element-attributes";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Domain/ComposerEditor",
   component: ComposerEditor,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ComposerEditor>;
-
-function EditorExample({
-  initial,
-  readOnly,
-}: {
-  initial: string;
-  readOnly?: boolean;
-}) {
-  const id = useId();
-  const [value, setValue] = useState(initial);
-  useEffect(() => () => forgetEditorView(id), [id]);
+function EditorExample(_props: { initial: string; readOnly?: boolean }) {
+  const id = createUniqueId();
+  const [value, setValue] = createSignal(_props.initial);
+  createEffect(
+    createMemo(() => [id], {
+      equals: shallow,
+    }),
+    () => {
+      return () => forgetEditorView(id);
+    },
+  );
   return (
     <ComposerEditor
       viewKey={id}
-      value={value}
-      readOnly={readOnly}
-      aria-label={readOnly ? "読み取り専用の下書き" : "下書き"}
-      onChange={(event) => setValue(event.currentTarget.value)}
+      value={value()}
+      readonly={_props.readOnly}
+      aria-label={attributeValue(
+        _props.readOnly ? "読み取り専用の下書き" : "下書き",
+      )}
+      onInput={(event) => setValue(event.currentTarget.value)}
       onRestore={(edit) => setValue(edit.text)}
     />
   );
 }
-
 export const States = {
   name: "ComposerEditor",
   render: () => (

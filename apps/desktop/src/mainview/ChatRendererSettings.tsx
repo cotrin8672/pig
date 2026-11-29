@@ -1,36 +1,41 @@
-import { useState, useSyncExternalStore } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { createSignal } from "solid-js";
 import { reloadChatRenderers } from "./chat-renderer-client";
 import { rendererSnapshot, subscribeRenderers } from "./chat-renderer-registry";
-import { useT } from "./i18n";
+import { attributeValue } from "./element-attributes";
+import { createExternal } from "./external-state";
+import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
 import { rpc } from "./rpc";
-
 export function ChatRendererSettings() {
-  const t = useT();
-  const state = useSyncExternalStore(subscribeRenderers, rendererSnapshot);
-  const [busy, setBusy] = useState(false);
+  const translationDictionary = useTranslationDictionary();
+  const state = createExternal(subscribeRenderers, rendererSnapshot);
+  const [busy, setBusy] = createSignal(false);
   return (
-    <SettingsCard aria-label={t["Chat renderers"]}>
+    <SettingsCard
+      aria-label={attributeValue(translationDictionary()["Chat renderers"])}
+    >
       <SettingsRow
         setting="chat-renderers"
         label={
           <>
-            <strong>{t["Chat renderers"]}</strong>
-            <p className="muted">
+            <strong>{translationDictionary()["Chat renderers"]}</strong>
+            <p class="muted">
               {
-                t[
+                translationDictionary()[
                   "Load trusted local TSX components. Changes only affect chat display."
                 ]
               }
             </p>
-            <code>{state.file || "~/.config/pig/chat-renderers.tsx"}</code>
+            <code>{state().file || "~/.config/pig/chat-renderers.tsx"}</code>
           </>
         }
       >
         <button
           type="button"
-          disabled={busy}
+          disabled={busy()}
           onClick={async () => {
             setBusy(true);
             try {
@@ -42,23 +47,29 @@ export function ChatRendererSettings() {
             }
           }}
         >
-          {t["Reload chat renderers"]}
+          {translationDictionary()["Reload chat renderers"]}
         </button>
       </SettingsRow>
-      {state.error && (
-        <p className="error" role="alert">
-          {state.error}
+      {state().error && (
+        <p class="error" role="alert">
+          {state().error}
         </p>
       )}
-      {state.diagnostics.length > 0 && (
+      {state().diagnostics.length > 0 && (
         <details>
-          <summary>{t["Renderer errors (built-in display retained)"]}</summary>
-          <pre>{state.diagnostics.join("\n")}</pre>
+          <summary>
+            {
+              translationDictionary()[
+                "Renderer errors (built-in display retained)"
+              ]
+            }
+          </summary>
+          <pre>{state().diagnostics.join("\n")}</pre>
         </details>
       )}
-      <p className="muted">
+      <p class="muted">
         {
-          t[
+          translationDictionary()[
             "Arbitrary React code is not sandboxed. Only load components you trust."
           ]
         }

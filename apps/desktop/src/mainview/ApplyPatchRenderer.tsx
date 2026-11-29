@@ -1,102 +1,140 @@
+/** @jsxImportSource @solidjs/web */
+
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
-import {
-  ArrowRight,
-  FileDiff,
-  FileMinus,
-  FilePen,
-  FilePlus,
-} from "lucide-react";
+import { Dynamic } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
 import { type PatchFile, parsePatch } from "../shared/apply-patch";
+import { attributeValue } from "./element-attributes";
 import { CodeText, HighlightedDiff } from "./HighlightedCode";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { ArrowRight, FileDiff, FileMinus, FilePen, FilePlus } from "./lucide";
 import { ToolResultContent } from "./MessageContent";
 import { languageFromPath } from "./syntax-highlighting";
 import { ToolRow, toolTone } from "./ToolBlock";
 import "./apply-patch.css";
-
 const kinds = {
-  add: { Icon: FilePlus, tone: "add", label: "patchAdded" },
-  update: { Icon: FilePen, tone: "update", label: "patchUpdated" },
-  move: { Icon: ArrowRight, tone: "move", label: "patchMoved" },
-  delete: { Icon: FileMinus, tone: "delete", label: "patchDeleted" },
+  add: {
+    Icon: FilePlus,
+    tone: "add",
+    label: "patchAdded",
+  },
+  update: {
+    Icon: FilePen,
+    tone: "update",
+    label: "patchUpdated",
+  },
+  move: {
+    Icon: ArrowRight,
+    tone: "move",
+    label: "patchMoved",
+  },
+  delete: {
+    Icon: FileMinus,
+    tone: "delete",
+    label: "patchDeleted",
+  },
 } as const;
 const baseName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
-
-function FileCard({ file }: { file: PatchFile }) {
-  const t = useT();
-  const kind = kinds[file.moveTo ? "move" : file.kind];
-  const path = file.moveTo ?? file.path;
+function FileCard(_props: { file: PatchFile }) {
+  const translationDictionary = useTranslationDictionary();
+  const kind = createMemo(
+    () => kinds[_props.file.moveTo ? "move" : _props.file.kind],
+  );
+  const path = createMemo(() => _props.file.moveTo ?? _props.file.path);
   return (
-    <article className={`patch-file-card ${kind.tone}`}>
+    <article class={`patch-file-card ${kind().tone}`}>
       <header>
-        <kind.Icon size={13} />
+        <Dynamic component={kind().Icon} size={13} />
         <code
-          aria-description={
-            file.moveTo ? `${file.path} → ${file.moveTo}` : path
-          }
+          aria-description={attributeValue(
+            _props.file.moveTo
+              ? `${_props.file.path} → ${_props.file.moveTo}`
+              : path(),
+          )}
         >
-          {file.moveTo && (
+          {_props.file.moveTo && (
             <>
-              <span className="patch-file-from">{file.path}</span> →{" "}
+              <span class="patch-file-from">{_props.file.path}</span> →{" "}
             </>
           )}
-          {path}
+          {path()}
         </code>
-        <span className="patch-file-kind">{t[kind.label]}</span>
+        <span class="patch-file-kind">
+          {translationDictionary()[kind().label]}
+        </span>
       </header>
-      {file.kind === "add" && file.hunks.length > 0 && (
-        <pre className="tool-code">
+      {_props.file.kind === "add" && _props.file.hunks.length > 0 && (
+        <pre class="tool-code">
           <CodeText
-            text={file.hunks.join("\n")}
-            language={languageFromPath(path)}
+            text={_props.file.hunks.join("\n")}
+            language={languageFromPath(path())}
           />
         </pre>
       )}
-      {file.kind === "update" && file.hunks.length > 0 && (
-        <HighlightedDiff text={file.hunks.join("\n ...\n")} path={path} />
+      {_props.file.kind === "update" && _props.file.hunks.length > 0 && (
+        <HighlightedDiff
+          text={_props.file.hunks.join("\n ...\n")}
+          path={path()}
+        />
       )}
     </article>
   );
 }
 
 /** Codex apply_patch: one card per file; the patch argument streams, so files appear while it runs. */
-export function ApplyPatchRenderer({ data }: ChatRendererProps<"tool">) {
-  const t = useT();
-  const args = data.call.arguments as { patch?: unknown } | undefined;
-  const files = parsePatch(typeof args?.patch === "string" ? args.patch : "");
-  const added = files.reduce((sum, file) => sum + file.added, 0);
-  const removed = files.reduce((sum, file) => sum + file.removed, 0);
-  const status = toolTone(data.state, data.live);
+export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
+  const translationDictionary = useTranslationDictionary();
+  const files = createMemo(() => {
+    const patch = _props2.data.call.arguments?.patch;
+    return parsePatch(typeof patch === "string" ? patch : "");
+  });
+  const added = createMemo(() =>
+    files().reduce((sum, file) => sum + file.added, 0),
+  );
+  const removed = createMemo(() =>
+    files().reduce((sum, file) => sum + file.removed, 0),
+  );
+  const status = createMemo(() =>
+    toolTone(_props2.data.state, _props2.data.live),
+  );
+  const target = createMemo(() => {
+    const items = files(),
+      first = items[0];
+    return items.length === 1 && first
+      ? (first.moveTo ?? first.path)
+      : `${translationDictionary().patchFiles(items.length)} · ${items.map((file) => baseName(file.moveTo ?? file.path)).join(", ")}`;
+  });
   return (
     <ToolRow
       defaultOpen
       icon={<FileDiff size={14} />}
-      verb={t.Patch}
-      target={
-        files.length === 1
-          ? (files[0].moveTo ?? files[0].path)
-          : `${t.patchFiles(files.length)} · ${files.map((file) => baseName(file.moveTo ?? file.path)).join(", ")}`
-      }
+      verb={translationDictionary().Patch}
+      target={target()}
       meta={
         <>
-          <span className="tool-add">+{added}</span>
-          <span className="tool-del">−{removed}</span>
+          <span class="tool-add">+{added()}</span>
+          <span class="tool-del">−{removed()}</span>
         </>
       }
-      state={data.state}
-      status={status}
+      state={_props2.data.state}
+      status={status()}
     >
-      {status === "error" && <ToolResultContent result={data.state?.result} />}
-      <div className="patch-files">
-        {files.map((file, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: A patch may touch the same path twice.
-          <FileCard key={index} file={file} />
-        ))}
+      {status() === "error" && (
+        <ToolResultContent result={_props2.data.state?.result} />
+      )}
+      <div class="patch-files">
+        {
+          <For each={files()} keyed={false}>
+            {(_item, _index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: A patch may touch the same path twice.
+              <FileCard file={_item()} />
+            )}
+          </For>
+        }
       </div>
     </ToolRow>
   );
 }
-
 export const applyPatchRenderer: ChatRenderer<"tool"> = {
   id: "builtin:apply-patch",
   kind: "tool",

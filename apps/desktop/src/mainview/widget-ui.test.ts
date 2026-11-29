@@ -15,18 +15,19 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "widget",
       `
-    const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-    const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+    const {render}=await import("@solidjs/web");
+    const {createSignal,For,flush}=await import("solid-js");
     const {WidgetFrame,MAX_LIVE_WIDGETS}=await import(${local("./WidgetFrame.tsx")});
     const {widgetScriptPolicy,measureFrame}=await import(${local("./widget-frame.ts")});
     const {widgetBlock}=await import(${local("../shared/widget.ts")});
     await import(${local("./styles.css")});
     ${fixtureHelpers}
-    const root=createFixtureRoot(createRoot);
     const reached=[];addEventListener('message',e=>{if(e.data?.type==='probe')reached.push(e.data)});
     const source='<div style="height:333px">tall</div><script>parent.postMessage({type:"probe"},"*")</script>';
     const block=widgetBlock(source,{origin:'tool',title:'Chart'});
-    const mount=blocks=>flushSync(()=>root.render(<div style={{width:'760px'}}>{blocks.map(b=><WidgetFrame key={b.id} block={b}/>)}</div>));
+    const [blocks,setBlocks]=createSignal([]);
+    const disposeRoot=render(()=><div style={{width:'760px'}}><For each={blocks()} keyed={block=>block.id}>{current=><WidgetFrame block={current()}/>}</For></div>,document.getElementById('root'));
+    const mount=next=>{setBlocks(next);flush();};
     const frames=()=>[...document.querySelectorAll('.widget-frame iframe')];
 
     mount([block]);
@@ -52,12 +53,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
 
     // Script mode: only after the isolation check passes (it does in a normal Chromium).
     widgetScriptPolicy.requested=true;
-    flushSync(()=>root.render(<div/>));
+    mount([]);
     mount([block]);
     await until(()=>frames()[0]?.getAttribute('sandbox')==='allow-scripts','scripts run once the frame is isolated');
     await until(()=>reached.length>=1,'fragment scripts run in script mode');
     await until(()=>Math.round(frames()[0].parentElement.getBoundingClientRect().height)===333,'the frame reports its content height');
     widgetScriptPolicy.requested=false;
+    disposeRoot();
   `,
       { viewport: { width: 900, height: 4000 } },
     ),

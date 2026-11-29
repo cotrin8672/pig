@@ -1,12 +1,19 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./button.css";
 import "./icon-button.css";
 
-export function IconButton({
-  type = "button",
-  ...props
-}: Omit<ComponentPropsWithoutRef<"button">, "className"> & {
-  "aria-label": string;
-}) {
-  return <button {...props} type={type} className="settings-icon-button" />;
+export function IconButton(
+  props: Omit<JSX.IntrinsicElements["button"], "class"> & {
+    "aria-label": string;
+  },
+) {
+  const button = omit(props, "type");
+  return (
+    <button
+      {...button}
+      type={props.type ?? "button"}
+      class="settings-icon-button"
+    />
+  );
 }

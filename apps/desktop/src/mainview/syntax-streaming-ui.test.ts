@@ -12,8 +12,8 @@ test(
     runUiFixture(
       "syntax-streaming",
       `
-  const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-  const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush,Show}=await import("solid-js");
   const {CodeText}=await import(${fixtureImport(new URL("./HighlightedCode.tsx", import.meta.url))});
   const {Markdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
   const {highlightCode}=await import(${fixtureImport(new URL("./syntax-highlighting.ts", import.meta.url))});
@@ -23,7 +23,17 @@ test(
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
   ${syntaxFixture}
-  const root=createFixtureRoot(createRoot),metrics=window.__fixtureMetrics={};
+  const root=document.getElementById('root'),metrics=window.__fixtureMetrics={};
+  const [scenario,setScenario]=createSignal<string>();
+  const [body,setBody]=createSignal(''),[closed,setClosed]=createSignal(false),[final,setFinal]=createSignal(false);
+  const link='https://example.test/stream-fence';
+  const source=()=>'[Guide][reference]\\n\\n~~~ts\\n'+body()+
+    (closed()?'\\n~~~\\n\\n[reference]: '+link+'\\n\\nFinished.':'');
+  const dispose=render(()=><Show when={scenario()} keyed>{kind=>
+    <Show when={kind==='markdown'} fallback={<pre><CodeText text={body()} language="ts"/></pre>}>
+      <Markdown text={source()} streaming={!final()}/>
+    </Show>
+  }</Show>,root);
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const gate=queue=>{
     const original=queue.run,waiting=[];let holding=true;
@@ -35,18 +45,11 @@ test(
     };
   };
   for(const kind of ['direct','markdown']){
-    let body='const stable = 1;\\nconst growing = "a';
-    let closed=false;
-    const link='https://example.test/stream-fence';
-    const source=()=>'[Guide][reference]\\n\\n~~~ts\\n'+body+
-      (closed?'\\n~~~\\n\\n[reference]: '+link+'\\n\\nFinished.':'');
-    const codeText=()=>body+(kind==='markdown'?'\\n':'');
+    setBody('const stable = 1;\\nconst growing = "a');setClosed(false);setFinal(false);flush();
+    const codeText=()=>body()+(kind==='markdown'?'\\n':'');
     await highlightCode(codeText(),'ts');
     if(kind==='markdown')await prepareMarkdown(source(),undefined,true);
-    const render=(final=false)=>flushSync(()=>root.render(kind==='markdown'
-      ?<Markdown text={source()} streaming={!final}/>
-      :<pre><CodeText text={body} language="ts"/></pre>));
-    render();await until(()=>document.querySelector('pre .syntax-text')&&syntaxReady(),'initial source must be colored');
+    setScenario(kind);flush();await until(()=>document.querySelector('pre .syntax-text')&&syntaxReady(),'initial source must be colored');
     await wait();
     const code=document.querySelector('pre'),span=code.querySelector('.syntax-text'),leaf=span.firstChild;
     const color=syntaxStyle(leaf,0).color,mark=new Range();mark.setStart(leaf,0);mark.setEnd(leaf,5);
@@ -82,7 +85,7 @@ test(
     requestAnimationFrame(frame);
     try{
       for(const [index,chunk] of ['b','";','\\nconst count = 2;','\\n','\\n// new line','\\nconst tail = true;'].entries()){
-        body+=chunk;render();stable();
+        setBody(value=>value+chunk);flush();stable();
         // Both ordinary 32ms chunks and sampler publication boundaries.
         await sleep(index%2?130:32);
       }
@@ -92,7 +95,7 @@ test(
       check(await raster()===originalRaster,'existing unselected glyph pixels must stay colored while syntax is blocked');
       if(kind==='markdown'){
         check(markdown.waiting.length===0&&!cachedMarkdown(source(),true),'safe appends must not request a parse or populate the shared cache');
-        closed=true;render();
+        setClosed(true);flush();
         await until(()=>markdown.waiting.some(job=>job.input.text===source()&&job.input.streaming),'closing the fence while streaming must request a full parse');
         check(!document.querySelector('a'),'the reference after the fence is not resolved until the full parse');
         stable();
@@ -100,7 +103,7 @@ test(
         markdown.release();
         await until(()=>document.querySelector('a')?.href===link,'the full parse resolves an earlier reference');
         stable();
-        render(true);
+        setFinal(true);flush();
         await until(()=>cachedMarkdown(source(),false),'completion must parse independently of the streaming result');
         await wait();stable();
       }
@@ -119,10 +122,10 @@ test(
       metrics[kind]={frames,oldColorNeverCleared:true,sensitivityControl:true,openFenceCompleted:kind==='markdown'};
     }finally{
       running=false;syntax.release();markdown.release();syntax.restore();markdown.restore();
-      getSelection().removeAllRanges();flushSync(()=>root.render(null));await wait();
+      getSelection().removeAllRanges();setScenario(undefined);flush();await wait();
     }
   }
-  root.unmount();
+  dispose();
   `,
     ),
   60_000,

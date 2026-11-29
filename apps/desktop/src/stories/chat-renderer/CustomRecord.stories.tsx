@@ -1,16 +1,17 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { CustomRecord } from "../../mainview/CustomRecord";
 import type { TranscriptRecord } from "../../shared/transcript";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import { designData } from "./response-data";
-
 export default {
   title: "ChatRenderer/Extensions/CustomRecord",
   component: CustomRecord,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof CustomRecord>;
-
 const saved = {
   id: "review",
   entryId: "review",
@@ -21,13 +22,11 @@ const saved = {
   customType: "review.checkpoint",
   data: designData.record,
 } satisfies TranscriptRecord;
-
 const draw = (record: TranscriptRecord) => (
   <StoryTurn>
     <CustomRecord record={record} />
   </StoryTurn>
 );
-
 export const States = {
   name: "CustomRecord",
   render: () => (
@@ -39,7 +38,11 @@ export const States = {
       variants={[
         {
           label: "詳細データなし",
-          sample: draw({ ...saved, customType: "review.finished", data: null }),
+          sample: draw({
+            ...saved,
+            customType: "review.finished",
+            data: null,
+          }),
         },
       ]}
     >

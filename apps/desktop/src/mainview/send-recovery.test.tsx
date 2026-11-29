@@ -1,6 +1,6 @@
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import type { Snapshot } from "../shared/rpc-schema";
 import { emptyTranscript } from "../shared/transcript";
 import type { SendState } from "./send-controller";
@@ -11,7 +11,10 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
     const child = Bun.spawn(
       [process.execPath, "test", fileURLToPath(import.meta.url)],
       {
-        env: { ...process.env, PIG_SEND_RECOVERY_CHILD: "1" },
+        env: {
+          ...process.env,
+          PIG_SEND_RECOVERY_CHILD: "1",
+        },
         stdout: "pipe",
         stderr: "pipe",
       },
@@ -39,14 +42,20 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
         sessionId: `fork-${snapshot.info.id}`,
         epoch: snapshot.address.epoch + 1,
       },
-      info: { ...snapshot.info, id: `fork-${snapshot.info.id}` },
+      info: {
+        ...snapshot.info,
+        id: `fork-${snapshot.info.id}`,
+      },
     };
   });
   const rewindRequest = mock(async () => {
     events.push("rewind");
     return {
       ...snapshot,
-      address: { ...snapshot.address, epoch: snapshot.address.epoch + 1 },
+      address: {
+        ...snapshot.address,
+        epoch: snapshot.address.epoch + 1,
+      },
     };
   });
   mock.module("./rpc-transport", () => ({
@@ -69,14 +78,30 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
   const { selections } = await import("./selections");
   const { ResponseFooter } = await import("./ResponseFooter");
   const snapshot: Snapshot = {
-    address: { hostId: "h", sessionId: "recovery", epoch: 1 },
+    address: {
+      hostId: "h",
+      sessionId: "recovery",
+      epoch: 1,
+    },
     snapshotSeq: 1,
-    info: { id: "recovery", cwd: "project", title: "Chat", modified: 1 },
+    info: {
+      id: "recovery",
+      cwd: "project",
+      title: "Chat",
+      modified: 1,
+    },
     effort: "medium",
     effortLevels: ["medium"],
-    transcript: { ...emptyTranscript(), running: true },
+    transcript: {
+      ...emptyTranscript(),
+      running: true,
+    },
   };
-  const user = { role: "user" as const, content: "hello", timestamp: 1 };
+  const user = {
+    role: "user" as const,
+    content: "hello",
+    timestamp: 1,
+  };
   let sendState: SendState | undefined;
   spyOn(sends, "read").mockImplementation(() => sendState);
   const wait = spyOn(sends, "wait").mockImplementation(async () => {
@@ -94,11 +119,15 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
     events.push("selection");
   });
   const initial = useStore.getInitialState();
-  initial.snapshots = { recovery: snapshot };
-  useStore.setState({ hostId: "h", snapshots: initial.snapshots });
-
+  initial.snapshots = {
+    recovery: snapshot,
+  };
+  useStore.setState({
+    hostId: "h",
+    snapshots: initial.snapshots,
+  });
   function render() {
-    return renderToStaticMarkup(
+    return renderMarkup(() => (
       <ResponseFooter
         sessionId={snapshot.info.id}
         entryId="answer"
@@ -121,21 +150,34 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
           model: "fixture",
           text: "answer",
         }}
-      />,
-    );
+      />
+    ));
   }
-
   let counter = 0;
   function setup(state: SendState["state"] = "unknown") {
     const id = `recovery-${++counter}`;
-    snapshot.address = { hostId: "h", sessionId: id, epoch: 1 };
-    snapshot.info = { ...snapshot.info, id };
+    snapshot.address = {
+      hostId: "h",
+      sessionId: id,
+      epoch: 1,
+    };
+    snapshot.info = {
+      ...snapshot.info,
+      id,
+    };
     delete snapshot.ready;
     sendState = {
-      key: { ...snapshot.address, requestId: "unconfirmed" },
+      key: {
+        ...snapshot.address,
+        requestId: "unconfirmed",
+      },
       version: 1,
       state,
-      content: { text: "keep unknown input", pastes: [], images: [] },
+      content: {
+        text: "keep unknown input",
+        pastes: [],
+        images: [],
+      },
     };
     events.length = 0;
     stopping = Promise.withResolvers<void>();
@@ -149,11 +191,17 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
       navigate,
     ])
       mocked.mockClear();
-    initial.snapshots = { [id]: snapshot };
+    initial.snapshots = {
+      [id]: snapshot,
+    };
     useStore.setState({
       hostId: "h",
-      addresses: { [id]: snapshot.address },
-      snapshots: { [id]: snapshot },
+      addresses: {
+        [id]: snapshot.address,
+      },
+      snapshots: {
+        [id]: snapshot,
+      },
       active: id,
       page: "chat",
       rewinds: {},
@@ -169,24 +217,30 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
     expect(sendState?.content?.text).toBe("keep unknown input");
     expect(useStore.getState().rewinds).toEqual({});
   });
-
   test("a delayed branch does not switch the pane after leaving the source", async () => {
     setup();
     const reply = Promise.withResolvers<Snapshot>();
     forkRequest.mockImplementationOnce(() => reply.promise);
     const changed = forkChat(snapshot.info.id, "answer");
-    useStore.setState({ active: "another-chat" });
+    useStore.setState({
+      active: "another-chat",
+    });
     const id = `delayed-${snapshot.info.id}`;
     reply.resolve({
       ...snapshot,
-      address: { ...snapshot.address, sessionId: id },
-      info: { ...snapshot.info, id },
+      address: {
+        ...snapshot.address,
+        sessionId: id,
+      },
+      info: {
+        ...snapshot.info,
+        id,
+      },
     });
     await changed;
     expect(useStore.getState().snapshots[id]?.info.id).toBe(id);
     expect(navigate).not.toHaveBeenCalled();
   });
-
   describe("rewind", () => {
     const run = () => regenerate(snapshot.info.id, user, "prompt");
     test.each([
@@ -233,7 +287,6 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
       expect(useStore.getState().rewinds).toEqual({});
     });
   });
-
   test.each([
     "accepted",
     "rejected",
@@ -241,7 +294,6 @@ if (process.env.PIG_SEND_RECOVERY_CHILD !== "1") {
     setup(state);
     expect(render()).not.toContain('disabled=""');
   });
-
   test("history-only previews never enable runtime actions", () => {
     sendState = undefined;
     snapshot.ready = false;

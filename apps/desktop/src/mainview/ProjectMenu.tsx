@@ -1,3 +1,8 @@
+/** @jsxImportSource @solidjs/web */
+
+import type { ProjectFlags } from "../shared/projects";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import {
   Archive,
   FolderOpen,
@@ -6,9 +11,7 @@ import {
   PinOff,
   RotateCcw,
   Trash2,
-} from "lucide-react";
-import type { ProjectFlags } from "../shared/projects";
-import { useT } from "./i18n";
+} from "./lucide";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ConfirmButton } from "./patterns/ConfirmButton";
 import { refresh, rpc } from "./rpc";
@@ -47,35 +50,37 @@ export function renameProject(cwd: string, desired: string) {
       }));
     },
     async () => {
-      await rpc.request.setProjectState({ cwd, name: desired });
+      await rpc.request.setProjectState({
+        cwd,
+        name: desired,
+      });
       return desired;
     },
   );
 }
-export function ProjectMenu({
-  cwd,
-  displayName,
-  onRename,
-}: {
+export function ProjectMenu(_props: {
   cwd: string;
   displayName: string;
   onRename: () => void;
 }) {
-  const t = useT();
-  const flags = useStore((s) => s.bootstrap.desktop.projects?.[cwd]);
+  const translationDictionary = useTranslationDictionary();
+  const flags = useStore((s) => s.bootstrap.desktop.projects?.[_props.cwd]);
   function setFlags(patch: ProjectFlags) {
     for (const field of ["pinned", "archived"] as const) {
       const value = patch[field];
       if (value !== undefined)
-        void updateFlag("projects", cwd, field, value, () =>
-          rpc.request.setProjectState({ cwd, [field]: value }),
+        void updateFlag("projects", _props.cwd, field, value, () =>
+          rpc.request.setProjectState({
+            cwd: _props.cwd,
+            [field]: value,
+          }),
         );
     }
   }
   async function remove() {
-    if (removingProjects.has(cwd)) return;
+    if (removingProjects.has(_props.cwd)) return;
     // The list only forgets the folder, so hide it now and restore on failure.
-    removingProjects.add(cwd);
+    removingProjects.add(_props.cwd);
     useStore.setState((s) => ({
       bootstrap: {
         ...s.bootstrap,
@@ -83,17 +88,21 @@ export function ProjectMenu({
       },
     }));
     try {
-      await waitPreferenceWrites("projects", cwd);
-      await rpc.request.removeProject({ cwd });
+      await waitPreferenceWrites("projects", _props.cwd);
+      await rpc.request.removeProject({
+        cwd: _props.cwd,
+      });
     } catch (error) {
-      removingProjects.delete(cwd);
+      removingProjects.delete(_props.cwd);
       showError(error);
       // The host's list is authoritative after a refused removal.
       void refresh().catch(showError);
     }
   }
   return (
-    <ActionsMenu label={`${t["Project actions"]}: ${displayName}`}>
+    <ActionsMenu
+      label={`${translationDictionary()["Project actions"]}: ${_props.displayName}`}
+    >
       {(close) => (
         <>
           <button
@@ -102,64 +111,81 @@ export function ProjectMenu({
             onClick={() => {
               close();
               void rpc.request
-                .openProjectFolder({ cwd })
+                .openProjectFolder({
+                  cwd: _props.cwd,
+                })
                 .then((opened) => {
-                  if (!opened) showError(t["Could not open folder."]);
+                  if (!opened)
+                    showError(
+                      translationDictionary()["Could not open folder."],
+                    );
                 })
                 .catch(showError);
             }}
           >
             <FolderOpen size={13} />
-            {t["Open folder"]}
+            {translationDictionary()["Open folder"]}
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={() => {
               close();
-              onRename();
+              _props.onRename();
             }}
           >
             <Pencil size={13} />
-            {t["Edit name"]}
+            {translationDictionary()["Edit name"]}
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={() => {
               close();
-              void setFlags({ pinned: !flags?.pinned });
+              void setFlags({
+                pinned: !flags()?.pinned,
+              });
             }}
           >
-            {flags?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-            {flags?.pinned ? t["Unpin project"] : t["Pin project"]}
+            {flags()?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
+            {flags()?.pinned
+              ? translationDictionary()["Unpin project"]
+              : translationDictionary()["Pin project"]}
           </button>
           <button
             type="button"
             role="menuitem"
             onClick={() => {
               close();
-              void setFlags({ archived: !flags?.archived });
+              void setFlags({
+                archived: !flags()?.archived,
+              });
             }}
           >
-            {flags?.archived ? <RotateCcw size={13} /> : <Archive size={13} />}
-            {flags?.archived ? t["Unarchive project"] : t["Archive project"]}
+            {flags()?.archived ? (
+              <RotateCcw size={13} />
+            ) : (
+              <Archive size={13} />
+            )}
+            {flags()?.archived
+              ? translationDictionary()["Unarchive project"]
+              : translationDictionary()["Archive project"]}
           </button>
           <ConfirmButton
             role="menuitem"
-            className="session-menu-delete"
-            aria-description={
-              t[
+            class="session-menu-delete"
+            aria-description={attributeValue(
+              translationDictionary()[
                 "Only removes this project from pig’s list. Files on disk and its chats are NOT deleted."
-              ]
-            }
+              ],
+            )}
             onConfirm={() => {
               close();
               void remove();
             }}
           >
             <Trash2 size={13} />
-            {t.Delete}
+            {translationDictionary().Delete}
           </ConfirmButton>
         </>
       )}

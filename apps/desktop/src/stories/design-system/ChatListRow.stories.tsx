@@ -1,27 +1,29 @@
-import type { Meta } from "@storybook/react-vite";
-import { Pin } from "lucide-react";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal } from "solid-js";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
+import { Pin } from "../../mainview/lucide";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
 import { ChatListRow } from "../../mainview/patterns/ChatListRow";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ChatListRow",
   component: ChatListRow,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ChatListRow>;
-
 function ListExample() {
-  const [selected, setSelected] = useState(0);
-  const [pinned, setPinned] = useState(true);
+  const [selected, setSelected] = createSignal(0);
+  const [pinned, setPinned] = createSignal(true);
   return (
     <>
       <ChatListRow
         label="一覧のレイアウトを確認"
-        active={selected === 0}
+        active={selected() === 0}
         indicator={<IndicatorDot state="completed" label="完了" />}
-        trailing={pinned && <Pin size={11} aria-label="ピン留め済み" />}
+        trailing={pinned() && <Pin size={11} aria-label="ピン留め済み" />}
         onClick={() => setSelected(0)}
         actions={
           <ActionsMenu label="チャットの操作">
@@ -30,11 +32,11 @@ function ListExample() {
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setPinned(!pinned);
+                  setPinned(!pinned());
                   close();
                 }}
               >
-                {pinned ? "ピン留めを解除" : "ピン留め"}
+                {pinned() ? "ピン留めを解除" : "ピン留め"}
               </button>
             )}
           </ActionsMenu>
@@ -42,13 +44,12 @@ function ListExample() {
       />
       <ChatListRow
         label="接続先のチャット"
-        active={selected === 1}
+        active={selected() === 1}
         onClick={() => setSelected(1)}
       />
     </>
   );
 }
-
 export const States = {
   name: "ChatListRow",
   render: () => (
@@ -71,7 +72,12 @@ export const States = {
         {
           label: "長い名前・操作なし",
           sample: (
-            <div style={{ width: 200, maxWidth: "100%" }}>
+            <div
+              style={{
+                width: `${200}px`,
+                "max-width": "100%",
+              }}
+            >
               <ChatListRow label="次のレビューまでに確認しておきたい変更の一覧" />
             </div>
           ),

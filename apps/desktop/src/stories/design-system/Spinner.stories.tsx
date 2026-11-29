@@ -1,11 +1,13 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { Spinner } from "../../mainview/primitives/Spinner";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/Spinner",
   component: Spinner,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Spinner>;
 export const States = {
   name: "Spinner",
@@ -19,7 +21,7 @@ export const States = {
         sample: <Spinner size={size} />,
       }))}
     >
-      <div className="ds-specimen-line">
+      <div class="ds-specimen-line">
         <Spinner />
         接続中…
       </div>

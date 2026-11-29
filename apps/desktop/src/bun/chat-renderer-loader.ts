@@ -1,16 +1,13 @@
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve } from "node:path";
-import { parse } from "@babel/parser";
-import React from "react";
+import { compileSolidJsx, solidClientRuntime } from "../../scripts/solid-jsx";
 
 const SOURCE_LIMIT = 1024 * 1024;
 const BUNDLE_LIMIT = 4 * 1024 * 1024;
 const bridge = 'globalThis[Symbol.for("pig.chat-renderers")]';
 
-function assertStaticImports(source: string) {
-  const pending: unknown[] = [
-    parse(source, { sourceType: "unambiguous", createImportExpressions: true }),
-  ];
+function assertStaticImports(ast: unknown) {
+  const pending: unknown[] = [ast];
   while (pending.length) {
     const value = pending.pop();
     if (!value || typeof value !== "object") continue;
@@ -37,30 +34,52 @@ export interface ChatRendererBundle {
   error?: string;
 }
 
-function facade(member: string, names: string[], defaultExport = false) {
+function sharedRuntimeModule(member: string, names: readonly string[]) {
   return [
-    `const value = ${bridge}.${member};`,
-    ...(defaultExport ? ["export default value;"] : []),
-    ...names.map((name) => `export const ${name} = value.${name};`),
+    `const value = ${bridge}?.${member};`,
+    `if (!value) throw new Error("Missing native chat renderer runtime: ${member}");`,
+    ...names.map((name) =>
+      name === "default"
+        ? "export default value.default;"
+        : `export const ${name} = value.${name};`,
+    ),
   ].join("\n");
 }
 
-const virtualModules: Record<string, string> = {
-  react: facade(
-    "react",
-    Object.keys(React).filter(
-      (name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name),
-    ),
-    true,
-  ),
-  "react/jsx-runtime": facade("jsxRuntime", ["Fragment", "jsx", "jsxs"]),
-  "react/jsx-dev-runtime": facade("jsxDevRuntime", ["Fragment", "jsxDEV"]),
-  "@pig/chat-renderers": facade("api", ["defineChatRenderers"]),
-};
+async function sharedRuntimeModules(): Promise<Record<string, string>> {
+  const modules: Record<string, string> = {
+    "@pig/chat-renderers": sharedRuntimeModule("api", ["defineChatRenderers"]),
+  };
+  const scanner = new Bun.Transpiler({ loader: "js" });
+  for (const [specifier, member] of [
+    ["solid-js", "solid"],
+    ["solid-js/internal", "solidInternal"],
+    ["@solidjs/web", "web"],
+  ]) {
+    const runtimeFile = solidClientRuntime(specifier);
+    if (!runtimeFile)
+      throw new Error(`Missing native runtime path: ${specifier}`);
+    const names = [
+      ...new Set(scanner.scan(await readFile(runtimeFile, "utf8")).exports),
+    ].sort();
+    if (
+      !names.length ||
+      names.some(
+        (name) => name !== "default" && !/^[A-Za-z_$][\w$]*$/.test(name),
+      )
+    )
+      throw new Error(`Unsupported native runtime exports: ${specifier}`);
+    modules[specifier] = sharedRuntimeModule(member, names);
+  }
+  return modules;
+}
+const reactRuntimeFile = /[/\\]node_modules[/\\](?:react|react-dom)[/\\]/;
+const solidRuntimeFile =
+  /[/\\]node_modules[/\\](?:solid-js|@solidjs[/\\](?:web|signals))[/\\]/;
 
 // This is explicitly trusted, user-global local code, not a sandbox. Compile
 // only: never import/evaluate the user's module in the host. The frontend owns
-// execution (and last-good retention), providing React and the identity-only API.
+// execution and last-good retention. Exports reference the actual app runtime.
 export class ChatRendererLoader {
   readonly file: string;
 
@@ -79,6 +98,7 @@ export class ChatRendererLoader {
           return { file, source: null };
         throw error;
       }
+      const virtualModules = await sharedRuntimeModules();
       const result = await Bun.build({
         entrypoints: [file],
         target: "browser",
@@ -87,7 +107,6 @@ export class ChatRendererLoader {
         sourcemap: "none",
         throw: false,
         packages: "bundle",
-        jsx: { runtime: "automatic", importSource: "react" },
         plugins: [
           {
             name: "chat-renderers",
@@ -97,19 +116,22 @@ export class ChatRendererLoader {
                   throw new Error(
                     "Dynamic imports are unsupported in chat renderers",
                   );
-                if (/^react-dom(?:\/|$)/.test(args.path))
-                  throw new Error(
-                    "react-dom imports are unsupported in chat renderers",
-                  );
-                // Give facades an ESM extension: Bun otherwise infers the
-                // extensionless "react" virtual path as CommonJS.
+                if (/^(?:react|react-dom)(?:\/|$)/.test(args.path))
+                  throw new Error(`Unsupported React import: ${args.path}`);
+                // Shared runtime references must remain ESM.
                 if (Object.hasOwn(virtualModules, args.path))
                   return {
                     path: `${args.path}.mjs`,
                     namespace: "chat-renderers",
                   };
-                if (/^react\//.test(args.path))
-                  throw new Error(`Unsupported React import: ${args.path}`);
+                if (
+                  /^(?:solid-js|@solidjs\/(?:web|signals))(?:\/|$)/.test(
+                    args.path,
+                  )
+                )
+                  throw new Error(
+                    `Unsupported Solid runtime import: ${args.path}`,
+                  );
                 if (/\.(?:css|scss|sass|less)(?:[?#]|$)/i.test(args.path))
                   throw new Error(`CSS imports are unsupported: ${args.path}`);
               });
@@ -123,6 +145,14 @@ export class ChatRendererLoader {
               build.onLoad(
                 { filter: /.*/, namespace: "file" },
                 async (args) => {
+                  if (reactRuntimeFile.test(args.path))
+                    throw new Error(
+                      `Unsupported React runtime file: ${args.path}`,
+                    );
+                  if (solidRuntimeFile.test(args.path))
+                    throw new Error(
+                      `Solid runtime files must be shared with the frontend: ${args.path}`,
+                    );
                   const extension = extname(args.path).toLowerCase();
                   const loaders = {
                     ".js": "jsx",
@@ -143,17 +173,15 @@ export class ChatRendererLoader {
                   const contents = await readFile(args.path, "utf8");
                   if (Buffer.byteLength(contents) > SOURCE_LIMIT)
                     throw new Error("Chat renderer source exceeds 1 MiB");
-                  if (loader !== "json") {
-                    // Normalize comments/TS before checking computed imports too;
-                    // onResolve alone cannot see import(variable).
-                    const normalized = new Bun.Transpiler({
-                      loader,
-                      target: "browser",
-                      minifyWhitespace: true,
-                    }).transformSync(contents);
-                    assertStaticImports(normalized);
-                  }
-                  return { contents, loader };
+                  if (loader === "json") return { contents, loader };
+                  const compiled = compileSolidJsx(contents, args.path, "dom");
+                  assertStaticImports(compiled.ast);
+                  const normalized = new Bun.Transpiler({
+                    loader: "ts",
+                    target: "browser",
+                    minifyWhitespace: true,
+                  }).transformSync(compiled.code);
+                  return { contents: normalized, loader: "js" };
                 },
               );
             },
@@ -174,7 +202,7 @@ export class ChatRendererLoader {
       if (output.size > BUNDLE_LIMIT)
         throw new Error("Chat renderer bundle exceeds 4 MiB");
       const source = await output.text();
-      assertStaticImports(source);
+      assertStaticImports(compileSolidJsx(source, file, "dom").ast);
       const imports = new Bun.Transpiler({ loader: "js" }).scan(source).imports;
       if (imports.length)
         throw new Error(

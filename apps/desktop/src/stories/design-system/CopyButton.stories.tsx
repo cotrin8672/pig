@@ -1,32 +1,39 @@
-import type { Meta } from "@storybook/react-vite";
-import { useState } from "react";
+/** @jsxImportSource @solidjs/web */
+
+import type { Meta } from "@pig/storybook-solid";
+import { createSignal, merge } from "solid-js";
 import { CopyButton } from "../../mainview/patterns/CopyButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/CopyButton",
   component: CopyButton,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof CopyButton>;
-
-function CopyExample({ fail = false }: { fail?: boolean }) {
-  const [error, setError] = useState(false);
+function CopyExample(_props: { fail?: boolean }) {
+  _props = merge(
+    {
+      fail: false,
+    },
+    _props,
+  );
+  const [error, setError] = createSignal(false);
   return (
-    <div className="ds-specimen-line">
+    <div class="ds-specimen-line">
       <code>pnpm lint</code>
       <CopyButton
         label="コマンドをコピー"
         copiedLabel="コピー済み"
         copy={async () => {
-          if (fail) throw new Error("コピーできませんでした");
+          if (_props.fail) throw new Error("コピーできませんでした");
         }}
         onError={() => setError(true)}
       />
-      {error && <small role="alert">コピーできませんでした</small>}
+      {error() && <small role="alert">コピーできませんでした</small>}
     </div>
   );
 }
-
 export const States = {
   name: "CopyButton",
   render: () => (
@@ -60,7 +67,10 @@ export const States = {
             />
           ),
         },
-        { label: "失敗時", sample: <CopyExample fail /> },
+        {
+          label: "失敗時",
+          sample: <CopyExample fail />,
+        },
       ]}
     >
       <CopyExample />

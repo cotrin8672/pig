@@ -1,9 +1,11 @@
-import { Bell, CheckCheck, CircleAlert, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { Dynamic } from "@solidjs/web";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import type { NoticeRecord } from "../shared/notification-history";
 import { sessionLink } from "../shared/session-links";
 import { CountBadge } from "./CountBadge";
 import { IndicatorDot } from "./IndicatorDot";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { Bell, CheckCheck, CircleAlert, Trash2 } from "./lucide";
 import { usePicker } from "./Picker";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import { openChatLink } from "./rpc";
@@ -18,127 +20,160 @@ import { useTooltip } from "./Tooltip";
 import "./notifications.css";
 
 export function NotificationCenter() {
-  const t = useT();
-  const { ref, close } = usePicker();
+  const translationDictionary = useTranslationDictionary();
+  const { ref, close, open, present, toggle } = usePicker();
   const tooltip = useTooltip();
-  const titleId = useId();
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const history =
-    useStore((s) => (s.clearingNotices ? undefined : s.noticeHistory)) ?? [];
+  const titleId = createUniqueId();
+  const [unreadOnly, setUnreadOnly] = createSignal(false);
+  const history = useStore((s) => (s.clearingNotices ? [] : s.noticeHistory));
   const snapshots = useStore((s) => s.snapshots);
   const language = useStore((s) => s.settings.language);
-  const unread = history.filter((notice) => !notice.read).length;
-  const visible = history
-    .filter((notice) => !unreadOnly || !notice.read)
-    .reverse();
+  const unread = createMemo(
+    () => history().filter((notice) => !notice.read).length,
+  );
+  const visible = createMemo(() =>
+    history()
+      .filter((notice) => !unreadOnly() || !notice.read)
+      .reverse(),
+  );
+
+  function select(notice: NoticeRecord) {
+    markNoticeRead(notice.id);
+    dismissNotice(notice.id);
+    if (notice.session) {
+      close();
+      void openChatLink(sessionLink(notice.session.id)).catch(showError);
+    }
+  }
+
   return (
-    <details ref={ref} className="notification-center window-no-drag">
+    <details
+      ref={ref}
+      class="notification-center window-no-drag"
+      data-closing={present() && !open() ? "" : undefined}
+      onToggle={toggle}
+    >
       <summary
-        className="picker-trigger notification-bell"
-        aria-label={`${t.Notifications} (${unread})`}
-        {...tooltip({ tier: "label", side: "top", label: t.Notifications })}
+        class="picker-trigger notification-bell"
+        aria-label={`${translationDictionary().Notifications} (${unread()})`}
+        {...tooltip(() => ({
+          tier: "label",
+          side: "top",
+          label: translationDictionary().Notifications,
+        }))}
       >
         <Bell size={16} aria-hidden="true" />
-        <CountBadge count={unread} decorative />
+        <CountBadge count={unread()} decorative />
       </summary>
-      <section className="notification-panel" aria-labelledby={titleId}>
-        <div className="notification-heading">
-          <strong id={titleId}>{t.Notifications}</strong>
+      <section
+        class="notification-panel"
+        aria-labelledby={titleId}
+        inert={!open()}
+      >
+        <div class="notification-heading">
+          <strong id={titleId}>{translationDictionary().Notifications}</strong>
           <button
             type="button"
-            aria-label={t["Mark all as read"]}
-            disabled={!unread}
+            aria-label={translationDictionary()["Mark all as read"]}
+            disabled={!unread()}
             onClick={() => markNoticeRead()}
           >
             <CheckCheck size={15} />
           </button>
           <button
             type="button"
-            aria-label={t["Clear notifications"]}
-            disabled={!history.length}
+            aria-label={translationDictionary()["Clear notifications"]}
+            disabled={!history().length}
             onClick={clearNotices}
           >
             <Trash2 size={15} />
           </button>
         </div>
         <SegmentedControl
-          className="notification-filters"
-          aria-label={t["Notification filter"]}
-          value={unreadOnly}
+          class="notification-filters"
+          aria-label={translationDictionary()["Notification filter"]}
+          value={unreadOnly()}
           onChange={setUnreadOnly}
           options={[
-            { value: false, label: t.All },
+            { value: false, label: translationDictionary().All },
             {
               value: true,
-              label: unread ? `${t.Unread} (${unread})` : t.Unread,
+              label: unread()
+                ? `${translationDictionary().Unread} (${unread()})`
+                : translationDictionary().Unread,
             },
           ]}
         />
-        <div className="notification-history">
-          {visible.length ? (
-            visible.map((notice) => (
-              <button
-                type="button"
-                key={notice.id}
-                className={`notification-entry ${notice.read ? "read" : "unread"}`}
-                onClick={() => {
-                  markNoticeRead(notice.id);
-                  dismissNotice(notice.id);
-                  if (notice.session) {
-                    close();
-                    void openChatLink(sessionLink(notice.session.id)).catch(
-                      showError,
-                    );
+        <div class="notification-history">
+          <For
+            each={visible()}
+            keyed={(notice) => notice.id}
+            fallback={
+              <div class="notification-empty">
+                <Bell size={22} aria-hidden="true" />
+                <strong>
+                  {unreadOnly()
+                    ? translationDictionary()["No unread notifications"]
+                    : translationDictionary()["No notifications"]}
+                </strong>
+                <span>
+                  {
+                    translationDictionary()[
+                      "Chat activity and app notifications appear here."
+                    ]
                   }
-                }}
-              >
-                {notice.level === "error" || notice.level === "warning" ? (
-                  <CircleAlert
+                </span>
+              </div>
+            }
+          >
+            {(notice) => {
+              const created = createMemo(() => new Date(notice().createdAt));
+              const alert = () =>
+                notice().level === "error" || notice().level === "warning";
+              return (
+                <button
+                  type="button"
+                  class={`notification-entry ${notice().read ? "read" : "unread"}`}
+                  onClick={() => select(notice())}
+                >
+                  <Dynamic
+                    component={alert() ? CircleAlert : Bell}
                     size={15}
-                    className={notice.level}
+                    class={alert() ? notice().level : undefined}
                     aria-hidden="true"
                   />
-                ) : (
-                  <Bell size={15} aria-hidden="true" />
-                )}
-                <span className="notification-entry-content">
-                  <span className="notification-entry-message">
-                    {notice.message}
-                  </span>
-                  {notice.session && (
-                    <span className="notification-entry-title">
-                      {snapshots[notice.session.id]?.info.title ||
-                        notice.title ||
-                        t["Back to chat"]}
+                  <span class="notification-entry-content">
+                    <span class="notification-entry-message">
+                      {notice().message}
                     </span>
-                  )}
-                  <time dateTime={new Date(notice.createdAt).toISOString()}>
-                    {new Date(notice.createdAt).toLocaleString(language, {
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </time>
-                </span>
-                {!notice.read && (
-                  <IndicatorDot state="unread" label={t.Unread} />
-                )}
-              </button>
-            ))
-          ) : (
-            <div className="notification-empty">
-              <Bell size={22} aria-hidden="true" />
-              <strong>
-                {unreadOnly
-                  ? t["No unread notifications"]
-                  : t["No notifications"]}
-              </strong>
-              <span>
-                {t["Chat activity and app notifications appear here."]}
-              </span>
-            </div>
-          )}
+                    <Show when={notice().session}>
+                      {(session) => (
+                        <span class="notification-entry-title">
+                          {snapshots()[session().id]?.info.title ||
+                            notice().title ||
+                            translationDictionary()["Back to chat"]}
+                        </span>
+                      )}
+                    </Show>
+                    <time datetime={created().toISOString()}>
+                      {created().toLocaleString(language(), {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  </span>
+                  <Show when={!notice().read}>
+                    <IndicatorDot
+                      state="unread"
+                      label={translationDictionary().Unread}
+                    />
+                  </Show>
+                </button>
+              );
+            }}
+          </For>
         </div>
       </section>
     </details>

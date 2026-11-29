@@ -87,7 +87,7 @@ function inside(root: string, path: string) {
   );
 }
 
-async function projectFile(
+export async function resolveProjectFile(
   input: ProjectFile,
   validateScope: (cwd: string) => Promise<void>,
   allowed: (path: string) => unknown,
@@ -122,7 +122,7 @@ export async function projectImagePreview(
   validateScope: (cwd: string) => Promise<void>,
 ) {
   try {
-    const path = await projectFile(input, validateScope, localImageType);
+    const path = await resolveProjectFile(input, validateScope, localImageType);
     const file = await open(
       path,
       constants.O_RDONLY |
@@ -160,7 +160,7 @@ export async function resolveProjectHtml(
   input: ProjectFile,
   validateScope: (cwd: string) => Promise<void>,
 ) {
-  const file = await projectFile(input, validateScope, isHtmlPath);
+  const file = await resolveProjectFile(input, validateScope, isHtmlPath);
   const url = pathToFileURL(file);
   const fragment = input.href.indexOf("#");
   if (fragment >= 0) url.hash = input.href.slice(fragment);

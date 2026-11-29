@@ -4,10 +4,12 @@ import { basename, isAbsolute, join, relative } from "node:path";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { localImageType } from "../shared/file-links";
 import type { SessionInfo, Snapshot } from "../shared/rpc-schema";
 import type { SessionAddress } from "../shared/runtime-contract";
 import type { Transcript } from "../shared/transcript";
 import { localImagePath, readLocalImage } from "./local-images";
+import { resolveProjectFile } from "./reveal-path";
 import type { SessionHost } from "./session-host";
 
 const markdown = unified().use(remarkParse);
@@ -348,8 +350,13 @@ export function remoteChat(
       current();
       const path = localImagePath(string(q.href, 4096), view.cwd);
       if (!view.images.has(path)) return fail();
+      const imagePath = await resolveProjectFile(
+        { href: String(q.href), cwd: view.cwd },
+        async (cwd) => scoped(cwd),
+        localImageType,
+      );
       // shortcut: remote JSON replies are capped at 2 MiB; larger previews need chunked transfer.
-      const image = await readLocalImage(path, 1_500_000);
+      const image = await readLocalImage(imagePath, 1_500_000);
       current();
       return image;
     }

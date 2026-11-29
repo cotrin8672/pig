@@ -1,23 +1,18 @@
-import type { FormEventHandler, ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import "./composer-form.css";
 
-export function ComposerForm({
-  children,
-  toolbar,
-  submit,
-  onSubmit,
-}: {
-  children: ReactNode;
-  toolbar?: ReactNode;
-  submit: ReactNode;
-  onSubmit: FormEventHandler<HTMLFormElement>;
+export function ComposerForm(props: {
+  children: JSX.Element;
+  toolbar?: JSX.Element;
+  submit: JSX.Element;
+  onSubmit: JSX.EventHandler<HTMLFormElement, SubmitEvent>;
 }) {
   return (
-    <form className="composer" onSubmit={onSubmit}>
-      {children}
-      <div className="composer-toolbar">
-        {toolbar}
-        <div className="send-controls">{submit}</div>
+    <form class="composer" onSubmit={(event) => props.onSubmit(event)}>
+      {props.children}
+      <div class="composer-toolbar">
+        {props.toolbar}
+        <div class="send-controls">{props.submit}</div>
       </div>
     </form>
   );

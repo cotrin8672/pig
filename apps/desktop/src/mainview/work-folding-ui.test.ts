@@ -13,14 +13,14 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "work-folding",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {For,flush}=await import("solid-js");
       const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       const {newerSnapshot,addressKey}=await import(${fixtureImport(new URL("./chat-snapshot.ts", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot),copied=[];
+      const copied=[];
       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied.push(text)}}});
       const record=(id,order,message)=>({id,entryId:id,parentId:null,branchId:'branch',order,kind:'message',message});
       const user=(id,order)=>record(id,order,{role:'user',content:'Question '+id,timestamp:order});
@@ -42,13 +42,13 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       let replyHistory;
       const historyGate=new Promise(resolve=>{replyHistory=resolve;});
       window.__requests={listSlashCommands:async()=>[],getSessionHistory:async()=>historyGate};
-      flushSync(()=>useStore.setState(s=>({snapshots:{chat:current},settings:{...s.settings,language:'en'}})));
-      function StoredChat(){const snapshot=useStore(s=>s.snapshots.chat);return <Chat key={addressKey(snapshot.address)} snapshot={snapshot}/>;}
-      flushSync(()=>root.render(<div className="chat-shell" style={{height:600}}><StoredChat/></div>));
+      useStore.setState(s=>({snapshots:{chat:current},settings:{...s.settings,language:'en'}}));flush();
+      function StoredChat(){const snapshot=useStore(s=>s.snapshots.chat);return <For each={[snapshot()]} keyed={value=>addressKey(value.address)}>{current=><Chat snapshot={current()}/>}</For>;}
+      const disposeRoot=render(()=><div class="chat-shell" style={{height:'600px'}}><StoredChat/></div>,document.getElementById('root'));flush();
       await until(()=>document.querySelector('.work-toggle'),'completed response must have a work toggle');
       const click=async element=>{check(element,'missing click target');element.click();await wait();};
       const final=()=>document.querySelector('[data-record-id="final"]');
-      check(document.querySelector('.work-toggle').getAttribute('aria-expanded')==='false'&&!document.querySelector('.tool-term'),'work must start folded without removing the final answer');
+      check(document.querySelector('.work-toggle').getAttribute('aria-expanded')==='false'&&!document.querySelector('.tool-term-output'),'work must start folded without removing the final answer');
       const footer=final().querySelector('.response-footer'),footerText=footer.textContent;
       await click(footer.querySelector('[aria-label="Copy response"]'));
       check(copied.at(-1)==='Checking file\\n\\nFinal answer','copy must include the complete response, not only its visible final answer');
@@ -61,7 +61,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const selected=selection.toString();check(top>0&&selected===log,'tool fixture must scroll and remain completely selectable');
       check(finalGroupingReads>0,'grouping probe must detect the first render of the saved answer');
       finalGroupingReads=0;
-      const publish=next=>{current=newerSnapshot(current,next);flushSync(()=>useStore.setState({snapshots:{chat:current}}));};
+      const publish=next=>{current=newerSnapshot(current,next);useStore.setState({snapshots:{chat:current}});flush();};
       for(let i=0;i<8;i++){
         const next=structuredClone(current);next.snapshotSeq++;
         next.transcript.records.at(-1).message.content[0].text+=' token';
@@ -74,7 +74,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       selection.removeAllRanges();
       await click(document.querySelector('.work-toggle'));
       check(!document.querySelector('[data-record-id="step"]'),'closing work must still remove its intermediate rows');
-      flushSync(()=>useStore.setState({jump:{sessionId:'chat',entryId:'step',nonce:1}}));
+      useStore.setState({jump:{sessionId:'chat',entryId:'step',nonce:1}});flush();
       await until(()=>useStore.getState().jump===undefined&&document.querySelector('[data-record-id="step"].search-target'),'search must unfold and reveal the cached work range');
       const step=document.querySelector('[data-record-id="step"]');
       check(document.querySelector('.tool-term-output').scrollTop===top,'search reopening must restore the internal tool scroll');
@@ -92,8 +92,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const branch=structuredClone(current);branch.snapshotSeq++;branch.transcript.history={revision:'replacement'};
       branch.transcript.records=[user('branch-user',0),assistant('branch-final',1,[text('Replacement answer')])];branch.transcript.tools={};
       publish(branch);await wait();
-      check(document.querySelector('[data-record-id="branch-final"]')&&!document.querySelector('.work-toggle')&&!document.querySelector('.tool-term')&&document.querySelectorAll('.response-footer').length===1,'branch replacement must discard cached work and old statistics');
-      root.unmount();
+      check(document.querySelector('[data-record-id="branch-final"]')&&!document.querySelector('.work-toggle')&&!document.querySelector('.tool-term-output')&&document.querySelectorAll('.response-footer').length===1,'branch replacement must discard cached work and old statistics');
+      disposeRoot();
       `,
     ),
   60_000,
@@ -105,13 +105,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     runUiFixture(
       "work-folding-images",
       `
-      const {createRoot}=await import(${fixtureImport(import.meta.resolve("react-dom/client"))});
-      const {flushSync}=await import(${fixtureImport(import.meta.resolve("react-dom"))});
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
       const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       ${fixtureHelpers}
-      const root=createFixtureRoot(createRoot);
       const canvas=document.createElement('canvas');canvas.width=canvas.height=8;
       const image={type:'image',mimeType:'image/png',data:canvas.toDataURL('image/png').split(',')[1]};
       const record=(id,order,message)=>({id,entryId:id,parentId:null,branchId:'branch',order,kind:'message',message});
@@ -128,10 +127,10 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           ...(final?[final]:[])],
           tools:{read:{status:'done',result:{content:result}}},running,current:null,liveToEntry:{}}});
       window.__requests={listSlashCommands:async()=>[]};
-      const show=async s=>{flushSync(()=>useStore.setState(st=>({snapshots:{chat:s},settings:{...st.settings,language:'en'}})));await wait();};
-      function StoredChat(){const s=useStore(st=>st.snapshots.chat);return <Chat snapshot={s}/>;}
+      const show=async s=>{useStore.setState(st=>({snapshots:{chat:s},settings:{...st.settings,language:'en'}}));flush();await wait();};
+      function StoredChat(){const snapshot=useStore(st=>st.snapshots.chat);return <Chat snapshot={snapshot()}/>;}
       await show(snapshot(true));
-      flushSync(()=>root.render(<div className="chat-shell" style={{height:600}}><StoredChat/></div>));await wait();
+      const disposeRoot=render(()=><div class="chat-shell" style={{height:'600px'}}><StoredChat/></div>,document.getElementById('root'));flush();await wait();
       const outside=()=>[...document.querySelectorAll('.image-set')].filter(el=>!el.closest('.tool-output'));
       for(const [label,final] of [
         ['finished',assistant('final',3,[text('Done')])],
@@ -149,7 +148,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         check(outside().length===0,label+': expanding work must not duplicate the image');
         if(document.querySelector('.work-toggle')?.getAttribute('aria-expanded')==='true'){document.querySelector('.work-toggle').click();await wait();}
       }
-      root.unmount();
+      disposeRoot();
       `,
     ),
   60_000,

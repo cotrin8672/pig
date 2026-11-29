@@ -1,56 +1,59 @@
-import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { createEffect } from "solid-js";
+import { X } from "../lucide";
 import { IconButton } from "../primitives/IconButton";
 import { DialogFrame } from "./DialogFrame";
 import "./sheet.css";
 
-/** Always mounted so closing plays in reverse. */
-export function Sheet({
-  open,
-  title,
-  onClose,
-  children,
-  footer,
-  wide,
-}: {
+export function Sheet(props: {
   open: boolean;
-  title: ReactNode;
+  title: JSX.Element;
   onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
+  children: JSX.Element;
+  footer?: JSX.Element;
   wide?: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const node = dialog.current;
-    if (!node) return;
-    if (open && !node.open) {
-      opener.current = document.activeElement as HTMLElement | null;
-      node.show();
-      node
-        .querySelector<HTMLElement>("input:not([type=checkbox]), .primary")
-        ?.focus();
-    } else if (!open && node.open) {
-      node.close();
-      opener.current?.focus();
-    }
-  }, [open]);
+  let dialog: HTMLDialogElement | undefined;
+  let opener: HTMLElement | null = null;
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!dialog) return;
+      if (open && !dialog.open) {
+        opener = document.activeElement as HTMLElement | null;
+        dialog.show();
+        const opened = dialog;
+        queueMicrotask(() => {
+          if (opened.isConnected && opened.open && props.open)
+            opened
+              .querySelector<HTMLElement>(
+                "input:not([type=checkbox]), .primary",
+              )
+              ?.focus();
+        });
+      } else if (!open && dialog.open) {
+        dialog.close();
+        if (opener?.isConnected) opener.focus();
+      }
+    },
+  );
   return (
     <DialogFrame
-      ref={dialog}
-      className="mac-sheet"
-      data-wide={wide || undefined}
-      title={title}
-      onDismiss={onClose}
+      ref={(node) => {
+        dialog = node;
+      }}
+      class="mac-sheet"
+      data-wide={props.wide ? "true" : undefined}
+      title={props.title}
+      onDismiss={() => props.onClose()}
       closeAction={
-        <IconButton aria-label="閉じる" onClick={onClose}>
+        <IconButton aria-label="閉じる" onClick={() => props.onClose()}>
           <X size={15} aria-hidden="true" />
         </IconButton>
       }
-      footer={footer}
+      footer={props.footer}
     >
-      {children}
+      {props.children}
     </DialogFrame>
   );
 }

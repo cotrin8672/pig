@@ -1,5 +1,5 @@
-import { ChevronRight, RefreshCw } from "lucide-react";
-import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { Dynamic, JSX } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   type StatisticsPeriod as Period,
   type StatisticsData,
@@ -7,14 +7,24 @@ import {
   tokenKinds,
 } from "../shared/statistics";
 import { ContentPage } from "./ContentPage";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
 import { useFollowTip } from "./follow-tip";
-import { useT } from "./i18n";
+import { useTranslationDictionary } from "./i18n";
+import { ChevronRight, RefreshCw } from "./lucide";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import "./statistics.css";
-
-function useKinds() {
-  const t = useT().statisticsText;
-  return tokenKinds.map((id) => ({ id, label: t[id] }));
+function useTokenKindLabels() {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  return createMemo(() =>
+    tokenKinds.map((id) => ({
+      id,
+      label: statisticsTranslations()[id],
+    })),
+  );
 }
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
@@ -24,397 +34,608 @@ const tokens = (n: number) => compact.format(n);
 const pct = (part: number, whole: number) =>
   whole ? `${((part / whole) * 100).toFixed(1)}%` : "—";
 const sum = (s: TokenSplit) => s.input + s.output + s.cacheRead + s.cacheWrite;
-const zero: TokenSplit = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+const zero: TokenSplit = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+};
+function sumModelTokens(models: StatisticsData["models"]) {
+  const totals = { ...zero };
+  for (const model of models)
+    for (const kind of tokenKinds) totals[kind] += model.tokens[kind];
+  return totals;
+}
 const shortDay = (day: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(day)
     ? `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`
     : day;
-
-function Placeholder({ failed = false }: { failed?: boolean }) {
-  const t = useT().statisticsText;
-  return failed ? (
-    <span className="muted" role="status" aria-label={t.failed}>
-      —
-    </span>
-  ) : (
-    <span className="stats-skeleton" role="status" aria-label={t.loading} />
+function Placeholder(_props: { failed?: boolean }) {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  return (
+    <>
+      {_props.failed ? (
+        <span
+          class="muted"
+          role="status"
+          aria-label={attributeValue(statisticsTranslations().failed)}
+        >
+          —
+        </span>
+      ) : (
+        <span
+          class="stats-skeleton"
+          role="status"
+          aria-label={attributeValue(statisticsTranslations().loading)}
+        />
+      )}
+    </>
   );
 }
-
-function Summary({
-  data,
-  pending,
-  failed,
-}: {
+function Summary(_props2: {
   data: StatisticsData;
   pending: boolean;
   failed: boolean;
 }) {
-  const labels = useT();
-  const t = labels.statisticsText;
-  const all = { ...zero };
-  for (const m of data.models)
-    for (const k of tokenKinds) all[k] += m.tokens[k];
-  const total = sum(all);
-  const inputSide = all.input + all.cacheRead + all.cacheWrite;
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  const summaryRows = createMemo(() => {
+    const data = _props2.data;
+    const totals = sumModelTokens(data.models);
+    const inputSide = totals.input + totals.cacheRead + totals.cacheWrite;
+    return [
+      [statisticsTranslations().total, tokens(sum(totals))],
+      [statisticsTranslations().input, tokens(totals.input)],
+      [statisticsTranslations().output, tokens(totals.output)],
+      [
+        statisticsTranslations().cacheRate,
+        pct(totals.cacheRead, inputSide),
+        statisticsTranslations().cacheRateHint,
+      ],
+      [
+        data.cost.usd !== null && data.cost.missing > 0
+          ? `${translationDictionary()["API-equivalent cost"]} · ${statisticsTranslations().costPartial}`
+          : translationDictionary()["API-equivalent cost"],
+        data.cost.usd === null ? "—" : `$${data.cost.usd.toFixed(2)}`,
+      ],
+    ];
+  });
   return (
-    <dl className="stats-summary" data-ui-surface="card">
-      {[
-        [t.total, tokens(total)],
-        [t.input, tokens(all.input)],
-        [t.output, tokens(all.output)],
-        [t.cacheRate, pct(all.cacheRead, inputSide), t.cacheRateHint],
-        [
-          data.cost.usd !== null && data.cost.missing > 0
-            ? `${labels["API-equivalent cost"]} · ${t.costPartial}`
-            : labels["API-equivalent cost"],
-          data.cost.usd === null ? "—" : `$${data.cost.usd.toFixed(2)}`,
-        ],
-      ].map(([label, value, hint]) => (
-        <div key={label}>
-          <dt aria-description={hint}>{label}</dt>
-          <dd>{pending ? <Placeholder failed={failed} /> : value}</dd>
-        </div>
-      ))}
+    <dl class="stats-summary" data-ui-surface="card">
+      {
+        <For each={summaryRows()} keyed={([label]) => label}>
+          {(_item, _index) => (
+            <div>
+              <dt aria-description={attributeValue(_item()[2])}>
+                {_item()[0]}
+              </dt>
+              <dd>
+                {_props2.pending ? (
+                  <Placeholder failed={_props2.failed} />
+                ) : (
+                  _item()[1]
+                )}
+              </dd>
+            </div>
+          )}
+        </For>
+      }
     </dl>
   );
 }
 
 /** Daily total tokens stacked by model; the model table is the legend. */
-function DailyChart({
-  data,
-  pending,
-  failed,
-}: {
+function DailyChart(_props3: {
   data: StatisticsData;
   pending: boolean;
   failed: boolean;
 }) {
-  const t = useT().statisticsText;
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
   // Keep neighboring narrow columns reachable while the tooltip is open.
   const tip = useFollowTip<number>("top");
-  const { active, open, leave } = tip;
-  const step = Math.max(1, Math.ceil(data.days.length / 14));
-  const columns = data.days
-    .filter((_, d) => d % step === 0)
-    .map((day, index) => {
-      const d = index * step;
-      const parts = data.models.map((m, i) => ({
-        model: m,
-        color: i % 6,
-        value: (data.daily[m.id]?.slice(d, d + step) ?? []).reduce(
-          (n, split) => n + sum(split),
-          0,
-        ),
-      }));
-      const end = data.days[Math.min(d + step - 1, data.days.length - 1)];
-      return {
-        day,
-        range: step > 1 ? `${day} – ${end}` : day,
-        parts,
-        total: parts.reduce((n, p) => n + p.value, 0),
-      };
-    });
-  const max = Math.max(0, ...columns.map((c) => c.total));
+  const { open, leave } = tip;
+  const step = createMemo(() =>
+    Math.max(1, Math.ceil(_props3.data.days.length / 14)),
+  );
+  const columns = createMemo(() =>
+    _props3.data.days
+      .filter((_, d) => d % step() === 0)
+      .map((day, index) => {
+        const d = index * step();
+        const parts = _props3.data.models.map((m, i) => ({
+          model: m,
+          color: i % 6,
+          value: (_props3.data.daily[m.id]?.slice(d, d + step()) ?? []).reduce(
+            (n, split) => n + sum(split),
+            0,
+          ),
+        }));
+        const end =
+          _props3.data.days[
+            Math.min(d + step() - 1, _props3.data.days.length - 1)
+          ];
+        return {
+          day,
+          range: step() > 1 ? `${day} – ${end}` : day,
+          parts,
+          total: parts.reduce((n, p) => n + p.value, 0),
+        };
+      }),
+  );
+  const max = createMemo(() => Math.max(0, ...columns().map((c) => c.total)));
+  const visibleColumn = createMemo(() => {
+    const activeIndex = tip.active;
+    return activeIndex === null ? undefined : columns()[activeIndex];
+  });
+  createEffect(
+    createMemo(
+      () =>
+        _props3.pending || !max() || (tip.active !== null && !visibleColumn()),
+    ),
+    (hidden) => {
+      if (hidden) tip.close();
+    },
+  );
   return (
-    <section className="stats-panel stats-daily" data-ui-surface="card">
+    <section class="stats-panel stats-daily" data-ui-surface="card">
       <h2>
-        {t.daily}
-        {step > 1 && <span>{t.bucketDays(step)}</span>}
+        {statisticsTranslations().daily}
+        {step() > 1 && (
+          <span>{statisticsTranslations().bucketDays(step())}</span>
+        )}
       </h2>
-      {pending ? (
-        <div className="stats-loading">
-          <Placeholder failed={failed} />
+      {_props3.pending ? (
+        <div class="stats-loading">
+          <Placeholder failed={_props3.failed} />
         </div>
-      ) : max ? (
-        <div className="stats-chart">
-          <div className="stats-gridlines" aria-hidden="true">
-            {[max, max / 2, 0].map((t) => (
-              <span key={t}>{tokens(t)}</span>
-            ))}
+      ) : max() ? (
+        <div class="stats-chart">
+          <div class="stats-gridlines" aria-hidden="true">
+            {
+              <For each={[max(), max() / 2, 0]} keyed={(value) => value}>
+                {(_item2, _index2) => <span>{tokens(_item2())}</span>}
+              </For>
+            }
           </div>
-          <div className="stats-columns">
-            {columns.map((c, index) => (
-              <div key={c.day} className="stats-column">
-                <button
-                  type="button"
-                  className="stats-bar-area"
-                  aria-label={`${c.range}: ${tokens(c.total)}`}
-                  aria-describedby={tip.describedBy(index)}
-                  onPointerEnter={(e) => {
-                    const el = e.currentTarget;
-                    open(index, () => el.getBoundingClientRect());
-                  }}
-                  onPointerLeave={leave}
-                  onFocus={(e) => {
-                    const el = e.currentTarget;
-                    if (el.matches(":focus-visible"))
-                      open(index, () => el.getBoundingClientRect());
-                  }}
-                  onBlur={leave}
-                >
-                  <div
-                    className="stats-stack"
-                    style={{ height: `${(c.total / max) * 100}%` }}
-                  >
-                    {c.parts.map((p) => (
-                      <span
-                        key={p.model.id}
-                        data-model={p.color}
-                        style={{ flexGrow: p.value }}
-                      />
-                    ))}
+          <div class="stats-columns">
+            {
+              <For each={columns()} keyed={(c) => c.day}>
+                {(_item4, _index4) => (
+                  <div class="stats-column">
+                    <button
+                      type="button"
+                      class="stats-bar-area"
+                      aria-label={attributeValue(
+                        `${_item4().range}: ${tokens(_item4().total)}`,
+                      )}
+                      aria-describedby={attributeValue(
+                        tip.describedBy(_index4()),
+                      )}
+                      onPointerEnter={(e) => {
+                        const el = e.currentTarget;
+                        open(_index4(), () => el.getBoundingClientRect());
+                      }}
+                      onPointerLeave={leave}
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        if (el.matches(":focus-visible"))
+                          open(_index4(), () => el.getBoundingClientRect());
+                      }}
+                      onBlur={leave}
+                    >
+                      <div
+                        class="stats-stack"
+                        style={{
+                          height: `${(_item4().total / max()) * 100}%`,
+                        }}
+                      >
+                        {
+                          <For each={_item4().parts} keyed={(p) => p.model.id}>
+                            {(_item3, _index3) => (
+                              <span
+                                data-model={attributeValue(_item3().color)}
+                                style={{
+                                  "flex-grow": _item3().value,
+                                }}
+                              />
+                            )}
+                          </For>
+                        }
+                      </div>
+                    </button>
+                    <span class="stats-day">{shortDay(_item4().day)}</span>
                   </div>
-                </button>
-                <span className="stats-day">{shortDay(c.day)}</span>
-              </div>
-            ))}
+                )}
+              </For>
+            }
           </div>
         </div>
       ) : (
         <Empty />
       )}
-      {active !== null && columns[active] && (
-        <div
-          {...tip.panelProps}
-          className="stats-tip ui-tooltip ui-tooltip-follow"
-        >
-          <div key={active} className="ui-tooltip-swap">
-            <strong>{columns[active].range}</strong>
-            {columns[active].parts.map((p) => (
-              <span key={p.model.id} data-model={p.color}>
-                {p.model.name}
-                <b>{tokens(p.value)}</b>
-              </span>
-            ))}
-            <span className="stats-tip-total">
-              {t.totalLabel}
-              <b>{tokens(columns[active].total)}</b>
-            </span>
+      <Show when={visibleColumn()}>
+        {(column) => (
+          <div
+            {...tip.panelProps}
+            class="stats-tip ui-tooltip ui-tooltip-follow"
+          >
+            <For
+              each={[
+                {
+                  key: tip.active,
+                },
+              ]}
+              keyed={(_identity) => _identity.key}
+            >
+              {() => (
+                <div class="ui-tooltip-swap">
+                  <strong>{column().range}</strong>
+                  {
+                    <For each={column().parts} keyed={(p) => p.model.id}>
+                      {(_item5, _index5) => (
+                        <span data-model={attributeValue(_item5().color)}>
+                          {_item5().model.name}
+                          <b>{tokens(_item5().value)}</b>
+                        </span>
+                      )}
+                    </For>
+                  }
+                  <span class="stats-tip-total">
+                    {statisticsTranslations().totalLabel}
+                    <b>{tokens(column().total)}</b>
+                  </span>
+                </div>
+              )}
+            </For>
           </div>
-        </div>
-      )}
+        )}
+      </Show>
     </section>
   );
 }
 
 /** ccusage-style: exact per-model numbers; swatches double as chart legend. */
-function ModelTable({ data }: { data: StatisticsData }) {
-  const t = useT().statisticsText;
-  const kinds = useKinds();
-  const total = data.models.reduce((n, m) => n + sum(m.tokens), 0);
-  return data.models.length ? (
-    <div className="stats-scroll">
-      <table className="stats-table">
-        <thead>
-          <tr>
-            <th scope="col">{t.models}</th>
-            {kinds.map((k) => (
-              <th key={k.id} scope="col">
-                {k.label}
-              </th>
-            ))}
-            <th scope="col">{t.totalColumn}</th>
-            <th scope="col">{t.modelShare}</th>
-            <th scope="col" aria-description={t.speedHint}>
-              token/s
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.models.map((m, i) => (
-            <tr key={m.id}>
-              <th scope="row" aria-description={m.id}>
-                <span className="stats-swatch" data-model={i % 6} />
-                {m.name}
-              </th>
-              {kinds.map((k) => (
-                <td key={k.id}>{tokens(m.tokens[k.id])}</td>
-              ))}
-              <td className="strong">{tokens(sum(m.tokens))}</td>
-              <td>{pct(sum(m.tokens), total)}</td>
-              <td
-                aria-description={t.speedSamples(
-                  m.measuredRequests,
-                  m.requests,
-                )}
-              >
-                {m.tokensPerSecond === null
-                  ? "—"
-                  : Math.round(m.tokensPerSecond)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  ) : (
-    <Empty />
+function ModelTable(_props4: { data: StatisticsData }) {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  const tokenKindLabels = useTokenKindLabels();
+  const total = createMemo(() =>
+    _props4.data.models.reduce((n, m) => n + sum(m.tokens), 0),
+  );
+  return (
+    <>
+      {_props4.data.models.length ? (
+        <div class="stats-scroll">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th scope="col">{statisticsTranslations().models}</th>
+                {
+                  <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
+                    {(_item6, _index6) => <th scope="col">{_item6().label}</th>}
+                  </For>
+                }
+                <th scope="col">{statisticsTranslations().totalColumn}</th>
+                <th scope="col">{statisticsTranslations().modelShare}</th>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().speedHint,
+                  )}
+                >
+                  token/s
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                <For each={_props4.data.models} keyed={(m) => m.id}>
+                  {(_item8, _index8) => {
+                    const formattedSpeed = createMemo(() => {
+                      const speed = _item8().tokensPerSecond;
+                      return speed === null ? "—" : Math.round(speed);
+                    });
+                    return (
+                      <tr>
+                        <th
+                          scope="row"
+                          aria-description={attributeValue(_item8().id)}
+                        >
+                          <span
+                            class="stats-swatch"
+                            data-model={attributeValue(_index8() % 6)}
+                          />
+                          {_item8().name}
+                        </th>
+                        {
+                          <For
+                            each={tokenKindLabels()}
+                            keyed={(kind) => kind.id}
+                          >
+                            {(_item7, _index7) => (
+                              <td>{tokens(_item8().tokens[_item7().id])}</td>
+                            )}
+                          </For>
+                        }
+                        <td class="strong">{tokens(sum(_item8().tokens))}</td>
+                        <td>{pct(sum(_item8().tokens), total())}</td>
+                        <td
+                          aria-description={attributeValue(
+                            statisticsTranslations().speedSamples(
+                              _item8().measuredRequests,
+                              _item8().requests,
+                            ),
+                          )}
+                        >
+                          {formattedSpeed()}
+                        </td>
+                      </tr>
+                    );
+                  }}
+                </For>
+              }
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty />
+      )}
+    </>
   );
 }
-
-function Share({ part, whole }: { part: number; whole: number }) {
+function Share(_props5: { part: number; whole: number }) {
   return (
-    <span className="stats-share">
-      <span className="stats-share-bar">
-        <span style={{ width: `${whole ? (part / whole) * 100 : 0}%` }} />
+    <span class="stats-share">
+      <span class="stats-share-bar">
+        <span
+          style={{
+            width: `${_props5.whole ? (_props5.part / _props5.whole) * 100 : 0}%`,
+          }}
+        />
       </span>
-      {pct(part, whole)}
+      {pct(_props5.part, _props5.whole)}
     </span>
   );
 }
 
 /** Where the initial context goes: each system prompt section, then tool declarations per extension. */
-function ContextTable({ data }: { data: StatisticsData }) {
-  const t = useT().statisticsText;
-  const [open, setOpen] = useState<ReadonlySet<string | null>>(new Set());
-  const { sections, sources } = data.initialContext;
-  const system = sections.reduce((n, s) => n + s.tokens, 0);
-  const declared = sources.reduce((n, s) => n + s.tokens, 0);
-  const total = system + declared;
-  if (!total) return <Empty />;
-  const sectionLabel = (id: string) =>
-    id in t.sections ? (
-      t.sections[id as keyof typeof t.sections]
-    ) : (
-      <code>{id}</code>
-    );
-  const row = (
-    key: string,
-    label: ReactNode,
-    value: number,
-    className?: string,
-  ) => (
-    <tr key={key} className={className}>
-      <th scope="row">{label}</th>
-      <td>
-        <Share part={value} whole={total} />
-      </td>
-      <td className={className === "stats-group" ? "strong" : ""}>
-        {tokens(value)}
-      </td>
-    </tr>
+function ContextTable(_props6: { data: StatisticsData }) {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
   );
+  const [open, setOpen] = createSignal<ReadonlySet<string | null>>(new Set());
+  const _value = createMemo(() => _props6.data.initialContext);
+  const system = createMemo(() =>
+    _value().sections.reduce((n, s) => n + s.tokens, 0),
+  );
+  const declared = createMemo(() =>
+    _value().sources.reduce((n, s) => n + s.tokens, 0),
+  );
+  const total = createMemo(() => system() + declared());
   return (
-    <div className="stats-scroll">
-      <table className="stats-table stats-context">
-        <thead>
-          <tr>
-            <th scope="col">{t.item}</th>
-            <th scope="col">{t.modelShare}</th>
-            <th scope="col">tokens</th>
+    <Show when={total()} fallback={<Empty />}>
+      {(_visible) => {
+        const sectionLabel = (id: string) => (
+          <>
+            {Object.entries(statisticsTranslations().sections).find(
+              ([key]) => key === id,
+            )?.[1] ?? <code>{id}</code>}
+          </>
+        );
+        const row = (
+          label: () => JSX.Element,
+          value: () => number,
+          className?: string,
+        ) => (
+          <tr class={className}>
+            <th scope="row">{label()}</th>
+            <td>
+              <Share part={value()} whole={total()} />
+            </td>
+            <td class={className === "stats-group" ? "strong" : ""}>
+              {tokens(value())}
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {row("system", t.systemPrompt, system, "stats-group")}
-          {[...sections]
-            .sort((a, b) => b.tokens - a.tokens)
-            .map((s) => row(`s:${s.id}`, sectionLabel(s.id), s.tokens))}
-          {row("tools", t.toolDefinitions, declared, "stats-group")}
-          {sources.flatMap((s) => {
-            const expanded = open.has(s.id);
-            const label = (
-              <button
-                key="label"
-                type="button"
-                className="stats-expand"
-                aria-expanded={expanded}
-                onClick={() =>
-                  setOpen((prev) => {
-                    const next = new Set(prev);
-                    if (!next.delete(s.id)) next.add(s.id);
-                    return next;
-                  })
-                }
-              >
-                <ChevronRight size={12} aria-hidden="true" />
-                <span>
-                  {s.id === null
-                    ? t.unknownSource
-                    : s.id === "builtin"
-                      ? t.builtinSource
-                      : s.id}
-                </span>
-                <small>{s.tools.length}</small>
-              </button>
-            );
-            return [
-              row(`x:${s.id}`, label, s.tokens),
-              ...(expanded
-                ? s.tools.map((tool) =>
+        );
+        return (
+          <div class="stats-scroll">
+            <table class="stats-table stats-context">
+              <thead>
+                <tr>
+                  <th scope="col">{statisticsTranslations().item}</th>
+                  <th scope="col">{statisticsTranslations().modelShare}</th>
+                  <th scope="col">tokens</th>
+                </tr>
+              </thead>
+              <tbody>
+                {row(
+                  () => statisticsTranslations().systemPrompt,
+                  system,
+                  "stats-group",
+                )}
+                <For
+                  each={[..._value().sections].sort(
+                    (a, b) => b.tokens - a.tokens,
+                  )}
+                  keyed={(section) => section.id}
+                >
+                  {(section) =>
                     row(
-                      `t:${s.id}:${tool.name}`,
-                      <code>{tool.name}</code>,
-                      tool.tokens,
-                      "stats-nested",
-                    ),
-                  )
-                : []),
-            ];
-          })}
-        </tbody>
-      </table>
-    </div>
+                      () => sectionLabel(section().id),
+                      () => section().tokens,
+                    )
+                  }
+                </For>
+                {row(
+                  () => statisticsTranslations().toolDefinitions,
+                  declared,
+                  "stats-group",
+                )}
+                <For each={_value().sources} keyed={(source) => source.id}>
+                  {(source) => (
+                    <>
+                      {row(
+                        () => (
+                          <button
+                            type="button"
+                            class="stats-expand"
+                            aria-expanded={attributeValue(
+                              open().has(source().id),
+                            )}
+                            onClick={() => {
+                              const id = source().id;
+                              setOpen((prev) => {
+                                const next = new Set(prev);
+                                if (!next.delete(id)) next.add(id);
+                                return next;
+                              });
+                            }}
+                          >
+                            <ChevronRight size={12} aria-hidden="true" />
+                            <span>
+                              {source().id === null
+                                ? statisticsTranslations().unknownSource
+                                : source().id === "builtin"
+                                  ? statisticsTranslations().builtinSource
+                                  : source().id}
+                            </span>
+                            <small>{source().tools.length}</small>
+                          </button>
+                        ),
+                        () => source().tokens,
+                      )}
+                      <Show when={open().has(source().id)}>
+                        <For each={source().tools} keyed={(tool) => tool.name}>
+                          {(tool) =>
+                            row(
+                              () => <code>{tool().name}</code>,
+                              () => tool().tokens,
+                              "stats-nested",
+                            )
+                          }
+                        </For>
+                      </Show>
+                    </>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </div>
+        );
+      }}
+    </Show>
   );
 }
 
 /** Ranked by failures: repeated failing commands cost retries and output. */
-function CommandTable({ data }: { data: StatisticsData }) {
-  const t = useT().statisticsText;
-  const { rows } = data.commands;
-  return rows.length ? (
-    <div className="stats-scroll">
-      <table className="stats-table">
-        <thead>
-          <tr>
-            <th scope="col">{t.command}</th>
-            <th scope="col">{t.runs}</th>
-            <th scope="col">{t.failures}</th>
-            <th scope="col" aria-description={t.commandSuccessHint}>
-              {t.success}
-            </th>
-            <th scope="col" aria-description={t.unknownHint}>
-              {t.unknownOutcome}
-            </th>
-            <th scope="col" aria-description={t.sdkErrorsHint}>
-              {t.sdkErrors}
-            </th>
-            <th scope="col" aria-description={t.failureOutputHint}>
-              {t.failureOutput}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const known = r.calls - r.unknown;
-            const ok = known - r.failures;
-            return (
-              <tr key={`${r.shell}:${r.command}`}>
-                <th scope="row">
-                  <code>{r.command}</code>
-                  <small className="stats-shell">{r.shell}</small>
+function CommandTable(_props7: { data: StatisticsData }) {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  const _value2 = createMemo(() => _props7.data.commands);
+  return (
+    <>
+      {_value2().rows.length ? (
+        <div class="stats-scroll">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th scope="col">{statisticsTranslations().command}</th>
+                <th scope="col">{statisticsTranslations().runs}</th>
+                <th scope="col">{statisticsTranslations().failures}</th>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().commandSuccessHint,
+                  )}
+                >
+                  {statisticsTranslations().success}
                 </th>
-                <td>{r.calls.toLocaleString()}</td>
-                <td className={r.failures ? "strong" : ""}>
-                  {r.failures.toLocaleString()}
-                </td>
-                <td className={known && ok / known < 0.9 ? "warn" : ""}>
-                  {pct(ok, known)}
-                </td>
-                <td>{r.unknown.toLocaleString()}</td>
-                <td>{r.sdkErrors.toLocaleString()}</td>
-                <td>{r.failureBytes ? `${tokens(r.failureBytes)}B` : "—"}</td>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().unknownHint,
+                  )}
+                >
+                  {statisticsTranslations().unknownOutcome}
+                </th>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().sdkErrorsHint,
+                  )}
+                >
+                  {statisticsTranslations().sdkErrors}
+                </th>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().failureOutputHint,
+                  )}
+                >
+                  {statisticsTranslations().failureOutput}
+                </th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  ) : (
-    <Empty />
+            </thead>
+            <tbody>
+              {
+                <For
+                  each={_value2().rows}
+                  keyed={(r) => `${r.shell}:${r.command}`}
+                >
+                  {(_item9, _index9) => {
+                    const known = createMemo(
+                      () => _item9().calls - _item9().unknown,
+                    );
+                    const ok = createMemo(() => known() - _item9().failures);
+                    return (
+                      <tr>
+                        <th scope="row">
+                          <code>{_item9().command}</code>
+                          <small class="stats-shell">{_item9().shell}</small>
+                        </th>
+                        <td>{_item9().calls.toLocaleString()}</td>
+                        <td class={_item9().failures ? "strong" : ""}>
+                          {_item9().failures.toLocaleString()}
+                        </td>
+                        <td
+                          class={known() && ok() / known() < 0.9 ? "warn" : ""}
+                        >
+                          {pct(ok(), known())}
+                        </td>
+                        <td>{_item9().unknown.toLocaleString()}</td>
+                        <td>{_item9().sdkErrors.toLocaleString()}</td>
+                        <td>
+                          {_item9().failureBytes
+                            ? `${tokens(_item9().failureBytes)}B`
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  }}
+                </For>
+              }
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty />
+      )}
+    </>
   );
 }
-
 const detailTables = {
   models: ModelTable,
   commands: CommandTable,
@@ -422,118 +643,168 @@ const detailTables = {
   contextBreakdown: ContextTable,
 };
 type Detail = keyof typeof detailTables;
-
-function StatisticsDetailPanel({
-  data,
-  parts,
-  failed,
-}: {
+function StatisticsDetailPanel(_props8: {
   data: StatisticsData;
   parts: Partial<StatisticsData>;
   failed: boolean;
 }) {
-  const t = useT().statisticsText;
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
   const views = ["models", "commands", "tools", "contextBreakdown"] as const;
-  const [view, setView] = useState<Detail>("models");
-  const ready =
-    parts[view === "contextBreakdown" ? "initialContext" : view] !== undefined;
-  const Table = detailTables[view];
+  const [view, setView] = createSignal<Detail>("models");
+  const ready = createMemo(() => {
+    const selectedView = view();
+    return (
+      _props8.parts[
+        selectedView === "contextBreakdown" ? "initialContext" : selectedView
+      ] !== undefined
+    );
+  });
+  const Table = createMemo(() => detailTables[view()]);
   return (
     <section
-      className={`stats-panel stats-${view === "contextBreakdown" ? "tools" : view}`}
+      class={`stats-panel stats-${view() === "contextBreakdown" ? "tools" : view()}`}
       data-ui-surface="card"
     >
       <h2>
         <SegmentedControl
-          className="stats-tabs"
-          aria-label={views.map((id) => t[id]).join(" / ")}
-          options={views.map((value) => ({ value, label: t[value] }))}
-          value={view}
+          class="stats-tabs"
+          aria-label={attributeValue(
+            views.map((id) => statisticsTranslations()[id]).join(" / "),
+          )}
+          options={views.map((value) => ({
+            value,
+            label: statisticsTranslations()[value],
+          }))}
+          value={view()}
           onChange={setView}
         />
-        {ready && view === "commands" && (
-          <span aria-description={t.commandCoverageHint}>
-            {t.commandCoverage(
-              data.commands.unclassified,
-              data.commands.unmeasured,
+        {ready() && view() === "commands" && (
+          <span
+            aria-description={attributeValue(
+              statisticsTranslations().commandCoverageHint,
+            )}
+          >
+            {statisticsTranslations().commandCoverage(
+              _props8.data.commands.unclassified,
+              _props8.data.commands.unmeasured,
             )}
           </span>
         )}
-        {ready && view === "tools" && (
-          <span>{t.calls(data.tools.reduce((n, t) => n + t.calls, 0))}</span>
+        {ready() && view() === "tools" && (
+          <span>
+            {statisticsTranslations().calls(
+              _props8.data.tools.reduce((count, tool) => count + tool.calls, 0),
+            )}
+          </span>
         )}
-        {ready && view === "contextBreakdown" && (
-          <span>{`${tokens(
-            [
-              ...data.initialContext.sections,
-              ...data.initialContext.sources,
-            ].reduce((n, s) => n + s.tokens, 0),
-          )} tokens`}</span>
+        {ready() && view() === "contextBreakdown" && (
+          <span>{`${tokens([..._props8.data.initialContext.sections, ..._props8.data.initialContext.sources].reduce((n, s) => n + s.tokens, 0))} tokens`}</span>
         )}
       </h2>
-      {ready ? (
-        <Table data={data} />
+      {ready() ? (
+        <Dynamic component={Table()} data={_props8.data} />
       ) : (
-        <div className="stats-loading">
-          <Placeholder failed={failed} />
+        <div class="stats-loading">
+          <Placeholder failed={_props8.failed} />
         </div>
       )}
     </section>
   );
 }
-
-function ToolTable({ data }: { data: StatisticsData }) {
-  const t = useT().statisticsText;
-  const calls = data.tools.reduce((n, t) => n + t.calls, 0);
-  return data.tools.length ? (
-    <div className="stats-scroll">
-      <table className="stats-table">
-        <thead>
-          <tr>
-            <th scope="col">{t.tools}</th>
-            <th scope="col">{t.share}</th>
-            <th scope="col">{t.failures}</th>
-            <th scope="col">{t.success}</th>
-            <th scope="col" aria-description={t.definitionHint}>
-              {t.definition}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...data.tools]
-            .sort((a, b) => b.calls - a.calls)
-            .map((t) => {
-              const rate = t.calls ? (t.calls - t.failures) / t.calls : 1;
-              return (
-                <tr key={t.tool}>
-                  <th scope="row">
-                    <code>{t.tool}</code>
-                  </th>
-                  <td aria-description={`${t.calls.toLocaleString()}`}>
-                    <Share part={t.calls} whole={calls} />
-                  </td>
-                  <td>{t.failures.toLocaleString()}</td>
-                  <td className={rate < 0.9 ? "warn" : ""}>
-                    {t.calls ? pct(t.calls - t.failures, t.calls) : "—"}
-                  </td>
-                  <td>
-                    {t.definitionTokens === null
-                      ? "—"
-                      : tokens(t.definitionTokens)}
-                  </td>
-                </tr>
-              );
-            })}
-        </tbody>
-      </table>
-    </div>
-  ) : (
-    <Empty />
+function ToolTable(_props9: { data: StatisticsData }) {
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  const calls = createMemo(() =>
+    _props9.data.tools.reduce((count, tool) => count + tool.calls, 0),
+  );
+  return (
+    <>
+      {_props9.data.tools.length ? (
+        <div class="stats-scroll">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th scope="col">{statisticsTranslations().tools}</th>
+                <th scope="col">{statisticsTranslations().share}</th>
+                <th scope="col">{statisticsTranslations().failures}</th>
+                <th scope="col">{statisticsTranslations().success}</th>
+                <th
+                  scope="col"
+                  aria-description={attributeValue(
+                    statisticsTranslations().definitionHint,
+                  )}
+                >
+                  {statisticsTranslations().definition}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                <For
+                  each={[..._props9.data.tools].sort(
+                    (a, b) => b.calls - a.calls,
+                  )}
+                  keyed={(tool) => tool.tool}
+                >
+                  {(_item0, _index0) => {
+                    const rate = createMemo(() =>
+                      _item0().calls
+                        ? (_item0().calls - _item0().failures) / _item0().calls
+                        : 1,
+                    );
+                    const formattedDefinition = createMemo(() => {
+                      const definitionTokens = _item0().definitionTokens;
+                      return definitionTokens === null
+                        ? "—"
+                        : tokens(definitionTokens);
+                    });
+                    return (
+                      <tr>
+                        <th scope="row">
+                          <code>{_item0().tool}</code>
+                        </th>
+                        <td
+                          aria-description={attributeValue(
+                            `${_item0().calls.toLocaleString()}`,
+                          )}
+                        >
+                          <Share part={_item0().calls} whole={calls()} />
+                        </td>
+                        <td>{_item0().failures.toLocaleString()}</td>
+                        <td class={rate() < 0.9 ? "warn" : ""}>
+                          {_item0().calls
+                            ? pct(
+                                _item0().calls - _item0().failures,
+                                _item0().calls,
+                              )
+                            : "—"}
+                        </td>
+                        <td>{formattedDefinition()}</td>
+                      </tr>
+                    );
+                  }}
+                </For>
+              }
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty />
+      )}
+    </>
   );
 }
-
-type Slice = { id: string; label: string; value: number; color: string };
-
+type Slice = {
+  id: string;
+  label: string;
+  value: number;
+  color: string;
+};
 const RING_R = 15.9155; // viewBox 42, circumference 100
 const RING_WIDTH = 3.2;
 
@@ -542,15 +813,7 @@ const RING_WIDTH = 3.2;
  * Hovering a slice or its legend row highlights both and opens the shared
  * follow tooltip at the slice; moving on glides it to the next slice.
  */
-function Donut({
-  title,
-  note,
-  pending,
-  failed,
-  slices,
-  center,
-  centerLabel,
-}: {
+function Donut(_props0: {
   title: string;
   note?: string;
   pending: boolean;
@@ -559,20 +822,29 @@ function Donut({
   center: string;
   centerLabel: string;
 }) {
-  const total = slices.reduce((n, s) => n + s.value, 0);
+  const total = createMemo(() =>
+    _props0.slices.reduce((n, s) => n + s.value, 0),
+  );
   const r = RING_R;
-  let offset = 25;
   // A small gap separates slices like the 1px seams elsewhere in the UI.
-  const gap = slices.filter((s) => s.value > 0).length > 1 ? 1 : 0;
-  const ring = useRef<SVGSVGElement>(null);
+  const gap = createMemo(() =>
+    _props0.slices.filter((s) => s.value > 0).length > 1 ? 1 : 0,
+  );
+  const ring = {
+    current: null,
+  } as {
+    current: SVGSVGElement | null;
+  };
   const tip = useFollowTip<string>("top");
   // Clockwise from 12 o'clock, in percent of the circumference.
-  let start = 0;
-  const arcs = slices.map((s) => {
-    const length = total ? (s.value / total) * 100 : 0;
-    const arc = { slice: s, start, length };
-    start += length;
-    return arc;
+  const arcs = createMemo(() => {
+    let start = 0;
+    return _props0.slices.map((slice) => {
+      const length = total() ? (slice.value / total()) * 100 : 0;
+      const arc = { slice, start, length };
+      start += length;
+      return arc;
+    });
   });
   /** The ring's drawn centre and scale (the SVG keeps its square aspect). */
   const frame = () => {
@@ -585,7 +857,7 @@ function Donut({
       scale,
     };
   };
-  const midpoint = (arc: (typeof arcs)[number]) => () => {
+  const midpoint = (arc: ReturnType<typeof arcs>[number]) => () => {
     const f = frame();
     if (!f) return new DOMRect();
     const angle = ((arc.start + arc.length / 2) / 100) * 2 * Math.PI;
@@ -605,152 +877,192 @@ function Donut({
       return;
     }
     const at = ((Math.atan2(dx, -dy) / (2 * Math.PI)) * 100 + 100) % 100;
-    const arc = arcs.find(
+    const arc = arcs().find(
       (a) => a.length > 0 && at >= a.start && at < a.start + a.length,
     );
     if (arc) tip.open(arc.slice.id, midpoint(arc));
   };
-  const shown = arcs.find((a) => a.slice.id === tip.active);
+  const visibleArc = createMemo(() =>
+    arcs().find((arc) => arc.slice.id === tip.active),
+  );
+  createEffect(
+    createMemo(
+      () =>
+        _props0.pending || !total() || (tip.active !== null && !visibleArc()),
+    ),
+    (hidden) => {
+      if (hidden) tip.close();
+    },
+  );
   return (
-    <figure className="stats-donut">
-      <figcaption aria-description={note}>{title}</figcaption>
-      {pending ? (
-        <div className="stats-donut-ring">
-          <Placeholder failed={failed} />
+    <figure class="stats-donut">
+      <figcaption aria-description={attributeValue(_props0.note)}>
+        {_props0.title}
+      </figcaption>
+      {_props0.pending ? (
+        <div class="stats-donut-ring">
+          <Placeholder failed={_props0.failed} />
         </div>
-      ) : total ? (
-        <div className="stats-donut-body">
-          <div className="stats-donut-ring">
+      ) : total() ? (
+        <div class="stats-donut-body">
+          <div class="stats-donut-ring">
             <svg
-              ref={ring}
+              ref={(_element) => (ring.current = _element)}
               viewBox="0 0 42 42"
               aria-hidden="true"
               onPointerMove={hit}
               onPointerLeave={tip.leave}
             >
-              <circle cx="21" cy="21" r={r} className="track" />
-              {slices.map((s) => {
-                const length = (s.value / total) * 100;
-                const arc = (
+              <circle cx="21" cy="21" r={r} class="track" />
+              <For each={arcs()} keyed={(arc) => arc.slice.id}>
+                {(arc) => (
                   <circle
-                    key={s.id}
                     cx="21"
                     cy="21"
                     r={r}
-                    data-slice={s.color}
-                    data-active={tip.active === s.id || undefined}
-                    strokeDasharray={`${Math.max(length - gap, 0)} ${100 - Math.max(length - gap, 0)}`}
-                    strokeDashoffset={offset}
+                    data-slice={attributeValue(arc().slice.color)}
+                    data-active={attributeValue(
+                      tip.active === arc().slice.id || undefined,
+                    )}
+                    stroke-dasharray={`${Math.max(arc().length - gap(), 0)} ${100 - Math.max(arc().length - gap(), 0)}`}
+                    stroke-dashoffset={25 - arc().start}
                   />
-                );
-                offset -= length;
-                return arc;
-              })}
+                )}
+              </For>
             </svg>
             <span>
-              <strong>{center}</strong>
-              {centerLabel}
+              <strong>{_props0.center}</strong>
+              {_props0.centerLabel}
             </span>
           </div>
-          <ul className="stats-donut-legend">
-            {arcs.map(({ slice: s, ...arc }) => (
-              <li
-                key={s.id}
-                data-slice={s.color}
-                data-active={tip.active === s.id || undefined}
-                onPointerEnter={() => {
-                  if (arc.length > 0)
-                    tip.open(s.id, midpoint({ slice: s, ...arc }));
-                }}
-                onPointerLeave={tip.leave}
-              >
-                <span>{s.label}</span>
-                <b>{tokens(s.value)}</b>
-                <small>{pct(s.value, total)}</small>
-              </li>
-            ))}
+          <ul class="stats-donut-legend">
+            {
+              <For each={arcs()} keyed={(arc) => arc.slice.id}>
+                {(_item1, _index1) => (
+                  <li
+                    data-slice={attributeValue(_item1().slice.color)}
+                    data-active={attributeValue(
+                      tip.active === _item1().slice.id || undefined,
+                    )}
+                    onPointerEnter={() => {
+                      const arc = _item1();
+                      if (arc.length > 0) tip.open(arc.slice.id, midpoint(arc));
+                    }}
+                    onPointerLeave={tip.leave}
+                  >
+                    <span>{_item1().slice.label}</span>
+                    <b>{tokens(_item1().slice.value)}</b>
+                    <small>{pct(_item1().slice.value, total())}</small>
+                  </li>
+                )}
+              </For>
+            }
           </ul>
         </div>
       ) : (
         <Empty />
       )}
-      {shown && (
-        <div
-          {...tip.panelProps}
-          className="stats-tip ui-tooltip ui-tooltip-follow"
-        >
-          <div key={shown.slice.id} className="ui-tooltip-swap">
-            <span data-slice={shown.slice.color}>
-              {shown.slice.label}
-              <b>
-                {tokens(shown.slice.value)} · {pct(shown.slice.value, total)}
-              </b>
-            </span>
+      <Show when={visibleArc()}>
+        {(arc) => (
+          <div
+            {...tip.panelProps}
+            class="stats-tip ui-tooltip ui-tooltip-follow"
+          >
+            <For
+              each={[
+                {
+                  key: arc().slice.id,
+                },
+              ]}
+              keyed={(_identity5) => _identity5.key}
+            >
+              {() => (
+                <div class="ui-tooltip-swap">
+                  <span data-slice={attributeValue(arc().slice.color)}>
+                    {arc().slice.label}
+                    <b>
+                      {tokens(arc().slice.value)} ·{" "}
+                      {pct(arc().slice.value, total())}
+                    </b>
+                  </span>
+                </div>
+              )}
+            </For>
           </div>
-        </div>
-      )}
+        )}
+      </Show>
     </figure>
   );
 }
-
-function Composition({
-  data,
-  parts,
-  failed,
-}: {
+function Composition(_props1: {
   data: StatisticsData;
   parts: Partial<StatisticsData>;
   failed: boolean;
 }) {
-  const t = useT().statisticsText;
-  const kinds = useKinds();
-  const all = { ...zero };
-  for (const m of data.models)
-    for (const k of kinds) all[k.id] += m.tokens[k.id];
-  const requests = data.models.reduce((n, m) => n + m.requests, 0);
-  const partial = data.coverage.unknownUsage > 0;
-  const divisor = partial ? 1 : requests;
-  const context = data.initialContext;
-  const estimated = context.parts.reduce((n, p) => n + p.tokens, 0);
-  const initial = context.measuredTotal ?? estimated;
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
+  const tokenKindLabels = useTokenKindLabels();
+  const tokenTotals = createMemo(() => sumModelTokens(_props1.data.models));
+  const requests = createMemo(() =>
+    _props1.data.models.reduce((n, m) => n + m.requests, 0),
+  );
+  const partial = createMemo(() => _props1.data.coverage.unknownUsage > 0);
+  const divisor = createMemo(() => (partial() ? 1 : requests()));
+  const context = createMemo(() => _props1.data.initialContext);
+  const estimated = createMemo(() =>
+    context().parts.reduce((n, p) => n + p.tokens, 0),
+  );
+  const initial = createMemo(() => context().measuredTotal ?? estimated());
+  const contextUsageLabel = createMemo(() => {
+    const contextWindow = context().contextWindow;
+    return contextWindow
+      ? statisticsTranslations().used(pct(initial(), contextWindow))
+      : "";
+  });
   return (
-    <section className="stats-panel stats-composition" data-ui-surface="card">
+    <section class="stats-panel stats-composition" data-ui-surface="card">
       <Donut
-        title={t.mix}
-        pending={!parts.models}
-        failed={failed}
-        note={partial ? t.knownTotals : t.average}
-        center={divisor ? tokens(sum(all) / divisor) : "—"}
+        title={statisticsTranslations().mix}
+        pending={!_props1.parts.models}
+        failed={_props1.failed}
+        note={
+          partial()
+            ? statisticsTranslations().knownTotals
+            : statisticsTranslations().average
+        }
+        center={divisor() ? tokens(sum(tokenTotals()) / divisor()) : "—"}
         centerLabel="tokens"
-        slices={kinds.map((k) => ({
-          id: k.id,
-          label: k.label,
-          value: divisor ? all[k.id] / divisor : 0,
-          color: `kind-${k.id}`,
+        slices={tokenKindLabels().map((kind) => ({
+          id: kind.id,
+          label: kind.label,
+          value: divisor() ? tokenTotals()[kind.id] / divisor() : 0,
+          color: `kind-${kind.id}`,
         }))}
       />
       <Donut
-        title={t.initial}
-        pending={!parts.initialContext}
-        failed={failed}
-        note={context.parts.length ? t.estimated : t.unmeasured}
-        center={initial ? tokens(initial) : "—"}
-        centerLabel={
-          context.contextWindow
-            ? t.used(pct(initial, context.contextWindow))
-            : ""
+        title={statisticsTranslations().initial}
+        pending={!_props1.parts.initialContext}
+        failed={_props1.failed}
+        note={
+          context().parts.length
+            ? statisticsTranslations().estimated
+            : statisticsTranslations().unmeasured
         }
-        slices={context.parts.map((p, i) => ({
+        center={initial() ? tokens(initial()) : "—"}
+        centerLabel={contextUsageLabel()}
+        slices={context().parts.map((p, i) => ({
           id: p.id,
           label:
             {
-              tools: t.toolDefinitions,
-              toolPrompts: t.toolPrompts,
-              base: t.base,
-              agents: t.agents,
-              skills: t.skills,
-              extensions: t.extensions,
-              other: t.other,
+              tools: statisticsTranslations().toolDefinitions,
+              toolPrompts: statisticsTranslations().toolPrompts,
+              base: statisticsTranslations().base,
+              agents: statisticsTranslations().agents,
+              skills: statisticsTranslations().skills,
+              extensions: statisticsTranslations().extensions,
+              other: statisticsTranslations().other,
             }[p.id] ?? p.label,
           value: p.tokens,
           color: `part-${i}`,
@@ -759,18 +1071,29 @@ function Composition({
     </section>
   );
 }
-const Empty = () => (
-  <p className="muted stats-empty">{useT().statisticsText.noRecords}</p>
-);
-
+function Empty() {
+  const translationDictionary = useTranslationDictionary();
+  return (
+    <p class="muted stats-empty">
+      {translationDictionary().statisticsText.noRecords}
+    </p>
+  );
+}
 const empty: StatisticsData = {
-  cost: { usd: null, missing: 0 },
+  cost: {
+    usd: null,
+    missing: 0,
+  },
   collectingSince: null,
   days: [],
   daily: {},
   models: [],
   tools: [],
-  commands: { rows: [], unclassified: 0, unmeasured: 0 },
+  commands: {
+    rows: [],
+    unclassified: 0,
+    unmeasured: 0,
+  },
   initialContext: {
     parts: [],
     sources: [],
@@ -778,50 +1101,54 @@ const empty: StatisticsData = {
     measuredTotal: null,
     contextWindow: null,
   },
-  coverage: { unknownUsage: 0, dropped: 0, collection: "active" },
+  coverage: {
+    unknownUsage: 0,
+    dropped: 0,
+    collection: "active",
+  },
 };
-export function StatisticsView({
-  data: parts,
-  period,
-  onPeriod,
-  onRefresh,
-  busy = false,
-  status,
-  failed = false,
-}: {
+export function StatisticsView(_props10: {
   data: Partial<StatisticsData>;
   period: Period;
   onPeriod: (period: Period) => void;
   onRefresh?: () => void;
   busy?: boolean;
-  status?: ReactNode;
+  status?: JSX.Element;
   failed?: boolean;
 }) {
-  const data = { ...empty, ...parts };
-  const t = useT();
-  const text = t.statisticsText;
+  const data = createMemo(() => ({
+    ...empty,
+    ..._props10.data,
+  }));
+  const translationDictionary = useTranslationDictionary();
+  const statisticsTranslations = createMemo(
+    () => translationDictionary().statisticsText,
+  );
   const periods = ["today", "7d", "30d", "all"] as const;
   return (
     <ContentPage
-      title={t.Statistics}
-      className="statistics-overview"
+      title={translationDictionary().Statistics}
+      class="statistics-overview"
       actions={
-        <div className="stats-header">
-          {status && <span className="muted">{status}</span>}
+        <div class="stats-header">
+          {_props10.status && <span class="muted">{_props10.status}</span>}
           <SegmentedControl
-            className="stats-periods"
-            aria-label={text.period}
-            options={periods.map((value) => ({ value, label: text[value] }))}
-            value={period}
-            onChange={onPeriod}
+            class="stats-periods"
+            aria-label={attributeValue(statisticsTranslations().period)}
+            options={periods.map((value) => ({
+              value,
+              label: statisticsTranslations()[value],
+            }))}
+            value={_props10.period}
+            onChange={_props10.onPeriod}
           />
-          {onRefresh && (
+          {_props10.onRefresh && (
             <button
               type="button"
-              className="stats-refresh sidebar-icon"
-              onClick={onRefresh}
-              disabled={busy}
-              aria-label={text.refresh}
+              class="stats-refresh sidebar-icon"
+              onClick={() => _props10.onRefresh?.()}
+              disabled={_props10.busy}
+              aria-label={attributeValue(statisticsTranslations().refresh)}
             >
               <RefreshCw size={14} aria-hidden="true" />
             </button>
@@ -829,15 +1156,27 @@ export function StatisticsView({
         </div>
       }
     >
-      <div className="statistics-page">
-        <Summary data={data} pending={!parts.models} failed={failed} />
-        <DailyChart
-          data={data}
-          pending={!parts.daily || !parts.models}
-          failed={failed}
+      <div class="statistics-page">
+        <Summary
+          data={data()}
+          pending={!_props10.data.models}
+          failed={_props10.failed ?? false}
         />
-        <Composition data={data} parts={parts} failed={failed} />
-        <StatisticsDetailPanel data={data} parts={parts} failed={failed} />
+        <DailyChart
+          data={data()}
+          pending={!_props10.data.daily || !_props10.data.models}
+          failed={_props10.failed ?? false}
+        />
+        <Composition
+          data={data()}
+          parts={_props10.data}
+          failed={_props10.failed ?? false}
+        />
+        <StatisticsDetailPanel
+          data={data()}
+          parts={_props10.data}
+          failed={_props10.failed ?? false}
+        />
       </div>
     </ContentPage>
   );

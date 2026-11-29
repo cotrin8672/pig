@@ -1,30 +1,37 @@
-import { defineChatRenderers } from "@pig/chat-renderers";
-import * as React from "react";
-import * as jsxDevRuntime from "react/jsx-dev-runtime";
-import * as jsxRuntime from "react/jsx-runtime";
+/** @jsxImportSource @solidjs/web */
+import * as rendererApi from "@pig/chat-renderers";
+import * as webRuntime from "@solidjs/web";
+import * as solidRuntime from "solid-js";
+import * as solidInternalRuntime from "solid-js/internal";
 import {
   installChatRenderers,
   rendererLoadError,
   rendererSnapshot,
 } from "./chat-renderer-registry";
 
-type Bundle = { file: string; source: string | null; error?: string };
+const nativeRuntime = Object.freeze({
+  solid: solidRuntime,
+  solidInternal: solidInternalRuntime,
+  web: webRuntime,
+  api: rendererApi,
+});
+type Bundle = {
+  file: string;
+  source: string | null;
+  error?: string;
+};
 let request = 0;
 let lastSource: string | null | undefined;
-async function importRendererModule(
-  source: string,
-): Promise<{ default: unknown }> {
-  // The compiler resolves React to this exact instance, never a second bundled React.
+async function importRendererModule(source: string): Promise<{
+  default: unknown;
+}> {
   Object.assign(globalThis, {
-    [Symbol.for("pig.chat-renderers")]: {
-      react: React,
-      jsxRuntime,
-      jsxDevRuntime,
-      api: { defineChatRenderers },
-    },
+    [Symbol.for("pig.chat-renderers")]: nativeRuntime,
   });
   const url = URL.createObjectURL(
-    new Blob([source], { type: "text/javascript" }),
+    new Blob([source], {
+      type: "text/javascript",
+    }),
   );
   try {
     return await import(/* @vite-ignore */ url);

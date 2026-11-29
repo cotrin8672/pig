@@ -1,18 +1,20 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
+import { For } from "solid-js";
 import {
   ModelPickerPreview,
   ProvidersNested,
   singleAccounts,
 } from "./AccountPreviews";
 import { accounts, models } from "./accounts-data";
-
 export default {
   title: "Settings/Provider Accounts",
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta;
-
 export const Overview = () => (
-  <div className="acp-root">
+  <div class="acp-root">
     <section>
       <h2>1. Providers: アカウントはProviderの下にネスト</h2>
       <p>
@@ -27,64 +29,66 @@ export const Overview = () => (
       <p>
         最近使用・検索では同名モデルが並ぶため、アカウントを小さく併記します。トリガーにも同じ短い名前を出します。
       </p>
-      <div className="acp-split">
+      <div class="acp-split">
         <ModelPickerPreview />
         <ModelPickerPreview hasHistory />
       </div>
     </section>
   </div>
 );
-
 export const ProvidersList = {
   name: "Providers / accounts",
   render: () => (
-    <div className="acp-root">
+    <div class="acp-root">
       <ProvidersNested />
     </div>
   ),
 };
-
 export const ProvidersBeforeAdding = {
   name: "Providers / before adding",
   render: () => (
-    <div className="acp-root">
+    <div class="acp-root">
       {/* Press "+" on OpenAI Codex to see the Provider row turn into a group. */}
       <ProvidersNested initial={singleAccounts} />
     </div>
   ),
 };
-
 export const ProvidersAdding = {
   name: "Providers / after pressing +",
   render: () => (
-    <div className="acp-root">
+    <div class="acp-root">
       <ProvidersNested initial={singleAccounts} adding="openai-codex" />
     </div>
   ),
 };
-
 export const Picker = {
   name: "Model picker",
-  args: { hasHistory: false },
+  args: {
+    hasHistory: false,
+  },
   argTypes: {
-    hasHistory: { control: "boolean" as const, name: "履歴のあるチャット" },
+    hasHistory: {
+      control: "boolean" as const,
+      name: "履歴のあるチャット",
+    },
   },
   render: (args: { hasHistory: boolean }) => (
-    <div className="acp-root">
-      <ModelPickerPreview
-        key={String(args.hasHistory)}
-        hasHistory={args.hasHistory}
-      />
+    <div class="acp-root">
+      <For each={[String(args.hasHistory)]}>
+        {() => <ModelPickerPreview hasHistory={args.hasHistory} />}
+      </For>
     </div>
   ),
 };
-
 export const PickerSingleAccount = {
   name: "Model picker / single account",
   render: () => (
-    <div className="acp-root">
+    <div class="acp-root">
       <ModelPickerPreview
-        initial={{ account: accounts[4], model: models[5] }}
+        initial={{
+          account: accounts[4],
+          model: models[5],
+        }}
       />
     </div>
   ),

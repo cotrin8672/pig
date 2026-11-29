@@ -1,36 +1,37 @@
-import {
-  createContext,
-  memo,
-  type ReactNode,
-  useCallback,
-  useMemo,
-} from "react";
+/** @jsxImportSource @solidjs/web */
+
+import { JSX } from "@solidjs/web";
+import { Accessor, createContext, createMemo } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import type { McpAppPreviewResult, McpAppRef } from "../shared/mcp-app";
 import type { SessionAddress } from "../shared/runtime-contract";
 import type { WidgetBlock } from "../shared/widget";
 import type { McpWidgetData } from "./InteractiveWidgetFrame";
 import { rpc } from "./rpc";
 import { WidgetFrame } from "./WidgetFrame";
-
-export const McpAppContext = createContext<SessionAddress | undefined>(
-  undefined,
-);
+export const McpAppContext = createContext<
+  Accessor<SessionAddress | undefined>
+>(() => undefined);
 
 /** Stable per epoch, so snapshot updates do not reload frames. */
-export function McpAppScope({
-  address: { hostId, sessionId, epoch },
-  children,
-}: {
+export function McpAppScope(_props: {
   address: SessionAddress;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  const value = useMemo(
-    () => ({ hostId, sessionId, epoch }),
-    [hostId, sessionId, epoch],
+  const value = createMemo(
+    () => ({
+      hostId: _props.address.hostId,
+      sessionId: _props.address.sessionId,
+      epoch: _props.address.epoch,
+    }),
+    {
+      equals: (a, b) =>
+        a.hostId === b.hostId &&
+        a.sessionId === b.sessionId &&
+        a.epoch === b.epoch,
+    },
   );
-  return (
-    <McpAppContext.Provider value={value}>{children}</McpAppContext.Provider>
-  );
+  return <McpAppContext value={value}>{_props.children}</McpAppContext>;
 }
 
 /** Scrolling back reuses HTML instead of asking the host again. */
@@ -57,7 +58,9 @@ function load(
         ...address,
         appId,
         toolCallId,
-        ...(interactive && { interactive: true }),
+        ...(interactive && {
+          interactive: true,
+        }),
       })
       .catch(() => null);
     // Failures are not cached, so Retry asks again.
@@ -71,35 +74,38 @@ function load(
     cache.delete(cache.keys().next().value as string);
   return html;
 }
-
-export const McpAppPreview = memo(function McpAppPreview({
-  address,
-  appRef,
-  toolCallId,
-  data,
-}: {
+export const McpAppPreview = function McpAppPreview(_props2: {
   address: SessionAddress;
   appRef: McpAppRef;
   toolCallId: string;
   data: McpWidgetData;
 }) {
-  const { id, title } = appRef;
-  const block = useMemo<WidgetBlock>(
-    () => ({
-      id,
-      title,
-      source: "",
-      format: "html",
-      origin: "mcp",
-      interactive: false,
-      width: "regular",
-    }),
-    [id, title],
+  const _value = createMemo(() => _props2.appRef);
+  const block = createMemo<WidgetBlock>(() => ({
+    id: _value().id,
+    title: _value().title,
+    source: "",
+    format: "html",
+    origin: "mcp",
+    interactive: false,
+    width: "regular",
+  }));
+  const resource = createMemo(
+    () =>
+      [
+        _props2.address.hostId,
+        _props2.address.sessionId,
+        _props2.address.epoch,
+        _props2.appRef.id,
+        _props2.toolCallId,
+      ] as const,
+    { equals: shallow },
   );
-  const read = useCallback(
-    async (interactive: boolean) =>
-      (await load(address, id, toolCallId, interactive)) ?? undefined,
-    [address, id, toolCallId],
-  );
-  return <WidgetFrame block={block} load={read} mcp={data} />;
-});
+  const read = createMemo(() => {
+    const [hostId, sessionId, epoch, appId, toolCallId] = resource(),
+      address = { hostId, sessionId, epoch };
+    return async (interactive: boolean) =>
+      (await load(address, appId, toolCallId, interactive)) ?? undefined;
+  });
+  return <WidgetFrame block={block()} load={read()} mcp={_props2.data} />;
+};

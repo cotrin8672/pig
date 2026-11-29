@@ -1,13 +1,14 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { ErrorAlert } from "../../mainview/patterns/ErrorAlert";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Patterns/ErrorAlert",
   component: ErrorAlert,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof ErrorAlert>;
-
 export const States = {
   name: "ErrorAlert",
   render: () => (

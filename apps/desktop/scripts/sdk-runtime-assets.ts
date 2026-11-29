@@ -21,6 +21,10 @@ export const SDK_RUNTIME_ROOTS = [
   "@earendil-works/pi-ai",
   "@earendil-works/pi-tui",
   "@silvia-odwyer/photon",
+  "@babel/core",
+  "@solidjs/babel-plugin",
+  "solid-js",
+  "@solidjs/web",
 ] as const;
 export const SDK_RUNTIME_EXTERNALS = SDK_RUNTIME_ROOTS.flatMap((name) => [
   name,

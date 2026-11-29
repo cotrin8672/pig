@@ -2,7 +2,7 @@
 
 Pi Extensionの状態をpigのネイティブUIへ投影する、Host側のTS設定APIです。実行エンジンや権限管理を置き換えません。
 
-任意の React/TSX コンポーネントによるチャット表示の差し替えは、別 API の `packages/chat-renderers/README.md` を参照してください。`config.ts` の Host 設定と `chat-renderers.tsx` の WebView 表示コードは別に読み込みます。
+任意の Solid 2/TSX コンポーネントによるチャット表示の差し替えは、別 API の `packages/chat-renderers/README.md` を参照してください。`config.ts` の Host 設定と `chat-renderers.tsx` の WebView 表示コードは別に読み込みます。
 
 ## 設定
 
@@ -95,4 +95,4 @@ keymaps: [
 
 ## 意図的に含めないもの
 
-自動widget隠し、任意のReact実行、任意ファイル/URLの自動読込、汎用ツール実行、cron評価、プロセス起動、Goal継続ループ、注釈の自動再anchorは含めません。モデルの調査根拠・反例・具体的な限界は `docs/session-ui-domains.md` を参照してください。
+自動widget隠し、任意のUIコンポーネント実行、任意ファイル/URLの自動読込、汎用ツール実行、cron評価、プロセス起動、Goal継続ループ、注釈の自動再anchorは含めません。モデルの調査根拠・反例・具体的な限界は `docs/session-ui-domains.md` を参照してください。

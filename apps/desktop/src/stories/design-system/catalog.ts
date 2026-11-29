@@ -96,10 +96,10 @@ export const inventory: {
   },
   {
     layer: "Primitives",
-    name: "Separator",
-    evidence: "構成案",
-    source: "各画面に分散",
-    plan: "見た目だけの区切りと、意味を持つ区切りを区別する。",
+    name: "Divider",
+    evidence: "既存部品",
+    source: "mainview/primitives",
+    plan: "行の区切りは実線、グループの境目は点線。Composer上端のトレイ（送信待ち・件数ボタンの中身）で共用する。",
   },
   {
     layer: "Patterns",
@@ -121,6 +121,13 @@ export const inventory: {
     evidence: "既存部品",
     source: "mainview/patterns/ConfirmButton.tsx",
     plan: "二度押し確認。説明・追加入力が必要な確認はDialogに分ける。",
+  },
+  {
+    layer: "Patterns",
+    name: "IconConfirmButton",
+    evidence: "既存部品",
+    source: "mainview/patterns/IconConfirmButton.tsx",
+    plan: "一覧の行内で使うアイコンだけの二度押し確認。丸いボタンの外周をリングが一周する。",
   },
   {
     layer: "Patterns",

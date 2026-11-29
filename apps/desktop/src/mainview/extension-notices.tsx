@@ -1,3 +1,4 @@
+/** @jsxImportSource @solidjs/web */
 import type { ExtensionUIEvent } from "../shared/extension-ui";
 import type { Transcript, TranscriptRecord } from "../shared/transcript";
 import { isVisibleRecord } from "./custom-data";
@@ -8,8 +9,12 @@ function lastVisibleId(transcript: Transcript): string | null {
       return transcript.records[index].id;
   return null;
 }
-
-type NotifyEvent = Extract<ExtensionUIEvent, { type: "notify" }>;
+type NotifyEvent = Extract<
+  ExtensionUIEvent,
+  {
+    type: "notify";
+  }
+>;
 export interface ExtensionNotice {
   id: string;
   level: NotifyEvent["level"];
@@ -37,10 +42,15 @@ export function alignExtensionNotices(
     if (notice.revision !== undefined && notice.revision !== revision)
       return [];
     if (notice.after !== undefined) return [notice];
-    return [{ ...notice, after: lastVisibleId(transcript), revision }];
+    return [
+      {
+        ...notice,
+        after: lastVisibleId(transcript),
+        revision,
+      },
+    ];
   });
 }
-
 export function appendExtensionNotice(
   notices: ExtensionNotice[],
   event: NotifyEvent,
@@ -58,7 +68,13 @@ export function appendExtensionNotice(
     lastAfter === after &&
     last.revision === revision
   )
-    return [...notices.slice(0, -1), { ...last, message: event.message }];
+    return [
+      ...notices.slice(0, -1),
+      {
+        ...last,
+        message: event.message,
+      },
+    ];
   return [
     ...notices,
     {
@@ -70,17 +86,23 @@ export function appendExtensionNotice(
     },
   ];
 }
-
 type ChatItem =
-  | { record: TranscriptRecord; index: number }
-  | { notice: ExtensionNotice };
-
+  | {
+      record: TranscriptRecord;
+      index: number;
+    }
+  | {
+      notice: ExtensionNotice;
+    };
 export function interleaveExtensionNotices(
   transcript: Transcript,
   notices: readonly ExtensionNotice[],
 ): ChatItem[] {
   if (!notices.length)
-    return transcript.records.map((record, index) => ({ record, index }));
+    return transcript.records.map((record, index) => ({
+      record,
+      index,
+    }));
   const groups = new Map<string | null | undefined, ExtensionNotice[]>();
   for (const notice of notices) {
     if (
@@ -97,29 +119,34 @@ export function interleaveExtensionNotices(
   }
   const items: ChatItem[] = [];
   const append = (after: string | null | undefined) => {
-    for (const notice of groups.get(after) ?? []) items.push({ notice });
+    for (const notice of groups.get(after) ?? [])
+      items.push({
+        notice,
+      });
   };
   append(null);
   transcript.records.forEach((record, index) => {
-    items.push({ record, index });
+    items.push({
+      record,
+      index,
+    });
     append(record.id);
   });
   append(undefined);
   return items;
 }
-
-export function ExtensionNoticeLine({ notice }: { notice: ExtensionNotice }) {
+export function ExtensionNoticeLine(_props: { notice: ExtensionNotice }) {
   return (
     <p
-      className={`extension-notice ${notice.level === "info" ? "muted" : notice.level}`}
-      role={notice.level === "error" ? "alert" : "status"}
+      class={`extension-notice ${_props.notice.level === "info" ? "muted" : _props.notice.level}`}
+      role={_props.notice.level === "error" ? "alert" : "status"}
     >
-      {notice.level === "warning"
+      {_props.notice.level === "warning"
         ? "Warning: "
-        : notice.level === "error"
+        : _props.notice.level === "error"
           ? "Error: "
           : ""}
-      {notice.message}
+      {_props.notice.message}
     </p>
   );
 }

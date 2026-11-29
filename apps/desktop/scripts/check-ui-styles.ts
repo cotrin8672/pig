@@ -17,6 +17,24 @@ export async function checkUiStyles() {
     );
     files++;
   }
+  const stories = fileURLToPath(new URL("../src/stories/", import.meta.url));
+  for await (const path of new Bun.Glob("**/*.tsx").scan({
+    cwd: stories,
+    absolute: true,
+    onlyFiles: true,
+  })) {
+    if (path.endsWith(".test.tsx")) continue;
+    issues.push(
+      ...lintUiTsx(await Bun.file(path).text(), path).filter((issue) =>
+        [
+          "ref-cleanup-owner",
+          "effect-cleanup-return",
+          "native-jsx-list",
+        ].includes(issue.rule),
+      ),
+    );
+    files++;
+  }
   for (const issue of issues)
     console.error(
       `${issue.file}:${issue.line}:${issue.column} [${issue.rule}] ${issue.message}`,

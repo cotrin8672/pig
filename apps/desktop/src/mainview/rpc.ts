@@ -43,7 +43,7 @@ import {
 import { createDraftImageRecovery } from "./draft-image-recovery";
 import { drafts } from "./draft-store";
 import { runEditMenuCommand } from "./edit-menu";
-import { getT } from "./i18n";
+import { getTranslationDictionary } from "./i18n";
 import { navigate, navigationRevision } from "./navigation";
 import { OpenController } from "./open-controller";
 import { mergeOpeningText } from "./opening-draft";
@@ -682,7 +682,9 @@ export const sends = new SendController(
     showNotice({
       level: "warning",
       message:
-        kind === "restored" ? getT().steeringRestored : getT().sendUnconfirmed,
+        kind === "restored"
+          ? getTranslationDictionary().steeringRestored
+          : getTranslationDictionary().sendUnconfirmed,
     }),
   (address) => {
     const current = useStore.getState().addresses[address.sessionId];

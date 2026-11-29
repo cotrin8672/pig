@@ -1,15 +1,14 @@
-import { ChevronDown } from "lucide-react";
-import type { ComponentPropsWithRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { ChevronDown } from "../lucide";
 import "./select.css";
 
-/** `className` sizes and places the field; the chevron replaces the native icon. */
-export function Select({
-  className,
-  ...props
-}: ComponentPropsWithRef<"select">) {
+/** The chevron replaces the native icon without changing the control. */
+export function Select(props: JSX.IntrinsicElements["select"]) {
+  const select = omit(props, "class");
   return (
-    <div className={className ? `ui-select ${className}` : "ui-select"}>
-      <select {...props} />
+    <div class={["ui-select", props.class]}>
+      <select {...select} />
       <ChevronDown size={14} aria-hidden="true" />
     </div>
   );

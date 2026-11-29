@@ -1,53 +1,71 @@
-import { useEffect, useState } from "react";
+/** @jsxImportSource @solidjs/web */
+import { createEffect, createSignal, For } from "solid-js";
 import { FontPicker } from "./FontPicker";
-import { getT, useT } from "./i18n";
+import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
 import { rpc, updateSettings } from "./rpc";
 import { showError, useStore } from "./store";
-
 export function FontSettings() {
-  const t = useT();
+  const translationDictionary = useTranslationDictionary();
   const settings = useStore((state) => state.settings);
-  const [fonts, setFonts] = useState<string[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    // Each visit reads again, including fonts installed while pig was running.
-    void rpc.request.listFontFamilies().then(
-      (families) => {
-        if (cancelled) return;
-        setFonts(families);
-      },
-      (error) => {
-        console.error("Cannot list installed fonts:", error);
-        if (!cancelled) showError(getT()["Could not load installed fonts."]);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [fonts, setFonts] = createSignal<string[]>([]);
+  createEffect(
+    () => [],
+    () => {
+      let cancelled = false;
+      // Each visit reads again, including fonts installed while pig was running.
+      void rpc.request.listFontFamilies().then(
+        (families) => {
+          if (cancelled) return;
+          setFonts(families);
+        },
+        (error) => {
+          console.error("Cannot list installed fonts:", error);
+          if (!cancelled)
+            showError(
+              getTranslationDictionary()["Could not load installed fonts."],
+            );
+        },
+      );
+      return () => {
+        cancelled = true;
+      };
+    },
+  );
   return (
-    <SettingsCard className="font-settings">
-      {(
-        [
-          ["fontFamily", t["Interface font"]],
-          ["codeFontFamily", t["Code font"]],
-        ] as const
-      ).map(([field, label]) => (
-        <SettingsRow
-          key={field}
-          setting={field === "fontFamily" ? "interface-font" : "code-font"}
-          label={label}
+    <SettingsCard class="font-settings">
+      {
+        <For
+          each={
+            [
+              ["fontFamily", translationDictionary()["Interface font"]],
+              ["codeFontFamily", translationDictionary()["Code font"]],
+            ] as const
+          }
+          keyed={([field, label]) => field}
         >
-          <FontPicker
-            label={label}
-            value={settings[field]}
-            fonts={fonts}
-            onChange={(family) => updateSettings({ [field]: family })}
-          />
-        </SettingsRow>
-      ))}
+          {(_item, _index) => (
+            <SettingsRow
+              setting={
+                _item()[0] === "fontFamily" ? "interface-font" : "code-font"
+              }
+              label={_item()[1]}
+            >
+              <FontPicker
+                label={_item()[1]}
+                value={settings()[_item()[0]]}
+                fonts={fonts()}
+                onChange={(family) =>
+                  updateSettings({
+                    [_item()[0]]: family,
+                  })
+                }
+              />
+            </SettingsRow>
+          )}
+        </For>
+      }
     </SettingsCard>
   );
 }

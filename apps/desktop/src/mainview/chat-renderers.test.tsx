@@ -4,8 +4,8 @@ import {
   type ChatRendererProps,
   defineChatRenderers,
 } from "@pig/chat-renderers";
-import { useState } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createSignal } from "solid-js";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import { ChatContent } from "./ChatContent";
 import { reloadChatRenderers } from "./chat-renderer-client";
 import {
@@ -16,49 +16,69 @@ import {
 
 afterEach(() => installChatRenderers([]));
 const tool: ChatRenderData["tool"] = {
-  call: { id: "call-1", name: "lens", arguments: { path: "a.ts" } },
+  call: {
+    id: "call-1",
+    name: "lens",
+    arguments: {
+      path: "a.ts",
+    },
+  },
   live: true,
 };
-const Builtin = ({ data }: ChatRendererProps<"tool">) => (
+const Builtin = (props: ChatRendererProps<"tool">) => (
   <pre>
-    {data.call.name}:{data.state?.status ?? "waiting"}
+    {props.data.call.name}:{props.data.state?.status ?? "waiting"}
   </pre>
 );
-
 test("first matching tool component receives arguments, partial result and state; built-in remains callable", () => {
   installChatRenderers(
     defineChatRenderers([
-      { id: "other", kind: "markdown", component: () => <p>wrong kind</p> },
+      {
+        id: "other",
+        kind: "markdown",
+        component: () => <p>wrong kind</p>,
+      },
       {
         id: "lens",
         kind: "tool",
         match: (data) => data.call.name === "lens",
-        component: function Lens({ data, DefaultRenderer }) {
-          const [label] = useState("lens-ui");
+        component: function Lens(props) {
+          const [label] = createSignal("lens-ui");
           return (
             <section>
               <strong>
-                {label}:{String(data.call.arguments.path)}
+                {label()}:{String(props.data.call.arguments.path)}
               </strong>
-              <pre>{JSON.stringify(data.state?.result)}</pre>
-              <DefaultRenderer />
+              <pre>{JSON.stringify(props.data.state?.result)}</pre>
+              <props.DefaultRenderer />
             </section>
           );
         },
       },
-      { id: "later", kind: "tool", component: () => <p>wrong order</p> },
+      {
+        id: "later",
+        kind: "tool",
+        component: () => <p>wrong order</p>,
+      },
     ]),
   );
-  const html = renderToStaticMarkup(
+  const html = renderMarkup(() => (
     <ChatContent
       kind="tool"
       data={{
         ...tool,
-        state: { status: "running", result: { details: { found: 2 } } },
+        state: {
+          status: "running",
+          result: {
+            details: {
+              found: 2,
+            },
+          },
+        },
       }}
       builtin={Builtin}
-    />,
-  );
+    />
+  ));
   expect(html).toContain("lens-ui:a.ts");
   expect(html).toContain("found");
   expect(html).toContain("lens:running");
@@ -74,9 +94,9 @@ test("unmatched kinds fall back, all render kinds accept a component", () => {
     },
   ]);
   expect(
-    renderToStaticMarkup(
-      <ChatContent kind="tool" data={tool} builtin={Builtin} />,
-    ),
+    renderMarkup(() => (
+      <ChatContent kind="tool" data={tool} builtin={Builtin} />
+    )),
   ).toContain("lens:waiting");
   for (const kind of [
     "markdown",
@@ -87,20 +107,52 @@ test("unmatched kinds fall back, all render kinds accept a component", () => {
     "error",
     "compaction",
   ] as const) {
-    installChatRenderers([{ id: kind, kind, component: () => null }]);
+    installChatRenderers([
+      {
+        id: kind,
+        kind,
+        component: () => null,
+      },
+    ]);
     expect(rendererSnapshot().renderers[0].kind).toBe(kind);
   }
 });
 test("validation is atomic and a failed predicate does not hide the next match", async () => {
-  installChatRenderers([{ id: "good", kind: "tool", component: Builtin }]);
+  installChatRenderers([
+    {
+      id: "good",
+      kind: "tool",
+      component: Builtin,
+    },
+  ]);
   const before = rendererSnapshot();
   for (const invalid of [
     null,
-    [{ id: "bad", kind: "wat", component: Builtin }],
-    [{ id: "bad", kind: "tool", component: 1 }],
     [
-      { id: "same", kind: "tool", component: Builtin },
-      { id: "same", kind: "tool", component: Builtin },
+      {
+        id: "bad",
+        kind: "wat",
+        component: Builtin,
+      },
+    ],
+    [
+      {
+        id: "bad",
+        kind: "tool",
+        component: 1,
+      },
+    ],
+    [
+      {
+        id: "same",
+        kind: "tool",
+        component: Builtin,
+      },
+      {
+        id: "same",
+        kind: "tool",
+        component: Builtin,
+      },
     ],
   ]) {
     expect(() => installChatRenderers(invalid)).toThrow();
@@ -115,7 +167,11 @@ test("validation is atomic and a failed predicate does not hide the next match",
       },
       component: Builtin,
     },
-    { id: "next", kind: "tool", component: Builtin },
+    {
+      id: "next",
+      kind: "tool",
+      component: Builtin,
+    },
   ]);
   expect(selectChatRenderer("tool", tool)?.id).toBe("next");
   await Promise.resolve();
@@ -123,9 +179,18 @@ test("validation is atomic and a failed predicate does not hide the next match",
 });
 test("reload keeps last good renderers on compilation, module and validation errors; removing file restores defaults", async () => {
   await reloadChatRenderers(
-    async () => ({ file: "file", source: "good" }),
     async () => ({
-      default: [{ id: "good", kind: "tool", component: Builtin }],
+      file: "file",
+      source: "good",
+    }),
+    async () => ({
+      default: [
+        {
+          id: "good",
+          kind: "tool",
+          component: Builtin,
+        },
+      ],
     }),
   );
   const previous = rendererSnapshot().renderers;
@@ -139,7 +204,10 @@ test("reload keeps last good renderers on compilation, module and validation err
   expect(rendererSnapshot().renderers).toBe(previous);
   expect(
     await reloadChatRenderers(
-      async () => ({ file: "file", source: "throws" }),
+      async () => ({
+        file: "file",
+        source: "throws",
+      }),
       async () => {
         throw new Error("module failed");
       },
@@ -148,13 +216,21 @@ test("reload keeps last good renderers on compilation, module and validation err
   expect(rendererSnapshot().renderers).toBe(previous);
   expect(
     await reloadChatRenderers(
-      async () => ({ file: "file", source: "invalid" }),
-      async () => ({ default: {} }),
+      async () => ({
+        file: "file",
+        source: "invalid",
+      }),
+      async () => ({
+        default: {},
+      }),
     ),
   ).toBe(false);
   expect(rendererSnapshot().renderers).toBe(previous);
   expect(
-    await reloadChatRenderers(async () => ({ file: "file", source: null })),
+    await reloadChatRenderers(async () => ({
+      file: "file",
+      source: null,
+    })),
   ).toBe(true);
   expect(rendererSnapshot().renderers).toHaveLength(0);
 });
@@ -166,27 +242,50 @@ test("a late reload cannot override a newer request", async () => {
         finish = resolve;
       }),
     async () => ({
-      default: [{ id: "old", kind: "tool", component: Builtin }],
+      default: [
+        {
+          id: "old",
+          kind: "tool",
+          component: Builtin,
+        },
+      ],
     }),
   );
   await reloadChatRenderers(
-    async () => ({ file: "file", source: "newest" }),
     async () => ({
-      default: [{ id: "new", kind: "tool", component: Builtin }],
+      file: "file",
+      source: "newest",
+    }),
+    async () => ({
+      default: [
+        {
+          id: "new",
+          kind: "tool",
+          component: Builtin,
+        },
+      ],
     }),
   );
-  finish({ file: "file", source: "older" });
+  finish({
+    file: "file",
+    source: "older",
+  });
   expect(await older).toBe(false);
   expect(rendererSnapshot().renderers[0].id).toBe("new");
 });
-
 test("reloading an unchanged last-good source clears a previous error", async () => {
   const fetchGood = async () => ({
     file: "file",
     source: "recover-same-source",
   });
   await reloadChatRenderers(fetchGood, async () => ({
-    default: [{ id: "recover", kind: "tool", component: Builtin }],
+    default: [
+      {
+        id: "recover",
+        kind: "tool",
+        component: Builtin,
+      },
+    ],
   }));
   await reloadChatRenderers(async () => ({
     file: "file",

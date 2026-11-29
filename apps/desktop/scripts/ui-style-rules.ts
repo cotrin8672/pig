@@ -166,12 +166,101 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
   });
   // SAFETY: Babel nodes have a string type discriminator; visit checks nested values before traversing them.
   visit(tree as unknown as Ast, (node) => {
+    if (node.type === "CallExpression") {
+      const name = (node.callee as Ast)?.name;
+      const args = node.arguments as Ast[];
+      const callback =
+        name === "onSettled"
+          ? args[0]
+          : name === "createEffect" || name === "createRenderEffect"
+            ? args[1]
+            : undefined;
+      if (
+        isNode(callback) &&
+        ["ArrowFunctionExpression", "FunctionExpression"].includes(
+          callback.type,
+        )
+      )
+        visit(callback, (call) => {
+          if (
+            call.type !== "CallExpression" ||
+            (call.callee as Ast)?.name !== "onCleanup"
+          )
+            return;
+          const loc = call.loc as { start: { line: number; column: number } };
+          issues.push({
+            file,
+            line: loc.start.line,
+            column: loc.start.column + 1,
+            rule: "effect-cleanup-return",
+            message:
+              "Return cleanup from an effect apply/onSettled callback; do not register onCleanup inside it.",
+          });
+        });
+    }
+    if (node.type === "JSXExpressionContainer") {
+      const expression = node.expression as Ast;
+      const callee = expression?.callee as Ast | undefined;
+      if (
+        ["CallExpression", "OptionalCallExpression"].includes(
+          expression?.type,
+        ) &&
+        ["MemberExpression", "OptionalMemberExpression"].includes(
+          callee?.type ?? "",
+        ) &&
+        ["map", "flatMap"].includes(String((callee?.property as Ast)?.name))
+      ) {
+        const callback = (expression.arguments as Ast[])[0];
+        const body = callback?.body as Ast | undefined;
+        if (body && ["JSXElement", "JSXFragment"].includes(body.type)) {
+          const loc = expression.loc as {
+            start: { line: number; column: number };
+          };
+          issues.push({
+            file,
+            line: loc.start.line,
+            column: loc.start.column + 1,
+            rule: "native-jsx-list",
+            message:
+              "Render JSX lists with native For and stable identity, not repeated map factories.",
+          });
+        }
+      }
+    }
     if (node.type !== "JSXOpeningElement") return;
     const attrs = (node.attributes as Ast[]).filter(
       (attr) => attr.type === "JSXAttribute",
     );
     const attrName = (attr: Ast) => (attr.name as Ast)?.name;
     const tag = (node.name as Ast)?.name;
+    const ref = attrs.find((attr) => attrName(attr) === "ref");
+    const callback = (ref?.value as Ast)?.expression;
+    if (
+      isNode(callback) &&
+      ["ArrowFunctionExpression", "FunctionExpression"].includes(callback.type)
+    )
+      visit(callback, (call) => {
+        if (
+          call.type !== "CallExpression" ||
+          ![
+            "onCleanup",
+            "onSettled",
+            "createEffect",
+            "createRenderEffect",
+            "createMemo",
+          ].includes(String((call.callee as Ast)?.name))
+        )
+          return;
+        const loc = call.loc as { start: { line: number; column: number } };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "ref-cleanup-owner",
+          message:
+            "Register reactive computations and cleanup in the owning component or list scope, not inside a native ref callback.",
+        });
+      });
     const title = attrs.find((attr) => attrName(attr) === "title");
     if (
       title &&
@@ -188,7 +277,9 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
           "Do not render native title tooltips. Use the shared Tooltip only when needed; keep accessible labels/descriptions.",
       });
     }
-    const classAttr = attrs.find((attr) => attrName(attr) === "className");
+    const classAttr = attrs.find(
+      (attr) => attrName(attr) === "className" || attrName(attr) === "class",
+    );
     const surface = attrs.find((attr) => attrName(attr) === "data-ui-surface");
     let card = (surface?.value as Ast)?.value === "card";
     if (isNode(classAttr?.value))

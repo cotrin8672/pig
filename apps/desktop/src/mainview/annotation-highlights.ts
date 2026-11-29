@@ -1,4 +1,11 @@
-import { useEffect, useRef } from "react";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 
 // DOM ranges are transient UI state, never part of the saved draft or agent prompt.
 const ranges = new Map<string, Range>();
@@ -24,8 +31,7 @@ function changed() {
 export function hasAnnotationRange(element: Element | null) {
   if (!element || !ranges.size) return false;
   const bodies = Array.from(element.children).filter(
-    (child) =>
-      child.tagName !== "SUMMARY" && !child.classList.contains("tool-peek"),
+    (child) => child.tagName !== "SUMMARY",
   );
   for (const range of ranges.values())
     if (
@@ -36,14 +42,12 @@ export function hasAnnotationRange(element: Element | null) {
       return true;
   return false;
 }
-
 export function rememberAnnotationRange(id: string, range: Range) {
   if (supported()) {
     ranges.set(id, range.cloneRange());
     changed();
   }
 }
-
 function paint() {
   if (!supported()) return;
   const connected = [...bound.values()].filter(
@@ -54,14 +58,39 @@ function paint() {
 }
 
 /** Bind a draft card to its exact source selection, without wrapping Markdown DOM. */
-export function useAnnotationHighlight(id: string) {
-  const card = useRef<HTMLLIElement>(null);
-  const range = ranges.get(id);
-  useEffect(() => {
-    const element = card.current;
+export function useAnnotationHighlight(id: Accessor<string>) {
+  let card: HTMLLIElement | null = null,
+    owned: { id: string; range: Range } | undefined;
+  const [version, setVersion] = createSignal(revision);
+  const forget = () => {
+    const previous = owned;
+    owned = undefined;
+    if (!previous || ranges.get(previous.id) !== previous.range) return;
+    ranges.delete(previous.id);
+    changed();
+  };
+  onSettled(() => {
+    const stop = subscribeAnnotationRanges(() => setVersion(revision));
+    setVersion(revision);
+    return () => {
+      stop();
+      forget();
+    };
+  });
+  const binding = createMemo(
+    () => {
+      version();
+      const key = id();
+      return [key, ranges.get(key)] as const;
+    },
+    { equals: shallow },
+  );
+  createEffect(binding, ([key, range]) => {
+    if (owned?.id !== key || owned.range !== range) forget();
+    owned = range ? { id: key, range } : undefined;
+    const element = card;
     if (!range || !element || !supported()) return;
-    ranges.set(id, range);
-    bound.set(id, range);
+    bound.set(key, range);
     paint();
     const emphasize = () => {
       if (!range.startContainer.isConnected || range.collapsed) return;
@@ -91,14 +120,20 @@ export function useAnnotationHighlight(id: string) {
           event.clientY <= rect.bottom,
       );
       if (!hit) return;
-      element.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      element.focus({ preventScroll: true });
+      element.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+      element.focus({
+        preventScroll: true,
+      });
     };
     element.addEventListener("mouseenter", emphasize);
     element.addEventListener("mouseleave", soften);
     element.addEventListener("focusin", emphasize);
     element.addEventListener("focusout", soften);
     document.addEventListener("click", clickSource);
+    if (element.matches(":hover, :focus-within")) emphasize();
     return () => {
       element.removeEventListener("mouseenter", emphasize);
       element.removeEventListener("mouseleave", soften);
@@ -106,11 +141,11 @@ export function useAnnotationHighlight(id: string) {
       element.removeEventListener("focusout", soften);
       document.removeEventListener("click", clickSource);
       soften();
-      ranges.delete(id);
-      bound.delete(id);
+      if (bound.get(key) === range) bound.delete(key);
       paint();
-      changed();
     };
-  }, [id, range]);
-  return card;
+  });
+  return (element: HTMLLIElement) => {
+    card = element;
+  };
 }

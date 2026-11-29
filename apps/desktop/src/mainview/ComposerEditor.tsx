@@ -1,12 +1,12 @@
+import { isServer, type JSX } from "@solidjs/web";
 import {
-  type ComponentProps,
-  type ReactNode,
-  type RefObject,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
-
+  createEffect,
+  createMemo,
+  createSignal,
+  omit,
+  onSettled,
+} from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import { ChatTextArea } from "./ChatTextArea";
 import {
   ComposerInputHistory,
@@ -42,7 +42,6 @@ function editorView(input: HTMLTextAreaElement, key: string): EditorView {
     focused: input.ownerDocument.activeElement === input,
   };
 }
-
 export function transferEditorView(from: string, to: string, prefix = "") {
   const input = mounted.get(from);
   const view = input ? editorView(input, from) : views.get(from);
@@ -75,11 +74,9 @@ export function forgetEditorView(key: string) {
 /** Number of retained editor states, for lifetime tests. */
 export const editorViewCount = () =>
   new Set([...views.keys(), ...histories.keys(), ...scrollTops.keys()]).size;
-
 const listPrefix = /^([ \t]*)(?:(\d{1,9})\.|-)[ \t]+/;
-
 function decoratedText(value: string) {
-  const parts: ReactNode[] = [];
+  const parts: JSX.Element[] = [];
   let end = 0;
   for (const match of value.matchAll(
     /^[ \t]*(\d{1,9}\.|-)(?=[ \t])|https?:\/\/[^\s<>"`）】。、]+/gim,
@@ -90,9 +87,8 @@ function decoratedText(value: string) {
     parts.push(
       value.slice(end, start),
       <span
-        key={start}
-        className={marker ? "composer-list-marker" : "composer-url"}
-        data-bullet={marker === "-" || undefined}
+        class={marker ? "composer-list-marker" : "composer-url"}
+        data-bullet={marker === "-" ? "true" : undefined}
       >
         {text}
       </span>,
@@ -103,7 +99,6 @@ function decoratedText(value: string) {
   parts.push(value.slice(end), "\u200b");
   return parts;
 }
-
 export function insertEditorNewline(
   input: HTMLTextAreaElement,
   change: (value: string) => void,
@@ -128,7 +123,6 @@ export function insertEditorNewline(
   input.setRangeText(insert, from, end, "end");
   change(input.value);
 }
-
 export function sizeEditor(input: HTMLTextAreaElement) {
   const scrollTop = input.scrollTop;
   // CSS owns the one-line minimum, including the current font size and padding.
@@ -137,188 +131,339 @@ export function sizeEditor(input: HTMLTextAreaElement) {
   input.scrollTop =
     scrollTop && input.scrollHeight > input.clientHeight ? scrollTop : 0;
 }
-
-export function ComposerEditor({
-  viewKey,
-  inputRef,
-  value,
-  pastes = noPastes,
-  onRestore,
-  messageHistory,
-  onChange,
-  onBeforeInput,
-  onPaste,
-  onKeyDown,
-  onCompositionStart,
-  onCompositionEnd,
-  onSelect,
-  onFocus,
-  onBlur,
-  onScroll,
-  ...props
-}: Omit<ComponentProps<"textarea">, "ref" | "value"> & {
+type EditorHandlerName =
+  | "onInput"
+  | "onBeforeInput"
+  | "onPaste"
+  | "onKeyDown"
+  | "onCompositionStart"
+  | "onCompositionEnd"
+  | "onSelect"
+  | "onFocus"
+  | "onBlur"
+  | "onScroll";
+type ComposerEditorProps = Omit<
+  JSX.IntrinsicElements["textarea"],
+  "ref" | "value" | EditorHandlerName
+> & {
+  [K in EditorHandlerName]?: Extract<
+    JSX.IntrinsicElements["textarea"][K],
+    (...args: never[]) => void
+  >;
+} & {
   viewKey: string;
-  inputRef?: RefObject<HTMLTextAreaElement | null>;
+  inputRef?: {
+    current: HTMLTextAreaElement | null;
+  };
   value: string;
   pastes?: EditorText["pastes"];
   onRestore: (edit: EditorText) => void;
   messageHistory?: () => string[];
-}) {
-  const localRef = useRef<HTMLTextAreaElement>(null);
-  const ref = inputRef ?? localRef;
-  const paint = useMemo(() => decoratedText(value), [value]);
-  const mirror = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Editing history belongs to the draft, not a render/value.
-  const history = useMemo(() => {
-    let history = histories.get(viewKey);
-    if (!history) {
-      history = new ComposerInputHistory({
-        text: value,
-        pastes,
-        start: value.length,
-        end: value.length,
+  onCaretChange?: (input: HTMLTextAreaElement) => void;
+};
+export function ComposerEditor(props: ComposerEditorProps) {
+  const inputProps = omit(
+    props,
+    "viewKey",
+    "inputRef",
+    "value",
+    "pastes",
+    "onRestore",
+    "messageHistory",
+    "onCaretChange",
+    "onInput",
+    "onBeforeInput",
+    "onPaste",
+    "onKeyDown",
+    "onCompositionStart",
+    "onCompositionEnd",
+    "onSelect",
+    "onFocus",
+    "onBlur",
+    "onScroll",
+  );
+  const pastes = () => props.pastes ?? noPastes;
+  const localRef = {
+    current: null as HTMLTextAreaElement | null,
+  };
+  const target = createMemo(() => props.inputRef ?? localRef);
+  const paint = createMemo(() => decoratedText(props.value));
+  let field: HTMLTextAreaElement | undefined,
+    mirror: HTMLDivElement | undefined;
+  type EditorBinding = {
+    key: string;
+    input: HTMLTextAreaElement;
+    target: {
+      current: HTMLTextAreaElement | null;
+    };
+    history: ComposerInputHistory;
+    caret?: (input: HTMLTextAreaElement) => void;
+    dispose: () => void;
+  };
+  let bound: EditorBinding | undefined;
+  const history = createMemo(() => {
+    let value = histories.get(props.viewKey);
+    if (!value) {
+      value = new ComposerInputHistory({
+        text: props.value,
+        pastes: pastes(),
+        start: props.value.length,
+        end: props.value.length,
       });
-      histories.set(viewKey, history);
+      histories.set(props.viewKey, value);
     }
-    return history;
-  }, [viewKey]);
-  const pendingGroup = useRef<EditGroup | undefined>(undefined);
-  const restoring = useRef<EditorEdit | undefined>(undefined);
-  const composing = useRef(false);
-  function remember(input: HTMLTextAreaElement) {
-    views.set(viewKey, editorView(input, viewKey));
+    return value;
+  });
+  let pendingGroup: EditGroup | undefined,
+    restoring: EditorEdit | undefined,
+    composing = false,
+    endingComposition = false;
+  const [compositionTick, setCompositionTick] = createSignal(0);
+  function remember(
+    input: HTMLTextAreaElement,
+    key = bound?.key ?? props.viewKey,
+  ) {
+    views.set(key, editorView(input, key));
   }
   function restore(edit: EditorEdit) {
-    const input = ref.current;
-    if (input?.value === edit.text) {
-      input.setSelectionRange(edit.start, edit.end);
-      restoring.current = undefined;
-    } else restoring.current = edit;
-    onRestore({ text: edit.text, pastes: edit.pastes });
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Restore only when changing draft ownership, not on each keystroke.
-  useLayoutEffect(() => {
-    const input = ref.current;
-    if (!input) return;
-    pendingGroup.current = undefined;
-    restoring.current = undefined;
-    composing.current = false;
-    mounted.set(viewKey, input);
-    sizeEditor(input);
-    const view = views.get(viewKey);
-    if (view?.text === input.value) {
-      if (view.restoreFocus) input.focus({ preventScroll: true });
-      input.setSelectionRange(view.start, view.end);
-      input.scrollTop = view.scrollTop;
-      view.restoreFocus = false;
-    }
-    // Layout is already clean after sizeEditor, so this read is free.
-    scrollTops.set(viewKey, input.scrollTop);
-    const resize = frameTask(() => sizeEditor(input));
-    const observer = new ResizeObserver(() => {
-      if (width === input.clientWidth) return;
-      width = input.clientWidth;
-      resize.schedule();
+    if (field?.value === edit.text) {
+      field.setSelectionRange(edit.start, edit.end);
+      restoring = undefined;
+    } else restoring = edit;
+    props.onRestore({
+      text: edit.text,
+      pastes: edit.pastes,
     });
-    let width = input.clientWidth;
-    observer.observe(input);
-    return () => {
-      if (mounted.get(viewKey) === input) mounted.delete(viewKey);
-      if (releasing.delete(viewKey)) {
-        forgetEditorView(viewKey);
-      } else remember(input);
-      observer.disconnect();
-      resize.dispose();
-    };
-  }, [viewKey, ref]);
-  useLayoutEffect(() => {
-    const input = ref.current;
-    if (!input) return;
-    if (restoring.current) {
-      input.setSelectionRange(restoring.current.start, restoring.current.end);
-      restoring.current = undefined;
-    }
-    history.record(
+  }
+  function releaseEditor(continuing = false) {
+    const previous = bound;
+    if (!previous) return;
+    bound = undefined;
+    previous.dispose();
+    if (!continuing)
+      previous.input.parentElement?.removeAttribute("data-composing");
+    if (mounted.get(previous.key) === previous.input)
+      mounted.delete(previous.key);
+    if (releasing.delete(previous.key)) forgetEditorView(previous.key);
+    else remember(previous.input, previous.key);
+    if (previous.target.current === previous.input)
+      previous.target.current = null;
+  }
+  onSettled(() => () => {
+    releaseEditor();
+    field = undefined;
+    mirror = undefined;
+  });
+  createEffect(
+    createMemo(
+      () => ({
+        key: props.viewKey,
+        value: props.value,
+        pastes: pastes(),
+        history: history(),
+        target: target(),
+        caret: props.onCaretChange,
+        compositionTick: compositionTick(),
+      }),
       {
-        text: value,
-        pastes,
-        start: input.selectionStart,
-        end: input.selectionEnd,
+        equals: shallow,
       },
-      pendingGroup.current,
-    );
-    pendingGroup.current = undefined;
-    sizeEditor(input);
-    if (mirror.current) mirror.current.scrollTop = input.scrollTop;
-  }, [value, pastes, ref, history]);
+    ),
+    (next) => {
+      const input = field;
+      if (!input) return;
+      const ownerChanged =
+        !bound || bound.key !== next.key || bound.input !== input;
+      // An explicit history transfer continues the same editor, including IME.
+      const continuing =
+        ownerChanged &&
+        bound?.input === input &&
+        bound.history === next.history;
+      if (ownerChanged) {
+        // Save the previous DOM before applying the next owner's value.
+        releaseEditor(continuing);
+        if (!continuing) {
+          pendingGroup = undefined;
+          restoring = undefined;
+          composing = endingComposition = false;
+        }
+        const owner: EditorBinding = {
+          key: next.key,
+          input,
+          target: next.target,
+          history: next.history,
+          caret: next.caret,
+          dispose: () => {},
+        };
+        bound = owner;
+        mounted.set(owner.key, input);
+        const resize = frameTask(() => sizeEditor(input));
+        let width = input.clientWidth;
+        const observer = new ResizeObserver(() => {
+          if (width === input.clientWidth) return;
+          width = input.clientWidth;
+          resize.schedule();
+        });
+        observer.observe(input);
+        const notifyCaret = () => {
+          if (bound !== owner || input.ownerDocument.activeElement !== input)
+            return;
+          if (
+            !composing &&
+            !endingComposition &&
+            input.value === owner.history.current.text
+          )
+            owner.history.select(input.selectionStart, input.selectionEnd);
+          remember(input, owner.key);
+          owner.caret?.(input);
+        };
+        const document = input.ownerDocument;
+        document.addEventListener("selectionchange", notifyCaret, true);
+        input.addEventListener("keyup", notifyCaret);
+        input.addEventListener("pointerup", notifyCaret);
+        owner.dispose = () => {
+          document.removeEventListener("selectionchange", notifyCaret, true);
+          input.removeEventListener("keyup", notifyCaret);
+          input.removeEventListener("pointerup", notifyCaret);
+          observer.disconnect();
+          resize.dispose();
+        };
+        queueMicrotask(notifyCaret);
+      }
+      const current = bound;
+      if (!current) return;
+      if (current.target !== next.target) {
+        if (current.target.current === input) current.target.current = null;
+        current.target = next.target;
+      }
+      current.history = next.history;
+      current.caret = next.caret;
+      current.target.current = input;
+      if (
+        (!ownerChanged || continuing) &&
+        composing &&
+        input.value !== next.value
+      )
+        return;
+      if (input.value !== next.value) input.value = next.value;
+      if (restoring?.text === next.value) {
+        input.setSelectionRange(restoring.start, restoring.end);
+        restoring = undefined;
+      }
+      sizeEditor(input);
+      if (ownerChanged && !continuing) {
+        const view = views.get(next.key);
+        if (view?.text === next.value) {
+          if (view.restoreFocus)
+            input.focus({
+              preventScroll: true,
+            });
+          input.setSelectionRange(view.start, view.end);
+          input.scrollTop = view.scrollTop;
+          view.restoreFocus = false;
+        } else input.setSelectionRange(next.value.length, next.value.length);
+      }
+      next.history.record(
+        {
+          text: next.value,
+          pastes: next.pastes,
+          start: input.selectionStart,
+          end: input.selectionEnd,
+        },
+        pendingGroup,
+      );
+      pendingGroup = undefined;
+      scrollTops.set(next.key, input.scrollTop);
+      remember(input, next.key);
+      if (mirror) mirror.scrollTop = input.scrollTop;
+    },
+  );
   return (
-    <div className="composer-editor-field">
-      {paint && (
-        <div aria-hidden="true" ref={mirror} className="composer-editor-paint">
-          {paint}
+    <div class="composer-editor-field">
+      {paint() && (
+        <div
+          aria-hidden="true"
+          ref={(node) => {
+            mirror = node;
+          }}
+          class="composer-editor-paint"
+        >
+          {paint()}
         </div>
       )}
       <ChatTextArea
-        {...props}
-        ref={ref}
-        rows={1}
-        value={value}
-        onBeforeInput={(event) => {
-          history.select(
-            event.currentTarget.selectionStart,
-            event.currentTarget.selectionEnd,
-          );
-          onBeforeInput?.(event);
-        }}
-        onChange={(event) => {
-          const input = event.nativeEvent as InputEvent;
-          const field = event.currentTarget;
-          if (
-            !composing.current &&
-            !input.isComposing &&
-            input.inputType === "insertText" &&
-            input.data === " "
-          ) {
-            const caret = field.selectionStart;
-            const start = field.value.slice(0, caret).lastIndexOf("\n") + 1;
-            if (/^(?:\d{1,9}\.|-) $/.test(field.value.slice(start, caret))) {
-              field.setRangeText("  ", start, start, "preserve");
+        {...inputProps}
+        {...(isServer
+          ? {
+              value: props.value,
             }
-          }
-          pendingGroup.current =
-            input.isComposing ||
-            composing.current ||
-            input.inputType === "insertCompositionText"
-              ? "composition"
-              : input.inputType === "insertText"
-                ? "typing"
-                : "edit";
-          remember(event.currentTarget);
-          onChange?.(event);
+          : {})}
+        ref={(node) => {
+          field = node;
+          target().current = node;
         }}
-        onPaste={(event) => {
-          history.select(
-            event.currentTarget.selectionStart,
-            event.currentTarget.selectionEnd,
-          );
-          onPaste?.(event);
-        }}
-        onKeyDown={(event) => {
-          if (!composing.current && !event.nativeEvent.isComposing)
-            history.select(
+        rows={1}
+        onBeforeInput={(event) => {
+          if (
+            !composing &&
+            !event.isComposing &&
+            event.inputType !== "insertCompositionText" &&
+            event.inputType !== "deleteCompositionText"
+          )
+            history().select(
               event.currentTarget.selectionStart,
               event.currentTarget.selectionEnd,
             );
-          onKeyDown?.(event);
+          props.onBeforeInput?.(event);
+        }}
+        onInput={(event) => {
+          const input = event.currentTarget;
           if (
-            event.defaultPrevented ||
-            event.nativeEvent.isComposing ||
-            event.keyCode === 229 ||
-            composing.current
+            !composing &&
+            !event.isComposing &&
+            event.inputType === "insertText" &&
+            event.data === " "
+          ) {
+            const caret = input.selectionStart,
+              start = input.value.slice(0, caret).lastIndexOf("\n") + 1;
+            if (/^(?:\d{1,9}\.|-) $/.test(input.value.slice(start, caret)))
+              input.setRangeText("  ", start, start, "preserve");
+          }
+          pendingGroup =
+            event.isComposing ||
+            composing ||
+            endingComposition ||
+            event.inputType === "insertCompositionText"
+              ? "composition"
+              : event.inputType === "insertText"
+                ? "typing"
+                : "edit";
+          remember(input);
+          props.onInput?.(event);
+        }}
+        onPaste={(event) => {
+          history().select(
+            event.currentTarget.selectionStart,
+            event.currentTarget.selectionEnd,
+          );
+          props.onPaste?.(event);
+        }}
+        onKeyDown={(event) => {
+          if (
+            composing ||
+            endingComposition ||
+            event.isComposing ||
+            event.keyCode === 229
           )
             return;
-          const input = event.currentTarget;
-          const key = event.key.toLowerCase();
+          history().select(
+            event.currentTarget.selectionStart,
+            event.currentTarget.selectionEnd,
+          );
+          props.onKeyDown?.(event);
+          if (event.defaultPrevented) return;
+          const input = event.currentTarget,
+            key = event.key.toLowerCase();
           if (
             (key === "backspace" || key === "delete") &&
             !event.ctrlKey &&
@@ -327,9 +472,9 @@ export function ComposerEditor({
             !event.shiftKey &&
             input.selectionStart === input.selectionEnd
           ) {
-            const caret = input.selectionStart;
-            const before = input.value.slice(0, caret);
-            const start = before.lastIndexOf("\n") + 1;
+            const caret = input.selectionStart,
+              before = input.value.slice(0, caret),
+              start = before.lastIndexOf("\n") + 1;
             const prefix = listPrefix.exec(before.slice(start));
             if (
               start === caret &&
@@ -343,9 +488,12 @@ export function ComposerEditor({
               )
             ) {
               event.preventDefault();
-              pendingGroup.current = "edit";
+              pendingGroup = "edit";
               input.setRangeText("", caret - 1, caret, "end");
-              onRestore({ text: input.value, pastes });
+              props.onRestore({
+                text: input.value,
+                pastes: pastes(),
+              });
               return;
             }
             if (
@@ -356,9 +504,12 @@ export function ComposerEditor({
                 input.value[caret] === "\n")
             ) {
               event.preventDefault();
-              pendingGroup.current = "edit";
+              pendingGroup = "edit";
               input.setRangeText("", start, caret, "end");
-              onRestore({ text: input.value, pastes });
+              props.onRestore({
+                text: input.value,
+                pastes: pastes(),
+              });
               return;
             }
           }
@@ -368,12 +519,12 @@ export function ComposerEditor({
             (key === "z" || (key === "y" && !event.shiftKey))
           ) {
             event.preventDefault();
-            const edit = history.undo(key === "y" || event.shiftKey);
+            const edit = history().undo(key === "y" || event.shiftKey);
             if (edit) restore(edit);
             return;
           }
           if (
-            !messageHistory ||
+            !props.messageHistory ||
             event.ctrlKey ||
             event.metaKey ||
             event.altKey ||
@@ -390,7 +541,7 @@ export function ComposerEditor({
                 ? 1
                 : undefined;
           if (!direction) return;
-          const edit = history.recall(direction, messageHistory);
+          const edit = history().recall(direction, props.messageHistory);
           if (edit) {
             event.preventDefault();
             restore(edit);
@@ -398,41 +549,55 @@ export function ComposerEditor({
         }}
         onCompositionStart={(event) => {
           event.currentTarget.parentElement?.setAttribute("data-composing", "");
-          history.breakGroup();
-          composing.current = true;
-          onCompositionStart?.(event);
+          history().select(
+            event.currentTarget.selectionStart,
+            event.currentTarget.selectionEnd,
+          );
+          history().breakGroup();
+          composing = true;
+          endingComposition = false;
+          props.onCompositionStart?.(event);
         }}
         onCompositionEnd={(event) => {
           event.currentTarget.parentElement?.removeAttribute("data-composing");
-          composing.current = false;
-          onCompositionEnd?.(event);
+          composing = false;
+          endingComposition = true;
+          const owner = bound;
+          props.onCompositionEnd?.(event);
+          setCompositionTick((value) => value + 1);
+          queueMicrotask(() => {
+            if (bound === owner) endingComposition = false;
+          });
         }}
         onSelect={(event) => {
           if (
-            !composing.current &&
-            event.currentTarget.value === history.current.text
+            !composing &&
+            !endingComposition &&
+            event.currentTarget.value === history().current.text
           )
-            history.select(
+            history().select(
               event.currentTarget.selectionStart,
               event.currentTarget.selectionEnd,
             );
           remember(event.currentTarget);
-          onSelect?.(event);
+          props.onSelect?.(event);
         }}
         onFocus={(event) => {
           remember(event.currentTarget);
-          onFocus?.(event);
+          props.onFocus?.(event);
         }}
         onBlur={(event) => {
           remember(event.currentTarget);
-          onBlur?.(event);
+          props.onBlur?.(event);
         }}
         onScroll={(event) => {
-          if (mirror.current)
-            mirror.current.scrollTop = event.currentTarget.scrollTop;
-          scrollTops.set(viewKey, event.currentTarget.scrollTop);
+          if (mirror) mirror.scrollTop = event.currentTarget.scrollTop;
+          scrollTops.set(
+            bound?.key ?? props.viewKey,
+            event.currentTarget.scrollTop,
+          );
           remember(event.currentTarget);
-          onScroll?.(event);
+          props.onScroll?.(event);
         }}
       />
     </div>

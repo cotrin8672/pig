@@ -1,11 +1,14 @@
 import { expect, mock, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderMarkup } from "../../scripts/ssr-markup";
 import { ja } from "../shared/i18n";
 import { useStore } from "./store";
 
 // Keep the real list, menu and confirmation button; only the desktop bridge is absent in SSR.
 mock.module("./rpc", () => ({
-  rpc: { send: {}, request: {} },
+  rpc: {
+    send: {},
+    request: {},
+  },
   openChat: async () => {},
   showPendingOpen: () => {},
   refreshSessions: async () => {},
@@ -15,10 +18,12 @@ mock.module("./rpc", () => ({
 }));
 const { SessionList } = await import("./SessionList");
 const { SidebarSessions } = await import("./SidebarSessions");
-
 function render(opening = false, running = false, otherOpening = false) {
   const state = useStore.getInitialState();
-  const previous = { ...state, active: state.active };
+  const previous = {
+    ...state,
+    active: state.active,
+  };
   const session = {
     id: "test-session",
     cwd: "test-project",
@@ -26,9 +31,19 @@ function render(opening = false, running = false, otherOpening = false) {
     modified: 1,
   };
   Object.assign(state, {
-    settings: { ...state.settings, language: "ja" },
-    bootstrap: { ...state.bootstrap, desktop: { sessions: {} } },
-    sessions: { [session.cwd]: [session] },
+    settings: {
+      ...state.settings,
+      language: "ja",
+    },
+    bootstrap: {
+      ...state.bootstrap,
+      desktop: {
+        sessions: {},
+      },
+    },
+    sessions: {
+      [session.cwd]: [session],
+    },
     pendingUI: [],
     active: session.id,
     opening,
@@ -37,21 +52,27 @@ function render(opening = false, running = false, otherOpening = false) {
           [session.id]: {
             info: session,
             ready: false,
-            transcript: { running: true },
+            transcript: {
+              running: true,
+            },
           },
         }
       : {},
     pendingOpens: otherOpening
-      ? { other: { cwd: "test-project", id: "other-chat" } }
+      ? {
+          other: {
+            cwd: "test-project",
+            id: "other-chat",
+          },
+        }
       : {},
   });
   try {
-    return renderToStaticMarkup(<SessionList cwd={session.cwd} />);
+    return renderMarkup(() => <SessionList cwd={session.cwd} />);
   } finally {
     Object.assign(state, previous);
   }
 }
-
 function deleteButton(html: string) {
   const tag = html.match(
     /<button\b[^>]*class="confirm-button session-menu-delete "[^>]*>/,
@@ -59,7 +80,6 @@ function deleteButton(html: string) {
   expect(tag).toBeDefined();
   return tag ?? "";
 }
-
 test("session deletion uses the shared two-press button, not a delete dialog", () => {
   const html = render();
   expect(deleteButton(html)).not.toContain("disabled");
@@ -74,12 +94,10 @@ test("session deletion uses the shared two-press button, not a delete dialog", (
   // Rename and delete are both inline; no dialog blocks the sidebar.
   expect(html).not.toContain("<dialog");
 });
-
 test("deletion remains available while a session is running or opening", () => {
   expect(deleteButton(render(false, true))).not.toContain('disabled=""');
   expect(deleteButton(render(true, false))).not.toContain('disabled=""');
 });
-
 test("chat selection stays enabled during startup and another chat's startup does not lock actions", () => {
   const starting = render(true);
   expect(starting.match(/<button[^>]*class="thread"[^>]*>/)?.[0]).not.toContain(
@@ -87,10 +105,11 @@ test("chat selection stays enabled during startup and another chat's startup doe
   );
   expect(deleteButton(render(false, false, true))).not.toContain("disabled");
 });
-
 test("collapsed lists mount no rows, while project headings expose a background wait", () => {
   const state = useStore.getInitialState();
-  const previous = { ...state };
+  const previous = {
+    ...state,
+  };
   const session = {
     id: "waiting",
     cwd: "project",
@@ -98,14 +117,21 @@ test("collapsed lists mount no rows, while project headings expose a background 
     modified: 1,
   };
   Object.assign(state, {
-    settings: { ...state.settings, language: "ja" },
+    settings: {
+      ...state.settings,
+      language: "ja",
+    },
     bootstrap: {
       ...state.bootstrap,
       projects: [session.cwd],
       generalCwd: "",
-      desktop: { sessions: {} },
+      desktop: {
+        sessions: {},
+      },
     },
-    sessions: { [session.cwd]: [session] },
+    sessions: {
+      [session.cwd]: [session],
+    },
     snapshots: {},
     pendingUI: [
       {
@@ -121,32 +147,49 @@ test("collapsed lists mount no rows, while project headings expose a background 
   });
   try {
     expect(
-      renderToStaticMarkup(<SessionList cwd={session.cwd} expanded={false} />),
+      renderMarkup(() => <SessionList cwd={session.cwd} expanded={false} />),
     ).toBe("");
-    const html = renderToStaticMarkup(<SidebarSessions />);
+    const html = renderMarkup(() => <SidebarSessions />);
     expect(html).toContain(`aria-label="${ja["Waiting for your answer"]}: 1"`);
     expect(html).toContain('class="session-dot waiting"');
   } finally {
     Object.assign(state, previous);
   }
 });
-
 test("long lists include the selected chat within five unpinned slots without changing the row count", () => {
   const state = useStore.getInitialState();
-  const previous = { ...state };
-  const sessions = Array.from({ length: 12 }, (_, index) => ({
-    id: `s${index}`,
-    cwd: "many",
-    title: `Chat ${index}`,
-    modified: 100 - index,
-  }));
+  const previous = {
+    ...state,
+  };
+  const sessions = Array.from(
+    {
+      length: 12,
+    },
+    (_, index) => ({
+      id: `s${index}`,
+      cwd: "many",
+      title: `Chat ${index}`,
+      modified: 100 - index,
+    }),
+  );
   Object.assign(state, {
-    settings: { ...state.settings, language: "ja" },
+    settings: {
+      ...state.settings,
+      language: "ja",
+    },
     bootstrap: {
       ...state.bootstrap,
-      desktop: { sessions: { s10: { pinned: true } } },
+      desktop: {
+        sessions: {
+          s10: {
+            pinned: true,
+          },
+        },
+      },
     },
-    sessions: { many: sessions },
+    sessions: {
+      many: sessions,
+    },
     snapshots: {},
     pendingUI: [],
     pendingOpens: {},
@@ -155,7 +198,7 @@ test("long lists include the selected chat within five unpinned slots without ch
     opening: false,
   });
   try {
-    const html = renderToStaticMarkup(<SessionList cwd="many" />);
+    const html = renderMarkup(() => <SessionList cwd="many" />);
     const titles = [...html.matchAll(/class="thread-title">([^<]+)</g)].map(
       (match) => match[1],
     );
@@ -171,7 +214,7 @@ test("long lists include the selected chat within five unpinned slots without ch
     expect(html).toContain('aria-expanded="false"');
     for (const active of ["s0", "s4", "s8", "s11", "s10", undefined]) {
       state.active = active;
-      const selected = renderToStaticMarkup(<SessionList cwd="many" />);
+      const selected = renderMarkup(() => <SessionList cwd="many" />);
       const titles = [
         ...selected.matchAll(/class="thread-title">([^<]+)</g),
       ].map((match) => match[1]);
@@ -180,17 +223,20 @@ test("long lists include the selected chat within five unpinned slots without ch
       if (active) expect(titles).toContain(`Chat ${active.slice(1)}`);
       expect(selected).toContain('class="thread more-chats"');
     }
-    state.pendingOpens = { starting: { cwd: "many" } };
+    state.pendingOpens = {
+      starting: {
+        cwd: "many",
+      },
+    };
     for (const active of ["s0", "s8", undefined]) {
       state.active = active;
-      const html = renderToStaticMarkup(<SessionList cwd="many" />);
+      const html = renderMarkup(() => <SessionList cwd="many" />);
       expect([...html.matchAll(/class="thread-title">/g)]).toHaveLength(6);
     }
   } finally {
     Object.assign(state, previous);
   }
 });
-
 test("short lists have no more button", () => {
   expect(render()).not.toContain("more-chats");
 });

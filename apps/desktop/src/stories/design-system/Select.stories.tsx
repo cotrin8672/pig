@@ -1,13 +1,15 @@
-import type { Meta } from "@storybook/react-vite";
+/** @jsxImportSource @solidjs/web */
+import type { Meta } from "@pig/storybook-solid";
 import { Select } from "../../mainview/primitives/Select";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
-
 export default {
   title: "Design System/Primitives/Select",
   component: Select,
-  parameters: { gallery: true },
+  parameters: {
+    gallery: true,
+  },
 } satisfies Meta<typeof Select>;
-const choices = (
+const choices = () => (
   <>
     <option value="">選択…</option>
     <option value="ja">日本語</option>
@@ -24,28 +26,28 @@ export const States = {
       variants={[
         {
           label: "未選択",
-          sample: <Select aria-label="未選択">{choices}</Select>,
+          sample: <Select aria-label="未選択">{choices()}</Select>,
         },
         {
           label: "選択済み",
           sample: (
-            <Select aria-label="選択済み" defaultValue="ja">
-              {choices}
+            <Select aria-label="選択済み" value="ja">
+              {choices()}
             </Select>
           ),
         },
         {
           label: "無効",
           sample: (
-            <Select aria-label="無効" defaultValue="ja" disabled>
-              {choices}
+            <Select aria-label="無効" value="ja" disabled>
+              {choices()}
             </Select>
           ),
         },
       ]}
     >
-      <label className="ds-specimen-line">
-        言語<Select defaultValue="ja">{choices}</Select>
+      <label class="ds-specimen-line">
+        言語<Select value="ja">{choices()}</Select>
       </label>
     </PrimitiveSpecimen>
   ),

@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useMemo, useState } from "react";
+import type { Meta, StoryObj } from "@pig/storybook-solid";
+import { createMemo, createSignal, For } from "solid-js";
 import { Button } from "../../mainview/primitives/Button";
 import { SessionPanel } from "../../mainview/SessionPanel";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
@@ -47,49 +47,57 @@ const samples = [
 ] as const;
 
 function PanelSample() {
-  const [{ index, revision }, select] = useState({ index: 0, revision: 0 });
-  const { fixture, label, tab } = samples[index];
-  const state = useMemo(
-    () => fixture(`standalone-activity-${revision}`),
-    [fixture, revision],
-  );
+  const [selection, select] = createSignal({ index: 0, revision: 0 });
+  const panel = createMemo(() => {
+    const { index, revision } = selection(),
+      sample = samples[index];
+    return {
+      label: sample.label,
+      tab: sample.tab,
+      state: sample.fixture(`standalone-activity-${revision}`),
+    };
+  });
+  const variants = samples.map(({ label }, next) => ({
+    label,
+    sample: (
+      <Button
+        aria-label={`${label}の見本を表示`}
+        aria-pressed={selection().index === next ? "true" : "false"}
+        onClick={() =>
+          select((current) => ({ index: next, revision: current.revision + 1 }))
+        }
+      >
+        表示
+      </Button>
+    ),
+  }));
   return (
     <PrimitiveSpecimen
       layer="Domain"
       wide
       title="SessionPanel"
       intro="Composerの件数チップから、作業の進捗・サブエージェント・予約を開きます。"
-      context={label}
-      variants={samples.map(({ label }, next) => ({
-        label,
-        sample: (
-          <Button
-            aria-label={`${label}の見本を表示`}
-            aria-pressed={index === next}
-            onClick={() =>
-              select(({ revision }) => ({
-                index: next,
-                revision: revision + 1,
-              }))
-            }
-          >
-            表示
-          </Button>
-        ),
-      }))}
+      context={panel().label}
+      variants={variants}
     >
-      <div className="current-ui-activity-anchor">
-        <div className="composer current-ui-activity-composer">
-          <div className="composer-toolbar">
-            <div className="composer-session">
-              <SessionPanel
-                key={state.generation}
-                state={state}
-                sessionId={state.generation}
-                initialTab={tab}
-                onAction={async () => {}}
-                onReload={async () => {}}
-              />
+      <div class="current-ui-activity-anchor">
+        <div class="composer current-ui-activity-composer">
+          <div class="composer-toolbar">
+            <div class="composer-session">
+              <For
+                each={[panel()]}
+                keyed={(current) => current.state.generation}
+              >
+                {(current) => (
+                  <SessionPanel
+                    state={current().state}
+                    sessionId={current().state.generation}
+                    initialTab={current().tab}
+                    onAction={async () => {}}
+                    onReload={async () => {}}
+                  />
+                )}
+              </For>
             </div>
           </div>
         </div>

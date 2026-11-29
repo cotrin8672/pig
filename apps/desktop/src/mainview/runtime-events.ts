@@ -9,7 +9,7 @@ import type {
   TerminalClientCommand,
   TerminalHostEvent,
 } from "../shared/terminal-ui";
-import { forgetEditorView } from "./ComposerEditor";
+import { forgetEditorView, transferEditorView } from "./ComposerEditor";
 import {
   addressKey,
   applyChatEvent,
@@ -122,6 +122,7 @@ function replace(
     (covered && drafts.read(previous).transferred)
   )
     return;
+  if (suspension) transferEditorView(addressKey(previous), addressKey(next));
   retire(previous);
   drafts.transfer(previous, next, suspension?.draftRevision);
   for (const listener of ownershipListeners) listener(previous, next);
