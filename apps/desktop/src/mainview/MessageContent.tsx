@@ -24,7 +24,12 @@ import { createSmoothStream } from "smooth-stream-text";
 import { Streamdown } from "streamdown";
 import { parseAnnotations, withAnnotations } from "../shared/annotations";
 import { splitAttachmentPaths } from "../shared/attachments";
-import { isFileLink } from "../shared/file-links";
+import {
+  fileLinkPathname,
+  isFileLink,
+  isHtmlPath,
+  localImageType,
+} from "../shared/file-links";
 import { composerAction } from "../shared/keymap";
 import { normalizeMath } from "../shared/math";
 import { sessionIdFromLink } from "../shared/session-links";
@@ -107,19 +112,22 @@ const RenderedMarkdown = memo(function RenderedMarkdown({
 // Inline code holding an absolute Windows path (drive or UNC). Fenced blocks
 // always end with a newline, so they never match.
 const LOCAL_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/\s]+[\\/])[^<>"|?*\n]*$/;
+const RELATIVE_PATH = /^(?![\\/])[^<>:"|?*\n]+[\\/][^<>:"|?*\n\\/]+\.[\w-]+$/;
+const pathHref = (path: string) =>
+  path.replaceAll("\\", "/").split("/").map(encodeURIComponent).join("/");
 
 /** Hover summary of where a link goes and what clicking does. */
 function linkTip(
   t: ReturnType<typeof useT>,
   href: string,
-  kind: "file" | "chat" | "web",
+  kind: "file" | "html" | "chat" | "web",
 ): TooltipAnchor {
   let label = href;
   if (kind === "web")
     try {
       label = new URL(href).host || href;
     } catch {}
-  else if (kind === "file") {
+  else if (kind === "file" || kind === "html") {
     let path = href.split(/[?#]/, 1)[0];
     try {
       path = decodeURIComponent(path);
@@ -140,33 +148,89 @@ function linkTip(
   };
 }
 
+function followFileLink(href: string, cwd?: string) {
+  if (cwd && isHtmlPath(fileLinkPathname(href)))
+    rpc.send.openProjectHtml({ href, cwd });
+  else rpc.send.revealPath({ href, cwd });
+}
+
+function ProjectMarkdownImage({
+  cwd,
+  href,
+  alt,
+}: {
+  cwd: string;
+  href: string;
+  alt: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    if (!ref.current) return;
+    let active = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        void rpc.request.projectImagePreview({ href, cwd }).then(
+          (value) => {
+            if (active && value) setSrc(value);
+          },
+          () => {},
+        );
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(ref.current);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [cwd, href]);
+  return src ? (
+    <ImageGallery sources={[src]} alt={alt} />
+  ) : (
+    <span ref={ref}>{alt}</span>
+  );
+}
+
 export const markdownComponents: Components = {
   pre: MarkdownPre,
   blockquote: MarkdownBlockquote,
   table: MarkdownTable,
   code: function MarkdownCode({ className, children }) {
     const linked = useContext(InsideMarkdownLink);
+    const cwd = useContext(MarkdownCwd);
     const t = useT();
     const tooltip = useTooltip();
+    const absolute = typeof children === "string" && LOCAL_PATH.test(children);
     if (
       !linked &&
       !className &&
       typeof children === "string" &&
-      LOCAL_PATH.test(children)
-    )
+      (absolute ||
+        (cwd &&
+          (RELATIVE_PATH.test(children) ||
+            /^[^\s<>:"|?*\\/][^<>:"|?*\n\\/]*\.html?$/i.test(children))))
+    ) {
+      const href = pathHref(children);
+      const html =
+        !!cwd && isHtmlPath(children) && !children.startsWith("\\\\");
       return (
         // biome-ignore lint/a11y/useValidAnchor: Keyboard-accessible native link; the WebView must not navigate to the file URL.
         <a
           href="#"
-          {...tooltip(() => linkTip(t, children, "file"))}
+          {...tooltip(() => linkTip(t, children, html ? "html" : "file"))}
           onClick={(e) => {
             e.preventDefault();
-            rpc.send.revealPath({ path: children });
+            if (absolute && !html) rpc.send.revealPath({ path: children });
+            else followFileLink(href, cwd);
           }}
         >
           <code>{children}</code>
         </a>
       );
+    }
     return (
       <code className={className}>
         {typeof children === "string" ? (
@@ -186,7 +250,9 @@ export const markdownComponents: Components = {
     const tooltip = useTooltip();
     const file = href !== undefined && isFileLink(href);
     const kind = file
-      ? "file"
+      ? cwd && isHtmlPath(fileLinkPathname(href))
+        ? "html"
+        : "file"
       : href && sessionIdFromLink(href)
         ? "chat"
         : "web";
@@ -217,7 +283,7 @@ export const markdownComponents: Components = {
             (e.currentTarget.closest(".prose") ?? document)
               .querySelector(`#${CSS.escape(id)}`)
               ?.scrollIntoView({ block: "center" });
-          } else if (file) rpc.send.revealPath({ href, cwd });
+          } else if (file) followFileLink(href, cwd);
           else if (sessionIdFromLink(href)) void openChatLink(href);
           else rpc.send.openExternal({ url: href });
         }}
@@ -228,10 +294,23 @@ export const markdownComponents: Components = {
       </a>
     );
   },
-  img: ({ src, alt }) =>
-    typeof src === "string" && src ? (
-      <ImageGallery sources={[src]} alt={alt} />
-    ) : null,
+  img: function MarkdownImage({ src, alt }) {
+    const cwd = useContext(MarkdownCwd);
+    const t = useT();
+    if (typeof src !== "string" || !src) return null;
+    if (!isFileLink(src)) return <ImageGallery sources={[src]} alt={alt} />;
+    const label = alt || t.Image;
+    return cwd && localImageType(fileLinkPathname(src)) ? (
+      <ProjectMarkdownImage
+        key={JSON.stringify([cwd, src])}
+        cwd={cwd}
+        href={src}
+        alt={label}
+      />
+    ) : (
+      <span>{label}</span>
+    );
+  },
 };
 
 const answerPlugins = {

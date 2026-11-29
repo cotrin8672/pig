@@ -227,7 +227,7 @@ useStore.subscribe((state, previous) => {
       state.activePane !== previous.activePane ||
       state.panes !== previous.panes)
   )
-    savePaneWorkspace(state);
+    savePaneWorkspace(state, state.bootstrap.workspaceId);
   if (
     !state.initialized ||
     (state.sessions === previous.sessions &&

@@ -54,7 +54,7 @@ import {
   takeOpeningOps,
 } from "./opening-sends";
 import { selectPaneSession } from "./pane-selection";
-import { loadPaneWorkspace } from "./pane-workspace-cache";
+import { forgetPaneWorkspace, loadPaneWorkspace } from "./pane-workspace-cache";
 import { createRendererRpc } from "./rpc-transport";
 import {
   liveAddress,
@@ -380,6 +380,7 @@ export const rpc = createRendererRpc({
     actionKeymaps: receiveActionKeymaps,
     providerUsage: (providerUsage) => useStore.setState({ providerUsage }),
     windowState: ({ maximized }) => useStore.setState({ maximized }),
+    paneWorkspaceClosed: ({ workspaceId }) => forgetPaneWorkspace(workspaceId),
     editMenuCommand: runEditMenuCommand,
     projects: (projects) => {
       for (const cwd of removingProjects)
@@ -606,7 +607,7 @@ export async function refresh() {
   bootstrap.desktop = overlayDesktop(bootstrap.desktop);
   const workspace = useStore.getState().initialized
     ? undefined
-    : loadPaneWorkspace();
+    : loadPaneWorkspace(bootstrap.workspaceId);
   useStore.setState((s) => ({
     initialized: true,
     ...(workspace ? preparePaneRestore(workspace, bootstrap) : {}),

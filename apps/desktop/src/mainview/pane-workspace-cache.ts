@@ -1,7 +1,8 @@
 import type { PaneNode } from "./pane-layout";
 
-// shortcut: one layout per webview profile, until per-window restore is needed.
-export const PANE_WORKSPACE_KEY = "pig.pane-workspace";
+const PANE_WORKSPACE_KEY = "pig.pane-workspace";
+const workspaceKey = (id?: string) =>
+  !id || id === "legacy" ? PANE_WORKSPACE_KEY : `${PANE_WORKSPACE_KEY}:${id}`;
 
 type SavedWorkspace = {
   paneTree: PaneNode;
@@ -31,9 +32,11 @@ function validTree(node: unknown, ids: Set<number>): node is PaneNode {
   );
 }
 
-export function loadPaneWorkspace(): SavedWorkspace | undefined {
+export function loadPaneWorkspace(
+  workspaceId?: string,
+): SavedWorkspace | undefined {
   try {
-    const raw = globalThis.localStorage?.getItem(PANE_WORKSPACE_KEY);
+    const raw = globalThis.localStorage?.getItem(workspaceKey(workspaceId));
     if (!raw) return;
     const saved = JSON.parse(raw) as SavedWorkspace;
     const ids = new Set<number>();
@@ -59,18 +62,28 @@ export function loadPaneWorkspace(): SavedWorkspace | undefined {
   }
 }
 
-export function savePaneWorkspace({
-  paneTree,
-  activePane,
-  panes,
-}: SavedWorkspace) {
+export function savePaneWorkspace(
+  { paneTree, activePane, panes }: SavedWorkspace,
+  workspaceId?: string,
+) {
   if (!panes[activePane]) return; // Closing the selected pane hasn't moved focus yet.
   try {
     const saved: SavedWorkspace = { paneTree, activePane, panes: {} };
     for (const [id, { sessionId }] of Object.entries(panes))
       if (sessionId) saved.panes[Number(id)] = { sessionId };
-    globalThis.localStorage?.setItem(PANE_WORKSPACE_KEY, JSON.stringify(saved));
+    globalThis.localStorage?.setItem(
+      workspaceKey(workspaceId),
+      JSON.stringify(saved),
+    );
   } catch {
     // Storage is optional; the live workspace stays usable.
+  }
+}
+
+export function forgetPaneWorkspace(workspaceId: string) {
+  try {
+    globalThis.localStorage?.removeItem(workspaceKey(workspaceId));
+  } catch {
+    // Cache cleanup is optional.
   }
 }

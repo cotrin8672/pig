@@ -71,12 +71,13 @@ if (process.env.PIG_STARTUP_CHILD !== "1") {
       };
     },
   }));
-  let savedWorkspace: string | null;
+  const cachedWorkspaces = new Map<string, string>();
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
-      getItem: (key: string) =>
-        key === "pig.pane-workspace" ? savedWorkspace : null,
+      getItem: (key: string) => cachedWorkspaces.get(key) ?? null,
+      setItem: (key: string, value: string) => cachedWorkspaces.set(key, value),
+      removeItem: (key: string) => cachedWorkspaces.delete(key),
     },
   });
   const { refresh, updateSettings } = await import("./rpc");
@@ -91,7 +92,7 @@ if (process.env.PIG_STARTUP_CHILD !== "1") {
   };
   const tick = () => Bun.sleep(0);
   beforeEach(() => {
-    savedWorkspace = null;
+    cachedWorkspaces.clear();
     reads.bootstrap.length =
       reads.appearance.length =
       reads.settings.length =
@@ -164,19 +165,22 @@ if (process.env.PIG_STARTUP_CHILD !== "1") {
   });
 
   test("an invalid saved workspace falls back to one empty pane", async () => {
-    savedWorkspace = JSON.stringify({
-      paneTree: {
-        type: "split",
-        axis: "rows",
-        weights: [0.5, 0.5],
-        children: [
-          { type: "pane", id: 1 },
-          { type: "pane", id: 1 },
-        ],
-      },
-      activePane: 1,
-      panes: { 1: { sessionId: "old" } },
-    });
+    cachedWorkspaces.set(
+      "pig.pane-workspace",
+      JSON.stringify({
+        paneTree: {
+          type: "split",
+          axis: "rows",
+          weights: [0.5, 0.5],
+          children: [
+            { type: "pane", id: 1 },
+            { type: "pane", id: 1 },
+          ],
+        },
+        activePane: 1,
+        panes: { 1: { sessionId: "old" } },
+      }),
+    );
     const pending = refresh();
     reads.bootstrap[0].resolve(bootstrap);
     reads.appearance[0].resolve(appearance);
@@ -189,6 +193,34 @@ if (process.env.PIG_STARTUP_CHILD !== "1") {
       activePane: 1,
     });
     expect(useStore.getState().active).toBeUndefined();
+  });
+
+  test("new windows start empty and each reload reads only its own workspace", async () => {
+    const start = async (workspaceId: string) => {
+      useStore.setState(initial, true);
+      const index = reads.bootstrap.length;
+      const pending = refresh();
+      reads.bootstrap[index].resolve({ ...bootstrap, workspaceId });
+      reads.settings[index].resolve(settings);
+      reads.appearance[index].resolve(appearance);
+      await pending;
+    };
+    const workspace = (id: number) => ({
+      paneTree: { type: "pane" as const, id },
+      activePane: id,
+      panes: { [id]: {} },
+    });
+    cachedWorkspaces.set("pig.pane-workspace", JSON.stringify(workspace(2)));
+    await start("legacy");
+    expect(useStore.getState()).toMatchObject(workspace(2));
+
+    await start("second");
+    expect(useStore.getState()).toMatchObject(workspace(1));
+    useStore.setState(workspace(3));
+    await start("legacy");
+    expect(useStore.getState()).toMatchObject(workspace(2));
+    await start("second");
+    expect(useStore.getState()).toMatchObject(workspace(3));
   });
 
   test("an installed-package event distinguishes a confirmed empty list from an unread list", () => {

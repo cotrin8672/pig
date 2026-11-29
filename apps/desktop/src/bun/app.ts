@@ -128,7 +128,11 @@ import { searchProjectPaths } from "./project-files";
 import { ProjectStore } from "./project-store";
 import { providerAccounts } from "./provider-accounts";
 import { remoteChat } from "./remote-chat";
-import { revealPath } from "./reveal-path";
+import {
+  projectImagePreview,
+  resolveProjectHtml,
+  revealPath,
+} from "./reveal-path";
 import { agentDir, agentDirSource } from "./runtime-profile";
 import { defaultSessionDir, SearchIndex } from "./search-index";
 import { sessionDirFor } from "./session-files";
@@ -146,6 +150,10 @@ import {
 import { discoverUsageTargets, receiveUsageObservation } from "./usage/host";
 import { setUsageObserver } from "./usage/observation";
 import { UsageService } from "./usage/service";
+import {
+  loadWindowWorkspaces,
+  saveWindowWorkspaces,
+} from "./window-workspaces";
 
 const platform = desktopPlatform();
 await Promise.all([prepareDesktopConfig(), addMiseNodeToPath()]);
@@ -349,6 +357,7 @@ type RequestHandlers = RpcHandlers<"bun">["requests"];
 type MessageHandlers = RpcHandlers<"bun">["messages"];
 type AppWindow = {
   id: string;
+  workspaceId: string;
   window: DesktopWindow;
   focused: boolean;
   usageActive: boolean;
@@ -361,6 +370,13 @@ type AppWindow = {
   historyRequest?: string;
 };
 const windows = new Map<string, AppWindow>();
+const workspaceFile = join(desktopConfigDir, "window-workspaces.json");
+const saveOpenWindows = () =>
+  saveWindowWorkspaces(
+    workspaceFile,
+    [...windows.values()].map(({ workspaceId }) => workspaceId),
+  );
+let quitReady = false;
 /** Windows whose native WebView still exists (close events may arrive later). */
 const liveWindows = () =>
   [...windows.values()].filter((target) => target.window.isAlive());
@@ -466,6 +482,7 @@ const hostRequests = {
   actionKeymaps: () => sessionHost.actionKeymaps(),
   readClipboardImage,
   attachmentPreview: ({ path }) => attachmentPreview(path),
+  projectImagePreview: (input) => projectImagePreview(input, validateScope),
   saveImage: ({ src }) => saveImage(src),
   storeAttachment: ({ name, data }) => storeFile(name, data),
   appearance: () => appearance,
@@ -769,6 +786,21 @@ const hostMessages = {
   revealPath: (input) => {
     void revealPath(input, platform, validateScope).catch(report);
   },
+  openProjectHtml: (input) => {
+    void resolveProjectHtml(input, validateScope)
+      .then(async (url) => {
+        if (process.platform === "win32") {
+          const { defaultWindowsBrowser } = await import("./windows-browser");
+          Bun.spawn([defaultWindowsBrowser(), url], {
+            stdout: "ignore",
+            stderr: "ignore",
+            windowsHide: true,
+          }).unref();
+        } else if (!platform.openExternal(url))
+          throw new Error("Could not open the HTML file in the browser.");
+      })
+      .catch(report);
+  },
   installPackage: (input) => {
     void packageOperation(
       "install",
@@ -859,13 +891,17 @@ function releasePage(target: AppWindow) {
     syncUsageActive();
   }
 }
-function createWindow() {
+function createWindow(workspaceId: string) {
   const id = `pig-${crypto.randomUUID()}`;
   // Completed below; handlers only run once the window exists.
-  const target = { id } as AppWindow;
+  const target = { id, workspaceId } as AppWindow;
   const handlers: RpcHandlers<"bun"> = {
     requests: {
       ...hostRequests,
+      bootstrap: async () => ({
+        ...(await hostRequests.bootstrap()),
+        workspaceId,
+      }),
       statistics: ({ period, requestId }) => {
         if (
           requestId !== undefined &&
@@ -1045,7 +1081,7 @@ function createWindow() {
     historyImports: new ChatHistoryImports(),
     localHistory: new LocalChatHistory(),
     historyPickerOpen: false,
-  } satisfies Omit<AppWindow, "id">);
+  } satisfies Omit<AppWindow, "id" | "workspaceId">);
   for (const other of windows.values()) other.focused = false;
   windows.set(id, target);
   hub.add(id, window.send);
@@ -1079,6 +1115,10 @@ function createWindow() {
     releasePage(target);
     hub.remove(id);
     windows.delete(id);
+    // Preserve all windows on app quit, or the last workspace on window close.
+    if (!quitReady && windows.size && saveOpenWindows()) {
+      hub.broadcast("paneWorkspaceClosed", { workspaceId });
+    }
     // Closing the last window quits the app.
     if (!windows.size) dispose();
   });
@@ -1086,9 +1126,12 @@ function createWindow() {
 }
 /** Opens another window onto the same host, e.g. for a second app launch. */
 export function openWindow() {
-  createWindow();
+  createWindow(crypto.randomUUID());
+  saveOpenWindows();
 }
-createWindow();
+for (const workspaceId of loadWindowWorkspaces(workspaceFile))
+  createWindow(workspaceId);
+saveOpenWindows();
 console.log("[window] pig started");
 function dispose() {
   setUsageObserver(undefined);
@@ -1096,7 +1139,6 @@ function dispose() {
   cancelAllLogins();
   void disposeSessions().catch(console.error);
 }
-let quitReady = false;
 let quitting = false;
 function confirmDraftsBeforeClose(targets = liveWindows()) {
   return flushDraftsBeforeClose(

@@ -17,7 +17,7 @@ import type {
 } from "./desktop-state";
 import type { EditMenuCommand, EditMenuRequest } from "./edit-menu";
 import type { ExtensionUIEvent, UIReply } from "./extension-ui";
-import type { FileReveal } from "./file-links";
+import type { FileReveal, ProjectFile } from "./file-links";
 import type { McpAppPreviewResult } from "./mcp-app";
 import type { ModelOverride } from "./model-overrides";
 import type {
@@ -193,6 +193,8 @@ export interface Appearance {
 }
 export type DefaultModel = Pick<ModelInfo, "provider" | "id"> | null;
 export interface Bootstrap {
+  /** Stable across launches, unlike the native window or RPC connection ID. */
+  workspaceId?: string;
   projects: string[];
   generalCwd: string;
   providers: ProviderInfo[];
@@ -514,6 +516,7 @@ export type RPCSchema = {
         response: string | null;
       };
       attachmentPreview: { params: { path: string }; response: string | null };
+      projectImagePreview: { params: ProjectFile; response: string | null };
       /** Stores a dropped/pasted file and returns its absolute path. */
       storeAttachment: {
         params: { name: string; data: string };
@@ -540,6 +543,7 @@ export type RPCSchema = {
       cancelLogin: { loginId: string };
       openExternal: { url: string };
       revealPath: FileReveal;
+      openProjectHtml: ProjectFile;
       // src is a rendered image: a base64 data URL or an http(s) Markdown image URL.
       imageMenu: { src: string };
       editMenu: EditMenuRequest;
@@ -573,6 +577,7 @@ export type RPCSchema = {
       actionKeymaps: ActionKeymap[];
       providerUsage: ProviderUsage[];
       windowState: { maximized: boolean };
+      paneWorkspaceClosed: { workspaceId: string };
       editMenuCommand: EditMenuCommand;
       agentEvent: {
         sessionId: string;

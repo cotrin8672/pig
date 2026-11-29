@@ -99,9 +99,14 @@ if (process.env.PIG_RENDERER_BUILTINS_CHILD !== "1") {
     expect(image).toContain('data-test="image"');
     expect(image).toContain("image-preview");
     const diagram = renderToStaticMarkup(
-      <Markdown text="![分岐図](diagram.png)" />,
+      <Markdown text="![分岐図](https://example.com/diagram.png)" />,
     );
     expect(diagram).toContain('alt="分岐図"');
+    const localDiagram = renderToStaticMarkup(
+      <Markdown text="![ローカル図](diagram.png)" />,
+    );
+    expect(localDiagram).toContain("ローカル図");
+    expect(localDiagram).not.toContain("<img");
     expect(diagram).toMatch(/aria-label="[^"]*分岐図"/);
     const bash = renderToStaticMarkup(
       <ToolBlock

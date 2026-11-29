@@ -171,7 +171,7 @@ test(
 );
 
 test(
-  "Markdown file links reveal files relative to the clicked chat, not the active chat",
+  "Markdown images and file links use the originating pane's folder",
   () =>
     runUiFixture(
       "markdown-file-links",
@@ -184,12 +184,18 @@ test(
   const {TooltipLayer}=await import(${fixtureImport(new URL("./Tooltip.tsx", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
-  const reveals=[], external=[];
-  window.__messages={revealPath:params=>reveals.push(params),openExternal:params=>external.push(params)};
-  window.__requests={listSlashCommands:async()=>[]};
+  const reveals=[], external=[], htmlOpens=[], images=[];
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/VuoAAAAASUVORK5CYII=';
+  window.__messages={revealPath:params=>reveals.push(params),openExternal:params=>external.push(params),openProjectHtml:params=>htmlOpens.push(params)};
+  window.__requests={listSlashCommands:async()=>[],projectImagePreview:async params=>{
+    images.push(params);
+    return params.href.endsWith('missing.png') ? null : png;
+  }};
   const relative='docs/replise-inline-performance-request.md';
   const absolute='C:/shared/report.md';
   const fileUri='file:///C:/shared/notes%20final.md#L42';
+  const plot='SegmentedPhCR/dispersion_split_G11.75.png';
+  const report='output/report.html#plot';
   const code='\\u0060';
   const markdown=[
     '['+code+relative+code+']('+relative+')',
@@ -197,6 +203,10 @@ test(
     '[File URL]('+fileUri+')',
     '[Website](https://example.com/docs)',
     '[Unsafe](javascript:alert)',
+    '[HTML report]('+report+')',
+    code+'output/図 100%.html'+code+' and '+code+'output/result.csv'+code,
+    '![Project plot]('+plot+') ![Missing plot](output/missing.png)',
+    '![Local URL](file:///C:/shared/plot.png) ![Unsupported SVG](out/plot.svg)',
   ].join('\\n\\n');
   const snapshot=(id,cwd,epoch)=>({
     address:{hostId:'file-links',sessionId:id,epoch},snapshotSeq:1,
@@ -207,8 +217,8 @@ test(
   const left=snapshot('left','C:/left',1),right=snapshot('right','C:/right',2);
   useStore.setState({hostId:'file-links',active:'right',addresses:{left:left.address,right:right.address},snapshots:{left,right}});
   const root=createFixtureRoot(createRoot);
-  flushSync(()=>root.render(<TooltipLayer><div id="left"><Chat snapshot={left}/></div><div id="right"><Chat snapshot={right}/></div></TooltipLayer>));
-  await until(()=>document.querySelectorAll('.prose a').length>=10,'the Markdown worker rendered both chats');
+  flushSync(()=>root.render(<TooltipLayer><div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}}><div id="left"><Chat snapshot={left}/></div><div id="right"><Chat snapshot={right}/></div></div></TooltipLayer>));
+  await until(()=>document.querySelectorAll('.prose a').length===16,'both chats contain all links');
   const links=id=>document.querySelectorAll('#'+id+' .prose a');
   check(!document.querySelector('.prose a a'),'a linked Windows path in code must not create a nested link');
   const hover=async(link,label,action)=>{
@@ -221,13 +231,26 @@ test(
   };
   await hover(links('left')[0],'replise-inline-performance-request.md','Explorer');
   await hover(links('left')[3],'example.com','browser');
+  await hover(links('left')[5],'report.html','browser');
   for (const index of [0,1,2,3,4]) links('left')[index].click();
   links('right')[0].click();
+  for (const index of [5,6,7]) links('left')[index].click();
   check(JSON.stringify(reveals)===JSON.stringify([
     {href:relative,cwd:'C:/left'},{href:absolute,cwd:'C:/left'},
     {href:fileUri,cwd:'C:/left'},{href:relative,cwd:'C:/right'},
+    {href:'output/result.csv',cwd:'C:/left'},
   ]),'clicks send only local link destinations with the originating cwd: '+JSON.stringify(reveals));
+  check(JSON.stringify(htmlOpens)===JSON.stringify([
+    {href:report,cwd:'C:/left'},{href:'output/%E5%9B%B3%20100%25.html',cwd:'C:/left'},
+  ]),'only HTML clicks ask the host to open the browser');
   check(external.length===1&&external[0].url==='https://example.com/docs','web and unsafe URLs do not enter the native reveal path');
+  for (const id of ['left','right'])
+    await until(()=>document.querySelector('#'+id+' img[alt="Project plot"]')?.naturalWidth===1,'plot renders in '+id);
+  check(['left','right'].every(id=>images.some(({href,cwd})=>href===plot&&cwd==='C:/'+id)),'image paths use their pane, not the focused pane');
+  check(images.some(({href})=>href==='file:///C:/shared/plot.png') && !images.some(({href})=>href.endsWith('.svg')),'local URLs stay in the host path and SVG is not requested');
+  check(!document.querySelector('img[alt="Missing plot"]')&&document.body.textContent.includes('Missing plot'),'unavailable images show alt text, not a broken image');
+  document.querySelector('#left img[alt="Project plot"]').closest('button').click();
+  await until(()=>document.querySelector('.image-viewer[open] img')?.naturalWidth===1,'local plot opens in the common viewer');
   root.unmount();
   `,
       { realRpc: true },
