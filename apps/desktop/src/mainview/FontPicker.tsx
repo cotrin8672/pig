@@ -6,7 +6,6 @@ import {
   For,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Check, ChevronDown } from "./lucide";
@@ -19,13 +18,12 @@ export function FontPicker(_props: {
   onChange: (family: string) => void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const { ref, element, close } = usePicker();
+  const { ref, close, open, toggle } = usePicker();
   const id = createUniqueId();
   let search: HTMLInputElement | null = null;
   let list: HTMLDivElement | null = null;
   const [query, setQuery] = createSignal("");
   const [active, setActive] = createSignal(0);
-  const [open, setOpen] = createSignal(false);
   const options = createMemo(() =>
     ["", ..._props.fonts].filter((family) =>
       (family || translationDictionary()["System default"])
@@ -34,16 +32,11 @@ export function FontPicker(_props: {
     ),
   );
   createEffect(
-    createMemo(() => [open(), active()], {
+    createMemo(() => [open(), active()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current = open(),
-        _current2 = active();
-      if (_current)
-        list?.children[_current2]?.scrollIntoView({
-          block: "nearest",
-        });
+    ([opened, index]) => {
+      if (opened) list?.children[index]?.scrollIntoView({ block: "nearest" });
     },
   );
   function select(family: string) {
@@ -61,9 +54,9 @@ export function FontPicker(_props: {
         )
           event.currentTarget.open = false;
       }}
-      onToggle={() => {
-        const isOpen = !!element()?.open;
-        setOpen(isOpen);
+      onToggle={(event) => {
+        const isOpen = event.currentTarget.open;
+        toggle();
         if (isOpen) {
           setQuery("");
           setActive(Math.max(0, ["", ..._props.fonts].indexOf(_props.value)));

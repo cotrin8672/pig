@@ -8,7 +8,6 @@ import {
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { TranscriptRecord } from "../shared/transcript";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { inboundMessage } from "./inbound-message";
@@ -43,9 +42,7 @@ export function InboundMessage(_props2: {
   images?: JSX.Element;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const [open, setOpen] = createSignal(false);
   const [long, setLong] = createSignal(false);
   const inbound = createMemo(() => inboundMessage(_props2.record));

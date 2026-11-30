@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { contextSummary } from "../shared/context";
 import type { ContextUsage } from "../shared/rpc-schema";
 import { ContextMeter } from "./ContextMeter";

@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import {
@@ -113,10 +111,7 @@ export function ResponseError(_props3: {
       kind="error"
       contentKey={`${_props3.stopReason ?? "error"}:${_props3.message}`}
       builtin={BuiltinResponseError}
-      data={{
-        message: _props3.message,
-        stopReason: _props3.stopReason,
-      }}
+      data={{ message: _props3.message, stopReason: _props3.stopReason }}
     />
   );
 }

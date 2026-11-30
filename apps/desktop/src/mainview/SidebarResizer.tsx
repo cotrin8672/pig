@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { clampSidebarWidth, SIDEBAR_WIDTH } from "../shared/desktop-state";
@@ -19,11 +17,7 @@ export function SidebarResizer(_props: {
   onCollapse(): void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  let drag: {
-    start: number;
-    width: number;
-    last: number;
-  } | null | null = null;
+  let drag: { start: number; width: number; last: number } | null | null = null;
   const [dragging, setDragging] = createSignal(false);
   const end = () => {
     const current = drag;

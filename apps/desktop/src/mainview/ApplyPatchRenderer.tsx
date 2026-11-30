@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
@@ -12,26 +10,10 @@ import { languageFromPath } from "./syntax-highlighting";
 import { ToolRow, toolTone } from "./ToolBlock";
 import "./apply-patch.css";
 const kinds = {
-  add: {
-    Icon: FilePlus,
-    tone: "add",
-    label: "patchAdded",
-  },
-  update: {
-    Icon: FilePen,
-    tone: "update",
-    label: "patchUpdated",
-  },
-  move: {
-    Icon: ArrowRight,
-    tone: "move",
-    label: "patchMoved",
-  },
-  delete: {
-    Icon: FileMinus,
-    tone: "delete",
-    label: "patchDeleted",
-  },
+  add: { Icon: FilePlus, tone: "add", label: "patchAdded" },
+  update: { Icon: FilePen, tone: "update", label: "patchUpdated" },
+  move: { Icon: ArrowRight, tone: "move", label: "patchMoved" },
+  delete: { Icon: FileMinus, tone: "delete", label: "patchDeleted" },
 } as const;
 const baseName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 function FileCard(_props: { file: PatchFile }) {

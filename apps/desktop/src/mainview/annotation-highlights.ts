@@ -120,13 +120,8 @@ export function useAnnotationHighlight(id: Accessor<string>) {
           event.clientY <= rect.bottom,
       );
       if (!hit) return;
-      element.scrollIntoView({
-        block: "nearest",
-        behavior: "smooth",
-      });
-      element.focus({
-        preventScroll: true,
-      });
+      element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      element.focus({ preventScroll: true });
     };
     element.addEventListener("mouseenter", emphasize);
     element.addEventListener("mouseleave", soften);

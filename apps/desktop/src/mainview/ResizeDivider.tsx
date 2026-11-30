@@ -1,7 +1,4 @@
-import { onSettled } from "solid-js";
-/** @jsxImportSource @solidjs/web */
-
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { type PaneDivider, type PaneNode, resizePane } from "./pane-layout";
 import { frameTask } from "./thread-scroll";

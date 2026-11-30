@@ -10,7 +10,6 @@ import {
   useContext,
 } from "solid-js";
 import type { AgentRun, SessionUIState } from "../../../../packages/config/src";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -56,20 +55,10 @@ function status(tool: Tool) {
 
 /* ---------------- ask_user (pi-ask-user) ---------------- */
 
-type Option = {
-  title: string;
-  description?: string;
-};
+type Option = { title: string; description?: string };
 type Response =
-  | {
-      kind: "selection";
-      selections: string[];
-      comment?: string;
-    }
-  | {
-      kind: "freeform";
-      text: string;
-    };
+  | { kind: "selection"; selections: string[]; comment?: string }
+  | { kind: "freeform"; text: string };
 type Question = {
   question: string;
   context: string;
@@ -81,11 +70,7 @@ const options = (value: unknown): Option[] =>
   Array.isArray(value)
     ? value.flatMap((option) =>
         typeof option === "string"
-          ? [
-              {
-                title: option,
-              },
-            ]
+          ? [{ title: option }]
           : str(obj(option).title)
             ? [
                 {
@@ -98,11 +83,7 @@ const options = (value: unknown): Option[] =>
     : [];
 const response = (value: unknown): Response | null => {
   const r = obj(value);
-  if (r.kind === "freeform")
-    return {
-      kind: "freeform",
-      text: str(r.text),
-    };
+  if (r.kind === "freeform") return { kind: "freeform", text: str(r.text) };
   if (r.kind === "selection" && Array.isArray(r.selections))
     return {
       kind: "selection",
@@ -203,9 +184,7 @@ const summary = (item: Question) =>
 /** A regular tool row: the question and answer in the summary; every option, and which one won, inside. */
 export function AskUserRenderer(_props2: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const tone = createMemo(() => status(_props2.data));
   const questions = createMemo(() => questionsOf(_props2.data));
   const cancelled = createMemo(() => details(_props2.data).cancelled === true);
@@ -391,9 +370,7 @@ function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
 /** One row per child run: state dot, agent, task and time; output on demand. */
 export function SubagentRenderer(_props4: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const tone = createMemo(() => status(_props4.data));
   const a = createMemo(() => args(_props4.data));
   // Management calls (status, stop, …) have no child runs to show.
@@ -581,9 +558,7 @@ const targets = (value: unknown) =>
 /** Codex-style agent tools: one row each, child results as agent lanes. */
 export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const tone = createMemo(() => status(_props5.data));
   const a = createMemo(() => args(_props5.data));
   const d = createMemo(() => details(_props5.data));
@@ -785,9 +760,7 @@ function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
 /** A regular tool row: the action and cadence in the summary, prompt inside. */
 export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const tone = createMemo(() => status(_props7.data));
   const a = createMemo(() => args(_props7.data));
   const action = createMemo(() => str(a().action) || "add");
@@ -813,14 +786,12 @@ export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
       state={_props7.data.state}
       status={tone()}
     >
-      {tone() !== "done" ? (
-        <ToolResultContent result={_props7.data.state?.result} />
-      ) : action() === "list" && jobs().length ? (
+      {tone() === "done" && jobs().length ? (
         <JobList
           jobs={jobs()}
           agentToolTranslations={agentToolTranslations()}
         />
-      ) : prompt() ? (
+      ) : tone() === "done" && prompt() ? (
         <blockquote class="agent-prompt">{prompt()}</blockquote>
       ) : (
         <ToolResultContent result={_props7.data.state?.result} />

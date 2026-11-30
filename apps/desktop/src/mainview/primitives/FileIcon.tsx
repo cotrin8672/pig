@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { Dynamic } from "@solidjs/web";
 import { createMemo } from "solid-js";
 import {

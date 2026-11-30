@@ -8,10 +8,8 @@ import {
   onSettled,
   Show,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { searchTerms } from "../shared/fuzzy";
 import type { ConversationHit } from "../shared/rpc-schema";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -61,11 +59,7 @@ export function SearchPalette(_props: { initialQuery?: string }) {
             <div
               class="search-palette-backdrop"
               aria-hidden="true"
-              onMouseDown={() =>
-                useStore.setState({
-                  searchOpen: false,
-                })
-              }
+              onMouseDown={() => useStore.setState({ searchOpen: false })}
             />
             <SearchDialog initialQuery={_props.initialQuery ?? ""} />
           </>
@@ -143,11 +137,7 @@ function SearchDialog(_props3: { initialQuery: string }) {
     query: string;
     hits: ConversationHit[];
     indexing: boolean;
-  }>({
-    query: "",
-    hits: [],
-    indexing: false,
-  });
+  }>({ query: "", hits: [], indexing: false });
   const sources = useStore((s) => ({
     sessions: s.sessions,
     deleting: s.deletingSessions,
@@ -175,63 +165,43 @@ function SearchDialog(_props3: { initialQuery: string }) {
     return () => {
       dialog?.close();
       if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({
-          preventScroll: true,
-        });
+        previous.focus({ preventScroll: true });
     };
   });
-  const refreshed = {
-    current: false,
-  };
-  createEffect(
-    createMemo(() => [trimmed()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = trimmed();
-      let cancelled = false;
-      let timer: ReturnType<typeof setTimeout>;
-      const run = async () => {
-        // The first request rescans session files; the index answers meanwhile.
-        const refresh = !refreshed.current;
-        refreshed.current = true;
-        try {
-          const result = await rpc.request.searchConversations({
-            query: _current,
-            refresh,
-          });
-          if (cancelled) return;
-          setContent({
-            query: _current,
-            ...result,
-          });
-          if (result.indexing) timer = setTimeout(run, INDEXING_POLL_MS);
-        } catch (error) {
-          if (!cancelled) showError(error);
-        }
-      };
-      timer = setTimeout(run, refreshed.current ? DEBOUNCE_MS : 0);
-      return () => {
-        cancelled = true;
-        clearTimeout(timer);
-      };
-    },
-  );
-  createEffect(
-    createMemo(() => [current()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current2 = current();
-      list?.querySelector(`[data-index="${_current2}"]`)?.scrollIntoView({
-        block: "nearest",
-      });
-    },
-  );
-  const close = () =>
-    useStore.setState({
-      searchOpen: false,
-    });
+  let refreshed = false;
+  createEffect(trimmed, () => {
+    const _current = trimmed();
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      // The first request rescans session files; the index answers meanwhile.
+      const refresh = !refreshed;
+      refreshed = true;
+      try {
+        const result = await rpc.request.searchConversations({
+          query: _current,
+          refresh,
+        });
+        if (cancelled) return;
+        setContent({ query: _current, ...result });
+        if (result.indexing) timer = setTimeout(run, INDEXING_POLL_MS);
+      } catch (error) {
+        if (!cancelled) showError(error);
+      }
+    };
+    timer = setTimeout(run, refreshed ? DEBOUNCE_MS : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  });
+  createEffect(current, () => {
+    const _current2 = current();
+    list
+      ?.querySelector(`[data-index="${_current2}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  });
+  const close = () => useStore.setState({ searchOpen: false });
   const choose = (item: RankedItem | undefined) => {
     if (!item) return;
     close();

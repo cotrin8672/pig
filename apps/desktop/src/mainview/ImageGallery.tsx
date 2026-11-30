@@ -10,7 +10,6 @@ import {
   untrack,
 } from "solid-js";
 import { ChatContent } from "./ChatContent";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, X } from "./lucide";
@@ -24,9 +23,7 @@ const imageIndex = (value: number, count: number) =>
 function openImageMenu(event: MouseEvent, src: string) {
   event.preventDefault();
   event.stopPropagation();
-  rpc.send.imageMenu({
-    src,
-  });
+  rpc.send.imageMenu({ src });
 }
 
 /** One large preview plus a vertical thumbnail rail for multiple images (PI-Desktop style). */
@@ -34,10 +31,7 @@ export function ImageGallery(_props: ChatRendererProps<"image">["data"]) {
   return (
     <ChatContent
       kind="image"
-      data={{
-        sources: _props.sources,
-        alt: _props.alt,
-      }}
+      data={{ sources: _props.sources, alt: _props.alt }}
       builtin={BuiltinImageGallery}
     />
   );
@@ -95,9 +89,7 @@ export function ImagePreview(_props3: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const [viewing, setViewing] = createSignal(false);
-  const trigger: { current: HTMLButtonElement | null } = {
-    current: null,
-  };
+  let trigger: HTMLButtonElement | null = null;
   let disposed = false,
     focusFrame: number | undefined;
   const index = createMemo(() =>
@@ -124,7 +116,7 @@ export function ImagePreview(_props3: {
           <button
             type="button"
             class="image-preview"
-            ref={(_element) => (trigger.current = _element)}
+            ref={(_element) => (trigger = _element)}
             aria-label={
               _props3.alt
                 ? `${translationDictionary()["Open image"]}: ${_props3.alt}`
@@ -150,7 +142,7 @@ export function ImagePreview(_props3: {
                 alt={_props3.alt}
                 onClose={(last) => {
                   if (disposed) return;
-                  const target = trigger.current;
+                  const target = trigger;
                   _props3.onViewed?.(last);
                   if (disposed) return;
                   setViewing(false);
@@ -162,7 +154,7 @@ export function ImagePreview(_props3: {
                       !disposed &&
                       !viewing() &&
                       target?.isConnected &&
-                      trigger.current === target
+                      trigger === target
                     )
                       target.focus();
                   });
@@ -182,9 +174,7 @@ export function ImageViewer(_props4: {
   onClose: (index: number) => void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const dialog: { current: HTMLDialogElement | null } = {
-    current: null,
-  };
+  let dialog: HTMLDialogElement | null = null;
   let disposed = false,
     closed = false,
     copyRequest = 0;
@@ -211,7 +201,7 @@ export function ImageViewer(_props4: {
     setActualSize(false);
   });
   onSettled(() => {
-    const node = dialog.current;
+    const node = dialog;
     if (!node) return;
     if (node.isConnected && !node.open) node.showModal();
     return () => {
@@ -223,7 +213,7 @@ export function ImageViewer(_props4: {
     closed = true;
     copyRequest++;
     const last = index();
-    if (dialog.current?.open) dialog.current.close();
+    if (dialog?.open) dialog.close();
     _props4.onClose(last);
   }
   function go(step: number) {
@@ -250,7 +240,7 @@ export function ImageViewer(_props4: {
   }
   return (
     <dialog
-      ref={(_element2) => (dialog.current = _element2)}
+      ref={(_element2) => (dialog = _element2)}
       class="image-viewer window-no-drag"
       aria-label={caption()}
       onCancel={(e) => {

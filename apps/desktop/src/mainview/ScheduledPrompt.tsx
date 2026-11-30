@@ -1,7 +1,6 @@
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { createMemo, Show } from "solid-js";
 import type { TranscriptRecord } from "../shared/transcript";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Bot, CalendarClock } from "./lucide";
@@ -13,9 +12,7 @@ import { scheduledMarker } from "./scheduled-prompt-model";
 /** The label riding on top of a scheduled prompt's bubble. */
 export function ScheduledHead(_props: { name: string; session?: string }) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   return (
     <SenderHead
       icon={<CalendarClock size={12} aria-hidden="true" />}
@@ -29,9 +26,7 @@ export function ScheduledHead(_props: { name: string; session?: string }) {
 /** Separate-session jobs: the prompt as a scheduled bubble, then its result. */
 export function ScheduledPromptRecord(_props2: ChatRendererProps<"custom">) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const marker = createMemo(() =>
     scheduledMarker(_props2.data.raw as TranscriptRecord),
   );

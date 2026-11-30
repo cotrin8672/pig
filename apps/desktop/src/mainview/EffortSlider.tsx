@@ -9,7 +9,6 @@ import {
 } from "solid-js";
 import { effortLabels } from "../shared/effort";
 import type { Effort } from "../shared/rpc-schema";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Brain } from "./lucide";

@@ -35,20 +35,12 @@ export type TipContent = {
   /** One small command inside the surface. Makes this tooltip hoverable: it
    * stays open while the pointer crosses the gap into it. Keep a keyboard
    * route elsewhere, since the anchor itself need not be focusable. */
-  action?: {
-    label: string;
-    run: () => void;
-    disabled?: boolean;
-  };
+  action?: { label: string; run: () => void; disabled?: boolean };
 };
-export type TooltipAnchor = TipContent & {
-  side: TooltipSide;
-};
+export type TooltipAnchor = TipContent & { side: TooltipSide };
 type Source = TooltipAnchor | (() => TooltipAnchor | undefined);
 /** `shown` re-keys the content so a switch replays its cross-fade. */
-type ShownTip = TooltipAnchor & {
-  shown: number;
-};
+type ShownTip = TooltipAnchor & { shown: number };
 type TipModel = { element: HTMLElement; source: Source; shown: number };
 type Schedule = (el: HTMLElement, source: Source) => void;
 const OPEN_DELAY = 500;
@@ -110,7 +102,7 @@ export function TooltipBody(_props2: { content: TipContent }) {
           {_value().code && <code class="tooltip-code">{_value().code}</code>}
           {_value().rows && (
             <dl class="tooltip-rows">
-              <For each={_value().rows} keyed={([key, value]) => key}>
+              <For each={_value().rows} keyed={([key]) => key}>
                 {(_item2, _index2) => (
                   <div>
                     <dt>{_item2()[0]}</dt>
@@ -146,21 +138,11 @@ export const tooltipClass = (tier: TooltipTier) =>
 /** Provides the single tooltip popover for everything rendered inside. */
 export function TooltipLayer(_props3: { children: JSX.Element }) {
   const id = createUniqueId();
-  const panel: { current: HTMLDivElement | null } = {
-    current: null,
-  };
-  const anchor: { current: HTMLElement | null } = {
-    current: null,
-  };
-  const timer: { current: ReturnType<typeof setTimeout> | undefined } = {
-    current: undefined,
-  };
-  const closedAt = {
-    current: 0,
-  };
-  const shown = {
-    current: 0,
-  };
+  let panel: HTMLDivElement | null = null;
+  let anchor: HTMLElement | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closedAt = 0;
+  let shown = 0;
   let disposed = false;
   const [model, setModel] = createSignal<TipModel>();
   const tip = createMemo<ShownTip | undefined>(() => {
@@ -173,39 +155,39 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
     return content && { ...content, shown: selected.shown };
   });
   const close = () => {
-    clearTimeout(timer.current);
-    if (anchor.current) closedAt.current = Date.now();
-    anchor.current = null;
+    clearTimeout(timer);
+    if (anchor) closedAt = Date.now();
+    anchor = null;
     setModel(undefined);
   };
   const leave = () => {
     if (!tip()?.action) return close();
-    clearTimeout(timer.current);
-    timer.current = setTimeout(close, LEAVE_GRACE);
+    clearTimeout(timer);
+    timer = setTimeout(close, LEAVE_GRACE);
   };
   const schedule: Schedule = (el, source) => {
     if (disposed) return;
-    clearTimeout(timer.current);
+    clearTimeout(timer);
     // Back from a hoverable tooltip to its own anchor: keep it as it is.
-    if (anchor.current === el) return;
+    if (anchor === el) return;
     // An open menu/popover already explains itself; don't cover it.
     if (el.matches('[aria-expanded="true"], details[open] > summary')) return;
     const show = () => {
       if (disposed || !el.isConnected) return;
-      anchor.current = el;
+      anchor = el;
       setModel({
         element: el,
         source,
-        shown: ++shown.current,
+        shown: ++shown,
       });
     };
-    if (anchor.current || Date.now() - closedAt.current < WARM_FOR) show();
-    else timer.current = setTimeout(show, OPEN_DELAY);
+    if (anchor || Date.now() - closedAt < WARM_FOR) show();
+    else timer = setTimeout(show, OPEN_DELAY);
   };
   onCleanup(() => {
     disposed = true;
-    clearTimeout(timer.current);
-    anchor.current = null;
+    clearTimeout(timer);
+    anchor = null;
   });
   createEffect(
     createMemo(() => [tip(), model()?.element] as const, {
@@ -216,7 +198,7 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
         close();
         return;
       }
-      const popup = panel.current;
+      const popup = panel;
       if (!_current || !popup || !el) return;
       if (!popup.matches(":popover-open")) popup.showPopover();
       const box = el.getBoundingClientRect();
@@ -253,17 +235,14 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
       };
       // A tool can collapse under a stationary pointer without a leave event.
       const visibility = new IntersectionObserver(([entry]) => {
-        if (anchor.current === el && entry && !entry.isIntersecting) close();
+        if (anchor === el && entry && !entry.isIntersecting) close();
       });
       visibility.observe(el);
       // An anchor removed before its first intersection check may never be reported.
       const removal = new MutationObserver(() => {
-        if (anchor.current === el && !el.isConnected) close();
+        if (anchor === el && !el.isConnected) close();
       });
-      removal.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
+      removal.observe(document.body, { childList: true, subtree: true });
       document.addEventListener("keydown", dismiss);
       document.addEventListener("scroll", scroll, true);
       window.addEventListener("resize", close);
@@ -277,16 +256,11 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
         document.removeEventListener("keydown", dismiss);
         document.removeEventListener("scroll", scroll, true);
         window.removeEventListener("resize", close);
-        if (!anchor.current && popup.matches(":popover-open"))
-          popup.hidePopover();
+        if (!anchor && popup.matches(":popover-open")) popup.hidePopover();
       };
     },
   );
-  const api = createMemo(() => ({
-    schedule,
-    close,
-    leave,
-  }));
+  const api = createMemo(() => ({ schedule, close, leave }));
   const withAction = (content: TipContent): TipContent => {
     const action = content.action;
     return action
@@ -309,30 +283,23 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
       <Show when={tip()}>
         {(currentTip) => (
           <div
-            ref={(_element) => (panel.current = _element)}
+            ref={(_element) => (panel = _element)}
             id={id}
             // A tooltip may not hold controls; a hoverable one is a plain group.
             role={currentTip().action ? "group" : "tooltip"}
             popover="manual"
             class={`${tooltipClass(currentTip().tier)} ui-tooltip-follow`}
             data-interactive={currentTip().action ? "" : undefined}
-            onPointerEnter={() => clearTimeout(timer.current)}
+            onPointerEnter={() => clearTimeout(timer)}
             onPointerLeave={currentTip().action ? leave : undefined}
           >
-            <For
-              each={[
-                {
-                  key: currentTip().shown,
-                },
-              ]}
-              keyed={(_identity) => _identity.key}
-            >
-              {() => (
+            <Show when={`tip:${currentTip().shown}`} keyed>
+              {(_boundary) => (
                 <div class="tooltip-content ui-tooltip-swap">
                   <TooltipBody content={withAction(currentTip())} />
                 </div>
               )}
-            </For>
+            </Show>
           </div>
         )}
       </Show>

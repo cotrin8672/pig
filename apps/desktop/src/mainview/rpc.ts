@@ -1104,10 +1104,7 @@ export async function openChat(
     }
     const [openId, local] = createLocalChat(cwd, selection);
     useStore.setState({
-      pendingOpens: {
-        ...state.pendingOpens,
-        [openId]: local,
-      },
+      pendingOpens: { ...state.pendingOpens, [openId]: local },
     });
     showOpening(openId, push);
     return;
@@ -1269,10 +1266,7 @@ export async function regenerate(
   try {
     await sends.stop(previous, () => rpc.request.abort(previous));
     await selections.flush(previous);
-    const snapshot = await rpc.request.rewindSession({
-      ...previous,
-      entryId,
-    });
+    const snapshot = await rpc.request.rewindSession({ ...previous, entryId });
     await settleRuntimeRead();
     if (!liveAddress(snapshot.address))
       throw new Error("The rewind response belongs to a replaced session");

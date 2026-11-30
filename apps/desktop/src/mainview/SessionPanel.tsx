@@ -25,7 +25,6 @@ import type {
 } from "../../../../packages/config/src";
 import { ComposerCountButton } from "./ComposerCountButton";
 import { useComposerTray } from "./ComposerTray";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
@@ -128,9 +127,7 @@ function ActionForm(_props4: { context: ActionContext; action: Action }) {
   const [fields, setFields] = createSignal<Record<string, string>>({});
   const [armed, setArmed] = createSignal(false);
   const [pending, setPending] = createSignal(false);
-  const pendingRef = {
-    current: false,
-  };
+  let pendingRef = false;
   const [error, setError] = createSignal<string>();
   const reason = createMemo(() =>
     actionDisabledReason(
@@ -158,13 +155,13 @@ function ActionForm(_props4: { context: ActionContext; action: Action }) {
   ) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (pendingRef.current || disabled()) return;
+    if (pendingRef || disabled()) return;
     setError(undefined);
     if (_props4.action.confirmation !== undefined && !armed()) {
       setArmed(true);
       return;
     }
-    pendingRef.current = true;
+    pendingRef = true;
     setPending(true);
     setArmed(false);
     try {
@@ -187,7 +184,7 @@ function ActionForm(_props4: { context: ActionContext; action: Action }) {
       )
         _props4.context.onActionError?.(failure);
     } finally {
-      pendingRef.current = false;
+      pendingRef = false;
       setPending(false);
     }
   }
@@ -474,21 +471,17 @@ function ViewCard(_props7: { context: ActionContext }) {
       <h4 class="session-view-title">{_value().view.title}</h4>
       <div class="session-detail-body">
         <ViewContent view={_value().view} context={_props7.context} />
-        <For
-          each={[
-            {
-              key: envelopeKey(_props7.context.state, _props7.context.envelope),
-            },
-          ]}
-          keyed={(_identity3) => _identity3.key}
+        <Show
+          when={envelopeKey(_props7.context.state, _props7.context.envelope)}
+          keyed
         >
-          {() => (
+          {(_boundary) => (
             <Actions
               context={_props7.context}
               actions={_value().view.actions}
             />
           )}
-        </For>
+        </Show>
       </div>
     </section>
   );
@@ -540,44 +533,33 @@ function TodoRows(_props8: { context: ActionContext }) {
                         {_item5().activeLabel}
                       </small>
                     )}
-                    <For
-                      each={[
-                        {
-                          key: envelopeKey(
-                            _props8.context.state,
-                            _props8.context.envelope,
-                          ),
-                        },
-                      ]}
-                      keyed={(_identity4) => _identity4.key}
+                    <Show
+                      when={envelopeKey(
+                        _props8.context.state,
+                        _props8.context.envelope,
+                      )}
+                      keyed
                     >
-                      {() => (
+                      {(_boundary) => (
                         <Actions
                           context={_props8.context}
                           actions={_item5().actions}
                         />
                       )}
-                    </For>
+                    </Show>
                   </div>
                 </li>
               )}
             </For>
           </ul>
-          <For
-            each={[
-              {
-                key: envelopeKey(
-                  _props8.context.state,
-                  _props8.context.envelope,
-                ),
-              },
-            ]}
-            keyed={(_identity5) => _identity5.key}
+          <Show
+            when={envelopeKey(_props8.context.state, _props8.context.envelope)}
+            keyed
           >
-            {() => (
+            {(_boundary) => (
               <Actions context={_props8.context} actions={view().actions} />
             )}
-          </For>
+          </Show>
         </section>
       )}
     </Show>
@@ -703,16 +685,14 @@ function TaskRow(_props9: {
             />
           )}
         </Dynamic>
-        <For
-          each={[
-            {
-              key: envelopeKey(_props9.context.state, _props9.context.envelope),
-            },
-          ]}
-          keyed={(_identity6) => _identity6.key}
+        <Show
+          when={envelopeKey(_props9.context.state, _props9.context.envelope)}
+          keyed
         >
-          {() => <Actions context={_props9.context} actions={run().actions} />}
-        </For>
+          {(_boundary) => (
+            <Actions context={_props9.context} actions={run().actions} />
+          )}
+        </Show>
         {run().state.phase === "finished" && (
           <button
             type="button"
@@ -813,21 +793,17 @@ function ScheduleList(_props0: { context: ActionContext; now: number }) {
             </For>
           </ul>
           <div class="session-task-group-actions">
-            <For
-              each={[
-                {
-                  key: envelopeKey(
-                    _props0.context.state,
-                    _props0.context.envelope,
-                  ),
-                },
-              ]}
-              keyed={(_identity7) => _identity7.key}
+            <Show
+              when={envelopeKey(
+                _props0.context.state,
+                _props0.context.envelope,
+              )}
+              keyed
             >
-              {() => (
+              {(_boundary) => (
                 <Actions context={_props0.context} actions={view().actions} />
               )}
-            </For>
+            </Show>
           </div>
         </section>
       )}
@@ -849,9 +825,7 @@ const tabIcons: Record<DockTab, LucideIcon> = {
 export function SessionPanel(_props1: SessionPanelProps) {
   const translationDictionary = useTranslationDictionary();
   const [reloading, setReloading] = createSignal(false);
-  const reloadPending = {
-    current: false,
-  };
+  let reloadPending = false;
   const [reloadError, setReloadError] = createSignal<string>();
   const [clock, tick] = createSignal(0);
   const allRuns = createMemo(() => dockRuns(_props1.state));
@@ -869,16 +843,12 @@ export function SessionPanel(_props1: SessionPanelProps) {
     allRuns();
     return Date.now();
   });
-  const [visibility, setVisibility] = createSignal<RunVisibility>(
-    (() => new Map())(),
+  const [visibility, setVisibility] = createSignal<RunVisibility>((previous) =>
+    observeDockRuns(previous ?? new Map(), allRuns(), now()),
   );
-  const observed = createMemo(() =>
-    observeDockRuns(visibility(), allRuns(), now()),
+  const runs = createMemo(() =>
+    visibleDockRuns(visibility(), allRuns(), now()),
   );
-  createEffect(observed, (value) => {
-    setVisibility(value);
-  });
-  const runs = createMemo(() => visibleDockRuns(observed(), allRuns(), now()));
   const taskEnvelopes = createMemo(() => [
     ...new Map(
       runs().map((item) => [
@@ -918,7 +888,9 @@ export function SessionPanel(_props1: SessionPanelProps) {
     tabs,
     () => _props1.initialTab,
   );
-  const expiry = createMemo(() => nextDockExpiry(observed(), allRuns(), now()));
+  const expiry = createMemo(() =>
+    nextDockExpiry(visibility(), allRuns(), now()),
+  );
   createEffect(
     createMemo(() => [shown(), activeRuns().length, expiry(), now()] as const, {
       equals: shallow,
@@ -939,8 +911,8 @@ export function SessionPanel(_props1: SessionPanelProps) {
     },
   );
   async function reload() {
-    if (reloadPending.current) return;
-    reloadPending.current = true;
+    if (reloadPending) return;
+    reloadPending = true;
     setReloading(true);
     setReloadError(undefined);
     try {
@@ -948,7 +920,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
     } catch (error) {
       setReloadError(errorText(error));
     } finally {
-      reloadPending.current = false;
+      reloadPending = false;
       setReloading(false);
     }
   }
@@ -1061,7 +1033,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
                               now={now()}
                               onDismiss={() => {
                                 setVisibility(
-                                  dismissDockRun(observed(), _item9().key),
+                                  dismissDockRun(visibility(), _item9().key),
                                 );
                                 element()?.focus();
                               }}
@@ -1079,24 +1051,20 @@ export function SessionPanel(_props1: SessionPanelProps) {
                       >
                         {(_item0, _index0) => (
                           <div class="session-task-group-actions">
-                            <For
-                              each={[
-                                {
-                                  key: envelopeKey(
-                                    context(_item0()).state,
-                                    _item0(),
-                                  ),
-                                },
-                              ]}
-                              keyed={(_identity8) => _identity8.key}
+                            <Show
+                              when={envelopeKey(
+                                context(_item0()).state,
+                                _item0(),
+                              )}
+                              keyed
                             >
-                              {() => (
+                              {(_boundary) => (
                                 <Actions
                                   context={context(_item0())}
                                   actions={_item0().view.actions}
                                 />
                               )}
-                            </For>
+                            </Show>
                           </div>
                         )}
                       </For>

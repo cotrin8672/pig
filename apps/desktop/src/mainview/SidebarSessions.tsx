@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { visibleProjects } from "../shared/projects";
@@ -113,12 +111,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
   const listId = createUniqueId();
   const selectActivity = createMemo(createProjectActivitySelector);
   const activity = useStore((s) => selectActivity()(s, _props2.cwd));
-  const counts = {
-    waiting: 0,
-    running: 0,
-    completed: 0,
-    failed: 0,
-  };
+  const counts = { waiting: 0, running: 0, completed: 0, failed: 0 };
   let unread = 0;
   for (let index = 0; index < activity().length; index += 2) {
     const status = activity()[index] as SessionStatus | undefined;

@@ -194,6 +194,28 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
             ? args[1]
             : undefined;
       const compute = args[0] as Ast | undefined;
+      const memoBody = (
+        (compute?.arguments as Ast[] | undefined)?.[0] as Ast | undefined
+      )?.body as Ast | undefined;
+      if (
+        name === "createEffect" &&
+        compute?.type === "CallExpression" &&
+        (compute.callee as Ast)?.name === "createMemo" &&
+        memoBody?.type === "ArrayExpression" &&
+        (memoBody.elements as Ast[]).length === 1 &&
+        callback?.type === "ArrowFunctionExpression" &&
+        (callback.params as Ast[]).length === 0
+      ) {
+        const loc = node.loc as { start: { line: number; column: number } };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "single-effect-dependency-array",
+          message:
+            "Use the accessor or a scalar memo for one effect dependency, not an extra array projection.",
+        });
+      }
       if (
         name === "createEffect" &&
         args.length === 2 &&
@@ -272,6 +294,36 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
     );
     const attrName = (attr: Ast) => (attr.name as Ast)?.name;
     const tag = (node.name as Ast)?.name;
+    if (tag === "For") {
+      const each = (
+        attrs.find((attr) => attrName(attr) === "each")?.value as Ast
+      )?.expression as Ast | undefined;
+      const keyed = (
+        attrs.find((attr) => attrName(attr) === "keyed")?.value as Ast
+      )?.expression as Ast | undefined;
+      const item = (each?.elements as Ast[] | undefined)?.[0];
+      const properties = item?.properties as Ast[] | undefined;
+      if (
+        each?.type === "ArrayExpression" &&
+        (each.elements as Ast[]).length === 1 &&
+        item?.type === "ObjectExpression" &&
+        properties?.length === 1 &&
+        (properties[0].key as Ast)?.name === "key" &&
+        keyed?.type === "ArrowFunctionExpression" &&
+        (keyed.body as Ast)?.type === "MemberExpression" &&
+        ((keyed.body as Ast).property as Ast)?.name === "key"
+      ) {
+        const loc = node.loc as { start: { line: number; column: number } };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "singleton-key-projection",
+          message:
+            "Use keyed Show for an identity-only boundary; keep falsy identities explicitly truthy.",
+        });
+      }
+    }
     const ref = attrs.find((attr) => attrName(attr) === "ref");
     const callback = (ref?.value as Ast)?.expression;
     if (

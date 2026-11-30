@@ -9,6 +9,56 @@ import {
 
 const local = (path: string) => fixtureImport(new URL(path, import.meta.url));
 
+test(
+  "session action ownership preserves unchanged forms and resets only guarded envelopes",
+  () =>
+    runUiFixture(
+      "session-action-owners",
+      `
+    const {render}=await import("@solidjs/web");
+    const {createSignal,flush}=await import("solid-js");
+    const {SessionPanel}=await import(${local("./SessionPanel.tsx")});
+    await import(${local("./styles.css")});
+    ${fixtureHelpers}
+    const source={label:'Fixture',scope:{kind:'session',id:'session'},freshness:'live'};
+    const action=label=>({id:label,label,command:'apply',input:{},confirmation:'Confirm change',fields:[{name:'note',label:'Note'}]});
+    const initial={generation:'g1',commands:[{adapterId:'fixture',id:'apply',title:'Apply',busy:false}],keymaps:[],diagnostics:[],views:[
+      {adapterId:'fixture',revision:1,view:{id:'status',title:'Status',source,kind:'status',tone:'info',text:'Status',actions:[action('Guarded')]}},
+      {adapterId:'fixture',revision:1,view:{id:'annotations',title:'Annotations',source,kind:'annotations',threads:[
+        {id:'thread',state:'open',target:{resource:{kind:'file',id:'fixture'},resolution:'outdated'},comments:[],actions:[action('Unguarded')]}
+      ]}}
+    ]};
+    let update,calls=0,release;
+    const pending=new Promise(resolve=>release=resolve);
+    const dispose=render(()=>{
+      const [state,setState]=createSignal(initial);update=setState;
+      return <SessionPanel state={state()} initialTab="info" onAction={()=>{calls++;return pending;}} onReload={async()=>{}}/>;
+    },document.getElementById('root'));flush();await wait();
+    const form=label=>document.querySelector('.session-action[aria-label="'+label+'"]');
+    const input=label=>form(label).querySelector('input');
+    const type=(label,value)=>{const field=input(label);field.value=value;field.dispatchEvent(new InputEvent('input',{bubbles:true}));flush();};
+    const submit=label=>form(label).dispatchEvent(new SubmitEvent('submit',{bubbles:true,cancelable:true}));
+    type('Guarded','kept');type('Unguarded','thread text');submit('Guarded');flush();
+    const guarded=input('Guarded'),unguarded=input('Unguarded');
+    check(!!form('Guarded').querySelector('.session-confirmation'),'first submission arms confirmation');
+    update(state=>({...state,views:state.views.map(envelope=>({...envelope,view:{...envelope.view,title:'Updated title'}}))}));flush();
+    check(input('Guarded')===guarded&&guarded.value==='kept'&&!!form('Guarded').querySelector('.session-confirmation'),'same envelope identity retains input and confirmation');
+    update(state=>({...state,views:state.views.map(envelope=>({...envelope,revision:2}))}));flush();
+    check(input('Guarded')!==guarded&&input('Guarded').value===''&&!form('Guarded').querySelector('.session-confirmation'),'revision change resets only the guarded form');
+    check(input('Unguarded')===unguarded&&unguarded.value==='thread text','revision does not add a reset to unguarded thread actions');
+    const revisionInput=input('Guarded');
+    update(state=>({...state,generation:'g2'}));flush();
+    check(input('Guarded')!==revisionInput&&input('Unguarded')===unguarded,'generation reset retains the original boundary scope');
+    submit('Guarded');flush();submit('Guarded');submit('Guarded');flush();
+    check(calls===1,'synchronous action latch rejects a second submission before signal flush');
+    release();await wait();
+    check(!form('Guarded').querySelector('button[type="submit"]').disabled,'completion releases the action');
+    dispose();
+  `,
+    ),
+  60_000,
+);
+
 test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
   "chat and project status dots keep their soft glow in every state",
   () =>
@@ -164,6 +214,12 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await until(()=>document.querySelector('.session-panel [data-state="queued"]')?.textContent.includes('review'),'waiting agent is listed by name');
       setPhase('running');flush();
       check(chip()===queued&&queued.dataset.live==='true','spawn confirmation updates the same chip to running');
+      setPhase('finished');flush();
+      check(chip()===queued&&queued.dataset.live==='false','observed completion keeps the run during its grace period');
+      document.querySelector('.session-task-dismiss').click();flush();
+      check(!chip(),'dismissal updates the writable visibility state');
+      setPhase('running');flush();
+      check(chip()?.textContent==='1'&&chip().dataset.live==='true','a genuinely reactivated run clears its previous dismissal');
       await capturePixels();
       disposeRoot();
       `,

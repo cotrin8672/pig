@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   isModelEnabled,
@@ -60,12 +58,7 @@ export function ProviderModels(_props: {
   async function update(ids: string[], enabled: boolean) {
     const provider = _props.provider,
       models = group();
-    const keys = ids.map((id) =>
-      modelKey({
-        provider,
-        id,
-      }),
-    );
+    const keys = ids.map((id) => modelKey({ provider, id }));
     if (!keys.length) return;
     const allKeys = models.map(modelKey);
     const before = useStore
@@ -111,9 +104,7 @@ export function ProviderModels(_props: {
     refreshingNow = true;
     setRefreshing(true);
     try {
-      await rpc.request.refreshProviderModels({
-        provider,
-      });
+      await rpc.request.refreshProviderModels({ provider });
       await refresh();
     } catch (error) {
       showError(error);

@@ -8,7 +8,6 @@ import {
 import { shallow } from "zustand/vanilla/shallow";
 import type { PairingHost } from "../shared/pairing";
 import type { RemoteChatItem, RemoteProject } from "../shared/remote-workspace";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { Plus, SquarePen } from "./lucide";
 import { navigate } from "./navigation";
@@ -44,13 +43,11 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
       ? s.remoteThread.chat
       : undefined,
   );
-  const alive = {
-    current: false,
-  };
+  let alive = false;
   onSettled(() => {
-    alive.current = true;
+    alive = true;
     return () => {
-      alive.current = false;
+      alive = false;
     };
   });
   createEffect(
@@ -107,7 +104,7 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
         op: "open",
         chat: chat.chat,
       });
-      if (seq !== openSequence || !alive.current) return;
+      if (seq !== openSequence || !alive) return;
       useStore.setState({
         remoteThread: {
           chat: result.chat,
@@ -123,7 +120,7 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
     } catch (e) {
       showError(e);
     } finally {
-      if (alive.current) setOpening(false);
+      if (alive) setOpening(false);
     }
   }
   return (
@@ -199,9 +196,7 @@ export function RemoteSidebar() {
       void rpc.request.remoteHosts({}).then(
         (next) => {
           if (active && ticket === revision)
-            useStore.setState({
-              remoteHosts: next,
-            });
+            useStore.setState({ remoteHosts: next });
         },
         () => {},
       );

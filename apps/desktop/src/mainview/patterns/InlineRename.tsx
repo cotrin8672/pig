@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createSignal, merge, onSettled } from "solid-js";
 import { TextField } from "../primitives/TextField";
 import "./inline-rename.css";

@@ -22,7 +22,6 @@ import {
   usagePercent,
 } from "../shared/provider-usage";
 import { useAccountColor } from "./account-color";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { ChevronDown, CircleAlert, Clock3, RefreshCw } from "./lucide";

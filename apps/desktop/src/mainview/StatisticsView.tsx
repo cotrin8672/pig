@@ -7,25 +7,12 @@ import {
   tokenKinds,
 } from "../shared/statistics";
 import { ContentPage } from "./ContentPage";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useFollowTip } from "./follow-tip";
 import { useTranslationDictionary } from "./i18n";
 import { ChevronRight, RefreshCw } from "./lucide";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import "./statistics.css";
-function useTokenKindLabels() {
-  const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
-  return createMemo(() =>
-    tokenKinds.map((id) => ({
-      id,
-      label: statisticsTranslations()[id],
-    })),
-  );
-}
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -34,12 +21,7 @@ const tokens = (n: number) => compact.format(n);
 const pct = (part: number, whole: number) =>
   whole ? `${((part / whole) * 100).toFixed(1)}%` : "—";
 const sum = (s: TokenSplit) => s.input + s.output + s.cacheRead + s.cacheWrite;
-const zero: TokenSplit = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-};
+const zero: TokenSplit = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 function sumModelTokens(models: StatisticsData["models"]) {
   const totals = { ...zero };
   for (const model of models)
@@ -52,9 +34,7 @@ const shortDay = (day: string) =>
     : day;
 function Placeholder(_props: { failed?: boolean }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   return (
     <>
       {_props.failed ? (
@@ -81,9 +61,7 @@ function Summary(_props2: {
   failed: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const summaryRows = createMemo(() => {
     const data = _props2.data;
     const totals = sumModelTokens(data.models);
@@ -132,9 +110,7 @@ function DailyChart(_props3: {
   failed: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   // Keep neighboring narrow columns reachable while the tooltip is open.
   const tip = useFollowTip<number>("top");
   const { open, leave } = tip;
@@ -222,9 +198,7 @@ function DailyChart(_props3: {
                   >
                     <div
                       class="stats-stack"
-                      style={{
-                        height: `${(_item4().total / max()) * 100}%`,
-                      }}
+                      style={{ height: `${(_item4().total / max()) * 100}%` }}
                     >
                       <For each={_item4().parts} keyed={(p) => p.model.id}>
                         {(_item3, _index3) => (
@@ -253,15 +227,8 @@ function DailyChart(_props3: {
             {...tip.panelProps}
             class="stats-tip ui-tooltip ui-tooltip-follow"
           >
-            <For
-              each={[
-                {
-                  key: tip.active,
-                },
-              ]}
-              keyed={(_identity) => _identity.key}
-            >
-              {() => (
+            <Show when={`slice:${tip.active}`} keyed>
+              {(_boundary) => (
                 <div class="ui-tooltip-swap">
                   <strong>{column().range}</strong>
 
@@ -280,7 +247,7 @@ function DailyChart(_props3: {
                   </span>
                 </div>
               )}
-            </For>
+            </Show>
           </div>
         )}
       </Show>
@@ -291,10 +258,7 @@ function DailyChart(_props3: {
 /** ccusage-style: exact per-model numbers; swatches double as chart legend. */
 function ModelTable(_props4: { data: StatisticsData }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
-  const tokenKindLabels = useTokenKindLabels();
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const total = createMemo(() =>
     _props4.data.models.reduce((n, m) => n + sum(m.tokens), 0),
   );
@@ -307,8 +271,10 @@ function ModelTable(_props4: { data: StatisticsData }) {
               <tr>
                 <th scope="col">{statisticsTranslations().models}</th>
 
-                <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
-                  {(_item6, _index6) => <th scope="col">{_item6().label}</th>}
+                <For each={tokenKinds}>
+                  {(kind) => (
+                    <th scope="col">{statisticsTranslations()[kind]}</th>
+                  )}
                 </For>
 
                 <th scope="col">{statisticsTranslations().totalColumn}</th>
@@ -335,10 +301,8 @@ function ModelTable(_props4: { data: StatisticsData }) {
                         {_item8().name}
                       </th>
 
-                      <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
-                        {(_item7, _index7) => (
-                          <td>{tokens(_item8().tokens[_item7().id])}</td>
-                        )}
+                      <For each={tokenKinds}>
+                        {(kind) => <td>{tokens(_item8().tokens[kind])}</td>}
                       </For>
 
                       <td class="strong">{tokens(sum(_item8().tokens))}</td>
@@ -382,9 +346,7 @@ function Share(_props5: { part: number; whole: number }) {
 /** Where the initial context goes: each system prompt section, then tool declarations per extension. */
 function ContextTable(_props6: { data: StatisticsData }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const [open, setOpen] = createSignal<ReadonlySet<string | null>>(new Set());
   const _value = createMemo(() => _props6.data.initialContext);
   const system = createMemo(() =>
@@ -512,9 +474,7 @@ function ContextTable(_props6: { data: StatisticsData }) {
 /** Ranked by failures: repeated failing commands cost retries and output. */
 function CommandTable(_props7: { data: StatisticsData }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const _value2 = createMemo(() => _props7.data.commands);
   return (
     <>
@@ -608,9 +568,7 @@ function StatisticsDetailPanel(_props8: {
   failed: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const views = ["models", "commands", "tools", "contextBreakdown"] as const;
   const [view, setView] = createSignal<Detail>("models");
   const ready = createMemo(() => {
@@ -671,9 +629,7 @@ function StatisticsDetailPanel(_props8: {
 }
 function ToolTable(_props9: { data: StatisticsData }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const calls = createMemo(() =>
     _props9.data.tools.reduce((count, tool) => count + tool.calls, 0),
   );
@@ -746,12 +702,7 @@ function ToolTable(_props9: { data: StatisticsData }) {
     </>
   );
 }
-type Slice = {
-  id: string;
-  label: string;
-  value: number;
-  color: string;
-};
+type Slice = { id: string; label: string; value: number; color: string };
 const RING_R = 15.9155; // viewBox 42, circumference 100
 const RING_WIDTH = 3.2;
 
@@ -907,15 +858,8 @@ function Donut(_props0: {
             {...tip.panelProps}
             class="stats-tip ui-tooltip ui-tooltip-follow"
           >
-            <For
-              each={[
-                {
-                  key: arc().slice.id,
-                },
-              ]}
-              keyed={(_identity5) => _identity5.key}
-            >
-              {() => (
+            <Show when={`slice:${arc().slice.id}`} keyed>
+              {(_boundary) => (
                 <div class="ui-tooltip-swap">
                   <span data-slice={arc().slice.color}>
                     {arc().slice.label}
@@ -926,7 +870,7 @@ function Donut(_props0: {
                   </span>
                 </div>
               )}
-            </For>
+            </Show>
           </div>
         )}
       </Show>
@@ -939,10 +883,7 @@ function Composition(_props1: {
   failed: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
-  const tokenKindLabels = useTokenKindLabels();
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const tokenTotals = createMemo(() => sumModelTokens(_props1.data.models));
   const requests = createMemo(() =>
     _props1.data.models.reduce((n, m) => n + m.requests, 0),
@@ -973,11 +914,11 @@ function Composition(_props1: {
         }
         center={divisor() ? tokens(sum(tokenTotals()) / divisor()) : "—"}
         centerLabel="tokens"
-        slices={tokenKindLabels().map((kind) => ({
-          id: kind.id,
-          label: kind.label,
-          value: divisor() ? tokenTotals()[kind.id] / divisor() : 0,
-          color: `kind-${kind.id}`,
+        slices={tokenKinds.map((kind) => ({
+          id: kind,
+          label: statisticsTranslations()[kind],
+          value: divisor() ? tokenTotals()[kind] / divisor() : 0,
+          color: `kind-${kind}`,
         }))}
       />
       <Donut
@@ -1019,20 +960,13 @@ function Empty() {
   );
 }
 const empty: StatisticsData = {
-  cost: {
-    usd: null,
-    missing: 0,
-  },
+  cost: { usd: null, missing: 0 },
   collectingSince: null,
   days: [],
   daily: {},
   models: [],
   tools: [],
-  commands: {
-    rows: [],
-    unclassified: 0,
-    unmeasured: 0,
-  },
+  commands: { rows: [], unclassified: 0, unmeasured: 0 },
   initialContext: {
     parts: [],
     sources: [],
@@ -1040,11 +974,7 @@ const empty: StatisticsData = {
     measuredTotal: null,
     contextWindow: null,
   },
-  coverage: {
-    unknownUsage: 0,
-    dropped: 0,
-    collection: "active",
-  },
+  coverage: { unknownUsage: 0, dropped: 0, collection: "active" },
 };
 export function StatisticsView(_props10: {
   data: Partial<StatisticsData>;
@@ -1055,14 +985,9 @@ export function StatisticsView(_props10: {
   status?: JSX.Element;
   failed?: boolean;
 }) {
-  const data = createMemo(() => ({
-    ...empty,
-    ..._props10.data,
-  }));
+  const data = createMemo(() => ({ ...empty, ..._props10.data }));
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const periods = ["today", "7d", "30d", "all"] as const;
   return (
     <ContentPage

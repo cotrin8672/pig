@@ -10,7 +10,6 @@ import {
 } from "solid-js";
 import { unfoldPastes } from "../shared/paste";
 import type { DraftContent } from "../shared/runtime-contract";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -114,11 +113,7 @@ export function usePendingArrival(
 export function MessageQueue(_props: {
   items: QueueItem[];
   /** Unread or unconfirmed input; neither can safely be withdrawn individually. */
-  steering?: {
-    id: string;
-    content: DraftContent;
-    unconfirmed?: boolean;
-  }[];
+  steering?: { id: string; content: DraftContent; unconfirmed?: boolean }[];
   onEdit: Action;
   onDelete: Action;
   /** Receives the full new order of the queue. */
@@ -131,10 +126,7 @@ export function MessageQueue(_props: {
   let root: HTMLElement | null = null;
   let list: HTMLOListElement | null = null;
   const [busy, setBusy] = createSignal<string>();
-  const [drag, setDrag] = createSignal<{
-    id: string;
-    over?: number;
-  }>();
+  const [drag, setDrag] = createSignal<{ id: string; over?: number }>();
   const arrivalEntries = createMemo(() => [...steering(), ..._props.items]);
   const arrival = usePendingArrival(arrivalEntries);
   return (
@@ -210,10 +202,7 @@ export function MessageQueue(_props: {
             tabindex={-1}
           >
             <ol ref={(_element2) => (list = _element2)}>
-              <For
-                each={steering()}
-                keyed={({ id, content, unconfirmed }) => id}
-              >
+              <For each={steering()} keyed={({ id }) => id}>
                 {(_item, _index) => {
                   const text = createMemo(() => preview(_item().content));
                   const Icon = createMemo(() =>
@@ -270,7 +259,7 @@ export function MessageQueue(_props: {
                 }}
               </For>
 
-              <For each={_props.items} keyed={({ id, content, locked }) => id}>
+              <For each={_props.items} keyed={({ id }) => id}>
                 {(_item2, _index2) => {
                   const text = createMemo(() => preview(_item2().content));
                   const movable = createMemo(
@@ -307,9 +296,7 @@ export function MessageQueue(_props: {
                         if (!event.dataTransfer) return;
                         event.dataTransfer.effectAllowed = "move";
                         event.dataTransfer.setData("text/plain", text());
-                        setDrag({
-                          id: _item2().id,
-                        });
+                        setDrag({ id: _item2().id });
                       }}
                       onDragOver={(event) => {
                         const current = drag();

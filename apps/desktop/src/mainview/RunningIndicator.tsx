@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { Show } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
 import { TURN_SPINNERS, TurnSpinner } from "./running-indicator/TurnSpinner";

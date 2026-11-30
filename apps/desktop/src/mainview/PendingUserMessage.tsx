@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import type { DraftContent } from "../shared/runtime-contract";
 import { expandedDraft } from "./draft-store";
 import { UserMessage } from "./MessageContent";
@@ -18,10 +17,7 @@ export function PendingUserMessage(_props: {
             role: "user",
             timestamp: _props.timestamp,
             content: [
-              {
-                type: "text",
-                text: expandedDraft(_props.content),
-              },
+              { type: "text", text: expandedDraft(_props.content) },
               ..._props.content.images.map(({ image }) => image),
             ],
           }}

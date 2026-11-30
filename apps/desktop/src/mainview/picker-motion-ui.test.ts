@@ -70,6 +70,12 @@ test(
         check(opacity(panel)===1&&!panel.inert,label+': entry settles and accepts input');
         if(lazy)check(panel.contains(document.activeElement),label+': the search field receives focus on open');
         if(chevron)check(new DOMMatrixReadOnly(getComputedStyle(chevron).transform).a===-1,label+': arrow turns upward');
+        if(details.matches('.model-picker')){
+          const list=panel.querySelector('.model-results'),before=catalogReads;
+          list.scrollTop=640;list.dispatchEvent(new Event('scroll'));flush();await wait();
+          check(catalogReads-before<models.length/2,'virtual scrolling must not rebuild the full choices lookup: '+(catalogReads-before));
+          list.scrollTop=0;list.dispatchEvent(new Event('scroll'));flush();await wait();
+        }
         const options=panel.querySelectorAll('.model-option').length;
         if(details.matches('.model-picker'))check(options>0&&options<80,'large catalogs stay virtualized');
         summary.click();

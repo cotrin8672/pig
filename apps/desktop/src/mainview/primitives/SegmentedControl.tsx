@@ -1,7 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, For, omit } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "../element-attributes";
 import "./segmented-control.css";
 export type Segment<T> = {
@@ -18,26 +16,15 @@ export function SegmentedControl<T extends string | boolean>(
     value: T;
     onChange: (value: T) => void;
     class?: string;
-  } & (
-    | {
-        "aria-label": string;
-      }
-    | {
-        "aria-labelledby": string;
-      }
-  ),
+  } & ({ "aria-label": string } | { "aria-labelledby": string }),
 ) {
   const name = omit(_props, "options", "value", "onChange", "class");
   let root: HTMLFieldSetElement | null = null;
-  const placed = {
-    current: false,
-  };
+  let placed = false;
   // One highlight layer slides to the pressed option instead of reappearing.
   // Only a selection change slides; the first placement and resizes jump.
   createEffect(
-    createMemo(() => [_props.value], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.value, { equals: Object.is }),
     () => {
       const field = root;
       if (!field) return;
@@ -55,8 +42,8 @@ export function SegmentedControl<T extends string | boolean>(
         style.setProperty("--segment-x", x);
         style.setProperty("--segment-w", w);
       };
-      place(placed.current);
-      placed.current = true;
+      place(placed);
+      placed = true;
       const observer = new ResizeObserver(() => place(false));
       // Options can resize alone (fonts, labels) inside a full-width field.
       for (const node of [field, ...field.children]) observer.observe(node);

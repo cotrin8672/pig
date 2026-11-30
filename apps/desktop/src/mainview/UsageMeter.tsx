@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { clampPercent } from "../shared/provider-usage";
 import { attributeValue } from "./element-attributes";
 import "./usage-meter.css";

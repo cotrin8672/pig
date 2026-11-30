@@ -17,7 +17,6 @@ import type {
 } from "../shared/rpc-schema";
 import { supportedExtension } from "../shared/supported-extensions";
 import { ContentPage } from "./ContentPage";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
 import {
@@ -162,9 +161,7 @@ function Link(_props3: { url: string; children: JSX.Element }) {
       href={_props3.url}
       onClick={(e) => {
         e.preventDefault();
-        rpc.send.openExternal({
-          url: _props3.url,
-        });
+        rpc.send.openExternal({ url: _props3.url });
       }}
     >
       {_props3.children}
@@ -329,9 +326,7 @@ export function Extensions() {
             const settled = Object.fromEntries(names.map((n) => [n, null]));
             try {
               const images = await request(
-                rpc.request.packagePreviews({
-                  names,
-                }),
+                rpc.request.packagePreviews({ names }),
               );
               if (!cancelled)
                 setPreviews((previous) => ({
@@ -342,10 +337,7 @@ export function Extensions() {
             } catch {
               /* Preview failure leaves a neutral placeholder. */
               if (!cancelled)
-                setPreviews((previous) => ({
-                  ...previous,
-                  ...settled,
-                }));
+                setPreviews((previous) => ({ ...previous, ...settled }));
             }
           }
         })
@@ -370,11 +362,7 @@ export function Extensions() {
         if (!cancelled)
           useStore.setState((state) => ({
             installedLoaded: true,
-            ...(state.installed === previous
-              ? {
-                  installed: next,
-                }
-              : {}),
+            ...(state.installed === previous ? { installed: next } : {}),
           }));
       })
       .catch((e: unknown) => {
@@ -395,12 +383,7 @@ export function Extensions() {
     if (operation(source, useStore.getState().packageOps)?.status === "running")
       return;
     const opId = crypto.randomUUID();
-    receivePackageOp({
-      opId,
-      source,
-      action,
-      status: "running",
-    });
+    receivePackageOp({ opId, source, action, status: "running" });
     try {
       if (action === "install")
         rpc.send.installPackage({
@@ -408,15 +391,8 @@ export function Extensions() {
           name: name ?? npmName(source) ?? source,
         });
       else if (action === "uninstall")
-        rpc.send.uninstallPackage({
-          opId,
-          source,
-        });
-      else
-        rpc.send.updatePackage({
-          opId,
-          source,
-        });
+        rpc.send.uninstallPackage({ opId, source });
+      else rpc.send.updatePackage({ opId, source });
     } catch (e) {
       receivePackageOp({
         opId,
@@ -574,16 +550,14 @@ export function Extensions() {
                   return (
                     <article class="market-card">
                       <div class="package-card-heading">
-                        <For
-                          each={[
-                            {
-                              key: previews()[_item3().name] ?? _item3().name,
-                            },
-                          ]}
-                          keyed={(_identity) => _identity.key}
+                        <Show
+                          when={`preview:${previews()[_item3().name] ?? _item3().name}`}
+                          keyed
                         >
-                          {() => <Preview url={previews()[_item3().name]} />}
-                        </For>
+                          {(_boundary) => (
+                            <Preview url={previews()[_item3().name]} />
+                          )}
+                        </Show>
                         <div class="package-content">
                           <h2>{_item3().name}</h2>
                           <p class="package-meta">

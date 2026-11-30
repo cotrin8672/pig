@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, For } from "solid-js";
 import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
 import { FileText } from "./lucide";

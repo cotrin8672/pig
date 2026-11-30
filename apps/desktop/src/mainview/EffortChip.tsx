@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { For } from "solid-js";
 import { effortLabels } from "../shared/effort";
 import type { Effort } from "../shared/rpc-schema";

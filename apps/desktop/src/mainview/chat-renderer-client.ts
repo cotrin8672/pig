@@ -15,23 +15,17 @@ const nativeRuntime = Object.freeze({
   web: webRuntime,
   api: rendererApi,
 });
-type Bundle = {
-  file: string;
-  source: string | null;
-  error?: string;
-};
+type Bundle = { file: string; source: string | null; error?: string };
 let request = 0;
 let lastSource: string | null | undefined;
-async function importRendererModule(source: string): Promise<{
-  default: unknown;
-}> {
+async function importRendererModule(
+  source: string,
+): Promise<{ default: unknown }> {
   Object.assign(globalThis, {
     [Symbol.for("pig.chat-renderers")]: nativeRuntime,
   });
   const url = URL.createObjectURL(
-    new Blob([source], {
-      type: "text/javascript",
-    }),
+    new Blob([source], { type: "text/javascript" }),
   );
   try {
     return await import(/* @vite-ignore */ url);

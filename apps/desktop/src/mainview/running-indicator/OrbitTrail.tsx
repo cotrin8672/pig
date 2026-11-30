@@ -1,12 +1,7 @@
-/** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { CURVES } from "./curves";
 import { ORBITS, type Orbit } from "./three-body";
-export const FIGURES = {
-  ...ORBITS,
-  ...CURVES,
-};
+export const FIGURES = { ...ORBITS, ...CURVES };
 export type Figure = keyof typeof FIGURES;
 const cache = new Map<Figure, Orbit>();
 
@@ -14,9 +9,7 @@ const cache = new Map<Figure, Orbit>();
 export function OrbitTrail(_props: { figure: Figure }) {
   let ref: HTMLCanvasElement | null = null;
   createEffect(
-    createMemo(() => [_props.figure], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.figure, { equals: Object.is }),
     () => {
       const _current = _props.figure;
       const canvas = ref;

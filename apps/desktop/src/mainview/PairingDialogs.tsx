@@ -1,7 +1,5 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, onCleanup } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { Check, CircleAlert, Link2, Trash2 } from "./lucide";
@@ -121,18 +119,11 @@ export function InviteBody(_props5: {
           ) : (
             <>
               <code>{_props5.code}</code>
-              <For
-                each={[
-                  {
-                    key: _props5.code,
-                  },
-                ]}
-                keyed={(_identity) => _identity.key}
-              >
-                {() => (
+              <Show when={`invite:${_props5.code}`} keyed>
+                {(_boundary) => (
                   <InviteCodeCopy text={_props5.code} onCopy={_props5.onCopy} />
                 )}
-              </For>
+              </Show>
             </>
           )}
         </div>

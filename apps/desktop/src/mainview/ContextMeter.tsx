@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo } from "solid-js";
 import type { ContextSummary } from "../shared/context";
 import type { Settings } from "../shared/settings";
@@ -12,15 +10,8 @@ export const contextTip = ({
   detail,
 }: ContextSummary): TipContent =>
   heading && detail
-    ? {
-        tier: "detail",
-        label: heading,
-        description: detail,
-      }
-    : {
-        tier: "label",
-        label: title,
-      };
+    ? { tier: "detail", label: heading, description: detail }
+    : { tier: "label", label: title };
 export function ContextMeter(_props: {
   summary: ContextSummary;
   mode: Settings["contextDisplay"];

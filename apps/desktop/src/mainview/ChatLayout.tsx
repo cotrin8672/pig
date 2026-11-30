@@ -10,7 +10,6 @@ import {
 import { filterModels } from "../shared/models";
 import { projectLabel } from "../shared/projects";
 import { ChatWidthHandles, registerChatShell, useChatWidth } from "./ChatWidth";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowDown, Folder, Settings2 } from "./lucide";
@@ -87,17 +86,11 @@ export function ChatLayout(_props: {
         // Changing the viewport may clamp scrollTop before the event arrives.
         const wasAtBottom =
           (viewportChanged && before.atBottom) ||
-          isThreadAtBottom({
-            ...before,
-            scrollTop,
-          });
+          isThreadAtBottom({ ...before, scrollTop });
         _props.onContentResize?.(wasAtBottom);
       }
       const atBottom = isThreadAtBottom(element);
-      previous = {
-        ...next,
-        atBottom,
-      };
+      previous = { ...next, atBottom };
       setAwayFromBottom(!atBottom);
     };
     measureThread.current = measure;
@@ -116,11 +109,7 @@ export function ChatLayout(_props: {
         ref={(element) => {
           releaseShell = registerChatShell(element);
         }}
-        style={
-          {
-            "--saved-chat-width": `${width()}px`,
-          } as JSX.CSSProperties
-        }
+        style={{ "--saved-chat-width": `${width()}px` } as JSX.CSSProperties}
       >
         <ChatWidthHandles width={width()} onChange={setWidth} />
         <section

@@ -26,15 +26,8 @@ async function assertIframeIsolation() {
     !rows.some((line) => line.some((token) => token.color))
   )
     throw new Error("Native highlighter lost source or syntax colors.");
-  await invoke("preview_ipc_ping", {
-    frame: false,
-  });
-  let reply:
-    | {
-        isolated?: boolean;
-        ipc?: string;
-      }
-    | undefined;
+  await invoke("preview_ipc_ping", { frame: false });
+  let reply: { isolated?: boolean; ipc?: string } | undefined;
   const frame = document.createElement("iframe");
   frame.sandbox.add("allow-scripts");
   frame.hidden = true;
@@ -63,11 +56,7 @@ async function assertIframeIsolation() {
 }
 async function assertWidgets() {
   const box = document.createElement("div");
-  Object.assign(box.style, {
-    position: "fixed",
-    top: "0",
-    left: "0",
-  });
+  Object.assign(box.style, { position: "fixed", top: "0", left: "0" });
   document.body.append(box);
   const received = new Map<string, MessageEvent>();
   const listen = (event: MessageEvent) => {
@@ -82,15 +71,9 @@ async function assertWidgets() {
           location.href = "http://pig-widget.localhost/frame?navigation-test";
       });
     </script>`,
-    {
-      origin: "tool",
-      title: "Visualize fixture",
-    },
+    { origin: "tool", title: "Visualize fixture" },
   );
-  const mcp = widgetBlock("", {
-    origin: "mcp",
-    title: "MCP fixture",
-  });
+  const mcp = widgetBlock("", { origin: "mcp", title: "MCP fixture" });
   const load = async (interactive: boolean) =>
     interactive
       ? {
@@ -113,9 +96,7 @@ addEventListener("message", ({source, data}) => {
 send({id:1,method:"ui/initialize",params:{protocolVersion:"2026-01-26",appInfo:{name:"fixture",version:"1"},appCapabilities:{}}});
 </script></body></html>`,
         }
-      : {
-          html: "<p>Static fallback</p>",
-        };
+      : { html: "<p>Static fallback</p>" };
   const dispose = render(
     () => [
       WidgetFrame({
@@ -125,19 +106,10 @@ send({id:1,method:"ui/initialize",params:{protocolVersion:"2026-01-26",appInfo:{
         block: mcp,
         load,
         mcp: {
-          args: {
-            x: 7,
-          },
+          args: { x: 7 },
           result: {
-            content: [
-              {
-                type: "text",
-                text: "MCP result",
-              },
-            ],
-            details: {
-              hostOnly: true,
-            },
+            content: [{ type: "text", text: "MCP result" }],
+            details: { hostOnly: true },
           },
         },
       }),
@@ -178,12 +150,7 @@ send({id:1,method:"ui/initialize",params:{protocolVersion:"2026-01-26",appInfo:{
       .querySelector<HTMLIFrameElement>(
         'iframe[aria-label="Visualize fixture"]',
       )
-      ?.contentWindow?.postMessage(
-        {
-          type: "pig:smoke-navigate",
-        },
-        "*",
-      );
+      ?.contentWindow?.postMessage({ type: "pig:smoke-navigate" }, "*");
     // Rust checks that WebView2 cancelled this fixture navigation.
     await new Promise((resolve) => setTimeout(resolve, 500));
   } finally {
@@ -211,12 +178,7 @@ export async function runTauriSmoke() {
     const cwd = useStore.getState().bootstrap.generalCwd;
     const provider = "pig-smoke";
     const id = "pig-smoke-model";
-    await rpc.request.setDefaultModel({
-      model: {
-        provider,
-        id,
-      },
-    });
+    await rpc.request.setDefaultModel({ model: { provider, id } });
     // Exercise the request, the stream publications and the normal App rendering.
     const chat = await rpc.request.openSession({
       cwd,
@@ -229,11 +191,7 @@ export async function runTauriSmoke() {
     const synced = await rpc.request.syncDraft({
       ...chat.address,
       expectedRevision,
-      content: {
-        text,
-        pastes: [],
-        images: [],
-      },
+      content: { text, pastes: [], images: [] },
     });
     if (!synced.applied) throw new Error("Draft was not saved.");
     await rpc.request.prompt({
@@ -260,20 +218,14 @@ export async function runTauriSmoke() {
         ),
       "restored chat rendered",
     );
-    rpc.send.windowControl({
-      action: "toggleMaximize",
-    });
+    rpc.send.windowControl({ action: "toggleMaximize" });
     await until(() => useStore.getState().maximized, "maximize event");
-    rpc.send.windowControl({
-      action: "toggleMaximize",
-    });
+    rpc.send.windowControl({ action: "toggleMaximize" });
     await until(() => !useStore.getState().maximized, "restore event");
     await assertIframeIsolation();
     await assertWidgets();
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   }
-  await invoke("pig_smoke_done", {
-    failure,
-  });
+  await invoke("pig_smoke_done", { failure });
 }

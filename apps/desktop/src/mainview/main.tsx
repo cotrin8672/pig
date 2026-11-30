@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { render } from "@solidjs/web";
 import {
   askUserRenderer,

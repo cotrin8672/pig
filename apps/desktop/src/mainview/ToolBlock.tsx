@@ -35,7 +35,6 @@ import {
 } from "./annotation-highlights";
 import { ChatContent } from "./ChatContent";
 import { useDisclosureScroll } from "./disclosure-scroll";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { GrepOutput } from "./GrepOutput";
@@ -109,7 +108,6 @@ function Details(_props: {
   name?: string;
   defaultOpen?: boolean;
   summary: JSX.Element;
-  preview?: JSX.Element;
   children: () => JSX.Element;
 }) {
   _props = merge(
@@ -123,10 +121,9 @@ function Details(_props: {
   const parent = useContext(DisclosureContext);
   const localValues: Record<string, boolean> = untrack(() => ({}));
   const values = createMemo(() => parent().values ?? localValues);
-  const _value = createMemo(() => parent());
-  const key = createMemo(() => `${_value().scope}/${_props.name}`);
+  const key = createMemo(() => `${parent().scope}/${_props.name}`);
   const initialDefault = untrack(() => _props.defaultOpen ?? false);
-  const reveal = createMemo(() => _value().reveal);
+  const reveal = createMemo(() => parent().reveal);
   const [open, setOpen] = createSignal<boolean>(() => {
     const owner = values(),
       name = key();
@@ -166,12 +163,11 @@ function Details(_props: {
       }}
     >
       {_props.summary}
-      {_props.preview}
       <DisclosureContext
         value={() => ({
           values: values(),
-          scope: _value().scope,
-          reveal: _value().reveal,
+          scope: parent().scope,
+          reveal: parent().reveal,
         })}
       >
         {keepBody() && _props.children()}
@@ -295,8 +291,7 @@ function Grep(_props4: {
     >
       {result().files.length > 0 ? (
         <GrepOutput result={result()} args={_props4.args} />
-      ) : _props4.status === "done" &&
-        !resultContent(_props4.state?.result)?.length ? (
+      ) : _props4.status === "done" && !content()?.length ? (
         <pre class="tool-code">
           {translationDictionary()["No matches found"]}
         </pre>
@@ -322,11 +317,8 @@ export function shellDuration(seconds: number) {
 function wallTime(result: unknown) {
   const seconds =
     result && typeof result === "object" && "structuredContent" in result
-      ? (
-          result.structuredContent as {
-            wall_time_seconds?: unknown;
-          } | null
-        )?.wall_time_seconds
+      ? (result.structuredContent as { wall_time_seconds?: unknown } | null)
+          ?.wall_time_seconds
       : undefined;
   return typeof seconds === "number" && Number.isFinite(seconds)
     ? seconds
@@ -381,13 +373,7 @@ export function shellTip(
       translationDictionary.Output,
       translationDictionary.outputLines(lines),
     ]);
-  return {
-    tier: "detail",
-    side: "bottom",
-    label: "",
-    code: command,
-    rows,
-  };
+  return { tier: "detail", side: "bottom", label: "", code: command, rows };
 }
 
 /** Common web search tool names across extensions (web_search, codex_search, brave_search, …). */
@@ -525,7 +511,7 @@ function Shell(_props5: {
     shellOutcome(resultText(_props5.state?.result)),
   );
   const text = createMemo(() => terminalText(_value2().output).trimEnd());
-  const lines = createMemo(() => (text() ? text().split("\n") : []));
+  const lines = createMemo(() => (text() ? text().split("\n").length : 0));
   const seconds = createMemo(() => wallTime(_props5.state?.result));
   const tip = createMemo(() => {
     const props = tooltip(() =>
@@ -536,7 +522,7 @@ function Shell(_props5: {
         exitCode: _value2().exitCode,
         seconds: seconds(),
         timeout: _props5.timeout,
-        lines: lines().length,
+        lines: lines(),
       }),
     );
     return {
@@ -565,14 +551,12 @@ function Shell(_props5: {
       status={_props5.status}
     >
       <pre class="tool-term-output">
-        {lines().length > 0 && (
-          <TerminalOutput text={_value2().output.trimEnd()} />
-        )}
+        {lines() > 0 && <TerminalOutput text={_value2().output.trimEnd()} />}
         {/* Empty, so copying and the output text stay exactly the log. */}
         {_props5.status === "running" ? (
           <span class="tool-term-caret" aria-hidden="true" />
         ) : (
-          lines().length === 0 && translationDictionary()["No output"]
+          lines() === 0 && translationDictionary()["No output"]
         )}
       </pre>
     </Row>
@@ -673,10 +657,7 @@ function McpToolPreview(props: {
               address={current()}
               appRef={props.appRef}
               toolCallId={props.call.id}
-              data={{
-                args: props.call.arguments,
-                result: props.result,
-              }}
+              data={{ args: props.call.arguments, result: props.result }}
             />
           </Row>
         </DisclosureScope>
@@ -932,10 +913,7 @@ type ToolGroupProps = {
   tools: Transcript["tools"];
   live: boolean;
   cards?: Record<string, ToolCard>;
-  target?: {
-    toolCallId: string;
-    serial: number;
-  };
+  target?: { toolCallId: string; serial: number };
 };
 
 /** Two or more consecutive read/grep/find/ls calls, collapsed into one row. */

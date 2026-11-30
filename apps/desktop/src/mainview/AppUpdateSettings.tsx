@@ -15,13 +15,7 @@ export function AppUpdateSettings() {
       .getAppUpdate()
       .then((appUpdate) => {
         // An update event may arrive while the initial request is in flight.
-        useStore.setState((s) =>
-          s.appUpdate
-            ? {}
-            : {
-                appUpdate,
-              },
-        );
+        useStore.setState((s) => (s.appUpdate ? {} : { appUpdate }));
       })
       .catch(showError);
   });

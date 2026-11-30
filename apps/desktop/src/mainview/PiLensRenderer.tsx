@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
@@ -119,14 +117,7 @@ const curve = (x1: number, y1: number, x2: number, y2: number) =>
   `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
 
 /** origin → group → result, one result per row. */
-function Graph(_props2: {
-  body: Extract<
-    LensBody,
-    {
-      type: "graph";
-    }
-  >;
-}) {
+function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
   // A lone group is skipped unless it is a file the origin does not already name.
   const lone = createMemo(() => _props2.body.groups[0]);
   const tiered = createMemo(() => {
@@ -153,12 +144,7 @@ function Graph(_props2: {
   const rootY = createMemo(() => Math.min(height() / 2, 4 * ROW));
   return (
     <div class="lens-frame">
-      <div
-        class="lens-graph"
-        style={place({
-          "--lens-h": `${height()}px`,
-        })}
-      >
+      <div class="lens-graph" style={place({ "--lens-h": `${height()}px` })}>
         <svg
           viewBox={`0 0 100 ${height()}`}
           preserveAspectRatio="none"
@@ -186,9 +172,7 @@ function Graph(_props2: {
         </svg>
         <span
           class="lens-node lens-root"
-          style={place({
-            "--lens-y": `${rootY()}px`,
-          })}
+          style={place({ "--lens-y": `${rootY()}px` })}
         >
           <Aperture size={12} aria-hidden="true" />
           <span>{_props2.body.root}</span>
@@ -200,9 +184,7 @@ function Graph(_props2: {
               {tiered() && (
                 <span
                   class="lens-node lens-group"
-                  style={place({
-                    "--lens-y": `${_item3().y}px`,
-                  })}
+                  style={place({ "--lens-y": `${_item3().y}px` })}
                   aria-description={_item3().group.title}
                 >
                   <span>
@@ -223,9 +205,7 @@ function Graph(_props2: {
                   return (
                     <span
                       class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
-                      style={place({
-                        "--lens-y": `${_item3().ys[_index2]}px`,
-                      })}
+                      style={place({ "--lens-y": `${_item3().ys[_index2]}px` })}
                       aria-description={_item2().file ?? _item2().text}
                     >
                       <Glyph item={_item2()} />
@@ -256,24 +236,12 @@ function Chain(_props3: { steps: JSX.Element[] }) {
     </div>
   );
 }
-function Code(_props4: {
-  body: Extract<
-    LensBody,
-    {
-      type: "code";
-    }
-  >;
-}) {
+function Code(_props4: { body: Extract<LensBody, { type: "code" }> }) {
   const lines = createMemo(() => _props4.body.code.split("\n"));
   const steps: JSX.Element[] = [
     <code>{_props4.body.path}</code>,
     <span class="lens-symbol">
-      <Glyph
-        item={{
-          glyph: _props4.body.kind,
-          text: _props4.body.name,
-        }}
-      />
+      <Glyph item={{ glyph: _props4.body.kind, text: _props4.body.name }} />
       {_props4.body.name}
     </span>,
     <>{`L${_props4.body.start}–${_props4.body.end}`}</>,
@@ -327,7 +295,7 @@ function Body(_props5: { body: LensBody }) {
 /** pi-lens: one lens mark for every tool, results drawn as a relation map. */
 export function PiLensRenderer(_props6: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
-  const piLensTranslations = createMemo(() => translationDictionary().piLens);
+  const piLensTranslations = () => translationDictionary().piLens;
   const _value = createMemo(() =>
     piLensSummary(_props6.data, piLensTranslations()),
   );

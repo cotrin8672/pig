@@ -10,9 +10,7 @@ import { showError } from "./store";
 /** Mounted only on the statistics page. Late period responses cannot replace newer data. */
 export function Statistics() {
   const translationDictionary = useTranslationDictionary();
-  const statisticsTranslations = createMemo(
-    () => translationDictionary().statisticsText,
-  );
+  const statisticsTranslations = () => translationDictionary().statisticsText;
   const [period, setPeriod] = createSignal<StatisticsPeriod>("7d");
   const [refresh, setRefresh] = createSignal(0);
   const [data, setData] = createSignal<Partial<StatisticsData>>({});
@@ -37,11 +35,7 @@ export function Statistics() {
         setFailed(false);
         const requestId = crypto.randomUUID();
         unsubscribe = listenStatistics(requestId, (part) => {
-          if (!disposed)
-            setData((prev) => ({
-              ...prev,
-              ...part,
-            }));
+          if (!disposed) setData((prev) => ({ ...prev, ...part }));
         });
         try {
           const next = await rpc.request.statistics({

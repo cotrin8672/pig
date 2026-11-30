@@ -17,7 +17,6 @@ import { SIDEBAR_WIDTH } from "../shared/desktop-state";
 import { createFinishedWorkIndex, groupBlocks } from "../shared/tool-view";
 import { SessionUIContext } from "./AgentToolRenderers";
 import { ChatEmpty, ChatLayout } from "./ChatLayout";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import {
@@ -148,20 +147,18 @@ export function App() {
   const fontFamily = useStore((state) => state.settings.fontFamily);
   const codeFontFamily = useStore((state) => state.settings.codeFontFamily);
   createEffect(
-    createMemo(() => [fontFamily(), codeFontFamily()], {
+    createMemo(() => [fontFamily(), codeFontFamily()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current = fontFamily(),
-        _current2 = codeFontFamily();
+    ([sans, mono]) => {
       const style = document.documentElement.style;
       style.setProperty(
         "--font-sans",
-        fontFamilyValue(_current, "var(--font-sans-default)"),
+        fontFamilyValue(sans, "var(--font-sans-default)"),
       );
       style.setProperty(
         "--font-mono",
-        fontFamilyValue(_current2, "var(--font-mono-default)"),
+        fontFamilyValue(mono, "var(--font-mono-default)"),
       );
       return () => {
         style.removeProperty("--font-sans");
@@ -177,55 +174,47 @@ export function App() {
   onSettled(() => () => clearTimeout(peekTimer));
   let sidebarRef: HTMLElement | null = null;
   createEffect(
-    createMemo(() => [sidebarOpen(), peek()], {
+    createMemo(() => [sidebarOpen(), peek()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current3 = sidebarOpen(),
-        _current4 = peek();
-      if (_current3 || _current4) return;
+    ([opened, peeking]) => {
+      if (opened || peeking) return;
       const notifications = sidebarRef?.querySelector<HTMLDetailsElement>(
         ".notification-center[open]",
       );
       if (notifications) notifications.open = false;
     },
   );
-  createEffect(
-    createMemo(() => [peek()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current5 = peek();
-      const sidebar = sidebarRef;
-      if (!_current5 || !sidebar) return;
-      let frame: number;
-      const check = () => {
-        if (
-          !sidebar.matches(":hover") &&
-          !document.querySelector(
-            ".sidebar-peek-zone:hover, .sidebar-toggle:hover",
-          ) &&
-          !sidebar.querySelector(":popover-open, input:focus")
-        )
-          setPeek(false);
-      };
-      // Check after hover/focus has moved, including when a menu or edit ends.
-      const recheck = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(check);
-      };
-      recheck();
-      document.addEventListener("pointerout", recheck, true);
-      sidebar.addEventListener("toggle", recheck, true);
-      sidebar.addEventListener("focusout", recheck);
-      return () => {
-        cancelAnimationFrame(frame);
-        document.removeEventListener("pointerout", recheck, true);
-        sidebar.removeEventListener("toggle", recheck, true);
-        sidebar.removeEventListener("focusout", recheck);
-      };
-    },
-  );
+  createEffect(peek, (peeking) => {
+    const sidebar = sidebarRef;
+    if (!peeking || !sidebar) return;
+    let frame: number;
+    const check = () => {
+      if (
+        !sidebar.matches(":hover") &&
+        !document.querySelector(
+          ".sidebar-peek-zone:hover, .sidebar-toggle:hover",
+        ) &&
+        !sidebar.querySelector(":popover-open, input:focus")
+      )
+        setPeek(false);
+    };
+    // Check after hover/focus has moved, including when a menu or edit ends.
+    const recheck = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(check);
+    };
+    recheck();
+    document.addEventListener("pointerout", recheck, true);
+    sidebar.addEventListener("toggle", recheck, true);
+    sidebar.addEventListener("focusout", recheck);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointerout", recheck, true);
+      sidebar.removeEventListener("toggle", recheck, true);
+      sidebar.removeEventListener("focusout", recheck);
+    };
+  });
   const savedSidebarWidth = useStore(
     (s) => s.bootstrap.desktop.sidebarWidth ?? SIDEBAR_WIDTH.default,
   );
@@ -273,12 +262,9 @@ export function App() {
   onSettled(() => initEditMenu((request) => rpc.send.editMenu(request)));
   onSettled(initSessionReadTracking);
   createEffect(
-    createMemo(() => [state().language], {
-      equals: shallow,
-    }),
-    () => {
-      const _current6 = state();
-      document.documentElement.lang = _current6.language;
+    createMemo(() => state().language),
+    (language) => {
+      document.documentElement.lang = language;
     },
   );
   const connected = createMemo(() => state().connected);
@@ -336,9 +322,7 @@ export function App() {
         }}
         onDblClick={(event) => {
           if (isWindowDragTarget(event.target))
-            rpc.send.windowControl({
-              action: "toggleMaximize",
-            });
+            rpc.send.windowControl({ action: "toggleMaximize" });
         }}
         style={
           {
@@ -411,9 +395,7 @@ export function App() {
             onResize={setDraggedSidebarWidth}
             onCommit={(width) => {
               setDraggedSidebarWidth(undefined);
-              updateUiPreferences({
-                sidebarWidth: width,
-              });
+              updateUiPreferences({ sidebarWidth: width });
             }}
             onCollapse={() => {
               setDraggedSidebarWidth(undefined);
@@ -453,11 +435,7 @@ export function App() {
         <WindowTitlebar
           style={liveSidebar()}
           maximized={state().maximized}
-          onAction={(action) =>
-            rpc.send.windowControl({
-              action,
-            })
-          }
+          onAction={(action) => rpc.send.windowControl({ action })}
           onSplit={createPane}
           splitDisabled={!state().initialized || state().page !== "chat"}
         >
@@ -487,12 +465,7 @@ function SidebarFooter(_props: {
   const extensionUpdateAvailable = useStore((s) =>
     s.installed.some((pkg) => pkg.updateAvailable),
   );
-  const tip = (label: string) =>
-    tooltip({
-      tier: "label",
-      side: "top",
-      label,
-    });
+  const tip = (label: string) => tooltip({ tier: "label", side: "top", label });
   const toggle = (target: Parameters<typeof navigate>[0]) =>
     navigate(_props.page === target ? "chat" : target);
   return (
@@ -730,31 +703,29 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
 export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const translationDictionary = useTranslationDictionary();
   const _value2 = createMemo(() => _props5.snapshot);
+  const chatTranscript = createMemo(() => _value2().transcript);
+  const records = createMemo(() => chatTranscript().records);
+  const running = createMemo(() => chatTranscript().running);
+  const revision = createMemo(() => chatTranscript().history?.revision);
+  const liveToEntry = createMemo(() => chatTranscript().liveToEntry);
   // Persistence replaces live IDs; keep the row owner so tool clocks survive.
   const liveIds = createMemo(
     () =>
       new Map(
-        Object.entries(_value2().transcript.liveToEntry).map(
-          ([liveId, entryId]) => [entryId, liveId],
-        ),
+        Object.entries(liveToEntry()).map(([liveId, entryId]) => [
+          entryId,
+          liveId,
+        ]),
       ),
   );
-  const dividers = createMemo(() =>
-    modelDividers(_value2().transcript.records),
-  );
-  const scheduled = createMemo(() =>
-    scheduledUsers(_value2().transcript.records),
-  );
-  const retried = createMemo(() =>
-    retriedAttempts(_value2().transcript.records),
-  );
+  const dividers = createMemo(() => modelDividers(records()));
+  const scheduled = createMemo(() => scheduledUsers(records()));
+  const retried = createMemo(() => retriedAttempts(records()));
   const hasConversation = createMemo(
-    () =>
-      !!_value2().transcript.history?.before ||
-      _value2().transcript.records.some(isVisibleRecord),
+    () => !!chatTranscript().history?.before || records().some(isVisibleRecord),
   );
   const observedRun = createMemo<boolean>(
-    (previous) => !!previous || _value2().transcript.running,
+    (previous) => !!previous || running(),
   );
   const readOnly = createMemo(() => _props5.snapshot.ready === false);
   const opening = useStore(
@@ -769,9 +740,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const rewind = useStore((s) => s.rewinds[_value2().info.id]);
   const cut = createMemo(() =>
     rewind()
-      ? _value2().transcript.records.findIndex(
-          (record) => record.entryId === rewind().entryId,
-        )
+      ? records().findIndex((record) => record.entryId === rewind().entryId)
       : -1,
   );
   const ja = useStore((s) => s.settings.language === "ja");
@@ -806,15 +775,10 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   };
   const followOptimistic = () => resizeContent(true);
   // A new branch must not inherit a pending/retained viewport anchor.
-  createEffect(
-    createMemo(() => [_value2().transcript.history?.revision], {
-      equals: shallow,
-    }),
-    () => {
-      prependScroll = undefined;
-      retainedAnchor = undefined;
-    },
-  );
+  createEffect(revision, () => {
+    prependScroll = undefined;
+    retainedAnchor = undefined;
+  });
   onSettled(() => {
     const element = thread.current;
     if (!element) return;
@@ -824,9 +788,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     // Do not fight native wheel/touch/keyboard/scrollbar movement after a prepend.
     const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
     for (const event of events)
-      element.addEventListener(event, release, {
-        passive: true,
-      });
+      element.addEventListener(event, release, { passive: true });
     return () => {
       for (const event of events) element.removeEventListener(event, release);
     };
@@ -834,7 +796,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const preparePrepend = () => {
     if (!thread.current || thread.current.querySelector("[data-virtual-turns]"))
       return;
-    // A native wheel can move the viewport before its React scroll event lands.
+    // A native wheel can move the viewport before its scroll event lands.
     if (!isThreadAtBottom(thread.current)) view.follow = false;
     // Keep the same reader across batches, including asynchronous Markdown
     // growth between them. User input clears this anchor above.
@@ -862,40 +824,33 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     return sends
       .optimistic(snapshot.address)
       .filter(
-        (send) =>
-          !transcriptRequestIds(snapshot.transcript.records).has(
-            send.key.requestId,
-          ),
+        (send) => !transcriptRequestIds(records()).has(send.key.requestId),
       );
   });
+  const pendingRequestIds = createMemo(
+    () => pending().map((send) => send.key.requestId),
+    { equals: shallow },
+  );
   const sendPhase = createMemo<{
     idleSends: ReadonlySet<string>;
     starting: boolean;
   }>((previous) => {
-    const queued = pending(),
-      idleSends = new Set(previous?.idleSends);
-    if (!_value2().transcript.running)
-      for (const send of queued) idleSends.add(send.key.requestId);
+    const queued = pendingRequestIds(),
+      known = previous?.idleSends ?? new Set<string>(),
+      added = running() ? [] : queued.filter((id) => !known.has(id)),
+      idleSends = added.length ? new Set([...known, ...added]) : known;
     return {
       idleSends,
-      starting: queued.some((send) => idleSends.has(send.key.requestId)),
+      starting: queued.some((id) => idleSends.has(id)),
     };
   });
   const indexWork = untrack(() => createFinishedWorkIndex(isVisibleRecord));
   const work = createMemo(() =>
-    indexWork(
-      _value2().transcript.records,
-      _value2().transcript.running && !sendPhase().starting,
-      _value2().transcript.history?.revision,
-    ),
+    indexWork(records(), running() && !sendPhase().starting, revision()),
   );
   const indexFooters = untrack(createResponseFooterIndex);
   const footers = createMemo(() =>
-    indexFooters(
-      _value2().transcript.records,
-      _value2().transcript.running,
-      _value2().transcript.history?.revision,
-    ),
+    indexFooters(records(), running(), revision()),
   );
   const jump = useStore((s) =>
     s.jump?.sessionId === _value2().info.id ? s.jump : undefined,
@@ -905,7 +860,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       () => ({
         request: jump(),
         readOnly: readOnly(),
-        transcript: _value2().transcript,
+        transcript: chatTranscript(),
         hidden: paging.hiddenRecords,
         loading: paging.loadingHistory,
         error: paging.historyError,
@@ -922,11 +877,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       if (!request || state.readOnly || state.hidden) return;
       const finish = () =>
         useStore.setState((s) =>
-          s.jump?.nonce === request.nonce
-            ? {
-                jump: undefined,
-              }
-            : {},
+          s.jump?.nonce === request.nonce ? { jump: undefined } : {},
         );
       const index = transcript.records.findIndex(
         (record) => record.entryId === request.entryId,
@@ -937,22 +888,13 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
           return;
         }
         finish();
-        showNotice({
-          message: state.missing,
-          level: "info",
-        });
+        showNotice({ message: state.missing, level: "info" });
         return;
       }
       const range = state.ranges.get(index);
       if (range && !state.opened[range.key] && index !== range.final) {
         const key = range.key;
-        setOpenWork(
-          (open) =>
-            (view.work = {
-              ...open,
-              [key]: true,
-            }),
-        );
+        setOpenWork((open) => (view.work = { ...open, [key]: true }));
         return;
       }
       const id = transcript.records[index].id;
@@ -977,7 +919,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       element.scrollTop = view.top;
   });
   createEffect(
-    createMemo(() => [_value2().transcript, notices(), paging.hiddenRecords], {
+    createMemo(() => [chatTranscript(), notices(), paging.hiddenRecords], {
       equals: shallow,
     }),
     () => {
@@ -1000,19 +942,15 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     }
   >;
   type TurnRow = {
-    key: string;
     item: ChatItem;
     toggle: boolean;
   };
-  const rows = createMemo<TurnRow[]>(() => {
-    const transcript = _value2().transcript,
+  const rows = createMemo(() => {
+    const transcript = chatTranscript(),
       boundary = cut();
     const items = interleaveExtensionNotices(
       boundary >= 0
-        ? {
-            ...transcript,
-            records: transcript.records.slice(0, boundary),
-          }
+        ? { ...transcript, records: transcript.records.slice(0, boundary) }
         : transcript,
       notices() ?? [],
     );
@@ -1021,11 +959,10 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       ids = liveIds(),
       hidden = paging.hiddenRecords;
     const renderedWork = new Set<string>(),
-      result: TurnRow[] = [];
+      result = new Map<string, TurnRow>();
     for (const item of items) {
       if ("notice" in item) {
-        result.push({
-          key: item.notice.id,
+        result.set(item.notice.id, {
           item,
           toggle: false,
         });
@@ -1037,20 +974,16 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
         toggle = !!range && !renderedWork.has(range.key);
       if (toggle && range) renderedWork.add(range.key);
       else if (range && !opened[range.key] && index !== range.final) continue;
-      result.push({
-        key: ids.get(record.id) ?? record.id,
+      result.set(ids.get(record.id) ?? record.id, {
         item,
         toggle,
       });
     }
     return result;
   });
-  const rowKeys = createMemo(() => rows().map((row) => row.key), {
+  const rowKeys = createMemo(() => [...rows().keys()], {
     equals: shallow,
   });
-  const rowsByKey = createMemo(
-    () => new Map(rows().map((row) => [row.key, row])),
-  );
   const target = createMemo(() => {
     const request = jump();
     if (!request) return undefined;
@@ -1108,11 +1041,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
             onToggle={() => {
               const key = range().key;
               setOpenWork(
-                (open) =>
-                  (view.work = {
-                    ...open,
-                    [key]: !open[key],
-                  }),
+                (open) => (view.work = { ...open, [key]: !open[key] }),
               );
             }}
           />
@@ -1359,14 +1288,12 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                 thread={thread}
                 keys={rowKeys()}
                 inlineLimit={40}
-                renderRow={(props) => (
-                  <Turn row={rowsByKey().get(props.rowKey)} />
-                )}
+                renderRow={(props) => <Turn row={rows().get(props.rowKey)} />}
                 target={target()}
               />
             ) : (
-              <For each={rows()} keyed={(row) => row.key}>
-                {(row) => <Turn row={row()} />}
+              <For each={rowKeys()}>
+                {(key) => <Turn row={rows().get(key)} />}
               </For>
             )}
             <Show when={cut() >= 0 ? rewind() : undefined}>

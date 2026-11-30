@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { createSignal, For, onSettled } from "solid-js";
 import { FontPicker } from "./FontPicker";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
@@ -39,7 +38,7 @@ export function FontSettings() {
             ["codeFontFamily", translationDictionary()["Code font"]],
           ] as const
         }
-        keyed={([field, label]) => field}
+        keyed={([field]) => field}
       >
         {(_item, _index) => (
           <SettingsRow
@@ -52,11 +51,7 @@ export function FontSettings() {
               label={_item()[1]}
               value={settings()[_item()[0]]}
               fonts={fonts()}
-              onChange={(family) =>
-                updateSettings({
-                  [_item()[0]]: family,
-                })
-              }
+              onChange={(family) => updateSettings({ [_item()[0]]: family })}
             />
           </SettingsRow>
         )}

@@ -5,7 +5,6 @@ import {
   createSignal,
   For,
 } from "solid-js";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { GripVertical } from "./lucide";
@@ -27,10 +26,7 @@ export type PaneDrag = {
   active: boolean;
   drop?: ReturnType<typeof planPaneDrop>;
 };
-export type PaneLabel = {
-  project: string;
-  title: string;
-};
+export type PaneLabel = { project: string; title: string };
 export const paneRect = (bounds: PaneRect) => ({
   left: `${bounds.x * 100}%`,
   top: `${bounds.y * 100}%`,
@@ -174,7 +170,7 @@ export function PaneDropOverlay(_props: {
   });
   return (
     <div class="pane-drop-layout" aria-hidden="true">
-      <For each={paneGeometry(result()).panes} keyed={({ id, bounds }) => id}>
+      <For each={paneGeometry(result()).panes} keyed={({ id }) => id}>
         {(_item, _index) => {
           const _value = createMemo(() => _props.label(_item().id));
           return (
@@ -197,10 +193,7 @@ export function PaneDropOverlay(_props: {
 
       <div
         class="pane-drag-ghost"
-        style={{
-          left: `${_props.drag.x}px`,
-          top: `${_props.drag.y}px`,
-        }}
+        style={{ left: `${_props.drag.x}px`, top: `${_props.drag.y}px` }}
       >
         <GripVertical size={12} aria-hidden="true" />
         {_props.label(_props.drag.id).title}

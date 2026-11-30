@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import {
   createEffect,
   createMemo,
@@ -55,24 +53,12 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
     },
   );
   function cancel() {
-    rpc.send.cancelLogin({
-      loginId: _props.login.loginId,
-    });
-    useStore.setState({
-      login: undefined,
-    });
+    rpc.send.cancelLogin({ loginId: _props.login.loginId });
+    useStore.setState({ login: undefined });
   }
   function answer(answer: string) {
-    rpc.send.resolveLogin({
-      loginId: _props.login.loginId,
-      value: answer,
-    });
-    useStore.setState({
-      login: {
-        ..._props.login,
-        prompt: undefined,
-      },
-    });
+    rpc.send.resolveLogin({ loginId: _props.login.loginId, value: answer });
+    useStore.setState({ login: { ..._props.login, prompt: undefined } });
   }
   async function copy(text: string) {
     const loginId = _props.login.loginId;
@@ -191,9 +177,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                     class="accent-link"
                     type="button"
                     onClick={() =>
-                      rpc.send.openExternal({
-                        url: authUrl().url,
-                      })
+                      rpc.send.openExternal({ url: authUrl().url })
                     }
                   >
                     <ExternalLink size={13} />{" "}
@@ -232,9 +216,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                   class="accent-link"
                   type="button"
                   onClick={() =>
-                    rpc.send.openExternal({
-                      url: deviceCode().verificationUri,
-                    })
+                    rpc.send.openExternal({ url: deviceCode().verificationUri })
                   }
                 >
                   <ExternalLink size={13} />
@@ -313,11 +295,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
               <button
                 type="button"
                 class="accent-link"
-                onClick={() =>
-                  rpc.send.openExternal({
-                    url: link().url,
-                  })
-                }
+                onClick={() => rpc.send.openExternal({ url: link().url })}
               >
                 {link().label || translationDictionary()["More information"]}
                 <ExternalLink size={13} />

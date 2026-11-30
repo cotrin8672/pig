@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import { ProviderUsageView } from "./ProviderUsageView";
@@ -27,30 +26,22 @@ export function ProviderUsage() {
         .providerUsage()
         .then((providerUsage) => {
           if (live && useStore.getState().providerUsage === before)
-            useStore.setState({
-              providerUsage,
-            });
+            useStore.setState({ providerUsage });
         })
         .catch(() => {});
       const visibility = () =>
-        rpc.send.usageActive({
-          active: !document.hidden,
-        });
+        rpc.send.usageActive({ active: !document.hidden });
       visibility();
       document.addEventListener("visibilitychange", visibility);
       return () => {
         live = false;
         document.removeEventListener("visibilitychange", visibility);
-        rpc.send.usageActive({
-          active: false,
-        });
+        rpc.send.usageActive({ active: false });
       };
     },
   );
   createEffect(
-    createMemo(() => [entries().length], {
-      equals: shallow,
-    }),
+    createMemo(() => entries().length),
     () => {
       const _current3 = entries();
       if (!_current3.length) return;

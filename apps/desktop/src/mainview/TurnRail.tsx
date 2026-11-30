@@ -8,7 +8,6 @@ import {
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { TranscriptRecord } from "../shared/transcript";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Split } from "./lucide";
@@ -72,10 +71,7 @@ export function TurnRail(_props: {
   const hasRail = createMemo(() => turns().length >= 2);
   const [branching, setBranching] = createSignal(false);
   const [active, setActive] = createSignal(0);
-  const [open, setOpen] = createSignal<{
-    index: number;
-    top: number;
-  }>();
+  const [open, setOpen] = createSignal<{ index: number; top: number }>();
   const [selecting, setSelecting] = createSignal(false);
   let ticksRef: HTMLDivElement | null = null;
   let cardRef: HTMLDivElement | null = null;
@@ -113,12 +109,7 @@ export function TurnRail(_props: {
       previewTick = tick;
     }
     setOpen((old) =>
-      old?.index === index && old.top === top
-        ? old
-        : {
-            index,
-            top,
-          },
+      old?.index === index && old.top === top ? old : { index, top },
     );
   };
   const follow = () => {
@@ -156,10 +147,7 @@ export function TurnRail(_props: {
         return;
       }
       const listeners = new AbortController();
-      const options = {
-        capture: true,
-        signal: listeners.signal,
-      };
+      const options = { capture: true, signal: listeners.signal };
       let dragging = false;
       let hidden: boolean | undefined;
       const sync = () => {
@@ -342,9 +330,7 @@ export function TurnRail(_props: {
         setActive(current);
       };
       update();
-      element.addEventListener("scroll", update, {
-        passive: true,
-      });
+      element.addEventListener("scroll", update, { passive: true });
       const observer = new ResizeObserver(update);
       observer.observe(element);
       if (element.firstElementChild)
@@ -422,9 +408,7 @@ export function TurnRail(_props: {
                   const focus = (event: { currentTarget: HTMLElement }) => {
                     if (selecting()) return;
                     const tick = event.currentTarget;
-                    tick.scrollIntoView({
-                      block: "nearest",
-                    });
+                    tick.scrollIntoView({ block: "nearest" });
                     openTick(tick, tick.offsetTop + tick.offsetHeight / 2);
                   };
                   return (
@@ -464,9 +448,7 @@ export function TurnRail(_props: {
                       cardRef = element;
                     }}
                     class="turn-rail-card-anchor"
-                    style={{
-                      top: `${shown().top}px`,
-                    }}
+                    style={{ top: `${shown().top}px` }}
                   >
                     <div class="turn-rail-card ui-tooltip" data-side="left">
                       <For each={[shown().turn]} keyed={(turn) => turn.id}>

@@ -1,5 +1,4 @@
-/** @jsxImportSource @solidjs/web */
-import { ComponentProps } from "@solidjs/web";
+import type { ComponentProps } from "@solidjs/web";
 import { merge, omit } from "solid-js";
 import "./chat-text-area.css";
 export function ChatTextArea(_props: ComponentProps<"textarea">) {

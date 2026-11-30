@@ -230,10 +230,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       field.setSelectionRange(edit.start, edit.end);
       restoring = undefined;
     } else restoring = edit;
-    props.onRestore({
-      text: edit.text,
-      pastes: edit.pastes,
-    });
+    props.onRestore({ text: edit.text, pastes: edit.pastes });
   }
   function releaseEditor(continuing = false) {
     const previous = bound;
@@ -354,10 +351,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       if (ownerChanged && !continuing) {
         const view = views.get(next.key);
         if (view?.text === next.value) {
-          if (view.restoreFocus)
-            input.focus({
-              preventScroll: true,
-            });
+          if (view.restoreFocus) input.focus({ preventScroll: true });
           input.setSelectionRange(view.start, view.end);
           input.scrollTop = view.scrollTop;
           view.restoreFocus = false;

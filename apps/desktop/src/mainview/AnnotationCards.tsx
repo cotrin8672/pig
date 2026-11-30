@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, createSignal, For } from "solid-js";
 import type { DraftAnnotation } from "../shared/annotations";
 import { useAnnotationHighlight } from "./annotation-highlights";
@@ -9,11 +7,7 @@ import { Quote, X } from "./lucide";
 import { clipTooltipText, useTooltip } from "./Tooltip";
 
 type Card = Omit<DraftAnnotation, "id">;
-function DraftChip(
-  _props: DraftAnnotation & {
-    onRemove(id: string): void;
-  },
-) {
+function DraftChip(_props: DraftAnnotation & { onRemove(id: string): void }) {
   const translationDictionary = useTranslationDictionary();
   const ref = useAnnotationHighlight(() => _props.id);
   const tip = useTooltip();

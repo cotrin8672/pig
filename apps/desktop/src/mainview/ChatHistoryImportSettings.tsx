@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, createSignal, For, onSettled, untrack } from "solid-js";
 import type {
   ChatHistoryItem,
@@ -39,32 +37,16 @@ const projectName = (path: string) =>
   path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 function discard() {
   rpc.send.discardChatHistory();
-  useStore.setState({
-    chatHistoryFile: undefined,
-  });
+  useStore.setState({ chatHistoryFile: undefined });
 }
 function load(source: Source) {
   const requestId = crypto.randomUUID();
   if (source === "file") {
-    useStore.setState({
-      chatHistoryFile: {
-        requestId,
-      },
-    });
-    rpc.send.chooseChatHistory({
-      requestId,
-    });
+    useStore.setState({ chatHistoryFile: { requestId } });
+    rpc.send.chooseChatHistory({ requestId });
   } else {
-    useStore.setState({
-      chatHistoryFile: {
-        requestId,
-        source,
-      },
-    });
-    rpc.send.listChatHistory({
-      requestId,
-      source,
-    });
+    useStore.setState({ chatHistoryFile: { requestId, source } });
+    rpc.send.listChatHistory({ requestId, source });
   }
 }
 
@@ -239,14 +221,9 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
     const previewId = _props.preview.id,
       ids = count() === total() ? null : [...selected()],
       text = getTranslationDictionary();
-    useStore.setState({
-      chatHistoryImporting: true,
-    });
+    useStore.setState({ chatHistoryImporting: true });
     try {
-      const result = await rpc.request.importChatHistory({
-        previewId,
-        ids,
-      });
+      const result = await rpc.request.importChatHistory({ previewId, ids });
       // Success is visible in the list itself; only failures need a notice.
       if (result.failed)
         showNotice({
@@ -263,9 +240,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
     } catch (error) {
       showError(error);
     } finally {
-      useStore.setState({
-        chatHistoryImporting: false,
-      });
+      useStore.setState({ chatHistoryImporting: false });
     }
   }
   return (
@@ -291,7 +266,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
               {translationDictionary().historyAllProjects(total())}
             </option>
 
-            <For each={projectCounts()} keyed={([path, n]) => path}>
+            <For each={projectCounts()} keyed={([path]) => path}>
               {(_item, _index) => (
                 <option value={_item()[0]}>
                   {projectName(_item()[0])} ({_item()[1]})

@@ -10,18 +10,6 @@ export const FolderPlusCorner = createLucideIcon("FolderPlusCorner", [
       key: "folder",
     },
   ],
-  [
-    "path",
-    {
-      d: "M18 14v6",
-      key: "plus-v",
-    },
-  ],
-  [
-    "path",
-    {
-      d: "M15 17h6",
-      key: "plus-h",
-    },
-  ],
+  ["path", { d: "M18 14v6", key: "plus-v" }],
+  ["path", { d: "M15 17h6", key: "plus-h" }],
 ]);

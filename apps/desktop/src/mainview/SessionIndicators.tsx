@@ -10,10 +10,7 @@ import { AppWindow, type LucideIcon, Tag } from "./lucide";
 import { useStore } from "./store";
 import "./session-indicators.css";
 type Section = "status" | "widgets";
-const icons: Record<Section, LucideIcon> = {
-  status: Tag,
-  widgets: AppWindow,
-};
+const icons: Record<Section, LucideIcon> = { status: Tag, widgets: AppWindow };
 const count = (status: ExtensionStatus | undefined, section: Section) =>
   (section === "status" ? status?.statuses : status?.widgets)?.length ?? 0;
 

@@ -71,15 +71,9 @@ export function SessionTitleSettings() {
                   model ? modelKey(model) : null,
                   (sessionTitleModel) =>
                     useStore.setState((s) => ({
-                      bootstrap: {
-                        ...s.bootstrap,
-                        sessionTitleModel,
-                      },
+                      bootstrap: { ...s.bootstrap, sessionTitleModel },
                     })),
-                  () =>
-                    rpc.request.setSessionTitleModel({
-                      model,
-                    }),
+                  () => rpc.request.setSessionTitleModel({ model }),
                 );
               }}
             />

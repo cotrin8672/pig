@@ -18,6 +18,25 @@ React互換root・hook facade・VDOM bridgeは使わない。
   選択pin・履歴prepend・行計測の契約を維持し、異なるAPIへの置換で処理を増やさない。
   数行のDOM購読を隠すためだけの新しい依存は追加しない。
 
+## 移行差分の冗長化
+
+`f4507ad` 時点の本番差分は `1abdfd5` 比で7,741行増だった。同じBabel printerに
+旧・新ソースを通すと差は3,480行で、4,261行分の差には展開・折り返しが寄与していた。
+これは書式の影響を測る比較であり、4,261行の処理が不要だという意味ではない。
+
+追加整理では本番TS/JSをさらに1,518行削減し、残差は6,223行増になった。
+同printerでの差は3,165行、元の行数との差は3,058行。残差を一括して
+「Solidに必要な実装」とは扱わない。
+
+- 元のレイアウトを復元した73ファイル・1,043行は、変更前後のASTとコメントの一致を検査した。
+  実ロジックの削除とは別集計にし、行幅変更・機能削除・ファイル移動で数字を減らさない。
+- identity用の一覧・オブジェクト、namespaceだけのmemo、単一依存配列、私有refオブジェクト、
+  静的resourceのmemo/effect、状態を書き戻すeffectを除去する。
+- 候補を仮想scrollごとに全件Map化する処理と、snapshot metadata変更での履歴再走査を止め、
+  チャット行の正本を1個のMapにする。同期的な二重送信防止・非同期応答のowner検証は残す。
+- Streamdown 2.8.1の公開exportはrootとCSSのみで、rootはReactに依存する。
+  純粋splitterの深い非公開importやSolid 1 wrapperで代替せず、必要な純粋処理とlicenseを保持する。
+
 - 状態はZustandのvanilla APIを購読し、Solidのaccessorで読む。
 - カスタムrendererもアプリと同じSolidのclient runtimeを使う。React renderer ABIはサポートしない。
 - Markdownは既存のremark/rehype/KaTeX処理からHASTを受け取り、ネイティブDOMとして描画する。

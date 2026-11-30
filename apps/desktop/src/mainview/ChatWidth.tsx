@@ -1,5 +1,4 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
+import { createSignal, For, onSettled } from "solid-js";
 import { clampChatWidth, DEFAULT_CHAT_WIDTH } from "../shared/chat-width";
 import { useTranslationDictionary } from "./i18n";
 import { updateUiPreferences } from "./rpc";
@@ -51,9 +50,7 @@ export function useChatWidth() {
         chatWidth !==
         (useStore.getState().bootstrap.desktop.chatWidth ?? DEFAULT_CHAT_WIDTH)
       )
-        updateUiPreferences({
-          chatWidth,
-        });
+        updateUiPreferences({ chatWidth });
     },
   };
 }
@@ -62,34 +59,24 @@ export function ChatWidthHandles(_props: {
   onChange: (width: number) => void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  let drag: WidthDrag | null | null = null;
+  let drag: WidthDrag | null = null;
   const [dragging, setDragging] = createSignal(false);
-  const preview = createMemo(() =>
-    frameTask(() => {
-      const current = drag;
-      if (current?.next === undefined) return;
-      current.painted = `${current.next}px`;
-      for (const shell of shells)
-        shell.style.setProperty("--chat-width", current.painted);
-    }),
-  );
-  createEffect(
-    createMemo(() => [preview()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = preview();
-      return () => {
-        _current.dispose();
-        clearPreview(drag);
-      };
-    },
-  );
+  const preview = frameTask(() => {
+    const current = drag;
+    if (current?.next === undefined) return;
+    current.painted = `${current.next}px`;
+    for (const shell of shells)
+      shell.style.setProperty("--chat-width", current.painted);
+  });
+  onSettled(() => () => {
+    preview.dispose();
+    clearPreview(drag);
+  });
   const finish = (pointerId: number, x?: number) => {
     const current = drag;
     if (current?.pointerId !== pointerId) return;
     drag = null;
-    preview().dispose();
+    preview.dispose();
     clearPreview(current);
     setDragging(false);
     if (x !== undefined && (current.next !== undefined || x !== current.x))
@@ -133,7 +120,7 @@ export function ChatWidthHandles(_props: {
               const next = dragWidth(current, event.clientX);
               if (next === current.next) return;
               current.next = next;
-              preview().schedule();
+              preview.schedule();
             }}
             onPointerUp={(event) => finish(event.pointerId, event.clientX)}
             onLostPointerCapture={(event) => finish(event.pointerId)}

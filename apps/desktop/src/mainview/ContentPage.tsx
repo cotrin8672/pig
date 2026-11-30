@@ -1,5 +1,4 @@
-/** @jsxImportSource @solidjs/web */
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowLeft } from "./lucide";
 import { navigate } from "./navigation";

@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ChatRenderData, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import { createMemo } from "solid-js";

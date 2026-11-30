@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, merge } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowUp, Play, Square } from "./lucide";

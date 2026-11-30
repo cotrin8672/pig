@@ -39,6 +39,7 @@ export function createVirtualizer<T extends HTMLElement>(
       observeElementRect,
       observeElementOffset,
       scrollToFn: elementScroll,
+      useAnimationFrameWithResizeObserver: true,
       ...value,
       onChange(instance: Virtualizer<HTMLElement, T>, sync: boolean) {
         value.onChange?.(instance, sync);

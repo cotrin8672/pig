@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 /** Referenced from a large surface's backdrop-filter: raises the blurred backdrop
  * to full alpha so sharp content behind the transparent window cannot leak. */
 export function SolidBlurFilter(_props: { id: string }) {

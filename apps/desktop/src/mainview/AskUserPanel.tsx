@@ -1,10 +1,8 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { AskAnswer, AskQuestion } from "../shared/ask-user";
 import type { UIReply, UIRequest } from "../shared/extension-ui";
 import type { SessionAddress } from "../shared/runtime-contract";
 import { sameAddress } from "./chat-snapshot";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Check, MessageCircleQuestion } from "./lucide";
@@ -15,21 +13,10 @@ import { SolidBlurFilter } from "./SolidBlurFilter";
 import { showError, useStore } from "./store";
 import { uiKey, validReply } from "./ui-request-state";
 import "./agent-tools.css";
-type Ask = Extract<
-  UIRequest,
-  {
-    kind: "ask";
-  }
->;
+type Ask = Extract<UIRequest, { kind: "ask" }>;
 /** `text` is the free answer, or the comment once an option is picked. */
-type Draft = {
-  picked: string[];
-  text: string;
-};
-const empty: Draft = {
-  picked: [],
-  text: "",
-};
+type Draft = { picked: string[]; text: string };
+const empty: Draft = { picked: [], text: "" };
 function answerOf(
   entry: AskQuestion,
   draft: Draft,
@@ -40,17 +27,10 @@ function answerOf(
     return {
       kind: "selection",
       selections: draft.picked,
-      ...(allowComment && text
-        ? {
-            comment: text,
-          }
-        : {}),
+      ...(allowComment && text ? { comment: text } : {}),
     };
   if (text && (entry.allowFreeform || !entry.options.length))
-    return {
-      kind: "freeform",
-      text,
-    };
+    return { kind: "freeform", text };
 }
 
 /**
@@ -78,17 +58,13 @@ export function AskUserPanel(_props: { address: SessionAddress }) {
 }
 export function AskForm(_props2: { request: Ask }) {
   const translationDictionary = useTranslationDictionary();
-  const agentToolTranslations = createMemo(
-    () => translationDictionary().agentTools,
-  );
+  const agentToolTranslations = () => translationDictionary().agentTools;
   const [drafts, setDrafts] = createSignal<Draft[]>(
     (() => _props2.request.questions.map(() => empty))(),
   );
   const [step, setStep] = createSignal(0);
   const [submitting, setSubmitting] = createSignal(false);
-  const sent = {
-    current: false,
-  };
+  let sent = false;
   const total = createMemo(() => _props2.request.questions.length);
   const answersOf = (list: Draft[]) =>
     _props2.request.questions.map((entry, i) =>
@@ -102,13 +78,13 @@ export function AskForm(_props2: { request: Ask }) {
   );
   const complete = createMemo(() => answers().every(Boolean));
   async function reply(answer: UIReply) {
-    if (sent.current || !validReply(_props2.request, answer)) return;
-    sent.current = true;
+    if (sent || !validReply(_props2.request, answer)) return;
+    sent = true;
     setSubmitting(true);
     try {
       await rpc.request.resolveExtensionUI(answer);
     } catch (failure) {
-      sent.current = false;
+      sent = false;
       setSubmitting(false);
       showError(failure);
     }
@@ -119,28 +95,19 @@ export function AskForm(_props2: { request: Ask }) {
       kind: "ask",
       value: value as AskAnswer[],
     });
-  const cancel = () =>
-    void reply({
-      ..._props2.request,
-      kind: "cancel",
-    });
+  const cancel = () => void reply({ ..._props2.request, kind: "cancel" });
   createEffect(
-    createMemo(() => [_props2.request], {
-      equals: shallow,
-    }),
+    createMemo(() => _props2.request, { equals: Object.is }),
     () => {
       const _current = _props2.request;
       if (_current.expiresAt === undefined) return;
       // Deadline is cancellation, as for every other extension dialog.
       const timer = setTimeout(
         () => {
-          if (sent.current) return;
-          sent.current = true;
+          if (sent) return;
+          sent = true;
           void rpc.request
-            .resolveExtensionUI({
-              ..._current,
-              kind: "cancel",
-            })
+            .resolveExtensionUI({ ..._current, kind: "cancel" })
             .catch(showError);
         },
         Math.max(0, _current.expiresAt - Date.now()),
@@ -194,15 +161,8 @@ export function AskForm(_props2: { request: Ask }) {
     >
       {/* Panels in other panes repeat the same filter; any copy resolves. */}
       <SolidBlurFilter id="ask-panel-solid" />
-      <For
-        each={[
-          {
-            key: step(),
-          },
-        ]}
-        keyed={(_identity2) => _identity2.key}
-      >
-        {() => (
+      <Show when={`question:${step()}`} keyed>
+        {(_boundary) => (
           <fieldset disabled={submitting()}>
             {/* The question is the header: no separate title row. */}
             <legend>
@@ -252,7 +212,7 @@ export function AskForm(_props2: { request: Ask }) {
             </div>
           </fieldset>
         )}
-      </For>
+      </Show>
       {/* Text field and actions share one row. */}
       <div class="ask-panel-actions">
         {(free() || _props2.request.allowComment) && (

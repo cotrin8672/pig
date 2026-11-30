@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ChatRendererProps } from "@pig/chat-renderers";
 import { createMemo } from "solid-js";
 import type { TranscriptRecord } from "../shared/transcript";

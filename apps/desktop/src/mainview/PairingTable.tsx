@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, createSignal, For } from "solid-js";
 import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
@@ -84,18 +82,9 @@ export function PairingTable(p: {
           value={filter()}
           onChange={setFilter}
           options={[
-            {
-              value: "all",
-              label: "すべて",
-            },
-            {
-              value: "out",
-              label: "接続先",
-            },
-            {
-              value: "in",
-              label: "接続元",
-            },
+            { value: "all", label: "すべて" },
+            { value: "out", label: "接続先" },
+            { value: "in", label: "接続元" },
           ]}
         />
         <span class="table-spacer" />

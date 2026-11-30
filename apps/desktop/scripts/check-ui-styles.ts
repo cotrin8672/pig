@@ -32,6 +32,8 @@ export async function checkUiStyles() {
           "native-jsx-list",
           "redundant-jsx-expression",
           "native-once-settled",
+          "single-effect-dependency-array",
+          "singleton-key-projection",
         ].includes(issue.rule),
       ),
     );

@@ -6,6 +6,7 @@ import {
   createUniqueId,
   For,
   onSettled,
+  Show,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import { composerAction } from "../shared/keymap";
@@ -36,7 +37,6 @@ import { attachmentReads, clipboardFiles } from "./composer-attachments";
 import { composerHistory } from "./composer-input-history";
 import { createDraftMirror } from "./draft-mirror";
 import { drafts, emptyContent, expandedDraft } from "./draft-store";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { useTranslationDictionary } from "./i18n";
@@ -103,13 +103,12 @@ export function Composer(_props: {
     disposed = true;
   });
   const keybindings = useStore((s) => s.settings.keybindings);
-  const _value = useStore((s) => s.bootstrap);
+  const availableModels = useStore((s) => s.bootstrap.models);
+  const disabledModels = useStore((s) => s.bootstrap.disabledModels);
   const catalog = createMemo(
-    () => _props.snapshot.modelCatalog ?? _value().models,
+    () => _props.snapshot.modelCatalog ?? availableModels(),
   );
-  const models = createMemo(() =>
-    filterModels(catalog(), _value().disabledModels),
-  );
+  const models = createMemo(() => filterModels(catalog(), disabledModels()));
   const slashAddress = createMemo(
     () => ({
       hostId: _value2().address.hostId,
@@ -148,10 +147,8 @@ export function Composer(_props: {
         setStopping((current) => (current === owner ? undefined : current));
       });
   }
-  const nextPaste = {
-    current: 1,
-  };
-  const expanded = createMemo(() => expandedDraft(draft().content));
+  let nextPaste = 1;
+  const expanded = createMemo(() => expandedDraft(_value3()));
   const sendTick = createExternal(sends.subscribe, sends.getTick);
   const admitted = createMemo(() => isSendAdmitted(sendState()));
   // Queued steering is already accepted; do not wait for it to enter history.
@@ -190,10 +187,7 @@ export function Composer(_props: {
   const [commandState, setCommandState] = createSignal<{
     key: string;
     commands: SlashCommand[];
-  }>({
-    key: "",
-    commands: [],
-  });
+  }>({ key: "", commands: [] });
   const commands = createMemo(() =>
     commandState().key === key() ? commandState().commands : [],
   );
@@ -222,11 +216,7 @@ export function Composer(_props: {
     owner: string;
     query: string;
     items: SlashArgument[];
-  }>({
-    owner: "",
-    query: "",
-    items: [],
-  });
+  }>({ owner: "", query: "", items: [] });
   const context = createMemo(() =>
     selection().key === key() && focused() && !composing() && !dismissed()
       ? slashContext(_value3().text, selection().start, selection().end)
@@ -250,46 +240,23 @@ export function Composer(_props: {
   const [mentionState, setMentionState] = createSignal<{
     key: string;
     query: string;
-    items: {
-      path: string;
-      directory: boolean;
-    }[];
-  }>({
-    key: "",
-    query: "",
-    items: [],
-  });
+    items: { path: string; directory: boolean }[];
+  }>({ key: "", query: "", items: [] });
   createEffect(
-    createMemo(() => [mentionQuery(), mentionPrefix(), cwd(), key()], {
+    createMemo(() => [mentionQuery(), mentionPrefix(), cwd(), key()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current = mentionPrefix(),
-        _current2 = cwd(),
-        _current3 = key(),
-        _current4 = mentionQuery();
-      if (_current === undefined) return;
+    ([currentQuery, searchPrefix, directory, owner]) => {
+      if (searchPrefix === undefined) return;
       let live = true;
       void rpc.request
-        .searchProjectPaths({
-          cwd: _current2,
-          query: _current,
-        })
+        .searchProjectPaths({ cwd: directory, query: searchPrefix })
         .then((items) => {
-          if (live)
-            setMentionState({
-              key: _current3,
-              query: _current4,
-              items,
-            });
+          if (live) setMentionState({ key: owner, query: currentQuery, items });
         })
         .catch((error) => {
           if (!live) return;
-          setMentionState({
-            key: _current3,
-            query: _current4,
-            items: [],
-          });
+          setMentionState({ key: owner, query: currentQuery, items: [] });
           showError(error);
         });
       return () => {
@@ -313,11 +280,7 @@ export function Composer(_props: {
         : rpc.request.listSlashCommands(address);
       void request
         .then((commands) => {
-          if (live)
-            setCommandState({
-              key: owner,
-              commands,
-            });
+          if (live) setCommandState({ key: owner, commands });
         })
         .catch((error) => {
           if (live) showSessionReadError(error);
@@ -344,46 +307,40 @@ export function Composer(_props: {
   );
   createEffect(
     createMemo(
-      () => [
-        query(),
-        name(),
-        prefix(),
-        hasExtension(),
-        slashAddress(),
-        argumentOwner(),
-      ],
+      () =>
+        [
+          query(),
+          name(),
+          prefix(),
+          hasExtension(),
+          slashAddress(),
+          argumentOwner(),
+        ] as const,
       {
         equals: shallow,
       },
     ),
-    () => {
-      const _current1 = name(),
-        _current10 = prefix(),
-        _current11 = hasExtension(),
-        _current12 = slashAddress(),
-        _current13 = argumentOwner(),
-        _current14 = query();
+    ([currentQuery, currentName, currentPrefix, extension, address, owner]) => {
       let live = true;
-      if (_current1 !== undefined && _current10 !== undefined && _current11) {
+      if (
+        currentName !== undefined &&
+        currentPrefix !== undefined &&
+        extension
+      ) {
         void rpc.request
           .completeSlashArguments({
-            ..._current12,
-            name: _current1,
-            argumentPrefix: _current10,
+            ...address,
+            name: currentName,
+            argumentPrefix: currentPrefix,
           })
           .then((items) => {
-            if (live)
-              setArgumentState({
-                owner: _current13,
-                query: _current14,
-                items,
-              });
+            if (live) setArgumentState({ owner, query: currentQuery, items });
           })
           .catch((error) => {
             if (!live) return;
             setArgumentState({
-              owner: _current13,
-              query: _current14,
+              owner,
+              query: currentQuery,
               items: [],
             });
             showSessionReadError(error);
@@ -437,9 +394,9 @@ export function Composer(_props: {
   );
   createEffect(active, (index) => {
     if (index >= 0)
-      document.getElementById(`${listId}-${index}`)?.scrollIntoView({
-        block: "nearest",
-      });
+      document
+        .getElementById(`${listId}-${index}`)
+        ?.scrollIntoView({ block: "nearest" });
   });
   const extensionSend = createMemo(
     () =>
@@ -527,10 +484,7 @@ export function Composer(_props: {
       dismiss = currentContext.kind === "argument";
     }
     const { text: next, cursor } = completion;
-    drafts.edit(_value2().address, (content) => ({
-      ...content,
-      text: next,
-    }));
+    drafts.edit(_value2().address, (content) => ({ ...content, text: next }));
     setSelection({
       key: key(),
       start: cursor,
@@ -594,12 +548,7 @@ export function Composer(_props: {
       drafts.edit(address, () => emptyContent());
       runCompaction(compact.instructions, () =>
         drafts.edit(address, (content) =>
-          content.text
-            ? content
-            : {
-                ...content,
-                text,
-              },
+          content.text ? content : { ...content, text },
         ),
       );
       return;
@@ -628,12 +577,7 @@ export function Composer(_props: {
   function runCompaction(instructions?: string, onError?: () => void) {
     const address = slashAddress();
     void ensureSessionRuntime(address)
-      .then(() =>
-        rpc.request.compactSession({
-          ...address,
-          instructions,
-        }),
-      )
+      .then(() => rpc.request.compactSession({ ...address, instructions }))
       .catch((error) => {
         onError?.();
         showError(error);
@@ -641,10 +585,7 @@ export function Composer(_props: {
   }
   function attach(files: File[]) {
     attachmentReads.startFiles(_value2().address, files, (name, data) =>
-      rpc.request.storeAttachment({
-        name,
-        data,
-      }),
+      rpc.request.storeAttachment({ name, data }),
     );
   }
   const steering = createMemo(() => {
@@ -695,10 +636,7 @@ export function Composer(_props: {
               ...content,
               annotations: [
                 ...(content.annotations ?? []),
-                {
-                  id,
-                  ...annotation,
-                },
+                { id, ...annotation },
               ],
             }));
             textareaRef.current?.focus();
@@ -766,15 +704,8 @@ export function Composer(_props: {
           toolbar={
             <>
               <div class="composer-session">
-                <For
-                  each={[
-                    {
-                      key: key(),
-                    },
-                  ]}
-                  keyed={(_identity) => _identity.key}
-                >
-                  {() => (
+                <Show when={key()} keyed>
+                  {(_boundary) => (
                     <SessionPanel
                       sessionId={_value2().address.sessionId}
                       state={_props.snapshot.sessionUI}
@@ -789,7 +720,7 @@ export function Composer(_props: {
                       onReload={reloadAdapters}
                     />
                   )}
-                </For>
+                </Show>
                 <SessionIndicators address={_value2().address} />
               </div>
               <div class="composer-pickers">
@@ -1062,14 +993,14 @@ export function Composer(_props: {
                 return;
               }
               if (!shouldCollapse(pasted)) return;
-              let id = nextPaste.current++;
+              let id = nextPaste++;
               while (
                 _value3().text.includes(makeMarker(id, pasted)) ||
                 _value3().pastes.some(
                   (paste) => paste.marker === makeMarker(id, pasted),
                 )
               )
-                id = nextPaste.current++;
+                id = nextPaste++;
               const marker = makeMarker(id, pasted);
               const textarea = event.currentTarget;
               const {
@@ -1089,11 +1020,7 @@ export function Composer(_props: {
                 text: next.text,
                 pastes: [
                   ...content.pastes,
-                  {
-                    id: crypto.randomUUID(),
-                    marker,
-                    text: pasted,
-                  },
+                  { id: crypto.randomUUID(), marker, text: pasted },
                 ],
               }));
               restoreCaret(

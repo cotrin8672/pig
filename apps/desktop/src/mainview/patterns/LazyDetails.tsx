@@ -9,7 +9,6 @@ import {
   useContext,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "../element-attributes";
 export const DisclosureContext = createContext<
   Accessor<{
@@ -17,10 +16,7 @@ export const DisclosureContext = createContext<
     scope: string;
     reveal: number;
   }>
->(() => ({
-  scope: "",
-  reveal: 0,
-}));
+>(() => ({ scope: "", reveal: 0 }));
 
 /** Only small view state survives navigation, never the body DOM. */
 export function DisclosureScope(_props: {

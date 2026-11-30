@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import {
   createEffect,
   createMemo,
@@ -38,15 +37,13 @@ export function RemotePairing() {
   const [copied, setCopied] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  const revision = {
-    current: 0,
-  };
+  let revision = 0;
   let alive = true,
     acting = false,
     connectInputRevision = 0;
   onCleanup(() => {
     alive = false;
-    ++revision.current;
+    ++revision;
   });
   createEffect(
     createMemo(
@@ -57,9 +54,7 @@ export function RemotePairing() {
     ),
     ({ requested, pairingStatus }) => {
       if (requested && pairingStatus) {
-        useStore.setState({
-          pairingConnectRequested: false,
-        });
+        useStore.setState({ pairingConnectRequested: false });
         if (pairingStatus.available) {
           ++connectInputRevision;
           setJobId(
@@ -74,16 +69,16 @@ export function RemotePairing() {
     },
   );
   const refresh = async () => {
-    const ticket = ++revision.current;
+    const ticket = ++revision;
     try {
       const nextStatus = await rpc.request.pairingStatus();
-      if (alive && ticket === revision.current) {
+      if (alive && ticket === revision) {
         setStatus(nextStatus);
         setFailed(false);
       }
       return nextStatus;
     } catch (error) {
-      if (alive && ticket === revision.current) setFailed(true);
+      if (alive && ticket === revision) setFailed(true);
       throw error;
     }
   };
@@ -104,7 +99,7 @@ export function RemotePairing() {
       void update();
       return () => {
         active = false;
-        ++revision.current;
+        ++revision;
         clearTimeout(timer);
       };
     },
@@ -175,33 +170,14 @@ export function RemotePairing() {
           })),
         ]}
         setAllow={(allow) =>
-          void act(() =>
-            rpc.request.pairingSetAllow({
-              allow,
-            }),
-          )
+          void act(() => rpc.request.pairingSetAllow({ allow }))
         }
         removeHost={(id) =>
-          void act(() =>
-            rpc.request.pairingRemoveHost({
-              id,
-            }),
-          )
+          void act(() => rpc.request.pairingRemoveHost({ id }))
         }
-        removeDevice={(id) =>
-          void act(() =>
-            rpc.request.pairingRevoke({
-              id,
-            }),
-          )
-        }
+        removeDevice={(id) => void act(() => rpc.request.pairingRevoke({ id }))}
         rename={(id, name) =>
-          void act(() =>
-            rpc.request.pairingRename({
-              id,
-              name,
-            }),
-          )
+          void act(() => rpc.request.pairingRename({ id, name }))
         }
         openInvite={() =>
           void act(async () => {
@@ -216,13 +192,7 @@ export function RemotePairing() {
             }
             const result = await rpc.request.pairingInvite();
             if (!alive) return;
-            setStatus(
-              (old) =>
-                old && {
-                  ...old,
-                  invite: result,
-                },
-            );
+            setStatus((old) => old && { ...old, invite: result });
             setDialog("invite");
           })
         }

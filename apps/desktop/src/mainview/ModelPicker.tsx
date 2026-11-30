@@ -26,7 +26,6 @@ import {
 import { EffortChip } from "./EffortChip";
 import { EffortPicker } from "./EffortPicker";
 import { EffortSlider } from "./EffortSlider";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -112,10 +111,7 @@ export const ModelPicker = function ModelPicker(_props: {
   const current = createMemo<ModelSelection>(
     () =>
       _props.selection ??
-      _props.snapshot ?? {
-        effort: "off",
-        effortLevels: [],
-      },
+      _props.snapshot ?? { effort: "off", effortLevels: [] },
   );
   const bootstrap = useStore((state) => state.bootstrap);
   const fastMode = useStore((state) => state.settings.fastMode);
@@ -135,10 +131,7 @@ export const ModelPicker = function ModelPicker(_props: {
   const choices = createMemo(() =>
     sources().flatMap((source) =>
       source.configured
-        ? source.models.map((model) => ({
-            source,
-            model,
-          }))
+        ? source.models.map((model) => ({ source, model }))
         : [],
     ),
   );
@@ -271,35 +264,42 @@ export const ModelPicker = function ModelPicker(_props: {
   const virtual = createMemo(
     () => present() && visible().length > 80 && !locked(),
   );
+  const choiceKeys = createMemo(() =>
+    virtual() ? visible().map(choiceKey) : [],
+  );
   const {
     list: rows,
     items: virtualRows,
     totalSize,
   } = createVirtualizer<HTMLDivElement>(() => {
     const choices = visible();
+    const keys = choiceKeys();
     const element = list();
     return {
       enabled: virtual(),
       count: choices.length,
       getScrollElement: () => element,
-      getItemKey: (index) => choiceKey(choices[index]),
+      getItemKey: (index) => keys[index],
       estimateSize: () => 32,
       overscan: 5,
     };
   });
   const windowRows = createMemo(() => (virtual() ? virtualRows() : undefined));
+  const choicesByKey = createMemo(() =>
+    virtual()
+      ? new Map(
+          visible().map(
+            (choice, index) => [choiceKeys()[index], choice] as const,
+          ),
+        )
+      : undefined,
+  );
   const displayRows = createMemo(() => {
     const window = windowRows();
-    if (!window)
-      return visible().map((choice, index) => ({
-        index,
-        choice,
-      }));
-    const choices = new Map(
-      visible().map((choice) => [choiceKey(choice), choice] as const),
-    );
+    if (!window) return visible().map((choice, index) => ({ index, choice }));
+    const choices = choicesByKey();
     return window.flatMap((row) => {
-      const choice = choices.get(String(row.key));
+      const choice = choices?.get(String(row.key));
       return choice
         ? [
             {
@@ -310,9 +310,7 @@ export const ModelPicker = function ModelPicker(_props: {
         : [];
     });
   });
-  const focusRow = {
-    current: false,
-  };
+  let focusRow = false;
   createEffect(
     createMemo(
       () => [open(), activeIndex(), virtual(), list(), visible()] as const,
@@ -322,16 +320,11 @@ export const ModelPicker = function ModelPicker(_props: {
     ),
     ([opened, index, isVirtual, element]) => {
       if (opened && index >= 0 && element) {
-        if (isVirtual)
-          rows.scrollToIndex(index, {
-            align: "auto",
-          });
+        if (isVirtual) rows.scrollToIndex(index, { align: "auto" });
         else
           element
             .querySelector(`[data-model-index="${index}"]`)
-            ?.scrollIntoView({
-              block: "nearest",
-            });
+            ?.scrollIntoView({ block: "nearest" });
       }
     },
   );
@@ -357,11 +350,9 @@ export const ModelPicker = function ModelPicker(_props: {
           `[data-model-index="${index}"]`,
         );
         updateMarquee(option);
-        if (option && focusRow.current) {
-          option.focus({
-            preventScroll: true,
-          });
-          focusRow.current = false;
+        if (option && focusRow) {
+          option.focus({ preventScroll: true });
+          focusRow = false;
         }
       }
     },
@@ -412,14 +403,7 @@ export const ModelPicker = function ModelPicker(_props: {
     search?.focus();
   }
   return (
-    <details
-      class="picker model-picker"
-      ref={ref}
-      onToggle={() => {
-        toggle();
-        if (open()) search?.focus();
-      }}
-    >
+    <details class="picker model-picker" ref={ref} onToggle={toggle}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Native summary is keyboard-interactive. */}
       <summary
         class="picker-trigger"
@@ -498,7 +482,7 @@ export const ModelPicker = function ModelPicker(_props: {
                       visible().length) %
                     visible().length;
                   setHighlight(next);
-                  focusRow.current = target.matches(".model-option");
+                  focusRow = target.matches(".model-option");
                 }
                 if (event.key === "Enter" && target === search) {
                   event.preventDefault();
@@ -542,11 +526,7 @@ export const ModelPicker = function ModelPicker(_props: {
                   aria-label={translationDictionary()["Fast mode"]}
                   aria-pressed={attributeValue(fastMode())}
                   disabled={!current().model?.fastMode}
-                  onClick={() =>
-                    updateSettings({
-                      fastMode: !fastMode(),
-                    })
-                  }
+                  onClick={() => updateSettings({ fastMode: !fastMode() })}
                 >
                   <Zap size={14} />
                 </button>
@@ -686,10 +666,7 @@ export const ModelPicker = function ModelPicker(_props: {
                                   snapshot.info.cwd,
                                   undefined,
                                   true,
-                                  desired({
-                                    source,
-                                    model,
-                                  }),
+                                  desired({ source, model }),
                                 );
                               }}
                               disabled={!account().models.length}
@@ -839,25 +816,18 @@ export const ModelPicker = function ModelPicker(_props: {
                   levels={current().effortLevels}
                   value={current().effort}
                   onCommit={async (effort) =>
-                    _props.onSelect?.({
-                      ...current(),
-                      effort,
-                    })
+                    _props.onSelect?.({ ...current(), effort })
                   }
                 />
               )}
               <Show when={_props.snapshot}>
                 {(snapshot) => (
-                  <For
-                    each={[
-                      {
-                        key: `${current().model?.provider}/${current().model?.id}/${current().effortLevels.join()}`,
-                      },
-                    ]}
-                    keyed={(_identity) => _identity.key}
+                  <Show
+                    when={`${current().model?.provider}/${current().model?.id}/${current().effortLevels.join()}`}
+                    keyed
                   >
-                    {() => <EffortPicker snapshot={snapshot()} />}
-                  </For>
+                    {(_boundary) => <EffortPicker snapshot={snapshot()} />}
+                  </Show>
                 )}
               </Show>
             </div>

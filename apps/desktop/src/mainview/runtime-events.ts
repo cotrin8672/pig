@@ -211,10 +211,7 @@ export function receiveWire(event: WireEvent) {
             [key]: alignExtensionNotices(notices, next.transcript),
           }
         : s.extensionNotices,
-      snapshots: {
-        ...s.snapshots,
-        [event.address.sessionId]: next,
-      },
+      snapshots: { ...s.snapshots, [event.address.sessionId]: next },
     };
   });
 }

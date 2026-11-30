@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, Show } from "solid-js";
 import {
   type AccountSource,
   accountColorSlot,
@@ -6,7 +6,6 @@ import {
 } from "../shared/account-models";
 import type { AccountTarget } from "../shared/provider-accounts";
 import type { ProviderInfo } from "../shared/rpc-schema";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { ChevronRight, LogIn, LogOut, Pencil, Plus, Trash2 } from "./lucide";
@@ -42,10 +41,7 @@ export function ProviderAccounts(_props: {
   );
   const visible = createMemo(() => expanded() || !!_props.query);
   function target(account: AccountSource): AccountTarget {
-    return {
-      provider: _props.provider.id,
-      accountId: account.accountId,
-    };
+    return { provider: _props.provider.id, accountId: account.accountId };
   }
   function rename(account: AccountSource, label: string) {
     const change = account.accountId
@@ -69,12 +65,8 @@ export function ProviderAccounts(_props: {
         login.accountId === account.accountId &&
         !login.addAccount
       ) {
-        rpc.send.cancelLogin({
-          loginId: login.loginId,
-        });
-        useStore.setState({
-          login: undefined,
-        });
+        rpc.send.cancelLogin({ loginId: login.loginId });
+        useStore.setState({ login: undefined });
       }
       if (remove && account.accountId) {
         await rpc.request.removeProviderAccount({
@@ -82,9 +74,7 @@ export function ProviderAccounts(_props: {
           accountId: account.accountId,
         });
         if (_props.selected?.accountId === account.accountId)
-          _props.onSelect({
-            provider: _props.provider.id,
-          });
+          _props.onSelect({ provider: _props.provider.id });
       } else await rpc.request.logout(target(account));
       await refresh();
     } catch (error) {
@@ -191,15 +181,8 @@ export function ProviderAccounts(_props: {
       () => mine() && _props.selected?.accountId === account.accountId,
     );
     return (
-      <For
-        each={[
-          {
-            key: account.key,
-          },
-        ]}
-        keyed={(_identity) => _identity.key}
-      >
-        {() => (
+      <Show when={`account:${account.key}`} keyed>
+        {(_boundary) => (
           <div
             class="provider-account-row"
             data-nested={attributeValue(child || undefined)}
@@ -244,7 +227,7 @@ export function ProviderAccounts(_props: {
             </div>
           </div>
         )}
-      </For>
+      </Show>
     );
   }
   function addButton() {

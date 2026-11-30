@@ -26,9 +26,7 @@ function SentAttachment(_props2: { path: string }) {
       if (!_current) return;
       let active = true;
       void rpc.request
-        .attachmentPreview({
-          path: _current2,
-        })
+        .attachmentPreview({ path: _current2 })
         .then((value) => {
           if (active) setSrc(value);
         })

@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { UtilityModelInfo } from "../shared/rpc-schema";
 import { attributeValue } from "./element-attributes";
@@ -12,10 +10,7 @@ import { Select } from "./primitives/Select";
 import { updateSettings } from "./rpc";
 import { useStore } from "./store";
 import "./settings.css";
-type Selection = {
-  provider: string;
-  id: string;
-} | null;
+type Selection = { provider: string; id: string } | null;
 const selectionKey = (model: Selection) =>
   model ? JSON.stringify([model.provider, model.id]) : "";
 export function ModelSelect(_props: {
@@ -82,12 +77,7 @@ export function ModelSelect(_props: {
           const value = event.currentTarget.value,
             model = _props.models.find((item) => selectionKey(item) === value);
           _props.onChange(
-            model
-              ? {
-                  provider: model.provider,
-                  id: model.id,
-                }
-              : null,
+            model ? { provider: model.provider, id: model.id } : null,
           );
         }}
       >
@@ -152,9 +142,7 @@ export function ImageModelSettings(_props2: { onConnect: () => void }) {
         models={models() ?? []}
         value={selected()}
         onChange={(imageGenerationModel) =>
-          updateSettings({
-            imageGenerationModel,
-          })
+          updateSettings({ imageGenerationModel })
         }
       />
       <p class="settings-hint">
@@ -201,9 +189,7 @@ export function ClassificationSettings() {
         models={_value().classificationModels}
         value={model()}
         onChange={(classificationModel) =>
-          updateSettings({
-            classificationModel,
-          })
+          updateSettings({ classificationModel })
         }
       />
       <p class="settings-hint">

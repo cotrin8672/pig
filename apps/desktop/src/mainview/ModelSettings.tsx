@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, For } from "solid-js";
 import { displayedEffort, effortLabels } from "../shared/effort";
 import type { ModelOverride } from "../shared/model-overrides";
@@ -115,18 +113,11 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
         useStore.setState((state) => ({
           bootstrap: {
             ...state.bootstrap,
-            modelOverrides: {
-              ...state.bootstrap.modelOverrides,
-              [key]: value,
-            },
+            modelOverrides: { ...state.bootstrap.modelOverrides, [key]: value },
           },
         })),
       async () => {
-        await rpc.request.setModelOverride({
-          provider,
-          id,
-          override: next,
-        });
+        await rpc.request.setModelOverride({ provider, id, override: next });
         void refresh().catch(showError);
         return next;
       },
@@ -149,15 +140,9 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
             modelKey(item) !== key
               ? item
               : value === confirmed
-                ? {
-                    ...item,
-                    ...original,
-                  }
+                ? { ...item, ...original }
                 : value === null
-                  ? {
-                      ...item,
-                      defaultEffort: undefined,
-                    }
+                  ? { ...item, defaultEffort: undefined }
                   : {
                       ...item,
                       defaultEffort: value,
@@ -167,11 +152,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
         },
       }));
     return defaultEfforts.change(key, confirmed, effort, publish, async () => {
-      await rpc.request.setDefaultEffort({
-        provider,
-        id,
-        effort,
-      });
+      await rpc.request.setDefaultEffort({ provider, id, effort });
       // The inherited level after a reset is recomputed by the host.
       void refresh().catch(showError);
       return effort;
@@ -200,13 +181,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
         <span class="model-setting-label">
           {translationDictionary().Alias}
           {override().name && (
-            <Reset
-              onClick={() =>
-                save({
-                  name: undefined,
-                })
-              }
-            />
+            <Reset onClick={() => save({ name: undefined })} />
           )}
         </span>
         <For each={[override().name]}>
@@ -220,9 +195,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
               onBlur={(event) => {
                 const name = event.currentTarget.value.trim();
                 if (name !== (override().name ?? ""))
-                  save({
-                    name: name || undefined,
-                  });
+                  save({ name: name || undefined });
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
@@ -237,22 +210,14 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
           value={contextWindow()}
           presets={contextPresets}
           overridden={override().contextWindow !== undefined}
-          onChange={(contextWindow) =>
-            save({
-              contextWindow,
-            })
-          }
+          onChange={(contextWindow) => save({ contextWindow })}
         />
         <TokenField
           label={translationDictionary()["Max output"]}
           value={maxTokens()}
           presets={outputPresets}
           overridden={override().maxTokens !== undefined}
-          onChange={(maxTokens) =>
-            save({
-              maxTokens,
-            })
-          }
+          onChange={(maxTokens) => save({ maxTokens })}
         />
       </div>
       {effortLevels().length > 0 && (
@@ -260,13 +225,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
           <legend>
             {translationDictionary()["Thinking levels"]}
             {override().thinkingLevelMap && (
-              <Reset
-                onClick={() =>
-                  save({
-                    thinkingLevelMap: undefined,
-                  })
-                }
-              />
+              <Reset onClick={() => save({ thinkingLevelMap: undefined })} />
             )}
           </legend>
           <div class="model-setting-chips">
@@ -303,13 +262,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
           <span class="model-setting-label">
             {translationDictionary()["Thinking protocol"]}
             {override().compat && (
-              <Reset
-                onClick={() =>
-                  save({
-                    compat: undefined,
-                  })
-                }
-              />
+              <Reset onClick={() => save({ compat: undefined })} />
             )}
           </span>
           <Select
@@ -332,13 +285,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
         <span class="provider-model-name">
           {translationDictionary().Images}
           {override().input && (
-            <Reset
-              onClick={() =>
-                save({
-                  input: undefined,
-                })
-              }
-            />
+            <Reset onClick={() => save({ input: undefined })} />
           )}
         </span>
         <Switch

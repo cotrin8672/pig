@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
@@ -46,9 +44,7 @@ export function Providers() {
   const [filter, setFilter] = createSignal<Filter>("all");
   const selected = useStore((s) => s.providerSelection);
   const select = (target: AccountTarget) =>
-    useStore.setState({
-      providerSelection: target,
-    });
+    useStore.setState({ providerSelection: target });
   const [category, setCategory] = createSignal("chat");
   const q = createMemo(() => query().trim().toLowerCase());
   const matches = createMemo(() =>
@@ -327,12 +323,8 @@ export function ProviderDetail(_props: {
                   current.accountId === requested.accountId &&
                   !current.addAccount
                 ) {
-                  rpc.send.cancelLogin({
-                    loginId: current.loginId,
-                  });
-                  useStore.setState({
-                    login: undefined,
-                  });
+                  rpc.send.cancelLogin({ loginId: current.loginId });
+                  useStore.setState({ login: undefined });
                 }
                 setLoggingOut(true);
                 void rpc.request

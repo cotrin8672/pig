@@ -1,7 +1,5 @@
-/** @jsxImportSource @solidjs/web */
-
-import { JSX } from "@solidjs/web";
-import { Accessor, createContext, createMemo } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, createContext, createMemo } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { McpAppPreviewResult, McpAppRef } from "../shared/mcp-app";
 import type { SessionAddress } from "../shared/runtime-contract";
@@ -58,9 +56,7 @@ function load(
         ...address,
         appId,
         toolCallId,
-        ...(interactive && {
-          interactive: true,
-        }),
+        ...(interactive && { interactive: true }),
       })
       .catch(() => null);
     // Failures are not cached, so Retry asks again.

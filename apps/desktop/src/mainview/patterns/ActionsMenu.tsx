@@ -1,12 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  createUniqueId,
-} from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
+import { createEffect, createSignal, createUniqueId } from "solid-js";
 import { attributeValue } from "../element-attributes";
 import { MoreHorizontal } from "../lucide";
 import "./actions-menu.css";
@@ -25,25 +18,20 @@ export function ActionsMenu(_props: {
   function close() {
     if (menu?.matches(":popover-open")) menu.hidePopover();
   }
-  createEffect(
-    createMemo(() => [open()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = open();
-      if (!_current) return;
-      const close = () => {
-        if (menu?.matches(":popover-open")) menu.hidePopover();
-      };
-      const list = trigger?.closest(".project-list");
-      list?.addEventListener("scroll", close);
-      window.addEventListener("resize", close);
-      return () => {
-        list?.removeEventListener("scroll", close);
-        window.removeEventListener("resize", close);
-      };
-    },
-  );
+  createEffect(open, () => {
+    const _current = open();
+    if (!_current) return;
+    const close = () => {
+      if (menu?.matches(":popover-open")) menu.hidePopover();
+    };
+    const list = trigger?.closest(".project-list");
+    list?.addEventListener("scroll", close);
+    window.addEventListener("resize", close);
+    return () => {
+      list?.removeEventListener("scroll", close);
+      window.removeEventListener("resize", close);
+    };
+  });
   return (
     <>
       <button
@@ -64,10 +52,7 @@ export function ActionsMenu(_props: {
             if (!popup?.matches(":popover-open") || !button) return;
             // offset* ignores the opening scale, so the menu lands at its full size.
             const anchor = button.getBoundingClientRect(),
-              panel = {
-                width: popup.offsetWidth,
-                height: popup.offsetHeight,
-              },
+              panel = { width: popup.offsetWidth, height: popup.offsetHeight },
               below = anchor.bottom + panel.height + 4 <= innerHeight - 8;
             popup.style.left = `${Math.max(8, Math.min(innerWidth - panel.width - 8, anchor.right - panel.width))}px`;
             popup.style.top = `${Math.max(8, Math.min(innerHeight - panel.height - 8, below ? anchor.bottom + 4 : anchor.top - panel.height - 4))}px`;

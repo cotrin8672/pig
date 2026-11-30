@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { Dynamic } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
@@ -49,9 +47,7 @@ export function Settings() {
   const category = useStore((s) => s.settingsCategory);
   const focus = useStore((s) => s.settingsFocus);
   const setCategory = (settingsCategory: SettingsCategory) =>
-    useStore.setState({
-      settingsCategory,
-    });
+    useStore.setState({ settingsCategory });
   let content: HTMLElement | undefined;
   createEffect(
     () => category(),
@@ -90,7 +86,7 @@ export function Settings() {
     <ContentPage class="settings-page" title={translationDictionary().Settings}>
       <div class="settings-layout">
         <nav class="settings-nav" aria-label={translationDictionary().Settings}>
-          <For each={categories()} keyed={({ id, label, icon: Icon }) => id}>
+          <For each={categories()} keyed={({ id }) => id}>
             {(_item, _index) => (
               <button
                 id={`settings-category-${_item().id}`}
@@ -203,9 +199,7 @@ export function Settings() {
                   id="settings-block-images"
                   checked={settings().blockImages}
                   onChange={(event) =>
-                    updateSettings({
-                      blockImages: event.currentTarget.checked,
-                    })
+                    updateSettings({ blockImages: event.currentTarget.checked })
                   }
                 />
               </SettingsRow>
@@ -220,20 +214,13 @@ export function Settings() {
                 <SegmentedControl
                   aria-labelledby="context-display-label"
                   value={settings().contextDisplay}
-                  onChange={(mode) =>
-                    updateSettings({
-                      contextDisplay: mode,
-                    })
-                  }
+                  onChange={(mode) => updateSettings({ contextDisplay: mode })}
                   options={[
                     {
                       value: "remaining",
                       label: translationDictionary().Remaining,
                     },
-                    {
-                      value: "used",
-                      label: translationDictionary().Used,
-                    },
+                    { value: "used", label: translationDictionary().Used },
                   ]}
                 />
               </SettingsRow>
@@ -248,20 +235,13 @@ export function Settings() {
                 <SegmentedControl
                   aria-labelledby="usage-display-label"
                   value={settings().usageDisplay}
-                  onChange={(mode) =>
-                    updateSettings({
-                      usageDisplay: mode,
-                    })
-                  }
+                  onChange={(mode) => updateSettings({ usageDisplay: mode })}
                   options={[
                     {
                       value: "remaining",
                       label: translationDictionary().Remaining,
                     },
-                    {
-                      value: "used",
-                      label: translationDictionary().Used,
-                    },
+                    { value: "used", label: translationDictionary().Used },
                   ]}
                 />
               </SettingsRow>
@@ -307,9 +287,7 @@ function KeyboardSettings() {
       ) as Record<ActionId, string>,
   );
   function bind(action: ActionId, combo: string | null | undefined) {
-    const keybindings = {
-      ...useStore.getState().settings.keybindings,
-    };
+    const keybindings = { ...useStore.getState().settings.keybindings };
     const current = resolveBindings(keybindings);
     const candidate = combo === undefined ? defaultBindings[action] : combo;
     const other =
@@ -321,17 +299,12 @@ function KeyboardSettings() {
           normalizeCombo(current[id]) === normalizeCombo(candidate),
       );
     if (other) {
-      setConflict({
-        action,
-        other,
-      });
+      setConflict({ action, other });
       return;
     }
     if (combo === undefined) delete keybindings[action];
     else keybindings[action] = combo;
-    updateSettings({
-      keybindings,
-    });
+    updateSettings({ keybindings });
     setConflict(undefined);
     setCapture(undefined);
   }
@@ -485,10 +458,7 @@ export function AppearanceSettings() {
             label={translationDictionary().themeColor}
             value={appearance().themeColor}
             onChange={(themeColor) =>
-              updateAppearance((current) => ({
-                ...current,
-                themeColor,
-              }))
+              updateAppearance((current) => ({ ...current, themeColor }))
             }
           />
         </SettingsRow>
@@ -511,18 +481,9 @@ export function AppearanceSettings() {
               }))
             }
             options={[
-              {
-                value: "none",
-                label: translationDictionary().None,
-              },
-              {
-                value: "acrylic",
-                label: translationDictionary().Acrylic,
-              },
-              {
-                value: "mica",
-                label: translationDictionary().Mica,
-              },
+              { value: "none", label: translationDictionary().None },
+              { value: "acrylic", label: translationDictionary().Acrylic },
+              { value: "mica", label: translationDictionary().Mica },
             ]}
           />
         </SettingsRow>
@@ -546,10 +507,7 @@ export function AppearanceSettings() {
                 const alpha = Number(event.currentTarget.value) / 100;
                 updateAppearance((current) => ({
                   ...current,
-                  opacity: {
-                    ...current.opacity,
-                    [current.backdrop]: alpha,
-                  },
+                  opacity: { ...current.opacity, [current.backdrop]: alpha },
                 }));
               }}
             />

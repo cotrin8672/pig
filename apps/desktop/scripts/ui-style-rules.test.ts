@@ -8,6 +8,38 @@ const tsx = (source: string) =>
   lintUiTsx(source, "src/mainview/Feature.tsx").map((issue) => issue.rule);
 
 describe("UI style policy", () => {
+  test("identity-only boundaries do not allocate a one-item list and object", () => {
+    expect(
+      tsx(
+        "<For each={[{key: id()}]} keyed={item => item.key}>{() => <div/>}</For>",
+      ),
+    ).toEqual(["singleton-key-projection"]);
+    expect(
+      tsx(
+        "<For each={[{key: id(), value: data()}]} keyed={item => item.key}>{item => <div>{item().value}</div>}</For>",
+      ),
+    ).toEqual([]);
+    expect(
+      tsx("<Show when={'id:' + id()} keyed>{key => <div/>}</Show>"),
+    ).toEqual([]);
+  });
+  test("single effect dependencies use a scalar memo or their existing accessor", () => {
+    expect(
+      tsx(
+        "createEffect(createMemo(() => [value()], {equals: shallow}), () => update());",
+      ),
+    ).toEqual(["single-effect-dependency-array"]);
+    expect(
+      tsx(
+        "createEffect(value, () => update()); createEffect(createMemo(() => value()), () => update());",
+      ),
+    ).toEqual([]);
+    expect(
+      tsx(
+        "createEffect(createMemo(() => [a(), b()], {equals: shallow}), () => update());",
+      ),
+    ).toEqual([]);
+  });
   test("one-shot setup uses onSettled instead of an empty effect computation", () => {
     expect(tsx("createEffect(() => [], () => subscribe());")).toEqual([
       "native-once-settled",

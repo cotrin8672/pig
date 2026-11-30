@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { shallow } from "zustand/vanilla/shallow";
 import { Extensions } from "../../mainview/Extensions";
 import { useStore } from "../../mainview/store";
 import "../../mainview/settings.css";
@@ -10,9 +9,7 @@ interface Args {
 }
 function MarketplaceStory(_props: Args) {
   createEffect(
-    createMemo(() => [_props.language], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.language),
     () => {
       const _current = _props.language;
       useStore.setState((state) => ({

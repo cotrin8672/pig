@@ -43,7 +43,7 @@ export function PiDataSettings() {
               {translationDictionary().piDataTitle}
             </h3>
             <SettingsCard data-setting="pi-data">
-              <For each={rows()} keyed={([label, value]) => label}>
+              <For each={rows()} keyed={([label]) => label}>
                 {(_item, _index) => (
                   <SettingsRow label={_item()[0]}>
                     <code class="settings-path" aria-description={_item()[1]}>

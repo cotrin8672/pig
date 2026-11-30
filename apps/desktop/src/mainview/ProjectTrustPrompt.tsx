@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import type { UIRequest } from "../shared/extension-ui";
@@ -18,9 +16,7 @@ import { Switch } from "./primitives/Switch";
 
 type Resource = Extract<
   UIRequest,
-  {
-    kind: "project-trust";
-  }
+  { kind: "project-trust" }
 >["resources"][number];
 const kindIcons: Record<Resource["kind"], LucideIcon> = {
   code: FileCode2,

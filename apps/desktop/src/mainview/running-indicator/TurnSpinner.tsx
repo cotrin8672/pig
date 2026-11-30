@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import { OrbitTrail } from "./OrbitTrail";
@@ -33,7 +31,7 @@ function ComputeGrid() {
           [9.4, 16.2, "cross"],
           [16.2, 16.2, "diag-a"],
         ]}
-        keyed={([x, y, role]) => `${x}-${y}`}
+        keyed={([x, y]) => `${x}-${y}`}
       >
         {(_item, _index) => (
           <rect
@@ -69,7 +67,7 @@ function HexWave() {
             delay: -i * 0.22,
           })),
         ]}
-        keyed={({ cx, cy, cls, delay }) => `${cx.toFixed(1)}-${cy.toFixed(1)}`}
+        keyed={({ cx, cy }) => `${cx.toFixed(1)}-${cy.toFixed(1)}`}
       >
         {(_item2, _index2) => (
           <g
@@ -127,7 +125,7 @@ function Vacancy() {
           [13, 13, -1, 0],
           [4, 13, 0, -1],
         ]}
-        keyed={([x, y, dx, dy]) => `${x}-${y}`}
+        keyed={([x, y]) => `${x}-${y}`}
       >
         {(_item5, _index5) => (
           <rect

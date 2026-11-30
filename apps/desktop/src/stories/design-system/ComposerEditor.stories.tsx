@@ -5,7 +5,6 @@ import {
   createUniqueId,
 } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import { shallow } from "zustand/vanilla/shallow";
 import {
   ComposerEditor,
   forgetEditorView,
@@ -22,9 +21,7 @@ function EditorExample(_props: { initial: string; readOnly?: boolean }) {
   const id = createUniqueId();
   const [value, setValue] = createSignal(_props.initial);
   createEffect(
-    createMemo(() => [id], {
-      equals: shallow,
-    }),
+    createMemo(() => id, { equals: Object.is }),
     () => {
       return () => forgetEditorView(id);
     },

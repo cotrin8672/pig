@@ -11,7 +11,6 @@ import {
 import { shallow } from "zustand/vanilla/shallow";
 import type { UIReply, UIRequest } from "../shared/extension-ui";
 import { addressKey, sameAddress } from "./chat-snapshot";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { navigationRevision } from "./navigation";
@@ -43,14 +42,8 @@ export const UIRequestBroker = function UIRequestBroker() {
   // ask_user prompts live in their chat's Composer (AskUserPanel).
   const requests = createMemo(() =>
     state().pendingUI.filter(
-      (
-        request,
-      ): request is Exclude<
-        UIRequest,
-        {
-          kind: "ask";
-        }
-      > => request.kind !== "ask",
+      (request): request is Exclude<UIRequest, { kind: "ask" }> =>
+        request.kind !== "ask",
     ),
   );
   const [selected, setSelected] = createSignal<{
@@ -119,10 +112,7 @@ export const UIRequestBroker = function UIRequestBroker() {
             setDismissed(
               (previous) => new Set([...previous].filter((id) => id !== key)),
             );
-            setSelected({
-              key,
-              revision: navigationRevision,
-            });
+            setSelected({ key, revision: navigationRevision });
           }}
         />
       )}
@@ -163,23 +153,14 @@ export const UIRequestBroker = function UIRequestBroker() {
                   return (
                     <Show when={started().has(key()) || key() === focusKey()}>
                       <TerminalDialog
-                        request={
-                          terminal() ?? {
-                            ...request(),
-                            type: "open",
-                          }
-                        }
+                        request={terminal() ?? { ...request(), type: "open" }}
                         ready={!!terminal() && !dismissed().has(key())}
                         active={key() === focusKey()}
                         modal={false}
                         onDismiss={() => dismiss(key())}
                         subscribe={subscribeTerminal}
                         onError={showError}
-                        openExternal={(url) =>
-                          rpc.send.openExternal({
-                            url,
-                          })
-                        }
+                        openExternal={(url) => rpc.send.openExternal({ url })}
                         send={(command) => {
                           try {
                             void rpc.request
@@ -204,12 +185,7 @@ export const UIRequestBroker = function UIRequestBroker() {
   );
 };
 function NativeRequest(_props: {
-  request: Exclude<
-    UIRequest,
-    {
-      kind: "terminal" | "ask";
-    }
-  >;
+  request: Exclude<UIRequest, { kind: "terminal" | "ask" }>;
   active: boolean;
   modal: boolean;
   onDismiss: () => void;
@@ -222,9 +198,7 @@ function NativeRequest(_props: {
     "initialValue" in initialRequest ? (initialRequest.initialValue ?? "") : "",
   );
   const [submitting, setSubmitting] = createSignal(false);
-  const submitted = {
-    current: false,
-  };
+  let submitted = false;
   const [error, setError] = createSignal<string>();
   const [remember, setRemember] = createSignal(true);
   const translationDictionary = useTranslationDictionary();
@@ -234,8 +208,8 @@ function NativeRequest(_props: {
   });
   async function reply(answer: UIReply) {
     const request = _props.request;
-    if (submitted.current || !validReply(request, answer)) return;
-    submitted.current = true;
+    if (submitted || !validReply(request, answer)) return;
+    submitted = true;
     setSubmitting(true);
     // The answer is final once given; close now instead of waiting for requestEnd.
     _props.onDismiss();
@@ -270,7 +244,7 @@ function NativeRequest(_props: {
     } catch (failure) {
       showError(failure);
       if (!live || !liveAddress(request)) return;
-      submitted.current = false;
+      submitted = false;
       setSubmitting(false);
       setError(String(failure));
       _props.onRestore();
@@ -279,11 +253,7 @@ function NativeRequest(_props: {
   const cancel = () => {
     _props.onDismiss();
     // Once submitted, closing the view must not send a contradictory reply.
-    if (!submitted.current)
-      void reply({
-        ..._props.request,
-        kind: "cancel",
-      });
+    if (!submitted) void reply({ ..._props.request, kind: "cancel" });
   };
   createEffect(
     createMemo(() => ({ active: _props.active, modal: _props.modal }), {
@@ -304,14 +274,11 @@ function NativeRequest(_props: {
       const timer = setTimeout(
         () => {
           // Deadline is cancellation, never implicit permission.
-          if (live && !submitted.current && liveAddress(request)) {
-            submitted.current = true;
+          if (live && !submitted && liveAddress(request)) {
+            submitted = true;
             setSubmitting(true);
             void rpc.request
-              .resolveExtensionUI({
-                ...request,
-                kind: "cancel",
-              })
+              .resolveExtensionUI({ ...request, kind: "cancel" })
               .catch(showError);
           }
         },

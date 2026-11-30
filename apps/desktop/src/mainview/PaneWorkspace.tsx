@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, omit, onCleanup, Show } from "solid-js";
 import { ChatOpening } from "./ChatOpening";
@@ -49,10 +47,7 @@ export function PaneWorkspace(_props: {
       // Re-inserting a pane's DOM resets its scroll position in Chromium.
       panes: panes
         // Keep every pane ahead of the dividers (reading-order: 0).
-        .map((pane, index) => ({
-          ...pane,
-          readingOrder: index - panes.length,
-        }))
+        .map((pane, index) => ({ ...pane, readingOrder: index - panes.length }))
         .sort((a, b) => a.id - b.id),
       dividers,
     };
@@ -73,7 +68,7 @@ export function PaneWorkspace(_props: {
       }}
       data-dragging={attributeValue(!!paneDrag.dragging)}
     >
-      <For each={geometry().panes} keyed={({ id, bounds, readingOrder }) => id}>
+      <For each={geometry().panes} keyed={({ id }) => id}>
         {(_item, _index) => {
           let section: HTMLElement | undefined;
           const select = (event: Event) => {
@@ -149,19 +144,12 @@ export function PaneWorkspace(_props: {
             <ResizeDivider
               divider={_item2()}
               tree={_value().tree}
-              onPreview={(next, from) =>
-                setPreview({
-                  from,
-                  next,
-                })
-              }
+              onPreview={(next, from) => setPreview({ from, next })}
               onChange={(paneTree, from) => {
                 setPreview(undefined);
                 const current = useStore.getState().paneTree;
                 if ((!from || from === current) && paneTree !== current)
-                  useStore.setState({
-                    paneTree,
-                  });
+                  useStore.setState({ paneTree });
               }}
             />
           )}
@@ -192,9 +180,7 @@ function paneLabel(id: number) {
   };
 }
 const PaneWinbar = function PaneWinbar(
-  _props2: {
-    paneId: number;
-  } & JSX.HTMLAttributes<HTMLElement>,
+  _props2: { paneId: number } & JSX.HTMLAttributes<HTMLElement>,
 ) {
   const drag = omit(_props2, "paneId");
   const translationDictionary = useTranslationDictionary();

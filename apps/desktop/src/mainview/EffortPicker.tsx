@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { createMemo } from "solid-js";
 import type { Effort } from "../shared/rpc-schema";
 import { EffortSlider } from "./EffortSlider";
@@ -16,16 +15,10 @@ export function EffortPicker(_props: { snapshot: ModelPickerSnapshot }) {
         // changeSelection reports errors itself; reject so the slider snaps back.
         await changeSelection(
           _props.snapshot.address,
-          {
-            ..._props.snapshot,
-            effort,
-          },
+          { ..._props.snapshot, effort },
           () =>
             requestSelection(_props.snapshot.address, () =>
-              rpc.request.setEffort({
-                ..._props.snapshot.address,
-                effort,
-              }),
+              rpc.request.setEffort({ ..._props.snapshot.address, effort }),
             ),
         );
         if (useStore.getState().snapshots[id()]?.effort !== effort)

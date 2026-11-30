@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createSignal } from "solid-js";
 import { reloadChatRenderers } from "./chat-renderer-client";
 import { rendererSnapshot, subscribeRenderers } from "./chat-renderer-registry";

@@ -33,7 +33,6 @@ import { ChatContent } from "./ChatContent";
 import { ChatTextArea } from "./ChatTextArea";
 import { insertEditorNewline } from "./ComposerEditor";
 import { dataText } from "./custom-data";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { CodeText } from "./HighlightedCode";
@@ -107,9 +106,7 @@ const RenderedMarkdown = function RenderedMarkdown(_props2: {
     <MarkdownStreaming value={() => _props2.streaming}>
       <ChatContent
         kind="markdown"
-        data={{
-          text: _props2.text,
-        }}
+        data={{ text: _props2.text }}
         builtin={BuiltinMarkdown}
       />
     </MarkdownStreaming>
@@ -261,9 +258,7 @@ function MarkdownLink(
             const id = decodeURIComponent(href.slice(1));
             (e.currentTarget.closest(".prose") ?? document)
               .querySelector(`#${CSS.escape(id)}`)
-              ?.scrollIntoView({
-                block: "center",
-              });
+              ?.scrollIntoView({ block: "center" });
           } else if (file()) {
             if (origin()) {
               showError(
@@ -285,10 +280,7 @@ function MarkdownLink(
                 path !== undefined ? { path } : { href, cwd: folder },
               );
           } else if (sessionIdFromLink(href)) void openChatLink(href);
-          else
-            rpc.send.openExternal({
-              url: href,
-            });
+          else rpc.send.openExternal({ url: href });
         }}
       >
         <InsideMarkdownLink value={() => true}>
@@ -390,9 +382,7 @@ export const AnswerMarkdown = function AnswerMarkdown(_props6: {
     <MarkdownStreaming value={() => !!_props6.streaming}>
       <ChatContent
         kind="markdown"
-        data={{
-          text: _props6.text,
-        }}
+        data={{ text: _props6.text }}
         builtin={AnswerBody}
       />
     </MarkdownStreaming>
@@ -409,12 +399,7 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
     tree: Root;
   }>();
   const [error, setError] = createSignal<unknown>();
-  let committed:
-    | {
-        text: string;
-        tree: Root;
-      }
-    | undefined;
+  let committed: { text: string; tree: Root } | undefined;
   let fence: ReturnType<typeof openCodeFence> | undefined;
   const exact = createMemo(() => {
     const current = result(),
@@ -443,11 +428,7 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
         _current9 = streaming(),
         _current0 = appended();
       // Only full parses carry reliable source offsets for the fallback view.
-      if (_current7)
-        committed = {
-          text: _current8,
-          tree: _current7,
-        };
+      if (_current7) committed = { text: _current8, tree: _current7 };
       fence =
         _current9 && _current7
           ? openCodeFence(_current8, _current7)
@@ -529,12 +510,7 @@ const imageSources = (content: Content) =>
 
 /** User turns: images above a plain-text bubble, like ChatGPT. */
 export const UserMessage = function UserMessage(_props9: {
-  message: Extract<
-    Message,
-    {
-      role: "user";
-    }
-  >;
+  message: Extract<Message, { role: "user" }>;
   sessionId: string;
   entryId?: string;
   disabled: boolean;
@@ -551,10 +527,7 @@ export const UserMessage = function UserMessage(_props9: {
   const editing = createMemo(() => edit()?.state === "editing");
   const draft = createMemo(() => edit()?.text ?? "");
   const setDraft = (text: string) =>
-    messageEdits.set(key(), {
-      text,
-      state: "editing",
-    });
+    messageEdits.set(key(), { text, state: "editing" });
   const focusEditor = (element: HTMLTextAreaElement | null) => {
     onSettled(() => {
       if (element?.isConnected) element.focus();
@@ -621,10 +594,7 @@ export const UserMessage = function UserMessage(_props9: {
               })
               .catch((error) => {
                 if (messageEdits.read(owner) === sending)
-                  messageEdits.set(owner, {
-                    text: entered,
-                    state: "editing",
-                  });
+                  messageEdits.set(owner, { text: entered, state: "editing" });
                 showError(error);
               });
           }}
@@ -714,12 +684,7 @@ export const MessageContent = function MessageContent(_props0: {
   );
   const blocks = createMemo(() =>
     typeof _props0.content === "string"
-      ? [
-          {
-            type: "text",
-            text: _props0.content,
-          },
-        ]
+      ? [{ type: "text", text: _props0.content }]
       : _props0.content,
   );
   const sources = createMemo(() => imageSources(_props0.content));

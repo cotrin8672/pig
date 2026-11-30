@@ -25,9 +25,7 @@ const SyntaxPart = function SyntaxPart(_props: {
   let element: HTMLSpanElement | null = null;
   let node: Text | undefined | undefined;
   createEffect(
-    createMemo(() => [_props.text], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.text),
     () => {
       const _current = _props.text;
       if (!element) return;

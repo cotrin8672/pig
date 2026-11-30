@@ -1,6 +1,4 @@
-/** @jsxImportSource @solidjs/web */
-
-import { ComponentProps, Dynamic } from "@solidjs/web";
+import { type ComponentProps, Dynamic } from "@solidjs/web";
 import { omit } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import type { LucideIcon } from "./lucide";

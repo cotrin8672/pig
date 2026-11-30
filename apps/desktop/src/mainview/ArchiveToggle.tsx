@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { Archive } from "./lucide";
 import "./archive-toggle.css";

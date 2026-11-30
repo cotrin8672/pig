@@ -12,7 +12,6 @@ import type { SessionFlags } from "../shared/desktop-state";
 import type { SessionInfo } from "../shared/rpc-schema";
 import { sessionLink } from "../shared/session-links";
 import { ArchiveToggle } from "./ArchiveToggle";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
@@ -61,9 +60,7 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 /** `3 days ago` / `3日前`; under a minute reads as "now". */
 export function relativeTime(time: number, language: string, now = Date.now()) {
-  const format = new Intl.RelativeTimeFormat(language, {
-    numeric: "auto",
-  });
+  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
   const elapsed = Math.max(0, now - time);
   for (const [unit, size] of units)
     if (elapsed >= size)
@@ -82,19 +79,10 @@ function revealRow(node: HTMLElement | null) {
       return;
     const animation = node.animate(
       [
-        {
-          height: "0px",
-          overflow: "clip",
-        },
-        {
-          height: `${node.offsetHeight}px`,
-          overflow: "clip",
-        },
+        { height: "0px", overflow: "clip" },
+        { height: `${node.offsetHeight}px`, overflow: "clip" },
       ],
-      {
-        duration: 120,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-      },
+      { duration: 120, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
     return () => animation.cancel();
   });
@@ -365,10 +353,7 @@ function SessionRow(_props3: {
       const value = patch[field];
       if (value !== undefined)
         void updateFlag("sessions", sessionTarget.id, field, value, () =>
-          rpc.request.setSessionState({
-            ...sessionTarget,
-            [field]: value,
-          }),
+          rpc.request.setSessionState({ ...sessionTarget, [field]: value }),
         );
     }
   }
@@ -381,12 +366,8 @@ function SessionRow(_props3: {
       title,
       (value) => publishSessionName(sessionTarget.id, value),
       async () =>
-        (
-          await rpc.request.renameSession({
-            ...sessionTarget,
-            name: title,
-          })
-        ).title,
+        (await rpc.request.renameSession({ ...sessionTarget, name: title }))
+          .title,
     );
   }
   async function remove() {
@@ -396,14 +377,10 @@ function SessionRow(_props3: {
     // Hide at once; the row comes back only if the host refuses the deletion.
     const setDeleting = (deleting: boolean) =>
       useStore.setState((s) => {
-        const deletingSessions = {
-          ...s.deletingSessions,
-        };
+        const deletingSessions = { ...s.deletingSessions };
         if (deleting) deletingSessions[id] = true;
         else delete deletingSessions[id];
-        return {
-          deletingSessions,
-        };
+        return { deletingSessions };
       });
     setDeleting(true);
     const state = useStore.getState();
@@ -413,9 +390,7 @@ function SessionRow(_props3: {
       await waitPreferenceWrites("sessions", id);
       await rpc.request.deleteSession(sessionTarget);
       useStore.setState((s) => {
-        const snapshots = {
-          ...s.snapshots,
-        };
+        const snapshots = { ...s.snapshots };
         delete snapshots[id];
         return {
           snapshots,
@@ -425,11 +400,7 @@ function SessionRow(_props3: {
               (item) => item.id !== id,
             ),
           },
-          ...(s.active === id
-            ? {
-                active: undefined,
-              }
-            : {}),
+          ...(s.active === id ? { active: undefined } : {}),
         };
       });
       void refreshSessions(sessionTarget.cwd).catch(showError);
@@ -462,9 +433,7 @@ function SessionRow(_props3: {
             role="menuitem"
             onClick={() => {
               closeMenu();
-              void setFlags({
-                pinned: !flags()?.pinned,
-              });
+              void setFlags({ pinned: !flags()?.pinned });
             }}
           >
             {flags()?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
@@ -477,9 +446,7 @@ function SessionRow(_props3: {
             role="menuitem"
             onClick={() => {
               closeMenu();
-              void setFlags({
-                archived: !flags()?.archived,
-              });
+              void setFlags({ archived: !flags()?.archived });
             }}
           >
             {flags()?.archived ? (

@@ -37,10 +37,7 @@ export function VirtualTurns(_props: {
   createEffect(virtual, (enabled) => {
     if (enabled && !wasVirtual()) setVirtual(true);
   });
-  const [selection, pin] = createSignal<{
-    anchor: string;
-    focus: string;
-  }>();
+  const [selection, pin] = createSignal<{ anchor: string; focus: string }>();
   const [extending, setExtending] = createSignal(false);
   const anchor = createMemo(() => {
     const value = selection();
@@ -55,9 +52,7 @@ export function VirtualTurns(_props: {
     null,
   );
   createEffect(
-    createMemo(() => [_props.thread], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.thread, { equals: Object.is }),
     () => {
       const _current = _props.thread;
       setScrollElement(_current.current);
@@ -88,7 +83,6 @@ export function VirtualTurns(_props: {
         entry?.borderBoxSize[0]?.blockSize ??
         row.getBoundingClientRect().height,
       estimateSize: () => 160,
-      useAnimationFrameWithResizeObserver: true,
       getItemKey: (index) => keys[index],
       overscan: 5,
       // ChatLayout owns tail following for the full transcript. Keep the
@@ -171,9 +165,7 @@ export function VirtualTurns(_props: {
         )
           index++;
         if (index < list.options.count) {
-          list.scrollToIndex(index, {
-            align: "start",
-          });
+          list.scrollToIndex(index, { align: "start" });
           frame = requestAnimationFrame(() => {
             const pos = list.getOffsetForIndex(index, "start");
             if (pos) list.scrollToOffset(pos[0] + saved.offset);
@@ -209,9 +201,7 @@ export function VirtualTurns(_props: {
         _current8 = targetIndex(),
         _current9 = attached();
       if (_current7 && _current8 >= 0 && _current9)
-        list.scrollToIndex(_current8, {
-          align: "center",
-        });
+        list.scrollToIndex(_current8, { align: "center" });
     },
   );
   createEffect(attached, (root) => {
@@ -233,12 +223,7 @@ export function VirtualTurns(_props: {
         f = row(s.focusNode);
       if (a && f)
         pin((p) =>
-          p?.anchor === a && p.focus === f
-            ? p
-            : {
-                anchor: a,
-                focus: f,
-              },
+          p?.anchor === a && p.focus === f ? p : { anchor: a, focus: f },
         );
     };
     const down = (e: PointerEvent) => {
@@ -247,10 +232,7 @@ export function VirtualTurns(_props: {
       if (a) {
         dragging = true;
         setExtending(true);
-        pin({
-          anchor: a,
-          focus: a,
-        });
+        pin({ anchor: a, focus: a });
       }
     };
     const up = () => {
@@ -272,24 +254,17 @@ export function VirtualTurns(_props: {
   const items = createMemo(() =>
     virtual()
       ? virtualItems()
-      : _props.keys.map((key, index) => ({
-          key,
-          index,
-          start: 0,
-          end: 0,
-        })),
+      : _props.keys.map((key, index) => ({ key, index, start: 0, end: 0 })),
   );
   const Row = dynamic(() => _props.renderRow);
   return (
     <div data-virtual-turns={virtual() ? "" : undefined}>
       <div
         aria-hidden="true"
-        style={{
-          height: `${items()[0]?.start ?? 0}px`,
-        }}
+        style={{ height: `${items()[0]?.start ?? 0}px` }}
       />
 
-      <For each={items()} keyed={({ index, key, start }) => key}>
+      <For each={items()} keyed={({ key }) => key}>
         {(_item, _index) => {
           let element: HTMLDivElement | undefined;
           onSettled(() => {
@@ -312,9 +287,7 @@ export function VirtualTurns(_props: {
                 ref={(node) => {
                   element = node;
                 }}
-                style={{
-                  display: "flow-root",
-                }}
+                style={{ display: "flow-root" }}
               >
                 <Row index={_item().index} rowKey={String(_item().key)} />
               </div>
@@ -326,9 +299,7 @@ export function VirtualTurns(_props: {
       {virtual() && (
         <div
           aria-hidden="true"
-          style={{
-            height: `${totalSize() - (items().at(-1)?.end ?? 0)}px`,
-          }}
+          style={{ height: `${totalSize() - (items().at(-1)?.end ?? 0)}px` }}
         />
       )}
     </div>

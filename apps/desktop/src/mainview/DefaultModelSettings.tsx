@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { createMemo } from "solid-js";
 import { defaultAccountModels } from "../shared/models";
 import { useTranslationDictionary } from "./i18n";
@@ -26,15 +25,9 @@ export function DefaultModelSettings() {
             model,
             (value) =>
               useStore.setState((state) => ({
-                bootstrap: {
-                  ...state.bootstrap,
-                  defaultModel: value,
-                },
+                bootstrap: { ...state.bootstrap, defaultModel: value },
               })),
-            () =>
-              rpc.request.setDefaultModel({
-                model,
-              }),
+            () => rpc.request.setDefaultModel({ model }),
           );
         }}
       />

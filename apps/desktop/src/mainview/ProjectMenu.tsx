@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ProjectFlags } from "../shared/projects";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -49,10 +47,7 @@ export function renameProject(cwd: string, desired: string) {
       }));
     },
     async () => {
-      await rpc.request.setProjectState({
-        cwd,
-        name: desired,
-      });
+      await rpc.request.setProjectState({ cwd, name: desired });
       return desired;
     },
   );
@@ -69,10 +64,7 @@ export function ProjectMenu(_props: {
       const value = patch[field];
       if (value !== undefined)
         void updateFlag("projects", _props.cwd, field, value, () =>
-          rpc.request.setProjectState({
-            cwd: _props.cwd,
-            [field]: value,
-          }),
+          rpc.request.setProjectState({ cwd: _props.cwd, [field]: value }),
         );
     }
   }
@@ -88,9 +80,7 @@ export function ProjectMenu(_props: {
     }));
     try {
       await waitPreferenceWrites("projects", _props.cwd);
-      await rpc.request.removeProject({
-        cwd: _props.cwd,
-      });
+      await rpc.request.removeProject({ cwd: _props.cwd });
     } catch (error) {
       removingProjects.delete(_props.cwd);
       showError(error);
@@ -110,9 +100,7 @@ export function ProjectMenu(_props: {
             onClick={() => {
               close();
               void rpc.request
-                .openProjectFolder({
-                  cwd: _props.cwd,
-                })
+                .openProjectFolder({ cwd: _props.cwd })
                 .then((opened) => {
                   if (!opened)
                     showError(
@@ -141,9 +129,7 @@ export function ProjectMenu(_props: {
             role="menuitem"
             onClick={() => {
               close();
-              void setFlags({
-                pinned: !flags()?.pinned,
-              });
+              void setFlags({ pinned: !flags()?.pinned });
             }}
           >
             {flags()?.pinned ? <PinOff size={13} /> : <Pin size={13} />}
@@ -156,9 +142,7 @@ export function ProjectMenu(_props: {
             role="menuitem"
             onClick={() => {
               close();
-              void setFlags({
-                archived: !flags()?.archived,
-              });
+              void setFlags({ archived: !flags()?.archived });
             }}
           >
             {flags()?.archived ? (

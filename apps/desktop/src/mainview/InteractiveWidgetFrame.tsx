@@ -1,17 +1,9 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createEffect, createMemo } from "solid-js";
 import { WIDGET_MAX_BYTES } from "../shared/widget";
 import { SIZE_MESSAGE } from "./widget-frame";
-export type McpWidgetData = {
-  args: unknown;
-  result: unknown;
-};
+export type McpWidgetData = { args: unknown; result: unknown };
 function mcpResult(value: unknown) {
-  if (!value || typeof value !== "object")
-    return {
-      content: [],
-    };
+  if (!value || typeof value !== "object") return { content: [] };
   const { content, structuredContent, isError } = value as Record<
     string,
     unknown
@@ -19,12 +11,8 @@ function mcpResult(value: unknown) {
   // In particular, do not forward SDK details, resource readers, or _meta.
   return {
     content: Array.isArray(content) ? content : [],
-    ...(structuredContent !== undefined && {
-      structuredContent,
-    }),
-    ...(isError === true && {
-      isError,
-    }),
+    ...(structuredContent !== undefined && { structuredContent }),
+    ...(isError === true && { isError }),
   };
 }
 export function InteractiveWidgetFrame(_props: {
@@ -57,10 +45,7 @@ export function InteractiveWidgetFrame(_props: {
           if (message.type !== "pig:widget-ready") return;
           clearTimeout(unavailable);
           phase = "document";
-          send({
-            type: "pig:widget-document",
-            html,
-          });
+          send({ type: "pig:widget-document", html });
           return;
         }
         if (
@@ -88,10 +73,7 @@ export function InteractiveWidgetFrame(_props: {
             id,
             result: {
               protocolVersion: "2026-01-26",
-              hostInfo: {
-                name: "PiG",
-                version: "1",
-              },
+              hostInfo: { name: "PiG", version: "1" },
               hostCapabilities: {},
               hostContext: {
                 displayMode: "inline",
@@ -114,29 +96,19 @@ export function InteractiveWidgetFrame(_props: {
           send({
             jsonrpc: "2.0",
             method: "ui/notifications/tool-input",
-            params: {
-              arguments: fits(args) ? args : {},
-            },
+            params: { arguments: fits(args) ? args : {} },
           });
           send({
             jsonrpc: "2.0",
             method: "ui/notifications/tool-result",
-            params: fits(result)
-              ? result
-              : {
-                  content: [],
-                  isError: true,
-                },
+            params: fits(result) ? result : { content: [], isError: true },
           });
         } else if (request && typeof method === "string") {
           // No app-to-host tool/resource calls, links, messages, or native IPC.
           send({
             jsonrpc: "2.0",
             id,
-            error: {
-              code: -32601,
-              message: "Method not available in PiG",
-            },
+            error: { code: -32601, message: "Method not available in PiG" },
           });
         }
       };

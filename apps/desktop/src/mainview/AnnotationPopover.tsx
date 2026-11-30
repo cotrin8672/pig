@@ -8,7 +8,6 @@ import {
 import { Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { MessageSquareQuote } from "./lucide";
@@ -44,10 +43,7 @@ function responseSelection(root?: HTMLElement | null) {
     )
   )
     return;
-  return {
-    range,
-    quote,
-  };
+  return { range, quote };
 }
 
 /** Triple-click ends the range at offset 0 of the next block (e.g. the footer); pull it back to the last selected text. */
@@ -71,10 +67,7 @@ function trimEnd(range: Range) {
   if (last) range.setEnd(last, last.length);
   return range;
 }
-type Target = {
-  range: Range;
-  quote: string;
-};
+type Target = { range: Range; quote: string };
 const measure = (range: Range) => {
   const rects = range.getClientRects();
   // Anchor on the first selected line, where the eye starts reading.
@@ -83,13 +76,7 @@ const measure = (range: Range) => {
 
 /** Select text in an agent response, then attach a comment on it. */
 export function AnnotationPopover(_props: {
-  onAdd(
-    annotation: {
-      quote: string;
-      comment: string;
-    },
-    range: Range,
-  ): void;
+  onAdd(annotation: { quote: string; comment: string }, range: Range): void;
   selectionRoot?: {
     current: HTMLElement | null;
   };
@@ -99,62 +86,47 @@ export function AnnotationPopover(_props: {
   const [editing, setEditing] = createSignal(false);
   const [comment, setComment] = createSignal("");
   let panel: HTMLDivElement | null = null;
-  createEffect(
-    createMemo(() => [target()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = target();
-      const element = panel;
-      if (!element || !_current) return;
-      const start = _current.range.startContainer;
-      const reference = {
-        contextElement:
-          (start instanceof Element ? start : start.parentElement) ?? undefined,
-        getBoundingClientRect: () => measure(_current.range),
-      };
-      let revision = 0;
-      const stop = autoUpdate(reference, element, async () => {
-        const current = ++revision;
-        const { x, y, placement, middlewareData } = await computePosition(
-          reference,
-          element,
-          {
-            strategy: "fixed",
-            placement: "top",
-            middleware: [
-              offset(10),
-              flip({
-                padding: 8,
-              }),
-              shift({
-                padding: 8,
-              }),
-            ],
-          },
-        );
-        if (current !== revision) return;
-        Object.assign(element.style, {
-          left: `${x}px`,
-          top: `${y}px`,
-          visibility: "visible",
-        });
-        element.style.setProperty(
-          "--tail-x",
-          `clamp(16px, calc(50% - ${middlewareData.shift?.x ?? 0}px), calc(100% - 16px))`,
-        );
-        element.dataset.side = placement === "top" ? "above" : "below";
+  createEffect(target, () => {
+    const _current = target();
+    const element = panel;
+    if (!element || !_current) return;
+    const start = _current.range.startContainer;
+    const reference = {
+      contextElement:
+        (start instanceof Element ? start : start.parentElement) ?? undefined,
+      getBoundingClientRect: () => measure(_current.range),
+    };
+    let revision = 0;
+    const stop = autoUpdate(reference, element, async () => {
+      const current = ++revision;
+      const { x, y, placement, middlewareData } = await computePosition(
+        reference,
+        element,
+        {
+          strategy: "fixed",
+          placement: "top",
+          middleware: [offset(10), flip({ padding: 8 }), shift({ padding: 8 })],
+        },
+      );
+      if (current !== revision) return;
+      Object.assign(element.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        visibility: "visible",
       });
-      return () => {
-        revision++;
-        stop();
-      };
-    },
-  );
+      element.style.setProperty(
+        "--tail-x",
+        `clamp(16px, calc(50% - ${middlewareData.shift?.x ?? 0}px), calc(100% - 16px))`,
+      );
+      element.dataset.side = placement === "top" ? "above" : "below";
+    });
+    return () => {
+      revision++;
+      stop();
+    };
+  });
   createEffect(
-    createMemo(() => [_props.selectionRoot], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.selectionRoot, { equals: Object.is }),
     () => {
       const _current2 = _props.selectionRoot;
       let selecting = false;
@@ -235,27 +207,22 @@ export function AnnotationPopover(_props: {
       };
     },
   );
-  createEffect(
-    createMemo(() => [editing()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current5 = editing();
-      if (!_current5) return;
-      const close = (event: PointerEvent) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest(".annotation-popover")
-        )
-          return;
-        setEditing(false);
-        setComment("");
-        setTarget(undefined);
-      };
-      document.addEventListener("pointerdown", close);
-      return () => document.removeEventListener("pointerdown", close);
-    },
-  );
+  createEffect(editing, () => {
+    const _current5 = editing();
+    if (!_current5) return;
+    const close = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".annotation-popover")
+      )
+        return;
+      setEditing(false);
+      setComment("");
+      setTarget(undefined);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  });
   function cancel() {
     setEditing(false);
     setComment("");
@@ -268,13 +235,7 @@ export function AnnotationPopover(_props: {
     const text = comment().trim();
     cancel();
     document.getSelection()?.removeAllRanges();
-    _props.onAdd(
-      {
-        quote,
-        comment: text,
-      },
-      range,
-    );
+    _props.onAdd({ quote, comment: text }, range);
   }
   return (
     <>
@@ -284,9 +245,7 @@ export function AnnotationPopover(_props: {
             ref={(_element) => (panel = _element)}
             class="annotation-popover"
             data-editing={attributeValue(editing() || undefined)}
-            style={{
-              visibility: "hidden",
-            }}
+            style={{ visibility: "hidden" }}
           >
             {editing() ? (
               <form

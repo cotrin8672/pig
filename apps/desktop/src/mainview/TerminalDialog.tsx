@@ -15,7 +15,6 @@ import type {
   TerminalOpenEvent,
 } from "../shared/terminal-ui";
 import { terminalAddressKey, validDimensions } from "../shared/terminal-ui";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { X } from "./lucide";
@@ -51,14 +50,12 @@ function TerminalModal(props: TerminalDialogProps) {
   const translationDictionary = useTranslationDictionary();
   const [dialog, setDialog] = createSignal<HTMLDialogElement | null>(null);
   const [viewport, setViewport] = createSignal<HTMLDivElement | null>(null);
-  const connection: {
-    current: ReturnType<typeof createTerminalConnection> | null;
-  } = { current: null };
+  let connection: ReturnType<typeof createTerminalConnection> | null = null;
   const fitNow: { current: (() => void) | null } = { current: null };
-  const resources: { current: (() => void) | null } = { current: null };
+  let resources: (() => void) | null = null;
   const releaseResources = () => {
-    const dispose = resources.current;
-    resources.current = null;
+    const dispose = resources;
+    resources = null;
     dispose?.();
   };
   onCleanup(releaseResources);
@@ -92,7 +89,7 @@ function TerminalModal(props: TerminalDialogProps) {
         releaseResources();
         return;
       }
-      if (resources.current || !active) return;
+      if (resources || !active) return;
       const send = props.send,
         subscribe = props.subscribe;
       const cleanups: (() => void)[] = [];
@@ -110,11 +107,7 @@ function TerminalModal(props: TerminalDialogProps) {
       };
       let terminal: Terminal | undefined;
       const client = createTerminalConnection(
-        {
-          sessionId,
-          epoch,
-          uiId,
-        },
+        { sessionId, epoch, uiId },
         {
           send,
           write: (data, processed) => {
@@ -125,10 +118,10 @@ function TerminalModal(props: TerminalDialogProps) {
           onError: report,
         },
       );
-      connection.current = client;
-      resources.current = () => {
+      connection = client;
+      resources = () => {
         fitNow.current = null;
-        connection.current = null;
+        connection = null;
         client.dispose();
         for (const cleanup of cleanups.reverse()) {
           try {
@@ -253,7 +246,7 @@ function TerminalModal(props: TerminalDialogProps) {
           if (ready) fitNow.current?.();
         }
       } catch (failure) {
-        connection.current?.cancel();
+        connection?.cancel();
         setError(
           failure instanceof Error
             ? failure.message
@@ -282,7 +275,7 @@ function TerminalModal(props: TerminalDialogProps) {
           aria-label={translationDictionary().Close}
           onClick={() => {
             const { sessionId, epoch, uiId } = props.request,
-              client = connection.current,
+              client = connection,
               send = props.send;
             dialog()?.close();
             props.onDismiss?.();

@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { createMemo, For } from "solid-js";
 import type { DraftContent } from "../shared/runtime-contract";
 import { attachmentReads } from "./composer-attachments";
@@ -66,7 +64,7 @@ export function ComposerAttachments(
 
       <For
         each={_props.loads.filter((load) => load.preview)}
-        keyed={({ id, kind, name }) => id}
+        keyed={({ id }) => id}
       >
         {(_item2, _index2) => (
           <div

@@ -69,27 +69,15 @@ export function useFollowTip<K extends string | number>(
       // Both chart anchors are points: the column's top centre or a slice midpoint.
       const point = new DOMRect(box.left + box.width / 2, box.top);
       let current = true;
-      void computePosition(
-        {
-          getBoundingClientRect: () => point,
-        },
-        popup,
-        {
-          strategy: "fixed",
-          placement: side,
-          middleware: [
-            offset(8),
-            side === "top" &&
-              flip({
-                padding: 8,
-              }),
-            shift({
-              padding: 8,
-              crossAxis: true,
-            }),
-          ],
-        },
-      ).then(({ x, y, placement }) => {
+      void computePosition({ getBoundingClientRect: () => point }, popup, {
+        strategy: "fixed",
+        placement: side,
+        middleware: [
+          offset(8),
+          side === "top" && flip({ padding: 8 }),
+          shift({ padding: 8, crossAxis: true }),
+        ],
+      }).then(({ x, y, placement }) => {
         if (
           !current ||
           source.generation !== sourceGeneration ||

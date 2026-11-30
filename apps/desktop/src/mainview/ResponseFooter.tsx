@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, onCleanup } from "solid-js";
 import type { Message, ResponseStats } from "../shared/transcript";
@@ -39,11 +37,7 @@ export function usageTip(
       translationDictionary["API-equivalent cost"],
       `$${stats.cost.toFixed(4)}`,
     ]);
-  return {
-    tier: "rich",
-    label: "",
-    rows,
-  };
+  return { tier: "rich", label: "", rows };
 }
 type Files = NonNullable<ResponseStats["files"]>;
 function LineDelta(_props: { added: number; removed: number }) {
@@ -68,11 +62,7 @@ export function filesTip(
     ]);
   if (files.length > 4)
     rows.push([translationDictionary.moreFiles(files.length - 4), ""]);
-  return {
-    tier: "rich",
-    label: "",
-    rows,
-  };
+  return { tier: "rich", label: "", rows };
 }
 function duration(ms: number) {
   const s = Math.round(ms / 1000);
@@ -86,12 +76,7 @@ export const ResponseFooter = function ResponseFooter(_props2: {
   entryId?: string;
   userEntryId?: string;
   stats: ResponseStats;
-  user?: Extract<
-    Message,
-    {
-      role: "user";
-    }
-  >;
+  user?: Extract<Message, { role: "user" }>;
   canRegenerate: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
@@ -135,19 +120,10 @@ export const ResponseFooter = function ResponseFooter(_props2: {
   }
   const status = createMemo(() =>
     _props2.stats.stopReason === "error"
-      ? {
-          icon: CircleAlert,
-          label: translationDictionary().Failed,
-        }
+      ? { icon: CircleAlert, label: translationDictionary().Failed }
       : _props2.stats.stopReason === "aborted"
-        ? {
-            icon: CircleStop,
-            label: translationDictionary().Stopped,
-          }
-        : {
-            icon: Sparkles,
-            label: translationDictionary().Finished,
-          },
+        ? { icon: CircleStop, label: translationDictionary().Stopped }
+        : { icon: Sparkles, label: translationDictionary().Finished },
   );
   return (
     <div class={`response-footer ${_props2.stats.stopReason}`}>

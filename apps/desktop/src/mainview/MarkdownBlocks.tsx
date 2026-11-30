@@ -7,7 +7,6 @@ import {
   createSignal,
   Show,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { useTranslationDictionary } from "./i18n";
 import {
   Info,
@@ -121,13 +120,7 @@ function CodeBlock(_props2: {
 const escapeHtml = (text: string) =>
   text.replace(
     /[&<>"]/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-      })[c] ?? c,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
   );
 
 /** First row is the header (GFM tables always have one). */
@@ -173,9 +166,7 @@ export function MarkdownTable(_props3: ComponentProps<"table">) {
           );
           return navigator.clipboard.write([
             new ClipboardItem({
-              "text/html": new Blob([tableToHtml(rows)], {
-                type: "text/html",
-              }),
+              "text/html": new Blob([tableToHtml(rows)], { type: "text/html" }),
               "text/plain": new Blob([tableToMarkdown(rows)], {
                 type: "text/plain",
               }),
@@ -206,11 +197,7 @@ function useMermaid(
     let live = true;
     let observer: IntersectionObserver | undefined;
     const done = (diagram: Diagram) => {
-      if (live)
-        setState({
-          source: value,
-          diagram,
-        });
+      if (live) setState({ source: value, diagram });
     };
     void workerMermaid(value).then((diagram) => {
       if (!live) return;
@@ -221,9 +208,7 @@ function useMermaid(
           observer?.disconnect();
           void officialMermaid(value).then(done);
         },
-        {
-          rootMargin: "800px 0px",
-        },
+        { rootMargin: "800px 0px" },
       );
       if (host.current) observer.observe(host.current);
     });
@@ -250,18 +235,12 @@ const shadowStyle =
 function MermaidSvg(_props4: { svg: string }) {
   let ref: HTMLDivElement | null = null;
   createEffect(
-    createMemo(() => [_props4.svg], {
-      equals: shallow,
-    }),
+    createMemo(() => _props4.svg),
     () => {
       const _current = _props4.svg;
       const host = ref;
       if (!host) return;
-      const root =
-        host.shadowRoot ??
-        host.attachShadow({
-          mode: "open",
-        });
+      const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
       // DOMParser documents are inert (no script execution); sanitize, then adopt.
       const parsed = new DOMParser().parseFromString(
         _current,

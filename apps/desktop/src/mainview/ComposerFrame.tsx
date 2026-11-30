@@ -1,4 +1,3 @@
-/** @jsxImportSource @solidjs/web */
 import { type JSX, Portal } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
 import { useTranslationDictionary } from "./i18n";

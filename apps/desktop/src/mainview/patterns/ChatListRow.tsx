@@ -1,5 +1,3 @@
-/** @jsxImportSource @solidjs/web */
-
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { omit } from "solid-js";
 import "../primitives/button.css";

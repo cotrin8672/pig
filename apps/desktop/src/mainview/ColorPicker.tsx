@@ -8,10 +8,8 @@ import {
   onSettled,
   untrack,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { defaultThemeColor, normalizeThemeColor } from "../shared/theme-color";
 import { colorAtPoint, type Hsv, hexToHsv, hsvToHex } from "./color-space";
-/** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { ChevronDown, RotateCcw } from "./lucide";
@@ -45,9 +43,7 @@ export function ColorPicker(_props: {
   let frame: number | undefined | undefined;
   let pending: string | undefined | undefined;
   createEffect(
-    createMemo(() => [_props.value], {
-      equals: shallow,
-    }),
+    createMemo(() => _props.value),
     () => {
       const _current = _props.value,
         _current2 = emitted;
@@ -82,34 +78,29 @@ export function ColorPicker(_props: {
       if (pending) _props.onChange(pending);
     };
   });
-  createEffect(
-    createMemo(() => [open()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current4 = open();
-      const element = panel;
-      if (!element) return;
-      if (!_current4) return;
-      function position() {
-        const anchor = trigger?.getBoundingClientRect();
-        if (!anchor || !element) return;
-        const margin = 12;
-        const width = element.getBoundingClientRect().width;
-        const height = element.getBoundingClientRect().height;
-        const below = anchor.bottom + 8;
-        element.style.left = `${Math.max(margin, Math.min(anchor.right - width, window.innerWidth - width - margin))}px`;
-        element.style.top = `${Math.max(margin, Math.min(below + height <= window.innerHeight - margin ? below : anchor.top - height - 8, window.innerHeight - height - margin))}px`;
-      }
-      position();
-      window.addEventListener("resize", position);
-      document.addEventListener("scroll", position, true);
-      return () => {
-        window.removeEventListener("resize", position);
-        document.removeEventListener("scroll", position, true);
-      };
-    },
-  );
+  createEffect(open, () => {
+    const _current4 = open();
+    const element = panel;
+    if (!element) return;
+    if (!_current4) return;
+    function position() {
+      const anchor = trigger?.getBoundingClientRect();
+      if (!anchor || !element) return;
+      const margin = 12;
+      const width = element.getBoundingClientRect().width;
+      const height = element.getBoundingClientRect().height;
+      const below = anchor.bottom + 8;
+      element.style.left = `${Math.max(margin, Math.min(anchor.right - width, window.innerWidth - width - margin))}px`;
+      element.style.top = `${Math.max(margin, Math.min(below + height <= window.innerHeight - margin ? below : anchor.top - height - 8, window.innerHeight - height - margin))}px`;
+    }
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      document.removeEventListener("scroll", position, true);
+    };
+  });
   function update(next: Hsv) {
     setHsv(next);
     const color = hsvToHex(next);
@@ -208,9 +199,9 @@ export function ColorPicker(_props: {
                 if (event.button !== 0) return;
                 event.preventDefault();
                 event.currentTarget.setPointerCapture(event.pointerId);
-                event.currentTarget.querySelector("input")?.focus({
-                  preventScroll: true,
-                });
+                event.currentTarget
+                  .querySelector("input")
+                  ?.focus({ preventScroll: true });
                 point(event);
               }}
               onPointerMove={(event) => {
@@ -229,10 +220,7 @@ export function ColorPicker(_props: {
                 aria-label={translationDictionary().colorSaturation}
                 value={hsv().s}
                 onInput={(event) =>
-                  update({
-                    ...hsv(),
-                    s: Number(event.currentTarget.value),
-                  })
+                  update({ ...hsv(), s: Number(event.currentTarget.value) })
                 }
               />
               <input
@@ -244,10 +232,7 @@ export function ColorPicker(_props: {
                 aria-label={translationDictionary().colorBrightness}
                 value={hsv().v}
                 onInput={(event) =>
-                  update({
-                    ...hsv(),
-                    v: Number(event.currentTarget.value),
-                  })
+                  update({ ...hsv(), v: Number(event.currentTarget.value) })
                 }
               />
               <i class="color-picker-cursor" aria-hidden="true" />
@@ -261,10 +246,7 @@ export function ColorPicker(_props: {
               aria-label={translationDictionary().colorHue}
               value={hsv().h}
               onInput={(event) =>
-                update({
-                  ...hsv(),
-                  h: Number(event.currentTarget.value),
-                })
+                update({ ...hsv(), h: Number(event.currentTarget.value) })
               }
             />
             <fieldset

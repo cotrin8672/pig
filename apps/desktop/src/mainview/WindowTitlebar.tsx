@@ -1,13 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  merge,
-  untrack,
-} from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Columns2, Copy, Minus, Rows2, Square, X } from "./lucide";
@@ -79,101 +71,57 @@ export function WindowTitlebar(_props: {
   /** Live sidebar width while dragging (see App). */
   style?: JSX.CSSProperties;
 }) {
-  _props = merge(
-    {
-      splitDisabled: false,
-    },
-    _props,
-  );
   const translationDictionary = useTranslationDictionary();
   let root: HTMLDivElement | null = null;
-  let pointer: {
-    x: number;
-    y: number;
-  } | null | null = null;
-  const previousMaximized = untrack(() => ({
-    current: _props.maximized,
-  }));
+  let pointer: { x: number; y: number } | null = null;
   const [expanded, setExpanded] = createSignal(false);
-  const hover = untrack(
-    () =>
-      new TitlebarHover(setExpanded, (expanded) => {
-        const point = pointer;
-        const bounds = root?.getBoundingClientRect();
-        return (
-          !!point &&
-          !!bounds &&
-          isTitlebarHotzone(point.x, point.y, bounds, expanded)
-        );
-      }),
-  );
+  const hover = new TitlebarHover(setExpanded, (expanded) => {
+    const point = pointer;
+    const bounds = root?.getBoundingClientRect();
+    return (
+      !!point &&
+      !!bounds &&
+      isTitlebarHotzone(point.x, point.y, bounds, expanded)
+    );
+  });
+  onSettled(() => {
+    // WebView2's native move loop may consume mouseup; recover on the next move.
+    const onMouseMove = (event: MouseEvent) => {
+      pointer = { x: event.clientX, y: event.clientY };
+      const bounds = root?.getBoundingClientRect();
+      if (
+        bounds &&
+        isTitlebarHotzone(event.clientX, event.clientY, bounds, hover.expanded)
+      )
+        hover.enter();
+      else hover.leave();
+      if (event.buttons === 0) hover.endDrag();
+    };
+    const onLeaveWindow = (event: MouseEvent) => {
+      // Snapped Windows frames can report a leave just above the client area.
+      pointer = { x: event.clientX, y: event.clientY };
+      hover.leave();
+    };
+    const onBlur = () => {
+      pointer = null;
+      hover.reset();
+    };
+    window.addEventListener("mouseup", hover.endDrag);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("blur", onBlur);
+    document.documentElement.addEventListener("mouseleave", onLeaveWindow);
+    return () => {
+      hover.dispose();
+      window.removeEventListener("mouseup", hover.endDrag);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("blur", onBlur);
+      document.documentElement.removeEventListener("mouseleave", onLeaveWindow);
+    };
+  });
   createEffect(
-    createMemo(() => [hover], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = hover;
-      // WebView2's native move loop may consume mouseup; recover on the next move.
-      const onMouseMove = (event: MouseEvent) => {
-        pointer = {
-          x: event.clientX,
-          y: event.clientY,
-        };
-        const bounds = root?.getBoundingClientRect();
-        if (
-          bounds &&
-          isTitlebarHotzone(
-            event.clientX,
-            event.clientY,
-            bounds,
-            _current.expanded,
-          )
-        )
-          _current.enter();
-        else _current.leave();
-        if (event.buttons === 0) _current.endDrag();
-      };
-      const onLeaveWindow = (event: MouseEvent) => {
-        // Snapped Windows frames can report a leave just above the client area.
-        pointer = {
-          x: event.clientX,
-          y: event.clientY,
-        };
-        _current.leave();
-      };
-      const onBlur = () => {
-        pointer = null;
-        _current.reset();
-      };
-      window.addEventListener("mouseup", _current.endDrag);
-      window.addEventListener("mousemove", onMouseMove);
-      window.addEventListener("blur", onBlur);
-      document.documentElement.addEventListener("mouseleave", onLeaveWindow);
-      return () => {
-        _current.dispose();
-        window.removeEventListener("mouseup", _current.endDrag);
-        window.removeEventListener("mousemove", onMouseMove);
-        window.removeEventListener("blur", onBlur);
-        document.documentElement.removeEventListener(
-          "mouseleave",
-          onLeaveWindow,
-        );
-      };
-    },
-  );
-  createEffect(
-    createMemo(() => [hover, _props.maximized], {
-      equals: shallow,
-    }),
-    () => {
-      const _current2 = previousMaximized,
-        _current3 = _props.maximized,
-        _current4 = hover;
-      if (_current2.current !== _current3) {
-        _current2.current = _current3;
-        _current4.reset();
-      }
-    },
+    createMemo(() => _props.maximized),
+    () => hover.reset(),
+    { defer: true },
   );
   return (
     <div
@@ -188,10 +136,7 @@ export function WindowTitlebar(_props: {
       onMouseDown={(event) => event.preventDefault()}
       onMouseEnter={hover.enter}
       onMouseLeave={(event) => {
-        pointer = {
-          x: event.clientX,
-          y: event.clientY,
-        };
+        pointer = { x: event.clientX, y: event.clientY };
         hover.leave();
       }}
     >
