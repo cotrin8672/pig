@@ -164,11 +164,11 @@ export function ProviderAccounts(_props: {
         class="provider-account-dot"
         data-connected={attributeValue(account.configured || undefined)}
         role="img"
-        aria-label={attributeValue(
+        aria-label={
           account.configured
             ? translationDictionary().Connected
-            : translationDictionary()["Not connected"],
-        )}
+            : translationDictionary()["Not connected"]
+        }
       />
     );
   }
@@ -252,9 +252,7 @@ export function ProviderAccounts(_props: {
       <button
         type="button"
         class="provider-account-add"
-        aria-label={attributeValue(
-          translationDictionary().addAccountTo(_props.provider.name),
-        )}
+        aria-label={translationDictionary().addAccountTo(_props.provider.name)}
         onClick={() => {
           setExpanded(true);
           startProviderLogin({
@@ -274,14 +272,14 @@ export function ProviderAccounts(_props: {
       ) : (
         <section
           class="provider-account-group"
-          aria-label={attributeValue(_props.provider.name)}
+          aria-label={_props.provider.name}
         >
           <div class="provider-account-row">
             <button
               type="button"
               class="provider-row"
               aria-expanded={attributeValue(visible())}
-              aria-controls={attributeValue(listId)}
+              aria-controls={listId}
               onClick={() => setExpanded(!visible())}
             >
               <ChevronRight

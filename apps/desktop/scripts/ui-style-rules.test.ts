@@ -8,6 +8,32 @@ const tsx = (source: string) =>
   lintUiTsx(source, "src/mainview/Feature.tsx").map((issue) => issue.rule);
 
 describe("UI style policy", () => {
+  test("one-shot setup uses onSettled instead of an empty effect computation", () => {
+    expect(tsx("createEffect(() => [], () => subscribe());")).toEqual([
+      "native-once-settled",
+    ]);
+    expect(
+      tsx("onSettled(() => subscribe()); createEffect(value, () => update());"),
+    ).toEqual([]);
+    expect(
+      tsx("createEffect(() => [], () => update(), { defer: true });"),
+    ).toEqual([]);
+  });
+  test("JSX children reject redundant braces without banning expressions or JSX props", () => {
+    for (const source of [
+      "<div>{<For each={items}>{item => <Row item={item()}/>}</For>}</div>",
+      "<>{<Row/>}</>",
+      "<div>{<><Row/></>}</div>",
+    ])
+      expect(tsx(source)).toEqual(["redundant-jsx-expression"]);
+    for (const source of [
+      "<div><For each={items}>{item => <Row item={item()}/>}</For></div>",
+      "<Card icon={<Icon/>}/>",
+      "<div>{visible() && <Row/>}{content()}</div>",
+    ])
+      expect(tsx(source)).toEqual([]);
+  });
+
   test("effect apply and settled callbacks return cleanup rather than registering another owner", () => {
     expect(tsx("onSettled(() => { onCleanup(release); });")).toEqual([
       "effect-cleanup-return",

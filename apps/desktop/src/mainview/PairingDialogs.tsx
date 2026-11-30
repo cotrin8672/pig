@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
@@ -31,7 +31,7 @@ export function RemoveButton(_props2: { name: string; onRemove: () => void }) {
     <IconConfirmButton
       class="mac-remove"
       aria-label="削除"
-      aria-description={attributeValue(_props2.name)}
+      aria-description={_props2.name}
       icon={<Trash2 size={14} aria-hidden="true" />}
       onConfirm={_props2.onRemove}
     />
@@ -159,10 +159,7 @@ function connectStatus(c: Connect) {
 }
 function ConnectProgressLine(_props6: { c: Connect }) {
   return (
-    <div
-      class="mac-connect-status"
-      data-state={attributeValue(_props6.c.state)}
-    >
+    <div class="mac-connect-status" data-state={_props6.c.state}>
       <span aria-hidden="true">
         {_props6.c.state === "error" ? (
           <CircleAlert size={16} />
@@ -188,20 +185,16 @@ function ConnectSegmentedProgress(_props7: { c: Connect }) {
         </span>
       </div>
       <div class="mac-connect-segments" aria-hidden="true">
-        {
-          <For each={CONNECT_STEPS} keyed={(label) => label}>
-            {(_item, _index) => (
-              <span
-                data-done={attributeValue(
-                  _index() < _props7.c.step || undefined,
-                )}
-                data-current={attributeValue(
-                  _index() === _props7.c.step ? _props7.c.state : undefined,
-                )}
-              />
-            )}
-          </For>
-        }
+        <For each={CONNECT_STEPS} keyed={(label) => label}>
+          {(_item, _index) => (
+            <span
+              data-done={attributeValue(_index() < _props7.c.step || undefined)}
+              data-current={
+                _index() === _props7.c.step ? _props7.c.state : undefined
+              }
+            />
+          )}
+        </For>
       </div>
     </div>
   );

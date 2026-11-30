@@ -3,7 +3,6 @@
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, onCleanup } from "solid-js";
 import type { Message, ResponseStats } from "../shared/transcript";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { CircleAlert, CircleStop, RefreshCw, Sparkles, Split } from "./lucide";
 import { CopyButton } from "./patterns/CopyButton";
@@ -172,9 +171,9 @@ export const ResponseFooter = function ResponseFooter(_props2: {
         <Chip>{_props2.stats.model}</Chip>
         {(outputSpeed() !== undefined || _props2.stats.totalTokens > 0) && (
           <Chip
-            aria-description={attributeValue(
-              translationDictionary()["Output speed · total tokens"],
-            )}
+            aria-description={
+              translationDictionary()["Output speed · total tokens"]
+            }
             {...tooltip(() => ({
               ...usageTip(_props2.stats, translationDictionary(), language()),
               side: "top",
@@ -222,9 +221,7 @@ export const ResponseFooter = function ResponseFooter(_props2: {
         />
         <button
           type="button"
-          aria-label={attributeValue(
-            translationDictionary()["Branch into new chat"],
-          )}
+          aria-label={translationDictionary()["Branch into new chat"]}
           disabled={!_props2.entryId || !canBranch() || !!action()}
           onClick={() => {
             const sessionId = _props2.sessionId,
@@ -238,7 +235,7 @@ export const ResponseFooter = function ResponseFooter(_props2: {
         {_props2.canRegenerate && _props2.user && _props2.userEntryId && (
           <button
             type="button"
-            aria-label={attributeValue(translationDictionary().Regenerate)}
+            aria-label={translationDictionary().Regenerate}
             disabled={!canBranch() || !!action()}
             onClick={() => {
               const sessionId = _props2.sessionId,

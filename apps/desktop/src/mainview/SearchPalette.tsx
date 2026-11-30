@@ -5,6 +5,7 @@ import {
   createSignal,
   createUniqueId,
   For,
+  onSettled,
   Show,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
@@ -56,20 +57,18 @@ export function SearchPalette(_props: { initialQuery?: string }) {
     <>
       {open() ? (
         <Portal mount={document.body}>
-          {
-            <>
-              <div
-                class="search-palette-backdrop"
-                aria-hidden="true"
-                onMouseDown={() =>
-                  useStore.setState({
-                    searchOpen: false,
-                  })
-                }
-              />
-              <SearchDialog initialQuery={_props.initialQuery ?? ""} />
-            </>
-          }
+          <>
+            <div
+              class="search-palette-backdrop"
+              aria-hidden="true"
+              onMouseDown={() =>
+                useStore.setState({
+                  searchOpen: false,
+                })
+              }
+            />
+            <SearchDialog initialQuery={_props.initialQuery ?? ""} />
+          </>
         </Portal>
       ) : null}
     </>
@@ -134,21 +133,9 @@ function Highlight(_props2: { text: string; positions: number[] }) {
 }
 function SearchDialog(_props3: { initialQuery: string }) {
   const translationDictionary = useTranslationDictionary();
-  const dialog = {
-    current: null,
-  } as {
-    current: HTMLDialogElement | null;
-  };
-  const input = {
-    current: null,
-  } as {
-    current: HTMLInputElement | null;
-  };
-  const list = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let dialog: HTMLDialogElement | null = null;
+  let input: HTMLInputElement | null = null;
+  let list: HTMLDivElement | null = null;
   const listId = createUniqueId();
   const [query, setQuery] = createSignal(_props3.initialQuery);
   const [active, setActive] = createSignal(0);
@@ -180,22 +167,19 @@ function SearchDialog(_props3: { initialQuery: string }) {
       : []),
   ]);
   const current = createMemo(() => Math.min(active(), results().length - 1));
-  createEffect(
-    () => [],
-    () => {
-      const previous = document.activeElement;
-      // Native modality restyles the entire transcript to make it inert.
-      dialog.current?.show();
-      input.current?.focus();
-      return () => {
-        dialog.current?.close();
-        if (previous instanceof HTMLElement && previous.isConnected)
-          previous.focus({
-            preventScroll: true,
-          });
-      };
-    },
-  );
+  onSettled(() => {
+    const previous = document.activeElement;
+    // Native modality restyles the entire transcript to make it inert.
+    dialog?.show();
+    input?.focus();
+    return () => {
+      dialog?.close();
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({
+          preventScroll: true,
+        });
+    };
+  });
   const refreshed = {
     current: false,
   };
@@ -239,11 +223,9 @@ function SearchDialog(_props3: { initialQuery: string }) {
     }),
     () => {
       const _current2 = current();
-      list.current
-        ?.querySelector(`[data-index="${_current2}"]`)
-        ?.scrollIntoView({
-          block: "nearest",
-        });
+      list?.querySelector(`[data-index="${_current2}"]`)?.scrollIntoView({
+        block: "nearest",
+      });
     },
   );
   const close = () =>
@@ -258,10 +240,10 @@ function SearchDialog(_props3: { initialQuery: string }) {
   const optionId = (index: number) => `${listId}-${index}`;
   return (
     <dialog
-      ref={(_element) => (dialog.current = _element)}
+      ref={(_element) => (dialog = _element)}
       class="search-palette"
       aria-modal="false"
-      aria-label={attributeValue(translationDictionary()["Search everything"])}
+      aria-label={translationDictionary()["Search everything"]}
       onCancel={(event) => {
         event.preventDefault();
         close();
@@ -274,18 +256,14 @@ function SearchDialog(_props3: { initialQuery: string }) {
       <SearchField
         variant="inline"
         class="search-palette-input"
-        ref={(_element2) => (input.current = _element2)}
+        ref={(_element2) => (input = _element2)}
         type="text"
         role="combobox"
         aria-expanded="true"
-        aria-controls={attributeValue(listId)}
+        aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={attributeValue(
-          current() >= 0 ? optionId(current()) : undefined,
-        )}
-        aria-label={attributeValue(
-          translationDictionary()["Search everything"],
-        )}
+        aria-activedescendant={current() >= 0 ? optionId(current()) : undefined}
+        aria-label={translationDictionary()["Search everything"]}
         placeholder={translationDictionary().searchPlaceholder}
         spellcheck="false"
         value={query()}
@@ -314,58 +292,55 @@ function SearchDialog(_props3: { initialQuery: string }) {
         }}
       />
       <div
-        ref={(_element3) => (list.current = _element3)}
+        ref={(_element3) => (list = _element3)}
         id={listId}
         class="search-results"
         role="listbox"
-        aria-label={attributeValue(translationDictionary().searchResults)}
+        aria-label={translationDictionary().searchResults}
       >
-        {
-          <For each={results()} keyed={(item) => item.key}>
-            {(_item, _index) => {
-              const Icon = createMemo(() => icons[_item().kind]);
-              return (
-                // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: Native tabindex is supplied; the combobox input handles keyboard selection.
-                <div
-                  id={optionId(_index())}
-                  role="option"
-                  tabindex={-1}
-                  data-index={attributeValue(_index())}
-                  data-kind={attributeValue(_item().kind)}
-                  aria-selected={attributeValue(_index() === current())}
-                  class="search-option"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onPointerMove={() =>
-                    _index() !== current() && setActive(_index())
-                  }
-                  onClick={() => choose(_item())}
+        <For each={results()} keyed={(item) => item.key}>
+          {(_item, _index) => {
+            const Icon = createMemo(() => icons[_item().kind]);
+            return (
+              // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: Native tabindex is supplied; the combobox input handles keyboard selection.
+              <div
+                id={optionId(_index())}
+                role="option"
+                tabindex={-1}
+                data-index={_index()}
+                data-kind={_item().kind}
+                aria-selected={attributeValue(_index() === current())}
+                class="search-option"
+                onMouseDown={(event) => event.preventDefault()}
+                onPointerMove={() =>
+                  _index() !== current() && setActive(_index())
+                }
+                onClick={() => choose(_item())}
+              >
+                <span
+                  role="img"
+                  class="search-kind"
+                  aria-label={translationDictionary().searchKind(_item().kind)}
                 >
-                  <span
-                    role="img"
-                    class="search-kind"
-                    aria-label={attributeValue(
-                      translationDictionary().searchKind(_item().kind),
-                    )}
-                  >
-                    <Dynamic component={Icon()} size={14} aria-hidden="true" />
-                  </span>
-                  <span class="search-title">
-                    <Highlight
-                      text={_item().title}
-                      positions={_item().positions}
-                    />
-                  </span>
-                  {_item().detail && (
-                    <span class="search-detail">{_item().detail}</span>
-                  )}
-                  <Show when={_item().shortcut}>
-                    {(shortcut) => <Keycap>{shortcut()}</Keycap>}
-                  </Show>
-                </div>
-              );
-            }}
-          </For>
-        }
+                  <Dynamic component={Icon()} size={14} aria-hidden="true" />
+                </span>
+                <span class="search-title">
+                  <Highlight
+                    text={_item().title}
+                    positions={_item().positions}
+                  />
+                </span>
+                {_item().detail && (
+                  <span class="search-detail">{_item().detail}</span>
+                )}
+                <Show when={_item().shortcut}>
+                  {(shortcut) => <Keycap>{shortcut()}</Keycap>}
+                </Show>
+              </div>
+            );
+          }}
+        </For>
+
         {!results().length && (
           <p class="search-empty">{translationDictionary().searchNoResults}</p>
         )}

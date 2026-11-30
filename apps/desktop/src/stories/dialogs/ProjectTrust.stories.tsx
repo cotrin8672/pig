@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { ProjectTrustPrompt } from "../../mainview/ProjectTrustPrompt";
 import { useStore } from "../../mainview/store";
 import type { UIRequest } from "../../shared/extension-ui";

@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
-import { ComponentProps } from "@solidjs/web";
+import type { ComponentProps } from "@solidjs/web";
+import type { Meta } from "storybook-solidjs-vite";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { UsageMeter } from "../../mainview/UsageMeter";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";

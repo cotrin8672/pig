@@ -1,6 +1,4 @@
-import { createEffect, createMemo, Show } from "solid-js";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
+import { createMemo, onSettled, Show } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
@@ -12,24 +10,21 @@ export function AppUpdateSettings() {
   const translationDictionary = useTranslationDictionary();
   const state = useStore((s) => s.appUpdate);
   const includeNightly = useStore((s) => s.settings.includeNightly);
-  createEffect(
-    () => [],
-    () => {
-      void rpc.request
-        .getAppUpdate()
-        .then((appUpdate) => {
-          // An update event may arrive while the initial request is in flight.
-          useStore.setState((s) =>
-            s.appUpdate
-              ? {}
-              : {
-                  appUpdate,
-                },
-          );
-        })
-        .catch(showError);
-    },
-  );
+  onSettled(() => {
+    void rpc.request
+      .getAppUpdate()
+      .then((appUpdate) => {
+        // An update event may arrive while the initial request is in flight.
+        useStore.setState((s) =>
+          s.appUpdate
+            ? {}
+            : {
+                appUpdate,
+              },
+        );
+      })
+      .catch(showError);
+  });
   return (
     <Show when={state()}>
       {(appUpdate) => {
@@ -60,18 +55,14 @@ export function AppUpdateSettings() {
           );
         });
         return (
-          <SettingsCard
-            aria-label={attributeValue(translationDictionary().appUpdateTitle)}
-          >
+          <SettingsCard aria-label={translationDictionary().appUpdateTitle}>
             {appUpdate().method === "installer" && (
               <SettingsRow
                 label={translationDictionary().appUpdateIncludeNightly}
               >
                 <label>
                   <Switch
-                    aria-label={attributeValue(
-                      translationDictionary().appUpdateIncludeNightly,
-                    )}
+                    aria-label={translationDictionary().appUpdateIncludeNightly}
                     checked={includeNightly()}
                     disabled={busy()}
                     onChange={(event) =>
@@ -96,9 +87,7 @@ export function AppUpdateSettings() {
                   </div>
                   <div
                     class="app-update-status"
-                    data-error={attributeValue(
-                      appUpdate().error ? "" : undefined,
-                    )}
+                    data-error={appUpdate().error ? "" : undefined}
                     role={appUpdate().error ? "alert" : "status"}
                     aria-live="polite"
                   >

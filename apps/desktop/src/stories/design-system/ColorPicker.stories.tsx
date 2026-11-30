@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { ColorPicker, colorPresets } from "../../mainview/ColorPicker";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";

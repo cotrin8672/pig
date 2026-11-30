@@ -1,6 +1,7 @@
+import { onSettled } from "solid-js";
 /** @jsxImportSource @solidjs/web */
 
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { type PaneDivider, type PaneNode, resizePane } from "./pane-layout";
 import { frameTask } from "./thread-scroll";
@@ -21,18 +22,11 @@ export function ResizeDivider(_props: {
 }) {
   const _value = createMemo(() => _props.divider);
   const rows = createMemo(() => _value().axis === "rows");
-  const drag = {
-    current: null,
-  } as {
-    current: DividerDrag | null | null;
-  };
+  let drag: DividerDrag | null | null = null;
   const [dragging, setDragging] = createSignal(false);
-  createEffect(
-    () => [],
-    () => {
-      return () => drag.current?.frame.dispose();
-    },
-  );
+  onSettled(() => {
+    return () => drag?.frame.dispose();
+  });
   function extent(element: HTMLElement) {
     const rect = element.parentElement?.getBoundingClientRect();
     return rect
@@ -50,10 +44,10 @@ export function ResizeDivider(_props: {
       current.pixels,
     );
   const finish = (pointerId: number, at?: number) => {
-    const current = drag.current;
+    const current = drag;
     if (current?.pointerId !== pointerId) return;
     current.frame.dispose();
-    drag.current = null;
+    drag = null;
     setDragging(false);
     const latest = at ?? current.latest;
     if (
@@ -66,14 +60,14 @@ export function ResizeDivider(_props: {
     <hr
       class="pane-preview-divider"
       tabindex={0}
-      aria-label={attributeValue(
-        rows() ? "上下のpaneのサイズを調整" : "左右のpaneのサイズを調整",
-      )}
-      aria-orientation={attributeValue(rows() ? "horizontal" : "vertical")}
-      aria-valuenow={attributeValue(Math.round(_value().position * 100))}
-      aria-valuemin={attributeValue(0)}
-      aria-valuemax={attributeValue(100)}
-      data-axis={attributeValue(_value().axis)}
+      aria-label={
+        rows() ? "上下のpaneのサイズを調整" : "左右のpaneのサイズを調整"
+      }
+      aria-orientation={rows() ? "horizontal" : "vertical"}
+      aria-valuenow={Math.round(_value().position * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      data-axis={_value().axis}
       data-dragging={attributeValue(dragging())}
       style={
         rows()
@@ -89,18 +83,18 @@ export function ResizeDivider(_props: {
             }
       }
       onPointerDown={(event) => {
-        if (event.button !== 0 || !event.isPrimary || drag.current) return;
+        if (event.button !== 0 || !event.isPrimary || drag) return;
         const pixels = extent(event.currentTarget);
         if (!pixels) return;
         event.preventDefault();
         event.currentTarget.focus();
-        drag.current = {
+        drag = {
           pointerId: event.pointerId,
           start: rows() ? event.clientY : event.clientX,
           pixels,
           tree: _props.tree,
           frame: frameTask(() => {
-            const current = drag.current;
+            const current = drag;
             if (current?.latest === undefined) return;
             const next = resize(current, current.latest);
             if (_props.onPreview) _props.onPreview(next, current.tree);
@@ -111,7 +105,7 @@ export function ResizeDivider(_props: {
         setDragging(true);
       }}
       onPointerMove={(event) => {
-        const current = drag.current;
+        const current = drag;
         if (current?.pointerId !== event.pointerId) return;
         const latest = rows() ? event.clientY : event.clientX;
         if (latest === current.latest) return;
@@ -128,7 +122,7 @@ export function ResizeDivider(_props: {
           ? ["ArrowUp", "ArrowDown"]
           : ["ArrowLeft", "ArrowRight"];
         const pixels = extent(event.currentTarget);
-        if (!direction.includes(event.key) || !pixels || drag.current) return;
+        if (!direction.includes(event.key) || !pixels || drag) return;
         event.preventDefault();
         _props.onChange(
           resizePane(

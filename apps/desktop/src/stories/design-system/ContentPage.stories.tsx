@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ContentPage } from "../../mainview/ContentPage";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";

@@ -1,4 +1,4 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -18,20 +18,12 @@ export function ActionsMenu(_props: {
   children: (close: () => void) => JSX.Element;
   onOpen?: () => void;
 }) {
-  const trigger = {
-    current: null,
-  } as {
-    current: HTMLButtonElement | null;
-  };
-  const menu = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let trigger: HTMLButtonElement | null = null;
+  let menu: HTMLDivElement | null = null;
   const id = createUniqueId();
   const [open, setOpen] = createSignal(false);
   function close() {
-    if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
+    if (menu?.matches(":popover-open")) menu.hidePopover();
   }
   createEffect(
     createMemo(() => [open()], {
@@ -41,9 +33,9 @@ export function ActionsMenu(_props: {
       const _current = open();
       if (!_current) return;
       const close = () => {
-        if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
+        if (menu?.matches(":popover-open")) menu.hidePopover();
       };
-      const list = trigger.current?.closest(".project-list");
+      const list = trigger?.closest(".project-list");
       list?.addEventListener("scroll", close);
       window.addEventListener("resize", close);
       return () => {
@@ -55,20 +47,20 @@ export function ActionsMenu(_props: {
   return (
     <>
       <button
-        ref={(_element) => (trigger.current = _element)}
+        ref={(_element) => (trigger = _element)}
         type="button"
         class="thread-more"
         popovertarget={id}
         aria-haspopup="menu"
         aria-expanded={attributeValue(open())}
-        aria-label={attributeValue(_props.label)}
+        aria-label={_props.label}
         disabled={_props.disabled}
         onClick={() => {
-          if (menu.current?.matches(":popover-open")) return;
+          if (menu?.matches(":popover-open")) return;
           _props.onOpen?.();
           requestAnimationFrame(() => {
-            const popup = menu.current,
-              button = trigger.current;
+            const popup = menu,
+              button = trigger;
             if (!popup?.matches(":popover-open") || !button) return;
             // offset* ignores the opening scale, so the menu lands at its full size.
             const anchor = button.getBoundingClientRect(),
@@ -89,19 +81,19 @@ export function ActionsMenu(_props: {
         <MoreHorizontal size={15} />
       </button>
       <div
-        ref={(_element2) => (menu.current = _element2)}
+        ref={(_element2) => (menu = _element2)}
         id={id}
         popover="auto"
         class="session-menu"
         role="menu"
-        aria-label={attributeValue(_props.label)}
-        onToggle={() => setOpen(!!menu.current?.matches(":popover-open"))}
+        aria-label={_props.label}
+        onToggle={() => setOpen(!!menu?.matches(":popover-open"))}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
             close();
-            trigger.current?.focus();
+            trigger?.focus();
             return;
           }
           if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key))

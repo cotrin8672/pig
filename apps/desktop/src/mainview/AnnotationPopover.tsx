@@ -98,18 +98,14 @@ export function AnnotationPopover(_props: {
   const [target, setTarget] = createSignal<Target>();
   const [editing, setEditing] = createSignal(false);
   const [comment, setComment] = createSignal("");
-  const panel = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let panel: HTMLDivElement | null = null;
   createEffect(
     createMemo(() => [target()], {
       equals: shallow,
     }),
     () => {
       const _current = target();
-      const element = panel.current;
+      const element = panel;
       if (!element || !_current) return;
       const start = _current.range.startContainer;
       const reference = {
@@ -171,7 +167,7 @@ export function AnnotationPopover(_props: {
         if (
           event.button !== 0 ||
           editing() ||
-          panel.current?.contains(event.target as Node)
+          panel?.contains(event.target as Node)
         )
           return;
         selecting = true;
@@ -284,68 +280,66 @@ export function AnnotationPopover(_props: {
     <>
       {!target() ? null : (
         <Portal mount={document.body}>
-          {
-            <div
-              ref={(_element) => (panel.current = _element)}
-              class="annotation-popover"
-              data-editing={attributeValue(editing() || undefined)}
-              style={{
-                visibility: "hidden",
-              }}
-            >
-              {editing() ? (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    add();
-                  }}
-                >
-                  <textarea
-                    // biome-ignore lint/a11y/noAutofocus: the popover exists only to take this comment.
-                    autofocus
-                    aria-label={attributeValue(translationDictionary().Comment)}
-                    placeholder={
-                      translationDictionary()["Comment on this passage…"]
+          <div
+            ref={(_element) => (panel = _element)}
+            class="annotation-popover"
+            data-editing={attributeValue(editing() || undefined)}
+            style={{
+              visibility: "hidden",
+            }}
+          >
+            {editing() ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  add();
+                }}
+              >
+                <textarea
+                  // biome-ignore lint/a11y/noAutofocus: the popover exists only to take this comment.
+                  autofocus
+                  aria-label={translationDictionary().Comment}
+                  placeholder={
+                    translationDictionary()["Comment on this passage…"]
+                  }
+                  value={comment()}
+                  rows={3}
+                  onInput={(event) => setComment(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      cancel();
+                    } else if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.isComposing
+                    ) {
+                      event.preventDefault();
+                      add();
                     }
-                    value={comment()}
-                    rows={3}
-                    onInput={(event) => setComment(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.preventDefault();
-                        cancel();
-                      } else if (
-                        event.key === "Enter" &&
-                        !event.shiftKey &&
-                        !event.isComposing
-                      ) {
-                        event.preventDefault();
-                        add();
-                      }
-                    }}
-                  />
-                  <div class="annotation-popover-actions">
-                    <button type="button" onClick={cancel}>
-                      {translationDictionary().Cancel}
-                    </button>
-                    <Button type="submit" variant="primary">
-                      {translationDictionary()["Add comment"]}
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  // Keep the selection alive until the click lands.
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => setEditing(true)}
-                >
-                  <MessageSquareQuote size={16} aria-hidden="true" />
-                  {translationDictionary().Annotate}
-                </button>
-              )}
-            </div>
-          }
+                  }}
+                />
+                <div class="annotation-popover-actions">
+                  <button type="button" onClick={cancel}>
+                    {translationDictionary().Cancel}
+                  </button>
+                  <Button type="submit" variant="primary">
+                    {translationDictionary()["Add comment"]}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <button
+                type="button"
+                // Keep the selection alive until the click lands.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setEditing(true)}
+              >
+                <MessageSquareQuote size={16} aria-hidden="true" />
+                {translationDictionary().Annotate}
+              </button>
+            )}
+          </div>
         </Portal>
       )}
     </>

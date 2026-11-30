@@ -1,5 +1,12 @@
-import { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import { npmName } from "../shared/packages";
 import type {
@@ -39,21 +46,12 @@ function CopyCommand(_props: { source: string }) {
   const copied = createMemo(() => copiedSource() === _props.source);
   let componentMounted = true,
     copyRequestRevision = 0;
-  const timer = {
-    current: undefined,
-  } as {
-    current: ReturnType<typeof setTimeout> | undefined;
-  };
-  createEffect(
-    () => [],
-    () => {
-      return () => {
-        componentMounted = false;
-        copyRequestRevision++;
-        clearTimeout(timer.current);
-      };
-    },
-  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onSettled(() => () => {
+    componentMounted = false;
+    copyRequestRevision++;
+    clearTimeout(timer);
+  });
   async function copy() {
     const source = _props.source,
       requestRevision = ++copyRequestRevision;
@@ -68,8 +66,8 @@ function CopyCommand(_props: { source: string }) {
       )
         return;
       setCopiedSource(source);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopiedSource(undefined), 1500);
+      clearTimeout(timer);
+      timer = setTimeout(() => setCopiedSource(undefined), 1500);
     } catch (error) {
       showError(getTranslationDictionary().copyError(String(error)));
     }
@@ -78,9 +76,7 @@ function CopyCommand(_props: { source: string }) {
     <button
       type="button"
       class="package-command"
-      aria-label={attributeValue(
-        translationDictionary().copyCommand(_props.source),
-      )}
+      aria-label={translationDictionary().copyCommand(_props.source)}
       onClick={() => void copy()}
     >
       <span class="package-command-text">$ pi install {_props.source}</span>
@@ -149,16 +145,14 @@ function relative(
 function Badges(_props2: { types: PackageType[] }) {
   return (
     <span class="package-badges">
-      {
-        <For
-          each={_props2.types.length ? _props2.types : ["package"]}
-          keyed={(type) => type}
-        >
-          {(_item, _index) => (
-            <span class={`package-badge package-${_item()}`}>{_item()}</span>
-          )}
-        </For>
-      }
+      <For
+        each={_props2.types.length ? _props2.types : ["package"]}
+        keyed={(type) => type}
+      >
+        {(_item, _index) => (
+          <span class={`package-badge package-${_item()}`}>{_item()}</span>
+        )}
+      </For>
     </span>
   );
 }
@@ -288,20 +282,13 @@ export function Extensions() {
       ? undefined
       : translationDictionary().packageResults(total(), completedQuery);
   });
-  createEffect(
-    createMemo(() => [query()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = query();
-      const timer = setTimeout(() => {
-        setSearch(_current.trim());
-        setPage(0);
-      }, 300);
-      return () => clearTimeout(timer);
-    },
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly refreshes the request.
+  createEffect(query, (value) => {
+    const timer = setTimeout(() => {
+      setSearch(value.trim());
+      setPage(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  });
   createEffect(
     createMemo(() => [search(), page(), retry(), supportedOnly()], {
       equals: shallow,
@@ -373,39 +360,33 @@ export function Extensions() {
       };
     },
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly refreshes the request.
-  createEffect(
-    createMemo(() => [installedRetry()], {
-      equals: shallow,
-    }),
-    () => {
-      let cancelled = false;
-      const previous = useStore.getState().installed;
-      setInstalledLoading(true);
-      setInstalledError(undefined);
-      void request(rpc.request.listInstalled())
-        .then((next) => {
-          if (!cancelled)
-            useStore.setState((state) => ({
-              installedLoaded: true,
-              ...(state.installed === previous
-                ? {
-                    installed: next,
-                  }
-                : {}),
-            }));
-        })
-        .catch((e: unknown) => {
-          if (!cancelled) setInstalledError(String(e));
-        })
-        .finally(() => {
-          if (!cancelled) setInstalledLoading(false);
-        });
-      return () => {
-        cancelled = true;
-      };
-    },
-  );
+  createEffect(installedRetry, () => {
+    let cancelled = false;
+    const previous = useStore.getState().installed;
+    setInstalledLoading(true);
+    setInstalledError(undefined);
+    void request(rpc.request.listInstalled())
+      .then((next) => {
+        if (!cancelled)
+          useStore.setState((state) => ({
+            installedLoaded: true,
+            ...(state.installed === previous
+              ? {
+                  installed: next,
+                }
+              : {}),
+          }));
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setInstalledError(String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setInstalledLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
   function run(
     action: PackageOpStatus["action"],
     source: string,
@@ -461,7 +442,7 @@ export function Extensions() {
       <div
         class="extensions-tabs"
         role="tablist"
-        aria-label={attributeValue(translationDictionary().Extensions)}
+        aria-label={translationDictionary().Extensions}
         onKeyDown={(e) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
             return;
@@ -478,47 +459,45 @@ export function Extensions() {
           );
         }}
       >
-        {
-          <For
-            each={["marketplace", "installed"] as const}
-            keyed={(name) => name}
-          >
-            {(_item2, _index2) => (
-              <button
-                type="button"
-                id={`extensions-tab-${_item2()}`}
-                role="tab"
-                aria-selected={attributeValue(tab() === _item2())}
-                aria-controls={attributeValue(`extensions-panel-${_item2()}`)}
-                tabindex={tab() === _item2() ? 0 : -1}
-                onClick={() => selectTab(_item2())}
-              >
-                {_item2() === "marketplace" ? (
-                  <Puzzle size={15} />
-                ) : (
-                  <Download size={15} />
-                )}
-                {_item2() === "marketplace"
-                  ? translationDictionary().Marketplace
-                  : translationDictionary().Installed}
-                {_item2() === "installed" && (
-                  <span
-                    class="package-count"
-                    data-known={attributeValue(installedLoaded())}
-                    aria-hidden={attributeValue(!installedLoaded())}
-                  >
-                    {installed().length}
-                  </span>
-                )}
-              </button>
-            )}
-          </For>
-        }
+        <For
+          each={["marketplace", "installed"] as const}
+          keyed={(name) => name}
+        >
+          {(_item2, _index2) => (
+            <button
+              type="button"
+              id={`extensions-tab-${_item2()}`}
+              role="tab"
+              aria-selected={attributeValue(tab() === _item2())}
+              aria-controls={`extensions-panel-${_item2()}`}
+              tabindex={tab() === _item2() ? 0 : -1}
+              onClick={() => selectTab(_item2())}
+            >
+              {_item2() === "marketplace" ? (
+                <Puzzle size={15} />
+              ) : (
+                <Download size={15} />
+              )}
+              {_item2() === "marketplace"
+                ? translationDictionary().Marketplace
+                : translationDictionary().Installed}
+              {_item2() === "installed" && (
+                <span
+                  class="package-count"
+                  data-known={attributeValue(installedLoaded())}
+                  aria-hidden={attributeValue(!installedLoaded())}
+                >
+                  {installed().length}
+                </span>
+              )}
+            </button>
+          )}
+        </For>
       </div>
       <section
         role="tabpanel"
         id={`extensions-panel-${tab()}`}
-        aria-labelledby={attributeValue(`extensions-tab-${tab()}`)}
+        aria-labelledby={`extensions-tab-${tab()}`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: ARIA tab panels must be reachable by keyboard.
         tabindex={0}
       >
@@ -526,9 +505,7 @@ export function Extensions() {
           <>
             <SegmentedControl
               class="package-filter"
-              aria-label={attributeValue(
-                translationDictionary()["Package filter"],
-              )}
+              aria-label={translationDictionary()["Package filter"]}
               value={supportedOnly()}
               onChange={(value) => {
                 setSupportedOnly(value);
@@ -547,9 +524,7 @@ export function Extensions() {
               ]}
             />
             <SearchField
-              aria-label={attributeValue(
-                translationDictionary()["Search packages"],
-              )}
+              aria-label={translationDictionary()["Search packages"]}
               placeholder={translationDictionary()["Search packages…"]}
               value={query()}
               onInput={(e) => setQuery(e.currentTarget.value)}
@@ -563,183 +538,175 @@ export function Extensions() {
               class="package-list market-grid"
               aria-busy={attributeValue(loading())}
             >
-              {
-                <For each={items()} keyed={(pkg) => pkg.name}>
-                  {(_item3, _index3) => {
-                    const supported = createMemo(() =>
-                      supportedExtension(_item3().name),
-                    );
-                    const installSource = createMemo(
-                      () => `npm:${_item3().name}`,
-                    );
-                    const match = createMemo(() =>
-                      installed().find(
-                        (p) =>
-                          p.source === installSource() ||
-                          npmName(p.source) === _item3().name,
-                      ),
-                    );
-                    const source = createMemo(
-                      () => match()?.source ?? installSource(),
-                    );
-                    const op = createMemo(() => operation(source(), ops()));
-                    const report = createMemo(() => {
-                      const marketPackage = _item3(),
-                        reportUrl = new URL(
-                          "https://github.com/earendil-works/pi/issues/new",
-                        );
-                      reportUrl.search = new URLSearchParams({
-                        template: "package-report.yml",
-                        labels: "package-report",
-                        title: `Package Report: ${marketPackage.name}`,
-                        "package-name": marketPackage.name,
-                        "package-version": marketPackage.version,
-                      }).toString();
-                      return reportUrl.toString();
-                    });
-                    return (
-                      <article class="market-card">
-                        <div class="package-card-heading">
-                          <For
-                            each={[
-                              {
-                                key: previews()[_item3().name] ?? _item3().name,
-                              },
-                            ]}
-                            keyed={(_identity) => _identity.key}
-                          >
-                            {() => <Preview url={previews()[_item3().name]} />}
-                          </For>
-                          <div class="package-content">
-                            <h2>{_item3().name}</h2>
-                            <p class="package-meta">
-                              {_item3().publisher ||
-                                translationDictionary()[
-                                  "Unknown publisher"
-                                ]}{" "}
-                              ·{" "}
-                              {downloads(
-                                _item3().monthlyDownloads,
-                                translationDictionary(),
-                              )}{" "}
-                              ·{" "}
-                              {relative(_item3().date, translationDictionary())}
-                            </p>
-                          </div>
-                        </div>
-                        <p
-                          class="package-description"
-                          aria-description={attributeValue(
-                            _item3().description ||
-                              translationDictionary()[
-                                "No description provided."
-                              ],
-                          )}
+              <For each={items()} keyed={(pkg) => pkg.name}>
+                {(_item3, _index3) => {
+                  const supported = createMemo(() =>
+                    supportedExtension(_item3().name),
+                  );
+                  const installSource = createMemo(
+                    () => `npm:${_item3().name}`,
+                  );
+                  const match = createMemo(() =>
+                    installed().find(
+                      (p) =>
+                        p.source === installSource() ||
+                        npmName(p.source) === _item3().name,
+                    ),
+                  );
+                  const source = createMemo(
+                    () => match()?.source ?? installSource(),
+                  );
+                  const op = createMemo(() => operation(source(), ops()));
+                  const report = createMemo(() => {
+                    const marketPackage = _item3(),
+                      reportUrl = new URL(
+                        "https://github.com/earendil-works/pi/issues/new",
+                      );
+                    reportUrl.search = new URLSearchParams({
+                      template: "package-report.yml",
+                      labels: "package-report",
+                      title: `Package Report: ${marketPackage.name}`,
+                      "package-name": marketPackage.name,
+                      "package-version": marketPackage.version,
+                    }).toString();
+                    return reportUrl.toString();
+                  });
+                  return (
+                    <article class="market-card">
+                      <div class="package-card-heading">
+                        <For
+                          each={[
+                            {
+                              key: previews()[_item3().name] ?? _item3().name,
+                            },
+                          ]}
+                          keyed={(_identity) => _identity.key}
                         >
-                          {_item3().description ||
-                            translationDictionary()["No description provided."]}
-                        </p>
-                        <div class="package-details">
-                          <span class="package-badges">
-                            <Badges types={_item3().types} />
-                            <Show when={supported()}>
-                              {(supportedPackage) => (
-                                <span
-                                  class="package-badge package-supported"
-                                  aria-description={attributeValue(
+                          {() => <Preview url={previews()[_item3().name]} />}
+                        </For>
+                        <div class="package-content">
+                          <h2>{_item3().name}</h2>
+                          <p class="package-meta">
+                            {_item3().publisher ||
+                              translationDictionary()["Unknown publisher"]}{" "}
+                            ·{" "}
+                            {downloads(
+                              _item3().monthlyDownloads,
+                              translationDictionary(),
+                            )}{" "}
+                            · {relative(_item3().date, translationDictionary())}
+                          </p>
+                        </div>
+                      </div>
+                      <p
+                        class="package-description"
+                        aria-description={
+                          _item3().description ||
+                          translationDictionary()["No description provided."]
+                        }
+                      >
+                        {_item3().description ||
+                          translationDictionary()["No description provided."]}
+                      </p>
+                      <div class="package-details">
+                        <span class="package-badges">
+                          <Badges types={_item3().types} />
+                          <Show when={supported()}>
+                            {(supportedPackage) => (
+                              <span
+                                class="package-badge package-supported"
+                                aria-description={translationDictionary().verifiedVersion(
+                                  supportedPackage().verified,
+                                )}
+                                {...tooltip(() => ({
+                                  tier: "label",
+                                  label:
                                     translationDictionary().verifiedVersion(
                                       supportedPackage().verified,
                                     ),
-                                  )}
-                                  {...tooltip(() => ({
-                                    tier: "label",
-                                    label:
-                                      translationDictionary().verifiedVersion(
-                                        supportedPackage().verified,
-                                      ),
-                                    side: "top",
-                                  }))}
-                                >
-                                  pig
-                                </span>
-                              )}
-                            </Show>
-                          </span>
-                          <div class="package-links">
-                            <Show when={_item3().npmUrl}>
-                              {(packageUrl) => (
-                                <Link url={packageUrl()}>npm</Link>
-                              )}
-                            </Show>
-                            <Show when={_item3().repoUrl}>
-                              {(repositoryUrl) => (
-                                <Link url={repositoryUrl()}>
-                                  {translationDictionary().repo}
-                                </Link>
-                              )}
-                            </Show>
-                            <Link url={report()}>
-                              {translationDictionary().report}
-                            </Link>
-                          </div>
-                        </div>
-                        <div class="package-card-footer">
-                          <CopyCommand source={installSource()} />
-                          <div class="package-actions">
-                            {match() ? (
-                              <ConfirmButton
-                                class="primary package-uninstall"
-                                aria-description={attributeValue(
-                                  translationDictionary()[
-                                    "This package will be removed from your pi configuration. Open chats will be reloaded."
-                                  ],
-                                )}
-                                disabled={op()?.status === "running"}
-                                aria-busy={attributeValue(
-                                  op()?.status === "running",
-                                )}
-                                onConfirm={() => run("uninstall", source())}
+                                  side: "top",
+                                }))}
                               >
-                                <Trash2 size={13} />
-                                {translationDictionary().Uninstall}
-                              </ConfirmButton>
-                            ) : (
-                              <ConfirmButton
-                                class="primary"
-                                disabled={
-                                  !installedLoaded() ||
-                                  !!installedError() ||
-                                  op()?.status === "running"
-                                }
-                                aria-busy={attributeValue(
-                                  op()?.status === "running",
-                                )}
-                                aria-description={attributeValue(
-                                  installedError()
-                                    ? translationDictionary()[
-                                        "Installed packages could not be checked"
-                                      ]
-                                    : translationDictionary()[
-                                        "Packages can run code on your machine. Only install packages you trust."
-                                      ],
-                                )}
-                                onConfirm={() =>
-                                  run("install", source(), _item3().name)
-                                }
-                              >
-                                <Download size={14} />
-
-                                {translationDictionary().Install}
-                              </ConfirmButton>
+                                pig
+                              </span>
                             )}
-                          </div>
+                          </Show>
+                        </span>
+                        <div class="package-links">
+                          <Show when={_item3().npmUrl}>
+                            {(packageUrl) => (
+                              <Link url={packageUrl()}>npm</Link>
+                            )}
+                          </Show>
+                          <Show when={_item3().repoUrl}>
+                            {(repositoryUrl) => (
+                              <Link url={repositoryUrl()}>
+                                {translationDictionary().repo}
+                              </Link>
+                            )}
+                          </Show>
+                          <Link url={report()}>
+                            {translationDictionary().report}
+                          </Link>
                         </div>
-                        <OpError op={op()} />
-                      </article>
-                    );
-                  }}
-                </For>
-              }
+                      </div>
+                      <div class="package-card-footer">
+                        <CopyCommand source={installSource()} />
+                        <div class="package-actions">
+                          {match() ? (
+                            <ConfirmButton
+                              class="primary package-uninstall"
+                              aria-description={
+                                translationDictionary()[
+                                  "This package will be removed from your pi configuration. Open chats will be reloaded."
+                                ]
+                              }
+                              disabled={op()?.status === "running"}
+                              aria-busy={attributeValue(
+                                op()?.status === "running",
+                              )}
+                              onConfirm={() => run("uninstall", source())}
+                            >
+                              <Trash2 size={13} />
+                              {translationDictionary().Uninstall}
+                            </ConfirmButton>
+                          ) : (
+                            <ConfirmButton
+                              class="primary"
+                              disabled={
+                                !installedLoaded() ||
+                                !!installedError() ||
+                                op()?.status === "running"
+                              }
+                              aria-busy={attributeValue(
+                                op()?.status === "running",
+                              )}
+                              aria-description={
+                                installedError()
+                                  ? translationDictionary()[
+                                      "Installed packages could not be checked"
+                                    ]
+                                  : translationDictionary()[
+                                      "Packages can run code on your machine. Only install packages you trust."
+                                    ]
+                              }
+                              onConfirm={() =>
+                                run("install", source(), _item3().name)
+                              }
+                            >
+                              <Download size={14} />
+
+                              {translationDictionary().Install}
+                            </ConfirmButton>
+                          )}
+                        </div>
+                      </div>
+                      <OpError op={op()} />
+                    </article>
+                  );
+                }}
+              </For>
+
               {loading() && !items().length && (
                 <For each={SKELETON_KEYS} keyed={(key) => key}>
                   {(_item4, _index4) => <SkeletonCard />}
@@ -829,89 +796,81 @@ export function Extensions() {
               class="package-list"
               aria-busy={attributeValue(installedLoading())}
             >
-              {
-                <For
-                  each={installed()}
-                  keyed={(pkg: InstalledPackage) =>
-                    `${pkg.scope}:${pkg.source}`
-                  }
-                >
-                  {(_item5, _index5) => {
-                    const name = createMemo(() =>
-                      npmName(_item5().source)
-                        ? (_item5().name ??
-                          npmName(_item5().source) ??
-                          _item5().source)
-                        : _item5().source,
-                    );
-                    const op = createMemo(() =>
-                      operation(_item5().source, ops()),
-                    );
-                    return (
-                      <article class="installed-card">
-                        <div class="package-content">
-                          <div class="installed-heading">
-                            <h2>{name()}</h2>
-                            <span class="package-scope">{_item5().scope}</span>
-                          </div>
-                          {_item5().version && (
-                            <span class="package-meta">
-                              v{_item5().version}
-                            </span>
-                          )}
-                          {_item5().description && (
-                            <p class="package-description">
-                              {_item5().description}
-                            </p>
-                          )}
-                          <Badges types={_item5().types} />
-                          {_item5().updateAvailable && (
-                            <span class="package-update">
-                              <ArrowUpCircle size={13} />
-
-                              {translationDictionary()["Update available"]}
-                            </span>
-                          )}
-                          <OpError op={op()} />
+              <For
+                each={installed()}
+                keyed={(pkg: InstalledPackage) => `${pkg.scope}:${pkg.source}`}
+              >
+                {(_item5, _index5) => {
+                  const name = createMemo(() =>
+                    npmName(_item5().source)
+                      ? (_item5().name ??
+                        npmName(_item5().source) ??
+                        _item5().source)
+                      : _item5().source,
+                  );
+                  const op = createMemo(() =>
+                    operation(_item5().source, ops()),
+                  );
+                  return (
+                    <article class="installed-card">
+                      <div class="package-content">
+                        <div class="installed-heading">
+                          <h2>{name()}</h2>
+                          <span class="package-scope">{_item5().scope}</span>
                         </div>
-                        <div class="package-actions">
-                          {_item5().updateAvailable && (
-                            <Button
-                              variant="primary"
-                              disabled={op()?.status === "running"}
-                              aria-busy={attributeValue(
-                                op()?.status === "running",
-                              )}
-                              onClick={() => run("update", _item5().source)}
-                            >
-                              <ArrowUpCircle size={14} />
+                        {_item5().version && (
+                          <span class="package-meta">v{_item5().version}</span>
+                        )}
+                        {_item5().description && (
+                          <p class="package-description">
+                            {_item5().description}
+                          </p>
+                        )}
+                        <Badges types={_item5().types} />
+                        {_item5().updateAvailable && (
+                          <span class="package-update">
+                            <ArrowUpCircle size={13} />
 
-                              {translationDictionary().Update}
-                            </Button>
-                          )}
-                          <ConfirmButton
-                            class="primary package-uninstall"
-                            aria-description={attributeValue(
-                              translationDictionary()[
-                                "This package will be removed from your pi configuration. Open chats will be reloaded."
-                              ],
-                            )}
+                            {translationDictionary()["Update available"]}
+                          </span>
+                        )}
+                        <OpError op={op()} />
+                      </div>
+                      <div class="package-actions">
+                        {_item5().updateAvailable && (
+                          <Button
+                            variant="primary"
                             disabled={op()?.status === "running"}
                             aria-busy={attributeValue(
                               op()?.status === "running",
                             )}
-                            onConfirm={() => run("uninstall", _item5().source)}
+                            onClick={() => run("update", _item5().source)}
                           >
-                            <Trash2 size={13} />
+                            <ArrowUpCircle size={14} />
 
-                            {translationDictionary().Uninstall}
-                          </ConfirmButton>
-                        </div>
-                      </article>
-                    );
-                  }}
-                </For>
-              }
+                            {translationDictionary().Update}
+                          </Button>
+                        )}
+                        <ConfirmButton
+                          class="primary package-uninstall"
+                          aria-description={
+                            translationDictionary()[
+                              "This package will be removed from your pi configuration. Open chats will be reloaded."
+                            ]
+                          }
+                          disabled={op()?.status === "running"}
+                          aria-busy={attributeValue(op()?.status === "running")}
+                          onConfirm={() => run("uninstall", _item5().source)}
+                        >
+                          <Trash2 size={13} />
+
+                          {translationDictionary().Uninstall}
+                        </ConfirmButton>
+                      </div>
+                    </article>
+                  );
+                }}
+              </For>
             </div>
           </>
         )}

@@ -1,6 +1,7 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+
 import { For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import {
   ModelPickerPreview,
   ProvidersNested,

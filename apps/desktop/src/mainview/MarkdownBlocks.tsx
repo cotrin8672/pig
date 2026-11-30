@@ -1,5 +1,5 @@
-import { ComponentProps, Dynamic, JSX } from "@solidjs/web";
-import type { Element, ElementContent } from "hast";
+import { type ComponentProps, Dynamic, type JSX } from "@solidjs/web";
+import type { ElementContent } from "hast";
 import {
   type Accessor,
   createEffect,
@@ -8,8 +8,6 @@ import {
   Show,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
   Info,
@@ -76,11 +74,7 @@ function CodeBlock(_props2: {
   } as {
     current: HTMLDivElement | null;
   };
-  const pre = {
-    current: null,
-  } as {
-    current: HTMLPreElement | null;
-  };
+  let pre: HTMLPreElement | null = null;
   const diagram = useMermaid(() => _props2.mermaid, host);
   const error = createMemo(() => {
     const value = diagram();
@@ -107,9 +101,7 @@ function CodeBlock(_props2: {
           copiedLabel={translationDictionary().Copied}
           copy={() =>
             navigator.clipboard.writeText(
-              _props2.mermaid ??
-                pre.current?.textContent?.replace(/\n$/, "") ??
-                "",
+              _props2.mermaid ?? pre?.textContent?.replace(/\n$/, "") ?? "",
             )
           }
           onError={showError}
@@ -118,9 +110,7 @@ function CodeBlock(_props2: {
       <Show
         when={svg()}
         fallback={
-          <pre ref={(_element2) => (pre.current = _element2)}>
-            {_props2.children}
-          </pre>
+          <pre ref={(_element2) => (pre = _element2)}>{_props2.children}</pre>
         }
       >
         {(svg) => <MermaidSvg svg={svg()} />}
@@ -165,15 +155,11 @@ export function tableToHtml(rows: string[][]): string {
 /** GFM table with a hover copy button: HTML for spreadsheets, Markdown as text. */
 export function MarkdownTable(_props3: ComponentProps<"table">) {
   const translationDictionary = useTranslationDictionary();
-  const table = {
-    current: null,
-  } as {
-    current: HTMLTableElement | null;
-  };
+  let table: HTMLTableElement | null = null;
   return (
     <div class="markdown-table">
       <div class="markdown-table-scroll">
-        <table ref={(_element3) => (table.current = _element3)}>
+        <table ref={(_element3) => (table = _element3)}>
           {_props3.children}
         </table>
       </div>
@@ -182,7 +168,7 @@ export function MarkdownTable(_props3: ComponentProps<"table">) {
         label={translationDictionary()["Copy table"]}
         copiedLabel={translationDictionary().Copied}
         copy={() => {
-          const rows = Array.from(table.current?.rows ?? [], (r) =>
+          const rows = Array.from(table?.rows ?? [], (r) =>
             Array.from(r.cells, (c) => c.textContent?.trim() ?? ""),
           );
           return navigator.clipboard.write([
@@ -262,18 +248,14 @@ const shadowStyle =
 /** Shadow root: the SVG's own <style>, ids and markers stay isolated per
  * diagram while theme variables still inherit for live recoloring. */
 function MermaidSvg(_props4: { svg: string }) {
-  const ref = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let ref: HTMLDivElement | null = null;
   createEffect(
     createMemo(() => [_props4.svg], {
       equals: shallow,
     }),
     () => {
       const _current = _props4.svg;
-      const host = ref.current;
+      const host = ref;
       if (!host) return;
       const root =
         host.shadowRoot ??
@@ -297,7 +279,7 @@ function MermaidSvg(_props4: { svg: string }) {
   );
   return (
     <div
-      ref={(_element4) => (ref.current = _element4)}
+      ref={(_element4) => (ref = _element4)}
       class="markdown-mermaid"
       role="img"
     />

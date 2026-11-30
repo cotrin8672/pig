@@ -126,83 +126,80 @@ export const UIRequestBroker = function UIRequestBroker() {
           }}
         />
       )}
-      {
-        <For
-          each={requests()}
-          keyed={(request) => {
-            const key = uiKey(request);
-            return key;
-          }}
-        >
-          {(_item, _index) => {
-            const key = createMemo(() => uiKey(_item()));
-            const nativeRequest = createMemo(() => {
-              const request = _item();
-              return request.kind !== "terminal" ? request : undefined;
-            });
-            const terminalRequest = createMemo(() => {
-              const request = _item();
-              return request.kind === "terminal" ? request : undefined;
-            });
-            return (
-              <>
-                <Show when={nativeRequest()}>
-                  {(request) => (
-                    <NativeRequest
-                      request={request()}
-                      active={key() === focusKey()}
-                      modal={false}
-                      onDismiss={() => dismiss(key())}
-                      onRestore={() => restore(key())}
-                    />
-                  )}
-                </Show>
-                <Show when={terminalRequest()}>
-                  {(request) => {
-                    const terminal = createMemo(
-                      () => _value().terminals[key()],
-                    );
-                    return (
-                      <Show when={started().has(key()) || key() === focusKey()}>
-                        <TerminalDialog
-                          request={
-                            terminal() ?? {
-                              ...request(),
-                              type: "open",
-                            }
+
+      <For
+        each={requests()}
+        keyed={(request) => {
+          const key = uiKey(request);
+          return key;
+        }}
+      >
+        {(_item, _index) => {
+          const key = createMemo(() => uiKey(_item()));
+          const nativeRequest = createMemo(() => {
+            const request = _item();
+            return request.kind !== "terminal" ? request : undefined;
+          });
+          const terminalRequest = createMemo(() => {
+            const request = _item();
+            return request.kind === "terminal" ? request : undefined;
+          });
+          return (
+            <>
+              <Show when={nativeRequest()}>
+                {(request) => (
+                  <NativeRequest
+                    request={request()}
+                    active={key() === focusKey()}
+                    modal={false}
+                    onDismiss={() => dismiss(key())}
+                    onRestore={() => restore(key())}
+                  />
+                )}
+              </Show>
+              <Show when={terminalRequest()}>
+                {(request) => {
+                  const terminal = createMemo(() => _value().terminals[key()]);
+                  return (
+                    <Show when={started().has(key()) || key() === focusKey()}>
+                      <TerminalDialog
+                        request={
+                          terminal() ?? {
+                            ...request(),
+                            type: "open",
                           }
-                          ready={!!terminal() && !dismissed().has(key())}
-                          active={key() === focusKey()}
-                          modal={false}
-                          onDismiss={() => dismiss(key())}
-                          subscribe={subscribeTerminal}
-                          onError={showError}
-                          openExternal={(url) =>
-                            rpc.send.openExternal({
-                              url,
-                            })
+                        }
+                        ready={!!terminal() && !dismissed().has(key())}
+                        active={key() === focusKey()}
+                        modal={false}
+                        onDismiss={() => dismiss(key())}
+                        subscribe={subscribeTerminal}
+                        onError={showError}
+                        openExternal={(url) =>
+                          rpc.send.openExternal({
+                            url,
+                          })
+                        }
+                        send={(command) => {
+                          try {
+                            void rpc.request
+                              .terminalCommand(
+                                ownedTerminalCommand(request(), command),
+                              )
+                              .catch(showError);
+                          } catch (error) {
+                            showError(error);
                           }
-                          send={(command) => {
-                            try {
-                              void rpc.request
-                                .terminalCommand(
-                                  ownedTerminalCommand(request(), command),
-                                )
-                                .catch(showError);
-                            } catch (error) {
-                              showError(error);
-                            }
-                          }}
-                        />
-                      </Show>
-                    );
-                  }}
-                </Show>
-              </>
-            );
-          }}
-        </For>
-      }
+                        }}
+                      />
+                    </Show>
+                  );
+                }}
+              </Show>
+            </>
+          );
+        }}
+      </For>
     </>
   );
 };
@@ -219,11 +216,7 @@ function NativeRequest(_props: {
   /** Shows the dialog again after its answer was refused. */
   onRestore: () => void;
 }) {
-  const dialog = {
-    current: null,
-  } as {
-    current: HTMLDialogElement | null;
-  };
+  let dialog: HTMLDialogElement | null = null;
   const initialRequest = untrack(() => _props.request);
   const [value, setValue] = createSignal(
     "initialValue" in initialRequest ? (initialRequest.initialValue ?? "") : "",
@@ -297,10 +290,10 @@ function NativeRequest(_props: {
       equals: shallow,
     }),
     ({ active, modal }) => {
-      dialog.current?.close();
+      dialog?.close();
       if (active) {
-        if (modal) dialog.current?.showModal();
-        else dialog.current?.show();
+        if (modal) dialog?.showModal();
+        else dialog?.show();
       }
     },
   );
@@ -338,13 +331,13 @@ function NativeRequest(_props: {
   ));
   return (
     <dialog
-      ref={(_element) => (dialog.current = _element)}
+      ref={(_element) => (dialog = _element)}
       class={`sdk-request${_props.request.kind === "project-trust" ? " trust-request" : ""}`}
-      aria-label={attributeValue(
+      aria-label={
         _props.request.kind === "project-trust"
           ? translationDictionary().trustTitle
-          : _props.request.title,
-      )}
+          : _props.request.title
+      }
       aria-modal={attributeValue(_props.modal)}
       onCancel={(event) => {
         event.preventDefault();
@@ -394,25 +387,23 @@ function NativeRequest(_props: {
           {_props.request.kind === "confirm" && <p>{_props.request.message}</p>}
           {_props.request.kind === "select" && (
             <div class="sdk-options">
-              {
-                <For each={_props.request.options} keyed={(option) => option}>
-                  {(_item2, _index2) => (
-                    <button
-                      type="button"
-                      disabled={submitting()}
-                      onClick={() =>
-                        void reply({
-                          ..._props.request,
-                          kind: "select",
-                          value: _item2(),
-                        })
-                      }
-                    >
-                      {_item2()}
-                    </button>
-                  )}
-                </For>
-              }
+              <For each={_props.request.options} keyed={(option) => option}>
+                {(_item2, _index2) => (
+                  <button
+                    type="button"
+                    disabled={submitting()}
+                    onClick={() =>
+                      void reply({
+                        ..._props.request,
+                        kind: "select",
+                        value: _item2(),
+                      })
+                    }
+                  >
+                    {_item2()}
+                  </button>
+                )}
+              </For>
             </div>
           )}
           {(_props.request.kind === "input" ||
@@ -432,14 +423,14 @@ function NativeRequest(_props: {
             >
               {_props.request.kind === "editor" ? (
                 <textarea
-                  aria-label={attributeValue(_props.request.title)}
+                  aria-label={_props.request.title}
                   value={value()}
                   onInput={(event) => setValue(event.currentTarget.value)}
                   rows={12}
                 />
               ) : (
                 <TextField
-                  aria-label={attributeValue(_props.request.title)}
+                  aria-label={_props.request.title}
                   placeholder={_props.request.placeholder}
                   value={value()}
                   onInput={(event) => setValue(event.currentTarget.value)}
@@ -512,46 +503,38 @@ function RequestQueue(_props2: {
       return address && sameAddress(address, current);
     })?.[0];
   });
-  createEffect(
-    () => [],
-    () => {
-      const update = () =>
-        setTarget(
-          document.querySelector(
-            ".sdk-request[open], [data-terminal-ui][open]",
-          ),
-        );
-      update();
-      const observer = new MutationObserver(update);
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["open"],
-      });
-      return () => observer.disconnect();
-    },
-  );
+  onSettled(() => {
+    const update = () =>
+      setTarget(
+        document.querySelector(".sdk-request[open], [data-terminal-ui][open]"),
+      );
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    });
+    return () => observer.disconnect();
+  });
   const queue = (
     <nav
       class={`ui-waiting${target() ? "" : " ui-waiting-floating"}`}
       aria-label="Waiting extension requests"
     >
-      {
-        <For each={_props2.requests} keyed={(request) => uiKey(request)}>
-          {(_item3, _index3) => (
-            <button
-              type="button"
-              aria-pressed={attributeValue(
-                _props2.focusKey === uiKey(_item3()),
-              )}
-              onClick={() => _props2.select(uiKey(_item3()))}
-            >
-              {_item3().title} · {_item3().sessionId.slice(0, 12)}
-            </button>
-          )}
-        </For>
-      }
+      <For each={_props2.requests} keyed={(request) => uiKey(request)}>
+        {(_item3, _index3) => (
+          <button
+            type="button"
+            aria-pressed={attributeValue(_props2.focusKey === uiKey(_item3()))}
+            onClick={() => _props2.select(uiKey(_item3()))}
+          >
+            {_item3().title} · {_item3().sessionId.slice(0, 12)}
+          </button>
+        )}
+      </For>
+
       <Show when={focus()}>
         {(request) => (
           <>

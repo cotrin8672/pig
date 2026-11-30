@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { lazy, Show } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { useStore } from "../../mainview/store";
 import type { TranscriptRecord } from "../../shared/transcript";
 import {

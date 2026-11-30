@@ -5,7 +5,6 @@ import {
   createSignal,
   For,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 /** @jsxImportSource @solidjs/web */
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
@@ -175,28 +174,27 @@ export function PaneDropOverlay(_props: {
   });
   return (
     <div class="pane-drop-layout" aria-hidden="true">
-      {
-        <For each={paneGeometry(result()).panes} keyed={({ id, bounds }) => id}>
-          {(_item, _index) => {
-            const _value = createMemo(() => _props.label(_item().id));
-            return (
-              <div
-                class="pane-drop-slot"
-                data-moving={attributeValue(_item().id === _props.drag.id)}
-                data-target={attributeValue(_item().id === targetId())}
-                style={paneRect(_item().bounds)}
-              >
-                <span class="pane-drop-slot-title">
-                  {_value().project} / {_value().title}
-                </span>
-                {_item().id === _props.drag.id && (
-                  <span class="pane-drop-slot-hint">{hint()}</span>
-                )}
-              </div>
-            );
-          }}
-        </For>
-      }
+      <For each={paneGeometry(result()).panes} keyed={({ id, bounds }) => id}>
+        {(_item, _index) => {
+          const _value = createMemo(() => _props.label(_item().id));
+          return (
+            <div
+              class="pane-drop-slot"
+              data-moving={attributeValue(_item().id === _props.drag.id)}
+              data-target={attributeValue(_item().id === targetId())}
+              style={paneRect(_item().bounds)}
+            >
+              <span class="pane-drop-slot-title">
+                {_value().project} / {_value().title}
+              </span>
+              {_item().id === _props.drag.id && (
+                <span class="pane-drop-slot-hint">{hint()}</span>
+              )}
+            </div>
+          );
+        }}
+      </For>
+
       <div
         class="pane-drag-ghost"
         style={{

@@ -23,7 +23,7 @@ type TargetOption = {
   name: string;
   detail?: string;
   path?: string;
-  icon: JSX.Element;
+  icon: () => JSX.Element;
   disabled?: boolean;
 };
 type TargetGroup = { title?: string; options: readonly TargetOption[] };
@@ -171,7 +171,7 @@ function TargetPicker(props: {
                             : undefined
                         }
                         label={option().name}
-                        icon={option().icon}
+                        icon={option().icon()}
                         detail={
                           option().detail && <small>{option().detail}</small>
                         }
@@ -318,7 +318,7 @@ export function ChatTargetTray(props: {
           {
             options: props.pcs
               .filter((pc) => pc.local)
-              .map((pc) => ({ ...pc, icon: renderPCIcon(pc) })),
+              .map((pc) => ({ ...pc, icon: () => renderPCIcon(pc) })),
           },
           {
             title: translationDictionary().chatTargetRemotePcs,
@@ -326,7 +326,7 @@ export function ChatTargetTray(props: {
               .filter((pc) => !pc.local)
               .map((pc) => ({
                 ...pc,
-                icon: renderPCIcon(pc),
+                icon: () => renderPCIcon(pc),
                 detail: pc.online
                   ? translationDictionary().Connected
                   : translationDictionary().chatTargetOffline,
@@ -375,7 +375,9 @@ export function ChatTargetTray(props: {
                     {
                       id: "",
                       name: translationDictionary().chatTargetNoProject,
-                      icon: <MessageSquare size={13} aria-hidden="true" />,
+                      icon: () => (
+                        <MessageSquare size={13} aria-hidden="true" />
+                      ),
                     },
                   ],
                 },
@@ -387,7 +389,7 @@ export function ChatTargetTray(props: {
             ),
             options: projectsForPC().map((project) => ({
               ...project,
-              icon: renderProjectIcon(),
+              icon: renderProjectIcon,
             })),
           },
         ]}

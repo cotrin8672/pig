@@ -1,0 +1,52 @@
+diff --git a/dist/render-to-canvas-CUzXHGXU.js b/dist/render-to-canvas-CUzXHGXU.js
+--- a/dist/render-to-canvas-CUzXHGXU.js
++++ b/dist/render-to-canvas-CUzXHGXU.js
+@@ -37,6 +37,9 @@ function createStoryState(createStore) {
+ 			if (disposeFn) disposers.set(storyId, disposeFn);
+ 			else disposers.delete(storyId);
+ 		},
++		getDisposeFn(storyId) {
++			return disposers.get(storyId);
++		},
+ 		makeContextReactive(context) {
+ 			const storyId = getStoryId(context);
+ 			if (!storyId) throw new Error("Story ID is required");
+@@ -144,7 +147,9 @@ function createRenderToCanvas(options) {
+ 			const disposeFn = render(() => createComponent(App, {}), canvasElement);
+ 			storyStore.setDisposeFn(storyId, disposeFn);
+ 		} else StoryFn();
++		const mountedDispose = storyStore.getDisposeFn(storyId);
+ 		return () => {
++			if (storyStore.getDisposeFn(storyId) !== mountedDispose) return;
+ 			storyStore.disposeStory(storyId);
+ 			storyStore.resetStory(storyId);
+ 		};
+diff --git a/dist/renderer/solid-next.js b/dist/renderer/solid-next.js
+--- a/dist/renderer/solid-next.js
++++ b/dist/renderer/solid-next.js
+@@ -33,8 +33,9 @@ const renderToCanvas = createRenderToCanvas({
+ 	createStoryApp: ({ Story, storyContext, showMain, showException, storyId }) => {
+ 		const renderStory = () => createComponent(() => trackStory(Story), {});
+ 		return (() => {
++			let failed = false;
+ 			onSettled(() => {
+-				showMain();
++				if (!failed) showMain();
+ 				storyStore.setRendered(storyId, true);
+ 				return () => {
+ 					storyStore.setRendered(storyId, false);
+@@ -43,9 +44,12 @@ const renderToCanvas = createRenderToCanvas({
+ 			if (storyContext?.parameters?.["__isPortableStory"]) return renderStory();
+ 			return createComponent(Errored, {
+ 				fallback: (err, _reset) => {
++					failed = true;
+ 					const error = err();
+ 					showException(error);
+-					return error;
++					return null;
+ 				},
+-				children: renderStory()
++				get children() {
++					return renderStory();
++				}
+ 			});

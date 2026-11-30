@@ -1,6 +1,7 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+
 import { For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { accountColorSlot } from "../../shared/account-models";
 import type { ProviderInfo } from "../../shared/rpc-schema";

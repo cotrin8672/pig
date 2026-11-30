@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal, For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import {
   type DockVariant,
   SidebarWithDock,
@@ -104,22 +104,17 @@ export const CompactIdeas = {
   render: (_props2: Args) => {
     return (
       <div class="ud-ideas">
-        {
-          <For each={ideas} keyed={(idea) => idea.variant}>
-            {(_item, _index) => (
-              <figure>
-                <figcaption>
-                  <strong>{_item().title}</strong>
-                  <span>{_item().note}</span>
-                </figcaption>
-                <UsageDock
-                  display={_props2.display}
-                  variant={_item().variant}
-                />
-              </figure>
-            )}
-          </For>
-        }
+        <For each={ideas} keyed={(idea) => idea.variant}>
+          {(_item, _index) => (
+            <figure>
+              <figcaption>
+                <strong>{_item().title}</strong>
+                <span>{_item().note}</span>
+              </figcaption>
+              <UsageDock display={_props2.display} variant={_item().variant} />
+            </figure>
+          )}
+        </For>
       </div>
     );
   },
@@ -132,43 +127,41 @@ export const RingSizes = {
   render: (_props3: Args) => {
     return (
       <div class="ud-ideas">
-        {
-          <For
-            each={[
-              {
-                size: 13,
-                note: "今の案（行20px）",
-              },
-              {
-                size: 16,
-                note: "行20pxのまま",
-              },
-              {
-                size: 18,
-                note: "行22px",
-              },
-              {
-                size: 20,
-                note: "行24px",
-              },
-            ]}
-            keyed={({ size, note }) => size}
-          >
-            {(_item2, _index2) => (
-              <figure>
-                <figcaption>
-                  <strong>{_item2().size}px</strong>
-                  <span>{_item2().note}</span>
-                </figcaption>
-                <UsageDock
-                  display={_props3.display}
-                  variant="ring"
-                  ringSize={_item2().size}
-                />
-              </figure>
-            )}
-          </For>
-        }
+        <For
+          each={[
+            {
+              size: 13,
+              note: "今の案（行20px）",
+            },
+            {
+              size: 16,
+              note: "行20pxのまま",
+            },
+            {
+              size: 18,
+              note: "行22px",
+            },
+            {
+              size: 20,
+              note: "行24px",
+            },
+          ]}
+          keyed={({ size, note }) => size}
+        >
+          {(_item2, _index2) => (
+            <figure>
+              <figcaption>
+                <strong>{_item2().size}px</strong>
+                <span>{_item2().note}</span>
+              </figcaption>
+              <UsageDock
+                display={_props3.display}
+                variant="ring"
+                ringSize={_item2().size}
+              />
+            </figure>
+          )}
+        </For>
       </div>
     );
   },

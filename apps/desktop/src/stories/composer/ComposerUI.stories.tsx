@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { Composer } from "../../mainview/Composer";
 import { drafts, emptyContent } from "../../mainview/draft-store";
 import { attributeValue } from "../../mainview/element-attributes";
@@ -132,24 +132,22 @@ export const Default = {
   render: () => (
     <PreviewTheme args={previewDefaults}>
       <TooltipLayer>
-        {
-          <For each={labels} keyed={(label) => label}>
-            {(_item, _index) => (
-              <section
-                class={`current-ui-composer-story-state${_index() === inactive ? " pane-view" : ""}`}
-                data-active={attributeValue(
-                  _index() === inactive ? false : undefined,
-                )}
-                aria-label={attributeValue(_item())}
-              >
-                <h3>{_item()}</h3>
-                <Composer
-                  snapshot={useStore.getState().snapshots[sessionId(_index())]}
-                />
-              </section>
-            )}
-          </For>
-        }
+        <For each={labels} keyed={(label) => label}>
+          {(_item, _index) => (
+            <section
+              class={`current-ui-composer-story-state${_index() === inactive ? " pane-view" : ""}`}
+              data-active={attributeValue(
+                _index() === inactive ? false : undefined,
+              )}
+              aria-label={_item()}
+            >
+              <h3>{_item()}</h3>
+              <Composer
+                snapshot={useStore.getState().snapshots[sessionId(_index())]}
+              />
+            </section>
+          )}
+        </For>
       </TooltipLayer>
     </PreviewTheme>
   ),

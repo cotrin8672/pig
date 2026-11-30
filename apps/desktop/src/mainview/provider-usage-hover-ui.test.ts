@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
-import { solidJsx } from "../../scripts/solid-jsx";
+import solid from "vite-plugin-solid";
+import { solidClientAliases } from "../../scripts/solid-jsx";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -117,7 +118,8 @@ test("usage details popover in Edge: single, bridged, unpinned, keyboard", async
       configFile: false,
       root: dir,
       logLevel: "silent",
-      plugins: [solidJsx(), tailwindcss()],
+      plugins: [solid(), tailwindcss()],
+      resolve: { alias: solidClientAliases() },
       build: { outDir: join(dir, "dist"), assetsInlineLimit: Infinity },
     });
     const server = Bun.serve({

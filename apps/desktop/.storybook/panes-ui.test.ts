@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
-import { solidJsx } from "../scripts/solid-jsx";
+import solid from "vite-plugin-solid";
+import { solidClientAliases } from "../scripts/solid-jsx";
 import { fixtureBrowser, removeFixtureDirectory } from "../scripts/ui-browser";
 
 const edge =
@@ -83,9 +84,12 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         configFile: false,
         root: dir,
         logLevel: "silent",
-        plugins: [solidJsx(), tailwindcss()],
+        plugins: [solid(), tailwindcss()],
         resolve: {
-          alias: [{ find: /^\.\/rpc$/, replacement: join(dir, "rpc.js") }],
+          alias: [
+            ...solidClientAliases(),
+            { find: /^\.\/rpc$/, replacement: join(dir, "rpc.js") },
+          ],
         },
         build: { outDir: join(dir, "dist"), assetsInlineLimit: Infinity },
       });

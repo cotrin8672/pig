@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
-import { dynamic, JSX } from "@solidjs/web";
+import { dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, omit, onCleanup, Show } from "solid-js";
 import { ChatOpening } from "./ChatOpening";
 import type { ChatSnapshot } from "./chat-snapshot";
@@ -73,81 +73,73 @@ export function PaneWorkspace(_props: {
       }}
       data-dragging={attributeValue(!!paneDrag.dragging)}
     >
-      {
-        <For
-          each={geometry().panes}
-          keyed={({ id, bounds, readingOrder }) => id}
-        >
-          {(_item, _index) => {
-            let section: HTMLElement | undefined;
-            const select = (event: Event) => {
-              if (!isPaneCloseTarget(event.target)) focusPane(_item().id);
-            };
-            onCleanup(() => {
-              section?.removeEventListener("pointerdown", select, true);
-              section?.removeEventListener("focus", select, true);
-            });
-            return (
-              <section
-                class="pane-view"
-                data-pane-id={attributeValue(_item().id)}
-                data-active={attributeValue(_value().active === _item().id)}
-                aria-label={attributeValue(`Pane ${_item().id}`)}
-                ref={(element) => {
-                  section = element;
-                  element.addEventListener("pointerdown", select, true);
-                  element.addEventListener("focus", select, true);
-                }}
-                style={
-                  {
-                    ...paneRect(_item().bounds),
-                    "--pane-reading-order": _item().readingOrder,
-                  } as JSX.CSSProperties
-                }
+      <For each={geometry().panes} keyed={({ id, bounds, readingOrder }) => id}>
+        {(_item, _index) => {
+          let section: HTMLElement | undefined;
+          const select = (event: Event) => {
+            if (!isPaneCloseTarget(event.target)) focusPane(_item().id);
+          };
+          onCleanup(() => {
+            section?.removeEventListener("pointerdown", select, true);
+            section?.removeEventListener("focus", select, true);
+          });
+          return (
+            <section
+              class="pane-view"
+              data-pane-id={_item().id}
+              data-active={attributeValue(_value().active === _item().id)}
+              aria-label={`Pane ${_item().id}`}
+              ref={(element) => {
+                section = element;
+                element.addEventListener("pointerdown", select, true);
+                element.addEventListener("focus", select, true);
+              }}
+              style={
+                {
+                  ...paneRect(_item().bounds),
+                  "--pane-reading-order": _item().readingOrder,
+                } as JSX.CSSProperties
+              }
+            >
+              <PaneWinbar
+                paneId={_item().id}
+                {...winbarProps(_item().id, movable())}
+              />
+              <PaneContent
+                sessionId={_value().panes[_item().id]?.sessionId}
+                openId={_value().panes[_item().id]?.openId}
+                focused={_value().active === _item().id}
+                snapshot={_props.snapshot}
+                renderChat={_props.renderChat}
               >
-                <PaneWinbar
-                  paneId={_item().id}
-                  {...winbarProps(_item().id, movable())}
-                />
-                <PaneContent
-                  sessionId={_value().panes[_item().id]?.sessionId}
-                  openId={_value().panes[_item().id]?.openId}
-                  focused={_value().active === _item().id}
-                  snapshot={_props.snapshot}
-                  renderChat={_props.renderChat}
+                {_value().active === _item().id ? _props.children : null}
+              </PaneContent>
+              <div class="pane-actions window-no-drag">
+                <button
+                  type="button"
+                  class="pane-action pane-new-chat"
+                  aria-label={`${translationDictionary()["New chat"]}: Pane ${_item().id}`}
+                  onClick={() => newChatInPane(_item().id)}
                 >
-                  {_value().active === _item().id ? _props.children : null}
-                </PaneContent>
-                <div class="pane-actions window-no-drag">
+                  <SquarePen size={14} aria-hidden="true" />
+                </button>
+                {geometry().panes.length > 1 && (
                   <button
                     type="button"
-                    class="pane-action pane-new-chat"
-                    aria-label={attributeValue(
-                      `${translationDictionary()["New chat"]}: Pane ${_item().id}`,
-                    )}
-                    onClick={() => newChatInPane(_item().id)}
+                    class="pane-action pane-close"
+                    aria-label={`${translationDictionary().paneClose}: Pane ${_item().id}`}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => closePane(_item().id)}
                   >
-                    <SquarePen size={14} aria-hidden="true" />
+                    <X size={14} aria-hidden="true" />
                   </button>
-                  {geometry().panes.length > 1 && (
-                    <button
-                      type="button"
-                      class="pane-action pane-close"
-                      aria-label={attributeValue(
-                        `${translationDictionary().paneClose}: Pane ${_item().id}`,
-                      )}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => closePane(_item().id)}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              </section>
-            );
-          }}
-        </For>
-      }
+                )}
+              </div>
+            </section>
+          );
+        }}
+      </For>
+
       {!paneDrag.dragging && (
         <For
           each={geometry().dividers}
@@ -219,7 +211,7 @@ const PaneWinbar = function PaneWinbar(
       {"data-draggable" in drag && <PaneDragGrip />}
       <span
         class="pane-winbar-project"
-        aria-description={attributeValue(project())}
+        aria-description={project()}
         {...pathTip(() => (heading().general ? undefined : heading().path))}
       >
         {project()}
@@ -227,10 +219,7 @@ const PaneWinbar = function PaneWinbar(
       <span class="pane-winbar-separator" aria-hidden="true">
         /
       </span>
-      <span
-        class="pane-winbar-title"
-        aria-description={attributeValue(title())}
-      >
+      <span class="pane-winbar-title" aria-description={title()}>
         {title()}
       </span>
     </header>

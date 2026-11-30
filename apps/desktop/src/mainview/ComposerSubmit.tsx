@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
 import { createMemo, merge } from "solid-js";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowUp, Play, Square } from "./lucide";
 import { Spinner } from "./primitives/Spinner";
@@ -33,11 +32,9 @@ export function ComposerSubmit(_props: {
     <button
       type="submit"
       class="send-button"
-      aria-label={attributeValue(
-        resume()
-          ? translationDictionary().Resume
-          : translationDictionary().Send,
-      )}
+      aria-label={
+        resume() ? translationDictionary().Resume : translationDictionary().Send
+      }
       disabled={_props.disabled}
     >
       {resume() ? (
@@ -53,9 +50,9 @@ export function ComposerSubmit(_props: {
         <button
           type="button"
           class="send-button waiting"
-          aria-label={attributeValue(
-            _props.stopping ? "Stopping…" : translationDictionary()["Sending…"],
-          )}
+          aria-label={
+            _props.stopping ? "Stopping…" : translationDictionary()["Sending…"]
+          }
           aria-busy="true"
           disabled
         >
@@ -67,7 +64,7 @@ export function ComposerSubmit(_props: {
         <button
           type="button"
           class="send-button"
-          aria-label={attributeValue(translationDictionary().Stop)}
+          aria-label={translationDictionary().Stop}
           aria-keyshortcuts="Escape"
           onClick={_props.onStop}
         >

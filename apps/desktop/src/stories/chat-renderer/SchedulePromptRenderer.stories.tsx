@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { SchedulePromptRenderer } from "../../mainview/AgentToolRenderers";
 import { scheduleAdd, scheduleList } from "./agent-data";
 import { ToolSpecimen } from "./ToolSpecimen";

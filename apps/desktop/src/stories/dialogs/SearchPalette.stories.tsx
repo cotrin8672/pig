@@ -1,6 +1,7 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+
 import { For } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { SearchPalette } from "../../mainview/SearchPalette";
 import { useStore } from "../../mainview/store";
 import type { ConversationHit, SessionInfo } from "../../shared/rpc-schema";

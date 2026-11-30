@@ -77,3 +77,16 @@ test("all native provider SVGs retain the exact reference geometry, paint, title
     }
   }
 });
+
+test("provider gradients are scoped to each icon instance", () => {
+  const markup = renderToString(() => [
+    createComponent(native.Azure, { size: 14 }),
+    createComponent(native.Azure, { size: 24 }),
+    createComponent(native.Bedrock, { size: 14 }),
+  ]);
+  const ids = [...markup.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const [, id] of markup.matchAll(/url\(#([^)]+)\)/g))
+    expect(ids).toContain(id);
+});

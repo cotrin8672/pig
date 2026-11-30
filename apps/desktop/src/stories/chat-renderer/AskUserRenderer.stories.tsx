@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { AskUserRenderer } from "../../mainview/AgentToolRenderers";
 import { askUser } from "./agent-data";
 import { ToolSpecimen } from "./ToolSpecimen";

@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginItem } from "@babel/core";
-import type { Plugin } from "vite";
 
 let resolvedRequire: ReturnType<typeof createRequire> | undefined;
 let compiler:
@@ -92,25 +91,12 @@ function compile(source: string, filename: string, generate: "dom" | "ssr") {
 
 export { clientRuntime as solidClientRuntime, compile as compileSolidJsx };
 
-export function solidJsx(): Plugin {
-  return {
-    name: "pig-solid-jsx",
-    enforce: "pre",
-    resolveId(id, _importer, options) {
-      if (!options?.ssr) return clientRuntime(id);
-    },
-    transform(source, id, options) {
-      const filename = id.split("?", 1)[0];
-      if (tsxFile.test(filename) && !dependencyFile.test(filename)) {
-        const { code, map } = compile(
-          source,
-          filename,
-          options?.ssr ? "ssr" : "dom",
-        );
-        return { code, map };
-      }
-    },
-  };
+/** Generated Vite entries live outside node_modules' normal resolution tree. */
+export function solidClientAliases() {
+  return ["solid-js", "solid-js/internal", "@solidjs/web"].map((id) => ({
+    find: new RegExp(`^${id}$`),
+    replacement: clientRuntime(id)!.replaceAll("\\", "/"),
+  }));
 }
 
 export function solidBunPlugin(
@@ -119,6 +105,38 @@ export function solidBunPlugin(
   return {
     name: "pig-solid-jsx",
     setup(build) {
+      build.onLoad(
+        {
+          filter: /[/\\]@lucide[/\\]solid[/\\]dist[/\\]source[/\\].*\.jsx$/,
+        },
+        ({ path }) => {
+          return {
+            loader: "js",
+            contents: compile(readFileSync(path, "utf8"), path, generate).code,
+          };
+        },
+      );
+      build.onResolve(
+        {
+          filter:
+            /^storybook-solidjs-vite(?:\/next|\/renderer\/solid-(?:legacy|next))?$/,
+        },
+        ({ path }) => ({
+          path: packageRequire().resolve(
+            path === "storybook-solidjs-vite"
+              ? `${path}/next`
+              : path.replace(/solid-legacy$/, "solid-next"),
+          ),
+        }),
+      );
+      build.onResolve({ filter: /\.svg\?raw$/ }, ({ path, importer }) => ({
+        path: Bun.resolveSync(path.slice(0, -4), dirname(importer)),
+        namespace: "svg-raw",
+      }));
+      build.onLoad({ filter: /\.svg$/, namespace: "svg-raw" }, ({ path }) => ({
+        loader: "js",
+        contents: `export default ${JSON.stringify(readFileSync(path, "utf8"))};`,
+      }));
       if (generate === "dom") {
         build.onResolve(
           { filter: /^(?:solid-js(?:\/internal)?|@solidjs\/web)$/ },

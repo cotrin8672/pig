@@ -1,7 +1,13 @@
 /** @jsxImportSource @solidjs/web */
 
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { attributeValue } from "./element-attributes";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
 import { Check, Copy, ExternalLink, X } from "./lucide";
 import { ProviderIcon } from "./ProviderIcon";
@@ -14,16 +20,8 @@ import { rpc } from "./rpc";
 import { type LoginState, useStore } from "./store";
 export function OAuthLoginDialog(_props: { login: LoginState }) {
   const translationDictionary = useTranslationDictionary();
-  const dialog = {
-    current: null,
-  } as {
-    current: HTMLDialogElement | null;
-  };
-  const input = {
-    current: null,
-  } as {
-    current: HTMLInputElement | null;
-  };
+  let dialog: HTMLDialogElement | null = null;
+  let input: HTMLInputElement | null = null;
   const [value, setValue] = createSignal("");
   const [copied, setCopied] = createSignal<string>();
   const [copyError, setCopyError] = createSignal<string>();
@@ -41,25 +39,18 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
       : (provider.accountLabel ?? provider.name);
   });
   let live = true;
-  createEffect(
-    () => [],
-    () => {
-      dialog.current?.show();
-      return () => {
-        live = false;
-      };
-    },
-  );
+  onCleanup(() => {
+    live = false;
+  });
   createEffect(
     createMemo(() => _value().prompt),
     (prompt) => {
+      dialog?.show();
       if (prompt) {
         setValue("");
         if (prompt.type === "select")
-          dialog.current
-            ?.querySelector<HTMLButtonElement>(".oauth-option")
-            ?.focus();
-        else input.current?.focus();
+          dialog?.querySelector<HTMLButtonElement>(".oauth-option")?.focus();
+        else input?.focus();
       }
     },
   );
@@ -120,7 +111,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
   });
   return (
     <DialogFrame
-      ref={(_element) => (dialog.current = _element)}
+      ref={(_element) => (dialog = _element)}
       onDismiss={cancel}
       onCancel={(e) => {
         e.preventDefault();
@@ -137,9 +128,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
       closeAction={
         <button
           type="button"
-          aria-label={attributeValue(
-            translationDictionary()["Close sign-in dialog"],
-          )}
+          aria-label={translationDictionary()["Close sign-in dialog"]}
           onClick={cancel}
         >
           <X size={16} aria-hidden="true" />
@@ -227,8 +216,8 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                 <button
                   type="button"
                   class="device-code"
-                  aria-label={attributeValue(
-                    translationDictionary().copyCode(deviceCode().userCode),
+                  aria-label={translationDictionary().copyCode(
+                    deviceCode().userCode,
                   )}
                   onClick={() => void copy(deviceCode().userCode)}
                 >
@@ -261,27 +250,23 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                 <Show when={selectPrompt()}>
                   {(selection) => (
                     <div class="oauth-options">
-                      {
-                        <For
-                          each={selection().options}
-                          keyed={(option) => option.id}
-                        >
-                          {(_item, _index) => (
-                            <button
-                              type="button"
-                              class="oauth-option"
-                              onClick={() => answer(_item().id)}
-                            >
-                              <span>{_item().label}</span>
-                              {_item().description && (
-                                <small class="muted">
-                                  {_item().description}
-                                </small>
-                              )}
-                            </button>
-                          )}
-                        </For>
-                      }
+                      <For
+                        each={selection().options}
+                        keyed={(option) => option.id}
+                      >
+                        {(_item, _index) => (
+                          <button
+                            type="button"
+                            class="oauth-option"
+                            onClick={() => answer(_item().id)}
+                          >
+                            <span>{_item().label}</span>
+                            {_item().description && (
+                              <small class="muted">{_item().description}</small>
+                            )}
+                          </button>
+                        )}
+                      </For>
                     </div>
                   )}
                 </Show>
@@ -297,8 +282,8 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                       }}
                     >
                       <TextField
-                        ref={(_element2) => (input.current = _element2)}
-                        aria-label={attributeValue(entry().message)}
+                        ref={(_element2) => (input = _element2)}
+                        aria-label={entry().message}
                         autocomplete="off"
                         class={
                           entry().type === "manual_code"

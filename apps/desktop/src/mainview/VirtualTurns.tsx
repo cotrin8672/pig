@@ -1,4 +1,4 @@
-import { dynamic, JSX } from "@solidjs/web";
+import { dynamic, type JSX } from "@solidjs/web";
 import {
   defaultRangeExtractor,
   observeElementOffset,
@@ -8,13 +8,10 @@ import {
   createMemo,
   createSignal,
   For,
-  merge,
   onSettled,
   untrack,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import type { ThreadView } from "./thread-scroll";
 import { createVirtualizer } from "./virtualizer";
 export function VirtualTurns(_props: {
@@ -27,12 +24,6 @@ export function VirtualTurns(_props: {
   follow?: Pick<ThreadView, "follow" | "reading">;
   inlineLimit?: number;
 }) {
-  _props = merge(
-    {
-      inlineLimit: 0,
-    },
-    _props,
-  );
   // Keep row keys, measurements and selected text when a live chat reaches the limit.
   const [wasVirtual, setVirtual] = createSignal(
     _props.keys.length > (_props.inlineLimit ?? 0),
@@ -290,48 +281,48 @@ export function VirtualTurns(_props: {
   );
   const Row = dynamic(() => _props.renderRow);
   return (
-    <div data-virtual-turns={attributeValue(virtual() ? "" : undefined)}>
+    <div data-virtual-turns={virtual() ? "" : undefined}>
       <div
         aria-hidden="true"
         style={{
           height: `${items()[0]?.start ?? 0}px`,
         }}
       />
-      {
-        <For each={items()} keyed={({ index, key, start }) => key}>
-          {(_item, _index) => {
-            let element: HTMLDivElement | undefined;
-            onSettled(() => {
-              if (element) list.measureElement(element);
-            });
-            return (
-              <>
-                {_index() > 0 &&
-                  items()[_index() - 1].index + 1 !== _item().index && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        height: `${_item().start - items()[_index() - 1].end}px`,
-                      }}
-                    />
-                  )}
-                <div
-                  data-index={attributeValue(_item().index)}
-                  data-turn-key={attributeValue(String(_item().key))}
-                  ref={(node) => {
-                    element = node;
-                  }}
-                  style={{
-                    display: "flow-root",
-                  }}
-                >
-                  <Row index={_item().index} rowKey={String(_item().key)} />
-                </div>
-              </>
-            );
-          }}
-        </For>
-      }
+
+      <For each={items()} keyed={({ index, key, start }) => key}>
+        {(_item, _index) => {
+          let element: HTMLDivElement | undefined;
+          onSettled(() => {
+            if (element) list.measureElement(element);
+          });
+          return (
+            <>
+              {_index() > 0 &&
+                items()[_index() - 1].index + 1 !== _item().index && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      height: `${_item().start - items()[_index() - 1].end}px`,
+                    }}
+                  />
+                )}
+              <div
+                data-index={_item().index}
+                data-turn-key={String(_item().key)}
+                ref={(node) => {
+                  element = node;
+                }}
+                style={{
+                  display: "flow-root",
+                }}
+              >
+                <Row index={_item().index} rowKey={String(_item().key)} />
+              </div>
+            </>
+          );
+        }}
+      </For>
+
       {virtual() && (
         <div
           aria-hidden="true"

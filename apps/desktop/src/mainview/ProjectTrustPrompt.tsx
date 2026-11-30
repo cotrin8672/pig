@@ -1,9 +1,8 @@
 /** @jsxImportSource @solidjs/web */
 
-import { Dynamic, JSX } from "@solidjs/web";
+import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import type { UIRequest } from "../shared/extension-ui";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
   BookOpen,
@@ -76,29 +75,27 @@ export function ProjectTrustPrompt(_props: {
       {_props.resources.length > 0 && (
         <ul
           class="trust-files"
-          aria-label={attributeValue(
-            translationDictionary().trustFiles(_props.resources.length),
+          aria-label={translationDictionary().trustFiles(
+            _props.resources.length,
           )}
         >
-          {
-            <For
-              each={_props.resources}
-              keyed={(resource) => `${resource.kind}:${resource.path}`}
-            >
-              {(_item, _index) => {
-                const Icon = createMemo(() => kindIcons[_item().kind]);
-                return (
-                  <li aria-description={attributeValue(_item().path)}>
-                    <Dynamic component={Icon()} size={14} aria-hidden="true" />
-                    <code>{projectRelative(_props.cwd, _item().path)}</code>
-                    <span class="trust-kind">
-                      {translationDictionary().trustKind[_item().kind]}
-                    </span>
-                  </li>
-                );
-              }}
-            </For>
-          }
+          <For
+            each={_props.resources}
+            keyed={(resource) => `${resource.kind}:${resource.path}`}
+          >
+            {(_item, _index) => {
+              const Icon = createMemo(() => kindIcons[_item().kind]);
+              return (
+                <li aria-description={_item().path}>
+                  <Dynamic component={Icon()} size={14} aria-hidden="true" />
+                  <code>{projectRelative(_props.cwd, _item().path)}</code>
+                  <span class="trust-kind">
+                    {translationDictionary().trustKind[_item().kind]}
+                  </span>
+                </li>
+              );
+            }}
+          </For>
         </ul>
       )}
       {_props.error}

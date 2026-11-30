@@ -11,7 +11,12 @@ overrides:
   'zustand>react': '-'
   'zustand>@types/react': '-'
   'zustand>use-sync-external-store': '-'
+  '@storybook/icons>react': '-'
+  'use-sync-external-store>react': '-'
 
 patchedDependencies:
+  # shortcut: remove these when upstream supports Bun JSX exports and stale Storybook cleanup.
+  '@lucide/solid@1.84.0': patches/@lucide__solid@1.84.0.patch
+  'storybook-solidjs-vite@10.7.4': patches/storybook-solidjs-vite@10.7.4.patch
   '@earendil-works/pi-ai@1.6.1': patches/@earendil-works__pi-ai@1.6.1.patch
   '@earendil-works/pi-coding-agent@1.6.1': patches/@earendil-works__pi-coding-agent@1.6.1.patch

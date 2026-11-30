@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ApplyPatchRenderer } from "../../mainview/ApplyPatchRenderer";
 import { ToolSpecimen } from "./ToolSpecimen";
 import { atPhase, type ToolFixture } from "./tool-fixture";

@@ -125,7 +125,7 @@ export function Providers() {
     >
       <SegmentedControl
         class="provider-categories"
-        aria-label={attributeValue(translationDictionary().Providers)}
+        aria-label={translationDictionary().Providers}
         value={category()}
         onChange={setCategory}
         options={(
@@ -156,9 +156,7 @@ export function Providers() {
         <div class="providers-layout">
           <div class="provider-browser">
             <SearchField
-              aria-label={attributeValue(
-                translationDictionary()["Search providers"],
-              )}
+              aria-label={translationDictionary()["Search providers"]}
               placeholder={translationDictionary()["Search providers"]}
               spellcheck="false"
               value={query()}
@@ -168,58 +166,52 @@ export function Providers() {
             />
             <fieldset
               class="provider-filters"
-              aria-label={attributeValue(
-                translationDictionary()["Provider filters"],
-              )}
+              aria-label={translationDictionary()["Provider filters"]}
             >
-              {
-                <For each={filters} keyed={(id) => id}>
-                  {(_item, _index) => {
-                    const count = createMemo(
-                      () =>
-                        providers().filter((p) => matchesFilter(p, _item()))
-                          .length,
-                    );
-                    return (
-                      <>
-                        {_item() === "extension" && !count() ? null : (
-                          <button
-                            type="button"
-                            aria-pressed={attributeValue(filter() === _item())}
-                            onClick={() => setFilter(_item())}
-                          >
-                            {filterLabels()[_item()]}
-                            {_item() !== "all" && <small>{count()}</small>}
-                          </button>
-                        )}
-                      </>
-                    );
-                  }}
-                </For>
-              }
+              <For each={filters} keyed={(id) => id}>
+                {(_item, _index) => {
+                  const count = createMemo(
+                    () =>
+                      providers().filter((p) => matchesFilter(p, _item()))
+                        .length,
+                  );
+                  return (
+                    <>
+                      {_item() === "extension" && !count() ? null : (
+                        <button
+                          type="button"
+                          aria-pressed={attributeValue(filter() === _item())}
+                          onClick={() => setFilter(_item())}
+                        >
+                          {filterLabels()[_item()]}
+                          {_item() !== "all" && <small>{count()}</small>}
+                        </button>
+                      )}
+                    </>
+                  );
+                }}
+              </For>
             </fieldset>
             <div class="provider-groups">
-              {
-                <For each={groups()} keyed={(group) => group.label}>
-                  {(_item3, _index3) => (
-                    <section aria-label={attributeValue(_item3().label)}>
-                      <h2 class="provider-group-title">{_item3().label}</h2>
-                      {
-                        <For each={_item3().items} keyed={(p) => p.id}>
-                          {(_item2, _index2) => (
-                            <ProviderAccounts
-                              provider={_item2()}
-                              selected={activeTarget()}
-                              query={q()}
-                              onSelect={select}
-                            />
-                          )}
-                        </For>
-                      }
-                    </section>
-                  )}
-                </For>
-              }
+              <For each={groups()} keyed={(group) => group.label}>
+                {(_item3, _index3) => (
+                  <section aria-label={_item3().label}>
+                    <h2 class="provider-group-title">{_item3().label}</h2>
+
+                    <For each={_item3().items} keyed={(p) => p.id}>
+                      {(_item2, _index2) => (
+                        <ProviderAccounts
+                          provider={_item2()}
+                          selected={activeTarget()}
+                          query={q()}
+                          onSelect={select}
+                        />
+                      )}
+                    </For>
+                  </section>
+                )}
+              </For>
+
               {!groups().length && (
                 <p class="model-list-empty">
                   {translationDictionary()["No matching providers"]}
@@ -306,7 +298,7 @@ export function ProviderDetail(_props: {
           : translationDictionary()["Not connected"]),
   );
   return (
-    <section class="provider-detail" aria-labelledby={attributeValue(titleId)}>
+    <section class="provider-detail" aria-labelledby={titleId}>
       <header class="provider-detail-header">
         <ProviderIcon provider={p().id} size={28} />
         <div>
@@ -315,9 +307,9 @@ export function ProviderDetail(_props: {
         </div>
         <span
           class="provider-status"
-          data-state={attributeValue(state())}
+          data-state={state()}
           role="status"
-          aria-description={attributeValue(viaDescription())}
+          aria-description={viaDescription()}
         >
           {busy() && <Spinner size={11} />}
           <span>{status()}</span>

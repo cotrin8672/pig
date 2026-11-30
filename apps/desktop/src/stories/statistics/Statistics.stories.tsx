@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { createEffect, lazy, Show } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { useStore } from "../../mainview/store";
 import {
   installPreview,

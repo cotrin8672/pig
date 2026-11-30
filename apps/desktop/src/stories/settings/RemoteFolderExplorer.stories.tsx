@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { RemoteProjectPicker } from "../../mainview/RemoteProjectPicker";
 import { useStore } from "../../mainview/store";
 import { TooltipLayer } from "../../mainview/Tooltip";

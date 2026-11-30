@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { AnswerMarkdown } from "../../mainview/MessageContent";
 import { TooltipLayer } from "../../mainview/Tooltip";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";

@@ -175,11 +175,7 @@ export const ModelPicker = function ModelPicker(_props: {
   const [query, setQuery] = createSignal("");
   const [source, setSource] = createSignal<string>();
   const [highlight, setHighlight] = createSignal(-1);
-  const search = {
-    current: null,
-  } as {
-    current: HTMLInputElement | null;
-  };
+  let search: HTMLInputElement | null = null;
   const [list, setList] = createSignal<HTMLDivElement | null>(null);
   const listId = createUniqueId();
   const [panel, setPanel] = createSignal<HTMLDivElement>();
@@ -262,7 +258,7 @@ export const ModelPicker = function ModelPicker(_props: {
         : selectedIndex(),
   );
   createEffect(open, (opened) => {
-    if (opened) search.current?.focus();
+    if (opened) search?.focus();
   });
   const locked = createMemo(() => {
     const source = activeSource();
@@ -339,7 +335,6 @@ export const ModelPicker = function ModelPicker(_props: {
       }
     },
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Re-measure when the highlighted row or list changes.
   createEffect(
     createMemo(
       () =>
@@ -414,7 +409,7 @@ export const ModelPicker = function ModelPicker(_props: {
     setSource(key);
     setQuery("");
     setHighlight(-1);
-    search.current?.focus();
+    search?.focus();
   }
   return (
     <details
@@ -422,17 +417,15 @@ export const ModelPicker = function ModelPicker(_props: {
       ref={ref}
       onToggle={() => {
         toggle();
-        if (open()) search.current?.focus();
+        if (open()) search?.focus();
       }}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Native summary is keyboard-interactive. */}
       <summary
         class="picker-trigger"
-        aria-label={attributeValue(
-          translationDictionary().chooseModel(
-            `${currentLabel() ?? ""} ${current().model?.name ?? translationDictionary().None}`.trim(),
-            effortLabels[current().effort],
-          ),
+        aria-label={translationDictionary().chooseModel(
+          `${currentLabel() ?? ""} ${current().model?.name ?? translationDictionary().None}`.trim(),
+          effortLabels[current().effort],
         )}
         onClick={() => {
           if (!element()?.open) {
@@ -466,7 +459,7 @@ export const ModelPicker = function ModelPicker(_props: {
             setPanel((current) =>
               current === openedPanel ? undefined : current,
             );
-            if (search.current === openedSearch) search.current = null;
+            if (search === openedSearch) search = null;
             setList((current) => (current === openedList ? null : current));
           });
           return (
@@ -485,7 +478,7 @@ export const ModelPicker = function ModelPicker(_props: {
                   event.stopPropagation();
                   setQuery("");
                   setHighlight(-1);
-                  search.current?.focus();
+                  search?.focus();
                   return;
                 }
                 const target = event.target;
@@ -507,7 +500,7 @@ export const ModelPicker = function ModelPicker(_props: {
                   setHighlight(next);
                   focusRow.current = target.matches(".model-option");
                 }
-                if (event.key === "Enter" && target === search.current) {
+                if (event.key === "Enter" && target === search) {
                   event.preventDefault();
                   const choice = visible()[Math.max(0, activeIndex())];
                   if (choice) select(choice);
@@ -519,19 +512,17 @@ export const ModelPicker = function ModelPicker(_props: {
                 class="model-search"
                 ref={(node) => {
                   openedSearch = node;
-                  search.current = node;
+                  search = node;
                 }}
                 role="combobox"
                 aria-expanded={attributeValue(open())}
-                aria-controls={attributeValue(listId)}
-                aria-activedescendant={attributeValue(
+                aria-controls={listId}
+                aria-activedescendant={
                   open() && visible()[activeIndex()]
                     ? `${listId}-${activeIndex()}`
-                    : undefined,
-                )}
-                aria-label={attributeValue(
-                  translationDictionary()["Search models"],
-                )}
+                    : undefined
+                }
+                aria-label={translationDictionary()["Search models"]}
                 placeholder={translationDictionary()["Search models"]}
                 spellcheck="false"
                 value={query()}
@@ -542,15 +533,13 @@ export const ModelPicker = function ModelPicker(_props: {
                 onClear={() => {
                   setQuery("");
                   setHighlight(-1);
-                  search.current?.focus();
+                  search?.focus();
                 }}
                 clearLabel={translationDictionary()["Clear search"]}
               >
                 <button
                   type="button"
-                  aria-label={attributeValue(
-                    translationDictionary()["Fast mode"],
-                  )}
+                  aria-label={translationDictionary()["Fast mode"]}
                   aria-pressed={attributeValue(fastMode())}
                   disabled={!current().model?.fastMode}
                   onClick={() =>
@@ -571,9 +560,7 @@ export const ModelPicker = function ModelPicker(_props: {
                 {sources().length + (recent().length ? 1 : 0) > 1 && (
                   <nav
                     class="model-source-rail"
-                    aria-label={attributeValue(
-                      translationDictionary()["Model sources"],
-                    )}
+                    aria-label={translationDictionary()["Model sources"]}
                   >
                     {!!recent().length && (
                       <button
@@ -582,9 +569,7 @@ export const ModelPicker = function ModelPicker(_props: {
                           activeKey() === "recent" && !searching(),
                         )}
                         onClick={() => selectSource("recent")}
-                        aria-label={attributeValue(
-                          translationDictionary().Recent,
-                        )}
+                        aria-label={translationDictionary().Recent}
                         {...railTip(translationDictionary().Recent)}
                       >
                         <Clock3 size={12} />
@@ -592,60 +577,55 @@ export const ModelPicker = function ModelPicker(_props: {
                         <small>{recent().length}</small>
                       </button>
                     )}
-                    {
-                      <For each={sources()} keyed={(entry) => entry.key}>
-                        {(_item, _index) => (
-                          <button
-                            type="button"
-                            aria-pressed={attributeValue(
-                              activeKey() === _item().key && !searching(),
+
+                    <For each={sources()} keyed={(entry) => entry.key}>
+                      {(_item, _index) => (
+                        <button
+                          type="button"
+                          aria-pressed={attributeValue(
+                            activeKey() === _item().key && !searching(),
+                          )}
+                          data-unavailable={attributeValue(
+                            !_item().configured ||
+                              accountLocked(_item(), _props.snapshot) ||
+                              undefined,
+                          )}
+                          onClick={() => selectSource(_item().key)}
+                          aria-label={_item().label}
+                          {...railTip(
+                            _item().label,
+                            accountLocked(_item(), _props.snapshot)
+                              ? translationDictionary().accountLocked
+                              : !_item().configured
+                                ? translationDictionary().accountSignInNeeded(
+                                    _item().label,
+                                  )
+                                : undefined,
+                          )}
+                        >
+                          <ProviderIcon
+                            provider={_item().provider}
+                            size={12}
+                            accountColor={accountColor(
+                              _item().provider,
+                              _item().accountId,
                             )}
-                            data-unavailable={attributeValue(
-                              !_item().configured ||
-                                accountLocked(_item(), _props.snapshot) ||
-                                undefined,
-                            )}
-                            onClick={() => selectSource(_item().key)}
-                            aria-label={attributeValue(_item().label)}
-                            {...railTip(
-                              _item().label,
-                              accountLocked(_item(), _props.snapshot)
-                                ? translationDictionary().accountLocked
-                                : !_item().configured
-                                  ? translationDictionary().accountSignInNeeded(
-                                      _item().label,
-                                    )
-                                  : undefined,
-                            )}
-                          >
-                            <ProviderIcon
-                              provider={_item().provider}
-                              size={12}
-                              accountColor={accountColor(
-                                _item().provider,
-                                _item().accountId,
-                              )}
+                          />
+                          <span>{_item().label}</span>
+                          {accountLocked(_item(), _props.snapshot) ? (
+                            <Lock
+                              size={10}
+                              class="model-source-lock"
+                              aria-label={translationDictionary().accountLocked}
                             />
-                            <span>{_item().label}</span>
-                            {accountLocked(_item(), _props.snapshot) ? (
-                              <Lock
-                                size={10}
-                                class="model-source-lock"
-                                aria-label={attributeValue(
-                                  translationDictionary().accountLocked,
-                                )}
-                              />
-                            ) : (
-                              <small>
-                                {_item().configured
-                                  ? _item().models.length
-                                  : "!"}
-                              </small>
-                            )}
-                          </button>
-                        )}
-                      </For>
-                    }
+                          ) : (
+                            <small>
+                              {_item().configured ? _item().models.length : "!"}
+                            </small>
+                          )}
+                        </button>
+                      )}
+                    </For>
                   </nav>
                 )}
                 <div
@@ -656,7 +636,7 @@ export const ModelPicker = function ModelPicker(_props: {
                     setList(node);
                   }}
                   role="listbox"
-                  aria-label={attributeValue(translationDictionary().Models)}
+                  aria-label={translationDictionary().Models}
                 >
                   {!searching() && signedOut() ? (
                     <Show when={activeSource()}>
@@ -730,111 +710,109 @@ export const ModelPicker = function ModelPicker(_props: {
                           }}
                         />
                       )}
-                      {
-                        <For
-                          each={displayRows()}
-                          keyed={(row) => choiceKey(row.choice)}
-                        >
-                          {(_item2) => {
-                            const index = () => _item2().index;
-                            const choice = () => _item2().choice;
-                            const _value = createMemo(() => choice());
-                            const selected = createMemo(
-                              () =>
-                                choiceKey(choice()) === selectionKey(current()),
-                            );
-                            const showGroup = createMemo(
-                              () =>
-                                searching() &&
-                                (index() === 0 ||
-                                  visible()[index() - 1]?.source.key !==
-                                    _value().source.key),
-                            );
-                            let rowNode: HTMLDivElement | undefined;
-                            createEffect(
-                              createMemo(() => [virtual(), index()] as const, {
-                                equals: shallow,
-                              }),
-                              ([enabled]) => {
-                                if (enabled && rowNode)
-                                  rows.measureElement(rowNode);
-                              },
-                            );
-                            return (
-                              <div
-                                data-index={attributeValue(index())}
-                                ref={(node) => {
-                                  rowNode = node;
-                                }}
-                              >
-                                {showGroup() && (
-                                  <div class="picker-group-title">
-                                    {_value().source.label}
-                                  </div>
+
+                      <For
+                        each={displayRows()}
+                        keyed={(row) => choiceKey(row.choice)}
+                      >
+                        {(_item2) => {
+                          const index = () => _item2().index;
+                          const choice = () => _item2().choice;
+                          const _value = createMemo(() => choice());
+                          const selected = createMemo(
+                            () =>
+                              choiceKey(choice()) === selectionKey(current()),
+                          );
+                          const showGroup = createMemo(
+                            () =>
+                              searching() &&
+                              (index() === 0 ||
+                                visible()[index() - 1]?.source.key !==
+                                  _value().source.key),
+                          );
+                          let rowNode: HTMLDivElement | undefined;
+                          createEffect(
+                            createMemo(() => [virtual(), index()] as const, {
+                              equals: shallow,
+                            }),
+                            ([enabled]) => {
+                              if (enabled && rowNode)
+                                rows.measureElement(rowNode);
+                            },
+                          );
+                          return (
+                            <div
+                              data-index={index()}
+                              ref={(node) => {
+                                rowNode = node;
+                              }}
+                            >
+                              {showGroup() && (
+                                <div class="picker-group-title">
+                                  {_value().source.label}
+                                </div>
+                              )}
+                              <PickerOption
+                                label={<span>{_value().model.name}</span>}
+                                selected={selected()}
+                                aria-disabled={attributeValue(
+                                  accountLocked(
+                                    _value().source,
+                                    _props.snapshot,
+                                  ) || undefined,
                                 )}
-                                <PickerOption
-                                  label={<span>{_value().model.name}</span>}
-                                  selected={selected()}
-                                  aria-disabled={attributeValue(
-                                    accountLocked(
-                                      _value().source,
-                                      _props.snapshot,
-                                    ) || undefined,
-                                  )}
-                                  highlighted={index() === activeIndex()}
-                                  data-model-index={attributeValue(index())}
-                                  id={`${listId}-${index()}`}
-                                  aria-description={attributeValue(
-                                    `${_value().source.label}\n${_value().model.name}\n${_value().model.id}`,
-                                  )}
-                                  onPointerMove={() => setHighlight(index())}
-                                  onClick={() => select(choice())}
-                                  icon={
-                                    !searching() &&
-                                    activeKey() === "recent" && (
-                                      <ProviderIcon
-                                        provider={_value().source.provider}
+                                highlighted={index() === activeIndex()}
+                                data-model-index={index()}
+                                id={`${listId}-${index()}`}
+                                aria-description={`${_value().source.label}\n${_value().model.name}\n${_value().model.id}`}
+                                onPointerMove={() => setHighlight(index())}
+                                onClick={() => select(choice())}
+                                icon={
+                                  !searching() &&
+                                  activeKey() === "recent" && (
+                                    <ProviderIcon
+                                      provider={_value().source.provider}
+                                      size={12}
+                                      accountColor={accountColor(
+                                        _value().source.provider,
+                                        _value().source.accountId,
+                                      )}
+                                    />
+                                  )
+                                }
+                                detail={
+                                  <>
+                                    {_value().model.reasoning && (
+                                      <Brain
                                         size={12}
-                                        accountColor={accountColor(
-                                          _value().source.provider,
-                                          _value().source.accountId,
-                                        )}
+                                        aria-label={
+                                          translationDictionary().Reasoning
+                                        }
                                       />
-                                    )
-                                  }
-                                  detail={
-                                    <>
-                                      {_value().model.reasoning && (
-                                        <Brain
-                                          size={12}
-                                          aria-label={attributeValue(
-                                            translationDictionary().Reasoning,
-                                          )}
-                                        />
+                                    )}
+                                    {_value().model.vision && (
+                                      <Image
+                                        size={12}
+                                        aria-label={
+                                          translationDictionary().Images
+                                        }
+                                      />
+                                    )}
+                                    <Show when={_value().model.contextWindow}>
+                                      {(size) => (
+                                        <small>
+                                          {Math.round(size() / 1000)}k
+                                        </small>
                                       )}
-                                      {_value().model.vision && (
-                                        <Image
-                                          size={12}
-                                          aria-label={attributeValue(
-                                            translationDictionary().Images,
-                                          )}
-                                        />
-                                      )}
-                                      <Show when={_value().model.contextWindow}>
-                                        {(size) => (
-                                          <small>
-                                            {Math.round(size() / 1000)}k
-                                          </small>
-                                        )}
-                                      </Show>
-                                    </>
-                                  }
-                                />
-                              </div>
-                            );
-                          }}
-                        </For>
-                      }
+                                    </Show>
+                                  </>
+                                }
+                              />
+                            </div>
+                          );
+                        }}
+                      </For>
+
                       {windowRows() && (
                         <div
                           aria-hidden="true"

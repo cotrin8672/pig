@@ -1,7 +1,8 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onCleanup } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import type {
   AgentRun,
   SessionUIState,

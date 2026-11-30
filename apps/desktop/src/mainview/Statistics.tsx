@@ -1,8 +1,6 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { StatisticsData, StatisticsPeriod } from "../shared/statistics";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { rpc } from "./rpc";
 import { StatisticsView } from "./StatisticsView";
@@ -20,7 +18,6 @@ export function Statistics() {
   const [data, setData] = createSignal<Partial<StatisticsData>>({});
   const [busy, setBusy] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts this polling generation.
   createEffect(
     createMemo(() => [period(), refresh(), statisticsTranslations().failed], {
       equals: shallow,
@@ -107,11 +104,9 @@ export function Statistics() {
           statisticsTranslations().failed
         ) : (
           <span
-            aria-description={attributeValue(
-              statisticsTranslations().coverage(
-                data().coverage?.unknownUsage ?? 0,
-                data().coverage?.dropped ?? 0,
-              ),
+            aria-description={statisticsTranslations().coverage(
+              data().coverage?.unknownUsage ?? 0,
+              data().coverage?.dropped ?? 0,
             )}
           >
             {data().coverage?.collection === "disabled"

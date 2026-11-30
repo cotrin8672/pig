@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
 import { For } from "solid-js";
-import { attributeValue } from "../../mainview/element-attributes";
 import {
   ArrowUp,
   Bell,
@@ -178,23 +177,19 @@ setStatus: (key, text) => {
 export function TooltipShapes(_props2: { backdrop: Backdrop }) {
   return (
     <div class="tt-matrix">
-      {
-        <For each={allTiers} keyed={(tier) => tier}>
-          {(_item, _index) => (
-            <figure>
-              <figcaption class="tt-matrix-head">
-                {tierNames[_item()]}
-              </figcaption>
-              <div class="tt-cell">
-                <BackdropFill backdrop={_props2.backdrop} />
-                <div class={tooltipClass(_item())}>
-                  <TooltipBody content={samples[_item()]} />
-                </div>
+      <For each={allTiers} keyed={(tier) => tier}>
+        {(_item, _index) => (
+          <figure>
+            <figcaption class="tt-matrix-head">{tierNames[_item()]}</figcaption>
+            <div class="tt-cell">
+              <BackdropFill backdrop={_props2.backdrop} />
+              <div class={tooltipClass(_item())}>
+                <TooltipBody content={samples[_item()]} />
               </div>
-            </figure>
-          )}
-        </For>
-      }
+            </div>
+          </figure>
+        )}
+      </For>
     </div>
   );
 }
@@ -217,7 +212,7 @@ function Stage(_props4: { backdrop: Backdrop }) {
           <button
             type="button"
             class="tt-icon"
-            aria-label={attributeValue(anchor.label)}
+            aria-label={anchor.label}
             {...tooltip(content)}
           >
             <Icon size={size} />

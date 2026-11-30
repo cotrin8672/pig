@@ -11,7 +11,6 @@ import {
 } from "solid-js";
 import { responseErrorKind } from "../shared/response-error";
 import { ChatContent } from "./ChatContent";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Check, CircleAlert, CircleStop, RotateCw } from "./lucide";
 import { LazyDetails } from "./patterns/LazyDetails";
@@ -29,7 +28,7 @@ export function BuiltinResponseError(_props: ChatRendererProps<"error">) {
   return (
     <section
       class="response-error"
-      data-reason={attributeValue(reason())}
+      data-reason={reason()}
       role={stopped() ? "status" : "alert"}
     >
       <div class="response-error-heading">
@@ -68,9 +67,9 @@ export function BuiltinRetryNotice(_props2: ChatRendererProps<"retry">) {
   return (
     <span
       class="response-retry"
-      data-waiting={attributeValue(_props2.data.waiting ? "" : undefined)}
+      data-waiting={_props2.data.waiting ? "" : undefined}
       role="status"
-      aria-description={attributeValue(_props2.data.message)}
+      aria-description={_props2.data.message}
     >
       <Show
         when={_props2.data.waiting}

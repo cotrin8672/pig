@@ -77,26 +77,10 @@ export function TurnRail(_props: {
     top: number;
   }>();
   const [selecting, setSelecting] = createSignal(false);
-  const ticksRef = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
-  const cardRef = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
-  const previewTick = {
-    current: null,
-  } as {
-    current: HTMLElement | null;
-  };
-  const pointer = {
-    current: undefined,
-  } as {
-    current: number | "card" | undefined;
-  };
+  let ticksRef: HTMLDivElement | null = null;
+  let cardRef: HTMLDivElement | null = null;
+  let previewTick: HTMLElement | null = null;
+  let pointer: number | "card" | undefined;
   const [tickElement, setTickElement] = createSignal<HTMLDivElement | null>(
     null,
   );
@@ -108,10 +92,10 @@ export function TurnRail(_props: {
   });
   const previewVisible = createMemo(() => preview() !== undefined);
   const close = () => {
-    pointer.current = undefined;
-    swell(ticksRef.current);
-    previewTick.current?.removeAttribute("data-open");
-    previewTick.current = null;
+    pointer = undefined;
+    swell(ticksRef);
+    previewTick?.removeAttribute("data-open");
+    previewTick = null;
     setOpen(undefined);
   };
   const openTick = (tick: HTMLElement, y: number) => {
@@ -123,10 +107,10 @@ export function TurnRail(_props: {
     const top = box.top - nav.getBoundingClientRect().top + box.height / 2;
     // Commit geometry and accent together, before rendering the card.
     swell(tick.parentElement, y);
-    if (previewTick.current !== tick) {
-      previewTick.current?.removeAttribute("data-open");
+    if (previewTick !== tick) {
+      previewTick?.removeAttribute("data-open");
       tick.setAttribute("data-open", "");
-      previewTick.current = tick;
+      previewTick = tick;
     }
     setOpen((old) =>
       old?.index === index && old.top === top
@@ -138,12 +122,12 @@ export function TurnRail(_props: {
     );
   };
   const follow = () => {
-    const ticks = ticksRef.current;
+    const ticks = ticksRef;
     if (!ticks) return;
     markEdges(ticks);
     const first = ticks.firstElementChild;
     if (
-      typeof pointer.current !== "number" ||
+      typeof pointer !== "number" ||
       !(first instanceof HTMLElement) ||
       !first.offsetHeight
     )
@@ -154,7 +138,7 @@ export function TurnRail(_props: {
         0,
         Math.min(
           ticks.clientHeight - 1,
-          pointer.current - ticks.getBoundingClientRect().top,
+          pointer - ticks.getBoundingClientRect().top,
         ),
       );
     const tick = ticks.children[Math.floor(y / first.offsetHeight)];
@@ -224,12 +208,11 @@ export function TurnRail(_props: {
       const zone = (event: MouseEvent) => {
         if (
           event.target instanceof Element &&
-          event.target.closest(".turn-rail-card") ===
-            cardRef.current?.firstElementChild
+          event.target.closest(".turn-rail-card") === cardRef?.firstElementChild
         ) {
-          return cardRef.current;
+          return cardRef;
         }
-        for (const element of [ticksRef.current, cardRef.current]) {
+        for (const element of [ticksRef, cardRef]) {
           if (!element) continue;
           const r = element.getBoundingClientRect();
           if (
@@ -244,20 +227,20 @@ export function TurnRail(_props: {
         return null;
       };
       const track = (event: PointerEvent) => {
-        if (pointer.current === undefined) return;
+        if (pointer === undefined) return;
         const element = zone(event);
         if (!element) return close();
-        if (element !== ticksRef.current) {
-          pointer.current = "card";
+        if (element !== ticksRef) {
+          pointer = "card";
           return;
         }
         if (event.target instanceof Node && element.contains(event.target))
           return;
-        pointer.current = event.clientY;
+        pointer = event.clientY;
         follow();
       };
       const wheel = (event: WheelEvent) => {
-        const ticks = ticksRef.current;
+        const ticks = ticksRef;
         if (
           !ticks ||
           selecting() ||
@@ -277,7 +260,7 @@ export function TurnRail(_props: {
             : event.deltaMode === 2
               ? ticks.clientHeight
               : 1;
-        pointer.current = event.clientY;
+        pointer = event.clientY;
         ticks.scrollTop += event.deltaY * unit;
         follow();
       };
@@ -297,15 +280,13 @@ export function TurnRail(_props: {
     },
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Re-measure when the tick list changes.
   createEffect(
     createMemo(() => [turns(), tickElement()] as const, {
       equals: shallow,
     }),
     ([, element]) => {
       if (!element) return;
-      if (previewTick.current && !element.contains(previewTick.current))
-        close();
+      if (previewTick && !element.contains(previewTick)) close();
       const measure = () => markEdges(element);
       measure();
       const observer = new ResizeObserver(measure);
@@ -324,7 +305,7 @@ export function TurnRail(_props: {
         blocked ||
         !ticks ||
         !(tick instanceof HTMLElement) ||
-        pointer.current !== undefined
+        pointer !== undefined
       )
         return;
       ticks.scrollTo({
@@ -379,9 +360,9 @@ export function TurnRail(_props: {
       {(_visible) => {
         let ownedTicks: HTMLDivElement | null = null;
         onCleanup(() => {
-          if (ownedTicks && ticksRef.current === ownedTicks) {
+          if (ownedTicks && ticksRef === ownedTicks) {
             close();
-            ticksRef.current = null;
+            ticksRef = null;
           }
           setTickElement((current) =>
             current === ownedTicks ? null : current,
@@ -409,9 +390,7 @@ export function TurnRail(_props: {
             class="turn-rail"
             data-preview={attributeValue(previewVisible() || undefined)}
             data-selecting={attributeValue(selecting() || undefined)}
-            aria-label={attributeValue(
-              translationDictionary()["Conversation turns"],
-            )}
+            aria-label={translationDictionary()["Conversation turns"]}
             onBlur={(event) => {
               const target = event.relatedTarget;
               if (
@@ -427,64 +406,62 @@ export function TurnRail(_props: {
             <div
               ref={(element) => {
                 ownedTicks = element;
-                ticksRef.current = element;
+                ticksRef = element;
                 setTickElement(element);
               }}
               class="turn-rail-ticks"
               onPointerMove={(event) => {
                 if (selecting()) return;
-                pointer.current = event.clientY;
+                pointer = event.clientY;
                 follow();
               }}
               onScroll={follow}
             >
-              {
-                <For each={turns()} keyed={(turn) => turn.id}>
-                  {(_item, _index) => {
-                    const focus = (event: { currentTarget: HTMLElement }) => {
-                      if (selecting()) return;
-                      const tick = event.currentTarget;
-                      tick.scrollIntoView({
-                        block: "nearest",
-                      });
-                      openTick(tick, tick.offsetTop + tick.offsetHeight / 2);
-                    };
-                    return (
-                      <button
-                        type="button"
-                        class="turn-rail-tick"
-                        data-index={attributeValue(_index())}
-                        style={{
-                          "--i": _index(),
-                        }}
-                        data-active={attributeValue(
-                          _index() === active() || undefined,
-                        )}
-                        aria-current={attributeValue(
-                          _index() === active() ? "location" : undefined,
-                        )}
-                        aria-label={attributeValue(
-                          _item().title || translationDictionary().Image,
-                        )}
-                        onFocus={focus}
-                        onClick={() => jump(_item())}
-                      />
-                    );
-                  }}
-                </For>
-              }
+              <For each={turns()} keyed={(turn) => turn.id}>
+                {(_item, _index) => {
+                  const focus = (event: { currentTarget: HTMLElement }) => {
+                    if (selecting()) return;
+                    const tick = event.currentTarget;
+                    tick.scrollIntoView({
+                      block: "nearest",
+                    });
+                    openTick(tick, tick.offsetTop + tick.offsetHeight / 2);
+                  };
+                  return (
+                    <button
+                      type="button"
+                      class="turn-rail-tick"
+                      data-index={_index()}
+                      style={{
+                        "--i": _index(),
+                      }}
+                      data-active={attributeValue(
+                        _index() === active() || undefined,
+                      )}
+                      aria-current={
+                        _index() === active() ? "location" : undefined
+                      }
+                      aria-label={
+                        _item().title || translationDictionary().Image
+                      }
+                      onFocus={focus}
+                      onClick={() => jump(_item())}
+                    />
+                  );
+                }}
+              </For>
             </div>
             <Show when={preview()}>
               {(shown) => {
                 let ownedCard: HTMLDivElement | null = null;
                 onCleanup(() => {
-                  if (cardRef.current === ownedCard) cardRef.current = null;
+                  if (cardRef === ownedCard) cardRef = null;
                 });
                 return (
                   <div
                     ref={(element) => {
                       ownedCard = element;
-                      cardRef.current = element;
+                      cardRef = element;
                     }}
                     class="turn-rail-card-anchor"
                     style={{
@@ -506,11 +483,11 @@ export function TurnRail(_props: {
                               <button
                                 type="button"
                                 class="turn-rail-branch"
-                                aria-label={attributeValue(
+                                aria-label={
                                   translationDictionary()[
                                     "Branch into new chat"
-                                  ],
-                                )}
+                                  ]
+                                }
                                 disabled={!turn().branchEntryId || branching()}
                                 onClick={() => {
                                   const entryId = turn().branchEntryId;

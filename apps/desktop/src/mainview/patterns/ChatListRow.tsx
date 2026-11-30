@@ -1,8 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import { ComponentProps, JSX } from "@solidjs/web";
+import type { ComponentProps, JSX } from "@solidjs/web";
 import { omit } from "solid-js";
-import { attributeValue } from "../element-attributes";
 import "../primitives/button.css";
 import "./chat-list-row.css";
 export function ChatListRow(
@@ -33,14 +32,14 @@ export function ChatListRow(
     <div
       ref={_props.rowRef}
       class={`thread-row ${_props.active ? "active" : ""}`}
-      data-actions={attributeValue(_props.actions ? "" : undefined)}
+      data-actions={_props.actions ? "" : undefined}
     >
       {_props.editor ?? (
         <button
           {...button}
           type="button"
           class="thread"
-          aria-current={attributeValue(_props.active ? "page" : undefined)}
+          aria-current={_props.active ? "page" : undefined}
         >
           <span class="session-status-slot">{_props.indicator}</span>
           <span class="thread-title">{_props.label}</span>

@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ProviderUsageView } from "../../mainview/ProviderUsageView";
 import type { UsageDisplay } from "../../shared/provider-usage";
 import { usageFixtures, usageFixtureTime } from "../providers/usage-fixtures";

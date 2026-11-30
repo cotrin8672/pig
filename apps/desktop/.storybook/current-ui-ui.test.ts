@@ -10,7 +10,7 @@ test("the actual App and its feature components render in isolated Storybook pre
   const directory = await mkdtemp(join(tmpdir(), "pig-current-ui-"));
   const output = join(directory, "storybook");
   const cli = fileURLToPath(
-    new URL("../node_modules/storybook/bin/index.cjs", import.meta.url),
+    import.meta.resolve("storybook/internal/bin/dispatcher"),
   );
   let passed = false;
   try {

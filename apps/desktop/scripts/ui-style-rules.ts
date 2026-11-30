@@ -166,6 +166,24 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
   });
   // SAFETY: Babel nodes have a string type discriminator; visit checks nested values before traversing them.
   visit(tree as unknown as Ast, (node) => {
+    if (node.type === "JSXElement" || node.type === "JSXFragment")
+      for (const child of node.children as Ast[]) {
+        const expression = child.expression as Ast | undefined;
+        if (
+          child.type !== "JSXExpressionContainer" ||
+          !["JSXElement", "JSXFragment"].includes(expression?.type ?? "")
+        )
+          continue;
+        const loc = child.loc as { start: { line: number; column: number } };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "redundant-jsx-expression",
+          message:
+            "Render JSX children directly, without redundant expression braces.",
+        });
+      }
     if (node.type === "CallExpression") {
       const name = (node.callee as Ast)?.name;
       const args = node.arguments as Ast[];
@@ -175,6 +193,27 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
           : name === "createEffect" || name === "createRenderEffect"
             ? args[1]
             : undefined;
+      const compute = args[0] as Ast | undefined;
+      if (
+        name === "createEffect" &&
+        args.length === 2 &&
+        compute?.type === "ArrowFunctionExpression" &&
+        (compute.params as Ast[]).length === 0 &&
+        (compute.body as Ast)?.type === "ArrayExpression" &&
+        ((compute.body as Ast).elements as Ast[]).length === 0 &&
+        callback?.type === "ArrowFunctionExpression" &&
+        (callback.params as Ast[]).length === 0
+      ) {
+        const loc = node.loc as { start: { line: number; column: number } };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "native-once-settled",
+          message:
+            "Use onSettled for one-shot setup, not an effect with an empty dependency array.",
+        });
+      }
       if (
         isNode(callback) &&
         ["ArrowFunctionExpression", "FunctionExpression"].includes(

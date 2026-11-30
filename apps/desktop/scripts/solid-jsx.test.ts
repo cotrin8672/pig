@@ -1,9 +1,22 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { solidBunPlugin } from "./solid-jsx";
+import { solidBunPlugin, solidClientAliases } from "./solid-jsx";
+
+test("Vite fixtures resolve each native runtime exactly, without prefix aliases", () => {
+  const aliases = solidClientAliases();
+  for (const id of ["solid-js", "solid-js/internal", "@solidjs/web"]) {
+    const matching = aliases.filter((alias) => alias.find.test(id));
+    expect(matching).toHaveLength(1);
+    expect(existsSync(matching[0].replacement)).toBe(true);
+    expect(aliases.some((alias) => alias.find.test(`${id}/unknown`))).toBe(
+      false,
+    );
+  }
+});
 
 test("temporary fixtures use native DOM JSX and reject React or SSR browser runtimes", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pig-native-compiler-"));
@@ -30,6 +43,13 @@ test("temporary fixtures use native DOM JSX and reject React or SSR browser runt
     );
     expect(native.success, native.logs.map(String).join("\n")).toBe(true);
     expect(await native.outputs[0].text()).toContain("native marker");
+    const framework = await buildFixture(
+      'const { mount } = await import("storybook-solidjs-vite/renderer/solid-next"); const { createJSXDecorator } = await import("storybook-solidjs-vite"); console.log(mount, createJSXDecorator);',
+    );
+    expect(framework.success, framework.logs.map(String).join("\n")).toBe(true);
+    expect(await framework.outputs[0].text()).not.toContain(
+      'import("storybook-solidjs-vite/',
+    );
     const development = await buildFixture(
       'import { render } from "@solidjs/web"; import { onCleanup } from "solid-js"; render(() => <span ref={() => onCleanup(() => {})}/>, document.body);',
       true,

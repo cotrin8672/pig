@@ -20,7 +20,9 @@ test("attachment file types select the same decorative icons at any size", () =>
   ] as const)
     for (const name of names) {
       const html = renderMarkup(() => <FileIcon name={name} size={28} />);
-      expect(html).toContain(`class="lucide lucide-${icon}"`);
+      const classes = /class="([^"]+)"/.exec(html)?.[1].split(/\s+/);
+      expect(classes).toContain("lucide");
+      expect(classes).toContain(`lucide-${icon}`);
       expect(html).toContain('width="28"');
       expect(html).toContain('aria-hidden="true"');
     }

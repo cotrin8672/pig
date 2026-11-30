@@ -1,14 +1,11 @@
 import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
-
-// biome-ignore-all lint/suspicious/noArrayIndexKey: Questions and options keep their order.
-
 import type { AskAnswer, AskQuestion } from "../shared/ask-user";
 import type { UIReply, UIRequest } from "../shared/extension-ui";
 import type { SessionAddress } from "../shared/runtime-contract";
 import { sameAddress } from "./chat-snapshot";
+/** @jsxImportSource @solidjs/web */
+import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { Check, MessageCircleQuestion } from "./lucide";
 import { Button } from "./primitives/Button";
@@ -183,7 +180,7 @@ export function AskForm(_props2: { request: Ask }) {
   return (
     <form
       class="ask-panel"
-      aria-label={attributeValue(_props2.request.title)}
+      aria-label={_props2.request.title}
       onSubmit={(event) => {
         event.preventDefault();
         if (answers()[step()]) advance(drafts());
@@ -226,34 +223,30 @@ export function AskForm(_props2: { request: Ask }) {
               )}
               {entry().options.length > 0 && (
                 <ul class="agent-options">
-                  {
-                    <For each={entry().options} keyed={false}>
-                      {(_item, _index) => {
-                        const picked = createMemo(() =>
-                          draft().picked.includes(_item().title),
-                        );
-                        return (
-                          <li data-picked={attributeValue(picked())}>
-                            <button
-                              type="button"
-                              aria-pressed={attributeValue(picked())}
-                              onClick={() =>
-                                pick(step(), entry(), _item().title)
-                              }
-                            >
-                              <span class="agent-key" aria-hidden="true">
-                                {picked() ? <Check size={11} /> : _index + 1}
-                              </span>
-                              <strong>{_item().title}</strong>
-                              {_item().description && (
-                                <small>{_item().description}</small>
-                              )}
-                            </button>
-                          </li>
-                        );
-                      }}
-                    </For>
-                  }
+                  <For each={entry().options} keyed={false}>
+                    {(_item, _index) => {
+                      const picked = createMemo(() =>
+                        draft().picked.includes(_item().title),
+                      );
+                      return (
+                        <li data-picked={attributeValue(picked())}>
+                          <button
+                            type="button"
+                            aria-pressed={attributeValue(picked())}
+                            onClick={() => pick(step(), entry(), _item().title)}
+                          >
+                            <span class="agent-key" aria-hidden="true">
+                              {picked() ? <Check size={11} /> : _index + 1}
+                            </span>
+                            <strong>{_item().title}</strong>
+                            {_item().description && (
+                              <small>{_item().description}</small>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    }}
+                  </For>
                 </ul>
               )}
             </div>
@@ -264,11 +257,11 @@ export function AskForm(_props2: { request: Ask }) {
       <div class="ask-panel-actions">
         {(free() || _props2.request.allowComment) && (
           <TextField
-            aria-label={attributeValue(
+            aria-label={
               free()
                 ? agentToolTranslations().answer
-                : agentToolTranslations().comment,
-            )}
+                : agentToolTranslations().comment
+            }
             placeholder={
               free()
                 ? agentToolTranslations().answer

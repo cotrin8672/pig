@@ -2,7 +2,6 @@
 
 import { createMemo, For } from "solid-js";
 import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
-import { attributeValue } from "./element-attributes";
 import { FileText } from "./lucide";
 import "./grep.css";
 function MatchText(_props: { text: string; pattern?: RegExp }) {
@@ -45,51 +44,45 @@ export function GrepOutput(_props2: {
   );
   return (
     <pre class="tool-code tool-grep-output">
-      {
-        <For each={_props2.result.files} keyed={(file) => file.path}>
-          {(_item2, _index2) => {
-            const parts = createMemo(() =>
-              _item2().path.replaceAll("\\", "/").split("/"),
-            );
-            const name = createMemo(() => parts().at(-1));
-            return (
-              <span class="tool-grep-file">
-                <span
-                  class="tool-grep-file-head"
-                  aria-description={attributeValue(_item2().path)}
-                >
-                  <FileText size={12} aria-hidden="true" />
-                  <strong>{name()}</strong>
-                  <small>{parts().slice(0, -1).join("/")}</small>
-                  <span class="tool-grep-count">{_item2().matches}</span>
-                </span>
-                {
-                  <For each={_item2().lines} keyed={false}>
-                    {(_item, _index) => (
-                      <span
-                        // biome-ignore lint/suspicious/noArrayIndexKey: Ordered output can repeat line numbers.
-                        class={`tool-grep-line${_item().match ? "" : " tool-grep-context"}`}
-                      >
-                        <span class="tool-grep-number">{_item().line}</span>
-                        <code>
-                          {_item().match ? (
-                            <MatchText
-                              text={_item().text}
-                              pattern={expression()}
-                            />
-                          ) : (
-                            _item().text
-                          )}
-                        </code>
-                      </span>
-                    )}
-                  </For>
-                }
+      <For each={_props2.result.files} keyed={(file) => file.path}>
+        {(_item2, _index2) => {
+          const parts = createMemo(() =>
+            _item2().path.replaceAll("\\", "/").split("/"),
+          );
+          const name = createMemo(() => parts().at(-1));
+          return (
+            <span class="tool-grep-file">
+              <span
+                class="tool-grep-file-head"
+                aria-description={_item2().path}
+              >
+                <FileText size={12} aria-hidden="true" />
+                <strong>{name()}</strong>
+                <small>{parts().slice(0, -1).join("/")}</small>
+                <span class="tool-grep-count">{_item2().matches}</span>
               </span>
-            );
-          }}
-        </For>
-      }
+
+              <For each={_item2().lines} keyed={false}>
+                {(_item, _index) => (
+                  <span
+                    class={`tool-grep-line${_item().match ? "" : " tool-grep-context"}`}
+                  >
+                    <span class="tool-grep-number">{_item().line}</span>
+                    <code>
+                      {_item().match ? (
+                        <MatchText text={_item().text} pattern={expression()} />
+                      ) : (
+                        _item().text
+                      )}
+                    </code>
+                  </span>
+                )}
+              </For>
+            </span>
+          );
+        }}
+      </For>
+
       {_props2.result.notices && (
         <span class="tool-grep-notice">{_props2.result.notices}</span>
       )}

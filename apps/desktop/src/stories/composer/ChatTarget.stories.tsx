@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { createMemo, createSignal, Show, untrack } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ChatEmpty, ChatLayout } from "../../mainview/ChatLayout";
 import {
   type ChatPC,

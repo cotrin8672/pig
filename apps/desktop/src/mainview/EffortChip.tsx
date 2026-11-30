@@ -14,22 +14,20 @@ export function EffortChip(_props: {
     <>
       {_props.levels.length < 2 ? null : (
         <span class="picker-effort-label">
-          {
-            <For each={_props.levels} keyed={(level) => level}>
-              {(_item, _index) => (
-                <span
-                  data-active={attributeValue(
-                    _item() === _props.effort || undefined,
-                  )}
-                  aria-hidden={attributeValue(
-                    _item() !== _props.effort || undefined,
-                  )}
-                >
-                  {effortLabels[_item()]}
-                </span>
-              )}
-            </For>
-          }
+          <For each={_props.levels} keyed={(level) => level}>
+            {(_item, _index) => (
+              <span
+                data-active={attributeValue(
+                  _item() === _props.effort || undefined,
+                )}
+                aria-hidden={attributeValue(
+                  _item() !== _props.effort || undefined,
+                )}
+              >
+                {effortLabels[_item()]}
+              </span>
+            )}
+          </For>
         </span>
       )}
     </>

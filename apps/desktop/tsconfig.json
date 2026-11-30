@@ -5,9 +5,6 @@
     "moduleResolution": "Bundler",
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
-    "paths": {
-      "@pig/storybook-solid": ["./.storybook/solid/types.ts"]
-    },
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,

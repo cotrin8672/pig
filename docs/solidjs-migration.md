@@ -4,6 +4,20 @@
 Storybookのpreview、サンプル、描画fixtureをSolid 2のネイティブJSXへ置き換えた。
 React互換root・hook facade・VDOM bridgeは使わない。
 
+## 既存ライブラリの利用
+
+- Lucide描画は `@lucide/solid@1.84.0`、ブランドSVGは `@lobehub/icons-static-svg@1.106.0` を使う。
+  Lucideの旧図形データを維持し、全アイコン・ブランドSVGの形状／色／サイズを検査する。
+- Storybookは10系の `storybook-solidjs-vite@10.7.4`、Viteは公式Solid 2プラグインを使う。
+  自前のStorybook renderer・型とVite変換pluginは持たない。Bunとユーザーrendererのコンパイルは
+  同じネイティブcompilerを使う。公開ライブラリへの小さな修正は `patches/` に固定し、回帰テストを残す。
+- `solid-markdown@2.1.1`、`markstream-solid@2.0.33`、`@fluxdown/solid@0.2.3`、
+  `streamdown-solid@0.0.3` の公開版はSolid 1向け。対応していると見なして導入しない。
+  Markdownは既存のunified／remark／rehypeを使い、Solidへの描画と選択保持だけを担う。
+- `virtua@0.56.0` とSolid PrimitivesのSolid 2対応版も確認した。仮想化は既存TanStack coreの
+  選択pin・履歴prepend・行計測の契約を維持し、異なるAPIへの置換で処理を増やさない。
+  数行のDOM購読を隠すためだけの新しい依存は追加しない。
+
 - 状態はZustandのvanilla APIを購読し、Solidのaccessorで読む。
 - カスタムrendererもアプリと同じSolidのclient runtimeを使う。React renderer ABIはサポートしない。
 - Markdownは既存のremark/rehype/KaTeX処理からHASTを受け取り、ネイティブDOMとして描画する。

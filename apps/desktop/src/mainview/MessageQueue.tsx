@@ -128,16 +128,8 @@ export function MessageQueue(_props: {
 }) {
   const steering = createMemo(() => _props.steering ?? []);
   const translationDictionary = useTranslationDictionary();
-  const root = {
-    current: null,
-  } as {
-    current: HTMLElement | null;
-  };
-  const list = {
-    current: null,
-  } as {
-    current: HTMLOListElement | null;
-  };
+  let root: HTMLElement | null = null;
+  let list: HTMLOListElement | null = null;
   const [busy, setBusy] = createSignal<string>();
   const [drag, setDrag] = createSignal<{
     id: string;
@@ -160,7 +152,7 @@ export function MessageQueue(_props: {
           setBusy(id);
           try {
             await action(id);
-            if (refocus && alive) root.current?.focus();
+            if (refocus && alive) root?.focus();
           } catch (error) {
             showError(error);
           } finally {
@@ -188,7 +180,7 @@ export function MessageQueue(_props: {
           move(id, to);
           // Focus follows the moved row once it re-renders.
           requestAnimationFrame(() =>
-            list.current
+            list
               ?.querySelectorAll<HTMLElement>(".message-queue-grip")
               [to - first()]?.focus(),
           );
@@ -201,9 +193,7 @@ export function MessageQueue(_props: {
                 <span
                   class="message-queue-attachments"
                   role="img"
-                  aria-label={attributeValue(
-                    `${translationDictionary().Attachments}: ${count}`,
-                  )}
+                  aria-label={`${translationDictionary().Attachments}: ${count}`}
                 >
                   <Paperclip size={12} aria-hidden="true" />
                 </span>
@@ -213,258 +203,236 @@ export function MessageQueue(_props: {
         };
         return (
           <section
-            ref={(_element) => (root.current = _element)}
+            ref={(_element) => (root = _element)}
             class="message-queue"
             data-ui-surface="card"
-            aria-label={attributeValue(
-              translationDictionary()["Waiting messages"],
-            )}
+            aria-label={translationDictionary()["Waiting messages"]}
             tabindex={-1}
           >
-            <ol ref={(_element2) => (list.current = _element2)}>
-              {
-                <For
-                  each={steering()}
-                  keyed={({ id, content, unconfirmed }) => id}
-                >
-                  {(_item, _index) => {
-                    const text = createMemo(() => preview(_item().content));
-                    const Icon = createMemo(() =>
-                      _item().unconfirmed ? CircleHelp : SendHorizontal,
-                    );
-                    return (
-                      <li class="message-queue-steer">
-                        {_index() > 0 && (
-                          <Divider class="message-queue-divider" />
+            <ol ref={(_element2) => (list = _element2)}>
+              <For
+                each={steering()}
+                keyed={({ id, content, unconfirmed }) => id}
+              >
+                {(_item, _index) => {
+                  const text = createMemo(() => preview(_item().content));
+                  const Icon = createMemo(() =>
+                    _item().unconfirmed ? CircleHelp : SendHorizontal,
+                  );
+                  return (
+                    <li class="message-queue-steer">
+                      {_index() > 0 && (
+                        <Divider class="message-queue-divider" />
+                      )}
+                      <div
+                        class="message-queue-row-content"
+                        ref={arrival(_item().id, _item().content)}
+                      >
+                        <span class="message-queue-handle">
+                          <Dynamic
+                            component={Icon()}
+                            size={13}
+                            class="message-queue-mode"
+                            role="img"
+                            aria-label={
+                              _item().unconfirmed
+                                ? translationDictionary()["Send unconfirmed"]
+                                : translationDictionary()["Steering pending"]
+                            }
+                          />
+                        </span>
+                        <p aria-description={text()}>
+                          {text() || translationDictionary().Message}
+                        </p>
+                        {attachments(_item().content)}
+                        {_item().unconfirmed && (
+                          <button
+                            type="button"
+                            class="message-queue-action message-queue-check"
+                            aria-label={
+                              translationDictionary()["Check send status"]
+                            }
+                            aria-description={
+                              translationDictionary().sendUnconfirmed
+                            }
+                            disabled={busy() === _item().id}
+                            onClick={() =>
+                              _props.onCheck &&
+                              void act(_item().id, _props.onCheck)
+                            }
+                          >
+                            {translationDictionary()["Send unconfirmed"]}
+                          </button>
                         )}
-                        <div
-                          class="message-queue-row-content"
-                          ref={arrival(_item().id, _item().content)}
-                        >
-                          <span class="message-queue-handle">
-                            <Dynamic
-                              component={Icon()}
+                      </div>
+                    </li>
+                  );
+                }}
+              </For>
+
+              <For each={_props.items} keyed={({ id, content, locked }) => id}>
+                {(_item2, _index2) => {
+                  const text = createMemo(() => preview(_item2().content));
+                  const movable = createMemo(
+                    () =>
+                      !!_props.onMove &&
+                      !_item2().locked &&
+                      _props.items.length - first() > 1,
+                  );
+                  const drop = createMemo(() => {
+                    const current = drag();
+                    return current &&
+                      current.id !== _item2().id &&
+                      current.over === _index2()
+                      ? _index2() >
+                        _props.items.findIndex((item) => item.id === current.id)
+                        ? "after"
+                        : "before"
+                      : undefined;
+                  });
+                  return (
+                    <li
+                      aria-busy={attributeValue(
+                        busy() === _item2().id || undefined,
+                      )}
+                      data-group-start={attributeValue(
+                        (_index2() === 0 && steering().length > 0) || undefined,
+                      )}
+                      data-dragging={attributeValue(
+                        drag()?.id === _item2().id || undefined,
+                      )}
+                      data-drop={drop()}
+                      draggable={attributeValue(movable())}
+                      onDragStart={(event) => {
+                        if (!event.dataTransfer) return;
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", text());
+                        setDrag({
+                          id: _item2().id,
+                        });
+                      }}
+                      onDragOver={(event) => {
+                        const current = drag();
+                        if (!current || _index2() < first()) return;
+                        event.preventDefault();
+                        if (event.dataTransfer)
+                          event.dataTransfer.dropEffect = "move";
+                        if (current.over !== _index2())
+                          setDrag({
+                            ...current,
+                            over: _index2(),
+                          });
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const current = drag();
+                        if (current) move(current.id, _index2());
+                        setDrag(undefined);
+                      }}
+                      onDragEnd={() => setDrag(undefined)}
+                    >
+                      {(_index2() > 0 || steering().length > 0) && (
+                        <Divider
+                          class="message-queue-divider"
+                          dashed={_index2() === 0}
+                        />
+                      )}
+                      <div
+                        class="message-queue-row-content"
+                        ref={arrival(_item2().id, _item2().content)}
+                      >
+                        <span class="message-queue-handle">
+                          {_item2().locked ? (
+                            <Spinner
+                              size={14}
+                              label={translationDictionary()["Already sending"]}
+                            />
+                          ) : movable() ? (
+                            // The timing icon turns into the grip on hover/focus, in place.
+                            <button
+                              type="button"
+                              class="message-queue-grip"
+                              aria-label={`${_index2() + 1}. ${translationDictionary()["Reorder queued message"]}`}
+                              disabled={!!busy()}
+                              onKeyDown={(event) =>
+                                keyMove(event, _index2(), _item2().id)
+                              }
+                            >
+                              <ListEnd
+                                size={13}
+                                class="message-queue-grip-idle"
+                                aria-hidden="true"
+                              />
+                              <GripVertical
+                                size={14}
+                                class="message-queue-grip-active"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            <ListEnd
                               size={13}
                               class="message-queue-mode"
                               role="img"
-                              aria-label={attributeValue(
-                                _item().unconfirmed
-                                  ? translationDictionary()["Send unconfirmed"]
-                                  : translationDictionary()["Steering pending"],
-                              )}
+                              aria-label={
+                                translationDictionary()["Send after response"]
+                              }
                             />
-                          </span>
-                          <p aria-description={attributeValue(text())}>
-                            {text() || translationDictionary().Message}
-                          </p>
-                          {attachments(_item().content)}
-                          {_item().unconfirmed && (
+                          )}
+                        </span>
+                        <p aria-description={text()}>
+                          {text() || translationDictionary().Message}
+                        </p>
+                        {attachments(_item2().content)}
+                        <div class="message-queue-actions">
+                          {_props.onSteer && (
                             <button
                               type="button"
-                              class="message-queue-action message-queue-check"
-                              aria-label={attributeValue(
-                                translationDictionary()["Check send status"],
-                              )}
-                              aria-description={attributeValue(
-                                translationDictionary().sendUnconfirmed,
-                              )}
-                              disabled={busy() === _item().id}
-                              onClick={() =>
-                                _props.onCheck &&
-                                void act(_item().id, _props.onCheck)
+                              class="message-queue-action"
+                              aria-label={
+                                translationDictionary()[
+                                  "Steer with queued message"
+                                ]
                               }
+                              disabled={!!busy() || _item2().locked}
+                              onClick={() => {
+                                const action = _props.onSteer;
+                                if (action) void act(_item2().id, action, true);
+                              }}
                             >
-                              {translationDictionary()["Send unconfirmed"]}
+                              <SendHorizontal size={14} aria-hidden="true" />
                             </button>
                           )}
+                          <button
+                            type="button"
+                            class="message-queue-action"
+                            aria-label={
+                              translationDictionary()["Edit queued message"]
+                            }
+                            disabled={!!busy()}
+                            onClick={() => void act(_item2().id, _props.onEdit)}
+                          >
+                            <PencilLine size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            class="message-queue-action"
+                            aria-label={
+                              translationDictionary()["Delete queued message"]
+                            }
+                            disabled={!!busy()}
+                            onClick={() =>
+                              void act(_item2().id, _props.onDelete, true)
+                            }
+                          >
+                            <X size={14} aria-hidden="true" />
+                          </button>
                         </div>
-                      </li>
-                    );
-                  }}
-                </For>
-              }
-              {
-                <For
-                  each={_props.items}
-                  keyed={({ id, content, locked }) => id}
-                >
-                  {(_item2, _index2) => {
-                    const text = createMemo(() => preview(_item2().content));
-                    const movable = createMemo(
-                      () =>
-                        !!_props.onMove &&
-                        !_item2().locked &&
-                        _props.items.length - first() > 1,
-                    );
-                    const drop = createMemo(() => {
-                      const current = drag();
-                      return current &&
-                        current.id !== _item2().id &&
-                        current.over === _index2()
-                        ? _index2() >
-                          _props.items.findIndex(
-                            (item) => item.id === current.id,
-                          )
-                          ? "after"
-                          : "before"
-                        : undefined;
-                    });
-                    return (
-                      <li
-                        aria-busy={attributeValue(
-                          busy() === _item2().id || undefined,
-                        )}
-                        data-group-start={attributeValue(
-                          (_index2() === 0 && steering().length > 0) ||
-                            undefined,
-                        )}
-                        data-dragging={attributeValue(
-                          drag()?.id === _item2().id || undefined,
-                        )}
-                        data-drop={drop()}
-                        draggable={attributeValue(movable())}
-                        onDragStart={(event) => {
-                          if (!event.dataTransfer) return;
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData("text/plain", text());
-                          setDrag({
-                            id: _item2().id,
-                          });
-                        }}
-                        onDragOver={(event) => {
-                          const current = drag();
-                          if (!current || _index2() < first()) return;
-                          event.preventDefault();
-                          if (event.dataTransfer)
-                            event.dataTransfer.dropEffect = "move";
-                          if (current.over !== _index2())
-                            setDrag({
-                              ...current,
-                              over: _index2(),
-                            });
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const current = drag();
-                          if (current) move(current.id, _index2());
-                          setDrag(undefined);
-                        }}
-                        onDragEnd={() => setDrag(undefined)}
-                      >
-                        {(_index2() > 0 || steering().length > 0) && (
-                          <Divider
-                            class="message-queue-divider"
-                            dashed={_index2() === 0}
-                          />
-                        )}
-                        <div
-                          class="message-queue-row-content"
-                          ref={arrival(_item2().id, _item2().content)}
-                        >
-                          <span class="message-queue-handle">
-                            {_item2().locked ? (
-                              <Spinner
-                                size={14}
-                                label={
-                                  translationDictionary()["Already sending"]
-                                }
-                              />
-                            ) : movable() ? (
-                              // The timing icon turns into the grip on hover/focus, in place.
-                              <button
-                                type="button"
-                                class="message-queue-grip"
-                                aria-label={attributeValue(
-                                  `${_index2() + 1}. ${translationDictionary()["Reorder queued message"]}`,
-                                )}
-                                disabled={!!busy()}
-                                onKeyDown={(event) =>
-                                  keyMove(event, _index2(), _item2().id)
-                                }
-                              >
-                                <ListEnd
-                                  size={13}
-                                  class="message-queue-grip-idle"
-                                  aria-hidden="true"
-                                />
-                                <GripVertical
-                                  size={14}
-                                  class="message-queue-grip-active"
-                                  aria-hidden="true"
-                                />
-                              </button>
-                            ) : (
-                              <ListEnd
-                                size={13}
-                                class="message-queue-mode"
-                                role="img"
-                                aria-label={attributeValue(
-                                  translationDictionary()[
-                                    "Send after response"
-                                  ],
-                                )}
-                              />
-                            )}
-                          </span>
-                          <p aria-description={attributeValue(text())}>
-                            {text() || translationDictionary().Message}
-                          </p>
-                          {attachments(_item2().content)}
-                          <div class="message-queue-actions">
-                            {_props.onSteer && (
-                              <button
-                                type="button"
-                                class="message-queue-action"
-                                aria-label={attributeValue(
-                                  translationDictionary()[
-                                    "Steer with queued message"
-                                  ],
-                                )}
-                                disabled={!!busy() || _item2().locked}
-                                onClick={() => {
-                                  const action = _props.onSteer;
-                                  if (action)
-                                    void act(_item2().id, action, true);
-                                }}
-                              >
-                                <SendHorizontal size={14} aria-hidden="true" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              class="message-queue-action"
-                              aria-label={attributeValue(
-                                translationDictionary()["Edit queued message"],
-                              )}
-                              disabled={!!busy()}
-                              onClick={() =>
-                                void act(_item2().id, _props.onEdit)
-                              }
-                            >
-                              <PencilLine size={14} aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              class="message-queue-action"
-                              aria-label={attributeValue(
-                                translationDictionary()[
-                                  "Delete queued message"
-                                ],
-                              )}
-                              disabled={!!busy()}
-                              onClick={() =>
-                                void act(_item2().id, _props.onDelete, true)
-                              }
-                            >
-                              <X size={14} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  }}
-                </For>
-              }
+                      </div>
+                    </li>
+                  );
+                }}
+              </For>
             </ol>
           </section>
         );

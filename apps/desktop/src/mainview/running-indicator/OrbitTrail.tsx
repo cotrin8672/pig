@@ -12,18 +12,14 @@ const cache = new Map<Figure, Orbit>();
 
 /** Dots moving along precomputed paths, each trailing a hairline that fades with age. */
 export function OrbitTrail(_props: { figure: Figure }) {
-  const ref = {
-    current: null,
-  } as {
-    current: HTMLCanvasElement | null;
-  };
+  let ref: HTMLCanvasElement | null = null;
   createEffect(
     createMemo(() => [_props.figure], {
       equals: shallow,
     }),
     () => {
       const _current = _props.figure;
-      const canvas = ref.current;
+      const canvas = ref;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
       let data = cache.get(_current);
@@ -95,9 +91,6 @@ export function OrbitTrail(_props: { figure: Figure }) {
     },
   );
   return (
-    <canvas
-      ref={(_element) => (ref.current = _element)}
-      class="turn-spinner-geo"
-    />
+    <canvas ref={(_element) => (ref = _element)} class="turn-spinner-geo" />
   );
 }

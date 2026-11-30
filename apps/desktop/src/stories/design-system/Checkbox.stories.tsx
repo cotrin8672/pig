@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { Checkbox } from "../../mainview/primitives/Checkbox";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

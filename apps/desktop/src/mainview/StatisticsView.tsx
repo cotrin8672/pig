@@ -1,4 +1,4 @@
-import { Dynamic, JSX } from "@solidjs/web";
+import { Dynamic, type JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   type StatisticsPeriod as Period,
@@ -61,7 +61,7 @@ function Placeholder(_props: { failed?: boolean }) {
         <span
           class="muted"
           role="status"
-          aria-label={attributeValue(statisticsTranslations().failed)}
+          aria-label={statisticsTranslations().failed}
         >
           —
         </span>
@@ -69,7 +69,7 @@ function Placeholder(_props: { failed?: boolean }) {
         <span
           class="stats-skeleton"
           role="status"
-          aria-label={attributeValue(statisticsTranslations().loading)}
+          aria-label={statisticsTranslations().loading}
         />
       )}
     </>
@@ -107,24 +107,20 @@ function Summary(_props2: {
   });
   return (
     <dl class="stats-summary" data-ui-surface="card">
-      {
-        <For each={summaryRows()} keyed={([label]) => label}>
-          {(_item, _index) => (
-            <div>
-              <dt aria-description={attributeValue(_item()[2])}>
-                {_item()[0]}
-              </dt>
-              <dd>
-                {_props2.pending ? (
-                  <Placeholder failed={_props2.failed} />
-                ) : (
-                  _item()[1]
-                )}
-              </dd>
-            </div>
-          )}
-        </For>
-      }
+      <For each={summaryRows()} keyed={([label]) => label}>
+        {(_item, _index) => (
+          <div>
+            <dt aria-description={_item()[2]}>{_item()[0]}</dt>
+            <dd>
+              {_props2.pending ? (
+                <Placeholder failed={_props2.failed} />
+              ) : (
+                _item()[1]
+              )}
+            </dd>
+          </div>
+        )}
+      </For>
     </dl>
   );
 }
@@ -199,63 +195,53 @@ function DailyChart(_props3: {
       ) : max() ? (
         <div class="stats-chart">
           <div class="stats-gridlines" aria-hidden="true">
-            {
-              <For each={[max(), max() / 2, 0]} keyed={(value) => value}>
-                {(_item2, _index2) => <span>{tokens(_item2())}</span>}
-              </For>
-            }
+            <For each={[max(), max() / 2, 0]} keyed={(value) => value}>
+              {(_item2, _index2) => <span>{tokens(_item2())}</span>}
+            </For>
           </div>
           <div class="stats-columns">
-            {
-              <For each={columns()} keyed={(c) => c.day}>
-                {(_item4, _index4) => (
-                  <div class="stats-column">
-                    <button
-                      type="button"
-                      class="stats-bar-area"
-                      aria-label={attributeValue(
-                        `${_item4().range}: ${tokens(_item4().total)}`,
-                      )}
-                      aria-describedby={attributeValue(
-                        tip.describedBy(_index4()),
-                      )}
-                      onPointerEnter={(e) => {
-                        const el = e.currentTarget;
+            <For each={columns()} keyed={(c) => c.day}>
+              {(_item4, _index4) => (
+                <div class="stats-column">
+                  <button
+                    type="button"
+                    class="stats-bar-area"
+                    aria-label={`${_item4().range}: ${tokens(_item4().total)}`}
+                    aria-describedby={tip.describedBy(_index4())}
+                    onPointerEnter={(e) => {
+                      const el = e.currentTarget;
+                      open(_index4(), () => el.getBoundingClientRect());
+                    }}
+                    onPointerLeave={leave}
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      if (el.matches(":focus-visible"))
                         open(_index4(), () => el.getBoundingClientRect());
+                    }}
+                    onBlur={leave}
+                  >
+                    <div
+                      class="stats-stack"
+                      style={{
+                        height: `${(_item4().total / max()) * 100}%`,
                       }}
-                      onPointerLeave={leave}
-                      onFocus={(e) => {
-                        const el = e.currentTarget;
-                        if (el.matches(":focus-visible"))
-                          open(_index4(), () => el.getBoundingClientRect());
-                      }}
-                      onBlur={leave}
                     >
-                      <div
-                        class="stats-stack"
-                        style={{
-                          height: `${(_item4().total / max()) * 100}%`,
-                        }}
-                      >
-                        {
-                          <For each={_item4().parts} keyed={(p) => p.model.id}>
-                            {(_item3, _index3) => (
-                              <span
-                                data-model={attributeValue(_item3().color)}
-                                style={{
-                                  "flex-grow": _item3().value,
-                                }}
-                              />
-                            )}
-                          </For>
-                        }
-                      </div>
-                    </button>
-                    <span class="stats-day">{shortDay(_item4().day)}</span>
-                  </div>
-                )}
-              </For>
-            }
+                      <For each={_item4().parts} keyed={(p) => p.model.id}>
+                        {(_item3, _index3) => (
+                          <span
+                            data-model={_item3().color}
+                            style={{
+                              "flex-grow": _item3().value,
+                            }}
+                          />
+                        )}
+                      </For>
+                    </div>
+                  </button>
+                  <span class="stats-day">{shortDay(_item4().day)}</span>
+                </div>
+              )}
+            </For>
           </div>
         </div>
       ) : (
@@ -278,16 +264,16 @@ function DailyChart(_props3: {
               {() => (
                 <div class="ui-tooltip-swap">
                   <strong>{column().range}</strong>
-                  {
-                    <For each={column().parts} keyed={(p) => p.model.id}>
-                      {(_item5, _index5) => (
-                        <span data-model={attributeValue(_item5().color)}>
-                          {_item5().model.name}
-                          <b>{tokens(_item5().value)}</b>
-                        </span>
-                      )}
-                    </For>
-                  }
+
+                  <For each={column().parts} keyed={(p) => p.model.id}>
+                    {(_item5, _index5) => (
+                      <span data-model={_item5().color}>
+                        {_item5().model.name}
+                        <b>{tokens(_item5().value)}</b>
+                      </span>
+                    )}
+                  </For>
+
                   <span class="stats-tip-total">
                     {statisticsTranslations().totalLabel}
                     <b>{tokens(column().total)}</b>
@@ -320,70 +306,55 @@ function ModelTable(_props4: { data: StatisticsData }) {
             <thead>
               <tr>
                 <th scope="col">{statisticsTranslations().models}</th>
-                {
-                  <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
-                    {(_item6, _index6) => <th scope="col">{_item6().label}</th>}
-                  </For>
-                }
+
+                <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
+                  {(_item6, _index6) => <th scope="col">{_item6().label}</th>}
+                </For>
+
                 <th scope="col">{statisticsTranslations().totalColumn}</th>
                 <th scope="col">{statisticsTranslations().modelShare}</th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().speedHint,
-                  )}
+                  aria-description={statisticsTranslations().speedHint}
                 >
                   token/s
                 </th>
               </tr>
             </thead>
             <tbody>
-              {
-                <For each={_props4.data.models} keyed={(m) => m.id}>
-                  {(_item8, _index8) => {
-                    const formattedSpeed = createMemo(() => {
-                      const speed = _item8().tokensPerSecond;
-                      return speed === null ? "—" : Math.round(speed);
-                    });
-                    return (
-                      <tr>
-                        <th
-                          scope="row"
-                          aria-description={attributeValue(_item8().id)}
-                        >
-                          <span
-                            class="stats-swatch"
-                            data-model={attributeValue(_index8() % 6)}
-                          />
-                          {_item8().name}
-                        </th>
-                        {
-                          <For
-                            each={tokenKindLabels()}
-                            keyed={(kind) => kind.id}
-                          >
-                            {(_item7, _index7) => (
-                              <td>{tokens(_item8().tokens[_item7().id])}</td>
-                            )}
-                          </For>
-                        }
-                        <td class="strong">{tokens(sum(_item8().tokens))}</td>
-                        <td>{pct(sum(_item8().tokens), total())}</td>
-                        <td
-                          aria-description={attributeValue(
-                            statisticsTranslations().speedSamples(
-                              _item8().measuredRequests,
-                              _item8().requests,
-                            ),
-                          )}
-                        >
-                          {formattedSpeed()}
-                        </td>
-                      </tr>
-                    );
-                  }}
-                </For>
-              }
+              <For each={_props4.data.models} keyed={(m) => m.id}>
+                {(_item8, _index8) => {
+                  const formattedSpeed = createMemo(() => {
+                    const speed = _item8().tokensPerSecond;
+                    return speed === null ? "—" : Math.round(speed);
+                  });
+                  return (
+                    <tr>
+                      <th scope="row" aria-description={_item8().id}>
+                        <span class="stats-swatch" data-model={_index8() % 6} />
+                        {_item8().name}
+                      </th>
+
+                      <For each={tokenKindLabels()} keyed={(kind) => kind.id}>
+                        {(_item7, _index7) => (
+                          <td>{tokens(_item8().tokens[_item7().id])}</td>
+                        )}
+                      </For>
+
+                      <td class="strong">{tokens(sum(_item8().tokens))}</td>
+                      <td>{pct(sum(_item8().tokens), total())}</td>
+                      <td
+                        aria-description={statisticsTranslations().speedSamples(
+                          _item8().measuredRequests,
+                          _item8().requests,
+                        )}
+                      >
+                        {formattedSpeed()}
+                      </td>
+                    </tr>
+                  );
+                }}
+              </For>
             </tbody>
           </table>
         </div>
@@ -557,76 +528,64 @@ function CommandTable(_props7: { data: StatisticsData }) {
                 <th scope="col">{statisticsTranslations().failures}</th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().commandSuccessHint,
-                  )}
+                  aria-description={statisticsTranslations().commandSuccessHint}
                 >
                   {statisticsTranslations().success}
                 </th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().unknownHint,
-                  )}
+                  aria-description={statisticsTranslations().unknownHint}
                 >
                   {statisticsTranslations().unknownOutcome}
                 </th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().sdkErrorsHint,
-                  )}
+                  aria-description={statisticsTranslations().sdkErrorsHint}
                 >
                   {statisticsTranslations().sdkErrors}
                 </th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().failureOutputHint,
-                  )}
+                  aria-description={statisticsTranslations().failureOutputHint}
                 >
                   {statisticsTranslations().failureOutput}
                 </th>
               </tr>
             </thead>
             <tbody>
-              {
-                <For
-                  each={_value2().rows}
-                  keyed={(r) => `${r.shell}:${r.command}`}
-                >
-                  {(_item9, _index9) => {
-                    const known = createMemo(
-                      () => _item9().calls - _item9().unknown,
-                    );
-                    const ok = createMemo(() => known() - _item9().failures);
-                    return (
-                      <tr>
-                        <th scope="row">
-                          <code>{_item9().command}</code>
-                          <small class="stats-shell">{_item9().shell}</small>
-                        </th>
-                        <td>{_item9().calls.toLocaleString()}</td>
-                        <td class={_item9().failures ? "strong" : ""}>
-                          {_item9().failures.toLocaleString()}
-                        </td>
-                        <td
-                          class={known() && ok() / known() < 0.9 ? "warn" : ""}
-                        >
-                          {pct(ok(), known())}
-                        </td>
-                        <td>{_item9().unknown.toLocaleString()}</td>
-                        <td>{_item9().sdkErrors.toLocaleString()}</td>
-                        <td>
-                          {_item9().failureBytes
-                            ? `${tokens(_item9().failureBytes)}B`
-                            : "—"}
-                        </td>
-                      </tr>
-                    );
-                  }}
-                </For>
-              }
+              <For
+                each={_value2().rows}
+                keyed={(r) => `${r.shell}:${r.command}`}
+              >
+                {(_item9, _index9) => {
+                  const known = createMemo(
+                    () => _item9().calls - _item9().unknown,
+                  );
+                  const ok = createMemo(() => known() - _item9().failures);
+                  return (
+                    <tr>
+                      <th scope="row">
+                        <code>{_item9().command}</code>
+                        <small class="stats-shell">{_item9().shell}</small>
+                      </th>
+                      <td>{_item9().calls.toLocaleString()}</td>
+                      <td class={_item9().failures ? "strong" : ""}>
+                        {_item9().failures.toLocaleString()}
+                      </td>
+                      <td class={known() && ok() / known() < 0.9 ? "warn" : ""}>
+                        {pct(ok(), known())}
+                      </td>
+                      <td>{_item9().unknown.toLocaleString()}</td>
+                      <td>{_item9().sdkErrors.toLocaleString()}</td>
+                      <td>
+                        {_item9().failureBytes
+                          ? `${tokens(_item9().failureBytes)}B`
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                }}
+              </For>
             </tbody>
           </table>
         </div>
@@ -671,9 +630,9 @@ function StatisticsDetailPanel(_props8: {
       <h2>
         <SegmentedControl
           class="stats-tabs"
-          aria-label={attributeValue(
-            views.map((id) => statisticsTranslations()[id]).join(" / "),
-          )}
+          aria-label={views
+            .map((id) => statisticsTranslations()[id])
+            .join(" / ")}
           options={views.map((value) => ({
             value,
             label: statisticsTranslations()[value],
@@ -682,11 +641,7 @@ function StatisticsDetailPanel(_props8: {
           onChange={setView}
         />
         {ready() && view() === "commands" && (
-          <span
-            aria-description={attributeValue(
-              statisticsTranslations().commandCoverageHint,
-            )}
-          >
+          <span aria-description={statisticsTranslations().commandCoverageHint}>
             {statisticsTranslations().commandCoverage(
               _props8.data.commands.unclassified,
               _props8.data.commands.unmeasured,
@@ -735,61 +690,53 @@ function ToolTable(_props9: { data: StatisticsData }) {
                 <th scope="col">{statisticsTranslations().success}</th>
                 <th
                   scope="col"
-                  aria-description={attributeValue(
-                    statisticsTranslations().definitionHint,
-                  )}
+                  aria-description={statisticsTranslations().definitionHint}
                 >
                   {statisticsTranslations().definition}
                 </th>
               </tr>
             </thead>
             <tbody>
-              {
-                <For
-                  each={[..._props9.data.tools].sort(
-                    (a, b) => b.calls - a.calls,
-                  )}
-                  keyed={(tool) => tool.tool}
-                >
-                  {(_item0, _index0) => {
-                    const rate = createMemo(() =>
-                      _item0().calls
-                        ? (_item0().calls - _item0().failures) / _item0().calls
-                        : 1,
-                    );
-                    const formattedDefinition = createMemo(() => {
-                      const definitionTokens = _item0().definitionTokens;
-                      return definitionTokens === null
-                        ? "—"
-                        : tokens(definitionTokens);
-                    });
-                    return (
-                      <tr>
-                        <th scope="row">
-                          <code>{_item0().tool}</code>
-                        </th>
-                        <td
-                          aria-description={attributeValue(
-                            `${_item0().calls.toLocaleString()}`,
-                          )}
-                        >
-                          <Share part={_item0().calls} whole={calls()} />
-                        </td>
-                        <td>{_item0().failures.toLocaleString()}</td>
-                        <td class={rate() < 0.9 ? "warn" : ""}>
-                          {_item0().calls
-                            ? pct(
-                                _item0().calls - _item0().failures,
-                                _item0().calls,
-                              )
-                            : "—"}
-                        </td>
-                        <td>{formattedDefinition()}</td>
-                      </tr>
-                    );
-                  }}
-                </For>
-              }
+              <For
+                each={[..._props9.data.tools].sort((a, b) => b.calls - a.calls)}
+                keyed={(tool) => tool.tool}
+              >
+                {(_item0, _index0) => {
+                  const rate = createMemo(() =>
+                    _item0().calls
+                      ? (_item0().calls - _item0().failures) / _item0().calls
+                      : 1,
+                  );
+                  const formattedDefinition = createMemo(() => {
+                    const definitionTokens = _item0().definitionTokens;
+                    return definitionTokens === null
+                      ? "—"
+                      : tokens(definitionTokens);
+                  });
+                  return (
+                    <tr>
+                      <th scope="row">
+                        <code>{_item0().tool}</code>
+                      </th>
+                      <td
+                        aria-description={`${_item0().calls.toLocaleString()}`}
+                      >
+                        <Share part={_item0().calls} whole={calls()} />
+                      </td>
+                      <td>{_item0().failures.toLocaleString()}</td>
+                      <td class={rate() < 0.9 ? "warn" : ""}>
+                        {_item0().calls
+                          ? pct(
+                              _item0().calls - _item0().failures,
+                              _item0().calls,
+                            )
+                          : "—"}
+                      </td>
+                      <td>{formattedDefinition()}</td>
+                    </tr>
+                  );
+                }}
+              </For>
             </tbody>
           </table>
         </div>
@@ -830,11 +777,7 @@ function Donut(_props0: {
   const gap = createMemo(() =>
     _props0.slices.filter((s) => s.value > 0).length > 1 ? 1 : 0,
   );
-  const ring = {
-    current: null,
-  } as {
-    current: SVGSVGElement | null;
-  };
+  let ring: SVGSVGElement | null = null;
   const tip = useFollowTip<string>("top");
   // Clockwise from 12 o'clock, in percent of the circumference.
   const arcs = createMemo(() => {
@@ -848,7 +791,7 @@ function Donut(_props0: {
   });
   /** The ring's drawn centre and scale (the SVG keeps its square aspect). */
   const frame = () => {
-    const box = ring.current?.getBoundingClientRect();
+    const box = ring?.getBoundingClientRect();
     if (!box) return;
     const scale = Math.min(box.width, box.height) / 42;
     return {
@@ -896,9 +839,7 @@ function Donut(_props0: {
   );
   return (
     <figure class="stats-donut">
-      <figcaption aria-description={attributeValue(_props0.note)}>
-        {_props0.title}
-      </figcaption>
+      <figcaption aria-description={_props0.note}>{_props0.title}</figcaption>
       {_props0.pending ? (
         <div class="stats-donut-ring">
           <Placeholder failed={_props0.failed} />
@@ -907,7 +848,7 @@ function Donut(_props0: {
         <div class="stats-donut-body">
           <div class="stats-donut-ring">
             <svg
-              ref={(_element) => (ring.current = _element)}
+              ref={(_element) => (ring = _element)}
               viewBox="0 0 42 42"
               aria-hidden="true"
               onPointerMove={hit}
@@ -920,7 +861,7 @@ function Donut(_props0: {
                     cx="21"
                     cy="21"
                     r={r}
-                    data-slice={attributeValue(arc().slice.color)}
+                    data-slice={arc().slice.color}
                     data-active={attributeValue(
                       tip.active === arc().slice.id || undefined,
                     )}
@@ -936,27 +877,25 @@ function Donut(_props0: {
             </span>
           </div>
           <ul class="stats-donut-legend">
-            {
-              <For each={arcs()} keyed={(arc) => arc.slice.id}>
-                {(_item1, _index1) => (
-                  <li
-                    data-slice={attributeValue(_item1().slice.color)}
-                    data-active={attributeValue(
-                      tip.active === _item1().slice.id || undefined,
-                    )}
-                    onPointerEnter={() => {
-                      const arc = _item1();
-                      if (arc.length > 0) tip.open(arc.slice.id, midpoint(arc));
-                    }}
-                    onPointerLeave={tip.leave}
-                  >
-                    <span>{_item1().slice.label}</span>
-                    <b>{tokens(_item1().slice.value)}</b>
-                    <small>{pct(_item1().slice.value, total())}</small>
-                  </li>
-                )}
-              </For>
-            }
+            <For each={arcs()} keyed={(arc) => arc.slice.id}>
+              {(_item1, _index1) => (
+                <li
+                  data-slice={_item1().slice.color}
+                  data-active={attributeValue(
+                    tip.active === _item1().slice.id || undefined,
+                  )}
+                  onPointerEnter={() => {
+                    const arc = _item1();
+                    if (arc.length > 0) tip.open(arc.slice.id, midpoint(arc));
+                  }}
+                  onPointerLeave={tip.leave}
+                >
+                  <span>{_item1().slice.label}</span>
+                  <b>{tokens(_item1().slice.value)}</b>
+                  <small>{pct(_item1().slice.value, total())}</small>
+                </li>
+              )}
+            </For>
           </ul>
         </div>
       ) : (
@@ -978,7 +917,7 @@ function Donut(_props0: {
             >
               {() => (
                 <div class="ui-tooltip-swap">
-                  <span data-slice={attributeValue(arc().slice.color)}>
+                  <span data-slice={arc().slice.color}>
                     {arc().slice.label}
                     <b>
                       {tokens(arc().slice.value)} ·{" "}
@@ -1134,7 +1073,7 @@ export function StatisticsView(_props10: {
           {_props10.status && <span class="muted">{_props10.status}</span>}
           <SegmentedControl
             class="stats-periods"
-            aria-label={attributeValue(statisticsTranslations().period)}
+            aria-label={statisticsTranslations().period}
             options={periods.map((value) => ({
               value,
               label: statisticsTranslations()[value],
@@ -1148,7 +1087,7 @@ export function StatisticsView(_props10: {
               class="stats-refresh sidebar-icon"
               onClick={() => _props10.onRefresh?.()}
               disabled={_props10.busy}
-              aria-label={attributeValue(statisticsTranslations().refresh)}
+              aria-label={statisticsTranslations().refresh}
             >
               <RefreshCw size={14} aria-hidden="true" />
             </button>

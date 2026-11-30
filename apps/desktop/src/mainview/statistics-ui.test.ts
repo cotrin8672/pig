@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
-import { solidJsx } from "../../scripts/solid-jsx";
+import solid from "vite-plugin-solid";
+import { solidClientAliases } from "../../scripts/solid-jsx";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -77,9 +78,10 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         root: dir,
         base: "/",
         logLevel: "silent",
-        plugins: [solidJsx(), tailwindcss()],
+        plugins: [solid(), tailwindcss()],
         resolve: {
           alias: [
+            ...solidClientAliases(),
             {
               find: /^\.\/rpc$/,
               replacement: fileURLToPath(

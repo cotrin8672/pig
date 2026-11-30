@@ -3,7 +3,6 @@
 import { createMemo } from "solid-js";
 import type { ContextSummary } from "../shared/context";
 import type { Settings } from "../shared/settings";
-import { attributeValue } from "./element-attributes";
 import { type TipContent, useTooltip } from "./Tooltip";
 
 /** Heading + detail line when usage is known; otherwise the plain title. */
@@ -36,7 +35,7 @@ export function ContextMeter(_props: {
     <span
       class="context-indicator"
       role="img"
-      aria-label={attributeValue(title())}
+      aria-label={title()}
       {...tooltip(() => ({
         ...contextTip(_props.summary),
         action: _props.action,

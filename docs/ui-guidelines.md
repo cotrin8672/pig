@@ -45,6 +45,15 @@ UIの追加・変更・レビュー時に適用する。スクリーンショッ
 - JSXの一覧は `For` と安定したidentityで所有する。JSX内の `.map()` から行を毎回生成せず、
   Reactの `key` 属性やhookの呼出し順序の制約を移植しない。対応するReact専用Lintは無効にし、
   JSXリストの直接生成とrefの所有を共通Lint、DOM・選択の保持を描画検査で確認する。
+- JSXの子要素を `{<For ...>...</For>}` のような不要な式の括弧で囲まない。
+  本番・Storybook共通の `redundant-jsx-expression` Lintで検出する。booleanを含まない値には
+  `attributeValue()` を使わず、そのまま属性へ渡す。
+- 一度限りの初期化・購読は `onSettled` に解除関数を返す。依存のない
+  `createEffect(() => [], ...)` を移植せず、`native-once-settled` Lintで検出する。
+  初期化に依存する更新は、初期化時にも最新値を適用するか同じeffectにまとめ、
+  `onSettled` とeffectの登録順に頼らない。
+- JSX実体を候補データに保存しない。Component・factoryを保持し、表示側のowner内で
+  描画する。イベントで候補を評価してもDOMやContextを生成しない。
 - SSR文字列の移行比較では、renderer固有の識別属性・内部コメント・真偽属性の表記差と、
   通常テキスト内の `>`・引用符と対応する文字実体（`&gt;`・`&quot;`・`&#x27;`）の同値表記だけを
   `scripts/ssr-markup.ts` で正規化してよい。本文・通常属性の値・DOM構造・既存の期待値は変えず、

@@ -30,6 +30,8 @@ export async function checkUiStyles() {
           "ref-cleanup-owner",
           "effect-cleanup-return",
           "native-jsx-list",
+          "redundant-jsx-expression",
+          "native-once-settled",
         ].includes(issue.rule),
       ),
     );

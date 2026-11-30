@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import "./catalog.css";
 export default {
   title: "Design System/Foundations/Motion",
@@ -51,36 +51,29 @@ export const Overview = {
         </p>
       </header>
       <dl class="ds-review-table">
-        {
-          <For
-            each={motions}
-            keyed={({ label, description, stories }) => label}
-          >
-            {(_item2, _index2) => (
-              <div>
-                <dt>{_item2().label}</dt>
-                <dd>
-                  {_item2().description}
-                  <div class="ds-review-inline">
-                    {
-                      <For each={_item2().stories} keyed={([name, id]) => id}>
-                        {(_item, _index) => (
-                          <a
-                            class="underline"
-                            href={`./?path=/story/${_item()[1]}`}
-                            target="_top"
-                          >
-                            {_item()[0]}
-                          </a>
-                        )}
-                      </For>
-                    }
-                  </div>
-                </dd>
-              </div>
-            )}
-          </For>
-        }
+        <For each={motions} keyed={({ label, description, stories }) => label}>
+          {(_item2, _index2) => (
+            <div>
+              <dt>{_item2().label}</dt>
+              <dd>
+                {_item2().description}
+                <div class="ds-review-inline">
+                  <For each={_item2().stories} keyed={([name, id]) => id}>
+                    {(_item, _index) => (
+                      <a
+                        class="underline"
+                        href={`./?path=/story/${_item()[1]}`}
+                        target="_top"
+                      >
+                        {_item()[0]}
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </dd>
+            </div>
+          )}
+        </For>
       </dl>
       <p class="ds-review-note">
         動きを減らす設定ではアニメーションを止め、状態の切り替えは即時に行います。

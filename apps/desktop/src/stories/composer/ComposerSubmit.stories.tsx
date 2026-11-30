@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { For, omit } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { ComposerSubmit } from "../../mainview/ComposerSubmit";
 import { CatalogPage } from "../design-system/ReviewPage";
 import "../../mainview/composer.css";
@@ -67,24 +67,19 @@ export const ComposerActions = {
       intro="ComposerSubmitの本番実装を、状態ごとに直接表示します。実Composerや通信は起動せず、送信・停止の操作は接続しません。"
     >
       <div class="ds-review-grid">
-        {
-          <For each={states} keyed={(state) => state.title}>
-            {(_item, _index) => (
-              <section>
-                <h3>{_item().title}</h3>
-                <form
-                  class="ds-review-submit"
-                  onSubmit={(event) => event.preventDefault()}
-                >
-                  <ComposerSubmit
-                    {...omit(_item(), "title")}
-                    onStop={() => {}}
-                  />
-                </form>
-              </section>
-            )}
-          </For>
-        }
+        <For each={states} keyed={(state) => state.title}>
+          {(_item, _index) => (
+            <section>
+              <h3>{_item().title}</h3>
+              <form
+                class="ds-review-submit"
+                onSubmit={(event) => event.preventDefault()}
+              >
+                <ComposerSubmit {...omit(_item(), "title")} onStop={() => {}} />
+              </form>
+            </section>
+          )}
+        </For>
       </div>
     </CatalogPage>
   ),

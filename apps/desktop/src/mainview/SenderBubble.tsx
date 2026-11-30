@@ -1,4 +1,4 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -92,10 +92,7 @@ export function InboundMessage(_props2: {
           />
         );
         return (
-          <div
-            class="response-turn"
-            data-record-id={attributeValue(_props2.record.id)}
-          >
+          <div class="response-turn" data-record-id={_props2.record.id}>
             <article class="message user">
               <div class="user-turn">
                 {_props2.images}

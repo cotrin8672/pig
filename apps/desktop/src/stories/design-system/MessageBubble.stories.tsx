@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
 import { Bot } from "../../mainview/lucide";
 import { MessageBubble } from "../../mainview/patterns/MessageBubble";

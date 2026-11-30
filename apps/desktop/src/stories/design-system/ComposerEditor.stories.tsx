@@ -1,17 +1,15 @@
-import type { Meta } from "@pig/storybook-solid";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
 } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { shallow } from "zustand/vanilla/shallow";
 import {
   ComposerEditor,
   forgetEditorView,
 } from "../../mainview/ComposerEditor";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "../../mainview/element-attributes";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {
   title: "Design System/Domain/ComposerEditor",
@@ -36,9 +34,7 @@ function EditorExample(_props: { initial: string; readOnly?: boolean }) {
       viewKey={id}
       value={value()}
       readonly={_props.readOnly}
-      aria-label={attributeValue(
-        _props.readOnly ? "読み取り専用の下書き" : "下書き",
-      )}
+      aria-label={_props.readOnly ? "読み取り専用の下書き" : "下書き"}
       onInput={(event) => setValue(event.currentTarget.value)}
       onRestore={(edit) => setValue(edit.text)}
     />

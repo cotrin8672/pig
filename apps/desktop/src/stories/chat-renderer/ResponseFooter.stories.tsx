@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ResponseFooter } from "../../mainview/ResponseFooter";
 import { TooltipLayer } from "../../mainview/Tooltip";
 import type { ResponseStats } from "../../shared/transcript";

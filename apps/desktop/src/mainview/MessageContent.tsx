@@ -85,12 +85,6 @@ export const Markdown = function Markdown(_props: {
   text: string;
   streaming?: boolean;
 }) {
-  _props = merge(
-    {
-      streaming: false,
-    },
-    _props,
-  );
   const [sample, setSample] = createSignal(_props.text);
   const sampler = createTextSampler(setSample);
   createEffect(
@@ -252,12 +246,12 @@ function MarkdownLink(
         id={_props4.id}
         aria-describedby={attributeValue(props["aria-describedby"])}
         aria-label={attributeValue(props["aria-label"])}
-        data-footnote-ref={attributeValue(
-          (props as Record<string, unknown>)["data-footnote-ref"] as string,
-        )}
-        data-footnote-backref={attributeValue(
-          (props as Record<string, unknown>)["data-footnote-backref"] as string,
-        )}
+        data-footnote-ref={
+          (props as Record<string, unknown>)["data-footnote-ref"] as string
+        }
+        data-footnote-backref={
+          (props as Record<string, unknown>)["data-footnote-backref"] as string
+        }
         onClick={(e) => {
           e.preventDefault();
           const href = destination();
@@ -392,12 +386,6 @@ export const AnswerMarkdown = function AnswerMarkdown(_props6: {
   text: string;
   streaming?: boolean;
 }) {
-  _props6 = merge(
-    {
-      streaming: false,
-    },
-    _props6,
-  );
   return (
     <MarkdownStreaming value={() => !!_props6.streaming}>
       <ChatContent
@@ -421,22 +409,13 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
     tree: Root;
   }>();
   const [error, setError] = createSignal<unknown>();
-  const committed = {
-    current: undefined,
-  } as {
-    current:
-      | {
-          text: string;
-          tree: Root;
-        }
-      | undefined
-      | undefined;
-  };
-  const fence = {
-    current: undefined,
-  } as {
-    current: ReturnType<typeof openCodeFence> | undefined;
-  };
+  let committed:
+    | {
+        text: string;
+        tree: Root;
+      }
+    | undefined;
+  let fence: ReturnType<typeof openCodeFence> | undefined;
   const exact = createMemo(() => {
     const current = result(),
       text = source(),
@@ -451,7 +430,7 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
   });
   const appended = createMemo(() =>
     browserMarkdown() && streaming() && !exact()
-      ? appendOpenCodeFence(source(), fence.current)
+      ? appendOpenCodeFence(source(), fence)
       : undefined,
   );
   createEffect(
@@ -465,11 +444,11 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
         _current0 = appended();
       // Only full parses carry reliable source offsets for the fallback view.
       if (_current7)
-        committed.current = {
+        committed = {
           text: _current8,
           tree: _current7,
         };
-      fence.current =
+      fence =
         _current9 && _current7
           ? openCodeFence(_current8, _current7)
           : _current0;
@@ -509,7 +488,7 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
     const ready = exact() ?? appended()?.tree;
     if (ready) return ready;
     if (!browserMarkdown()) return parseMarkdown(source(), streaming()).tree;
-    const retained = retainedMarkdown(source(), committed.current ?? result());
+    const retained = retainedMarkdown(source(), committed ?? result());
     const tail = retained.tail ? plainMarkdown(retained.tail) : undefined;
     return {
       type: "root",
@@ -610,14 +589,9 @@ export const UserMessage = function UserMessage(_props9: {
       )}
       {shown().annotations.length > 0 && (
         <ul class="user-annotations">
-          {
-            <For each={shown().annotations} keyed={false}>
-              {(_item, _index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: annotations are fixed once sent.
-                <AnnotationCard {..._item()} />
-              )}
-            </For>
-          }
+          <For each={shown().annotations} keyed={false}>
+            {(_item, _index) => <AnnotationCard {..._item()} />}
+          </For>
         </ul>
       )}
       {editing() ? (
@@ -656,7 +630,7 @@ export const UserMessage = function UserMessage(_props9: {
           }}
         >
           <ChatTextArea
-            aria-label={attributeValue(translationDictionary()["Edit message"])}
+            aria-label={translationDictionary()["Edit message"]}
             value={draft()}
             ref={focusEditor}
             onInput={(event) => setDraft(event.currentTarget.value)}
@@ -717,7 +691,7 @@ export const UserMessage = function UserMessage(_props9: {
         />
         <button
           type="button"
-          aria-label={attributeValue(translationDictionary()["Edit message"])}
+          aria-label={translationDictionary()["Edit message"]}
           disabled={!_props9.entryId || _props9.disabled || !!edit()}
           onClick={() => setDraft(parsed().body)}
         >

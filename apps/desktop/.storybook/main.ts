@@ -1,10 +1,17 @@
 import { fileURLToPath } from "node:url";
-import type { StorybookConfig } from "./solid/types";
+import type { StorybookConfig } from "storybook-solidjs-vite";
 
 export default {
   stories: ["../src/stories/**/*.stories.tsx"],
   framework: {
-    name: fileURLToPath(new URL("./solid", import.meta.url)),
-    options: {},
+    name: "storybook-solidjs-vite",
+    options: {
+      docgen: false,
+      builder: {
+        viteConfigPath: fileURLToPath(
+          new URL("./vite.config.ts", import.meta.url),
+        ),
+      },
+    },
   },
 } satisfies StorybookConfig;

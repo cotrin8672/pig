@@ -1,4 +1,3 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: Child runs, options and jobs keep their order and may repeat.
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import {
   type Accessor,
@@ -164,28 +163,24 @@ function QuestionBlock(_props: {
       )}
       {_props.item.options.length > 0 && (
         <ul class="agent-options">
-          {
-            <For each={_props.item.options} keyed={false}>
-              {(_item, _index) => {
-                const picked = createMemo(() =>
-                  chosen().includes(_item().title),
-                );
-                return (
-                  <li data-picked={attributeValue(picked())}>
-                    <span class="agent-key" aria-hidden="true">
-                      {picked() ? <Check size={12} /> : _index + 1}
-                    </span>
-                    <span>
-                      <strong>{_item().title}</strong>
-                      {_item().description && (
-                        <small>{_item().description}</small>
-                      )}
-                    </span>
-                  </li>
-                );
-              }}
-            </For>
-          }
+          <For each={_props.item.options} keyed={false}>
+            {(_item, _index) => {
+              const picked = createMemo(() => chosen().includes(_item().title));
+              return (
+                <li data-picked={attributeValue(picked())}>
+                  <span class="agent-key" aria-hidden="true">
+                    {picked() ? <Check size={12} /> : _index + 1}
+                  </span>
+                  <span>
+                    <strong>{_item().title}</strong>
+                    {_item().description && (
+                      <small>{_item().description}</small>
+                    )}
+                  </span>
+                </li>
+              );
+            }}
+          </For>
         </ul>
       )}
       {reply() && (
@@ -328,73 +323,67 @@ function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
   let open: ReturnType<typeof createCollapse> | undefined;
   return (
     <ol class="agent-lanes">
-      {
-        <For each={_props3.lanes} keyed={false}>
-          {(_item3) => {
-            const meta = createMemo(() => {
-              const lane = _item3();
-              return lane.state === "running"
-                ? _props3.agentToolTranslations.running
-                : lane.state === "error"
-                  ? _props3.agentToolTranslations.failed
-                  : lane.seconds !== undefined
-                    ? duration(lane.seconds)
-                    : "";
-            });
-            const output = createCollapse(false);
-            return (
-              <li data-state={attributeValue(_item3().state)}>
-                <button
-                  type="button"
-                  aria-expanded={attributeValue(output.expanded())}
-                  disabled={!_item3().output}
-                  onClick={() => {
-                    // One output at a time: opening a lane closes the previous one.
-                    const next = !output.expanded();
-                    if (next && open !== output) open?.expand(false);
-                    output.expand(next);
-                    open = next ? output : undefined;
-                  }}
-                >
-                  <span class="agent-state" aria-hidden="true">
-                    {_item3().state === "running" ? (
-                      <Spinner size={11} />
-                    ) : (
-                      <i />
-                    )}
-                  </span>
-                  <span class="agent-name">@{_item3().agent}</span>
-                  <span class="agent-task">{_item3().task}</span>
-                  {_item3().model && (
-                    <span class="agent-model">{_item3().model}</span>
+      <For each={_props3.lanes} keyed={false}>
+        {(_item3) => {
+          const meta = createMemo(() => {
+            const lane = _item3();
+            return lane.state === "running"
+              ? _props3.agentToolTranslations.running
+              : lane.state === "error"
+                ? _props3.agentToolTranslations.failed
+                : lane.seconds !== undefined
+                  ? duration(lane.seconds)
+                  : "";
+          });
+          const output = createCollapse(false);
+          return (
+            <li data-state={_item3().state}>
+              <button
+                type="button"
+                aria-expanded={attributeValue(output.expanded())}
+                disabled={!_item3().output}
+                onClick={() => {
+                  // One output at a time: opening a lane closes the previous one.
+                  const next = !output.expanded();
+                  if (next && open !== output) open?.expand(false);
+                  output.expand(next);
+                  open = next ? output : undefined;
+                }}
+              >
+                <span class="agent-state" aria-hidden="true">
+                  {_item3().state === "running" ? <Spinner size={11} /> : <i />}
+                </span>
+                <span class="agent-name">@{_item3().agent}</span>
+                <span class="agent-task">{_item3().task}</span>
+                {_item3().model && (
+                  <span class="agent-model">{_item3().model}</span>
+                )}
+                <span class="agent-meta">{meta()}</span>
+                <ChevronRight
+                  size={13}
+                  class="agent-chevron"
+                  aria-hidden="true"
+                />
+              </button>
+              <div
+                class="ui-collapse"
+                data-motion={output.motion()}
+                inert={!output.expanded()}
+                onTransitionEnd={output.settle}
+              >
+                <div>
+                  {output.shown() && _item3().output && (
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll long child output.
+                    <pre class="agent-output" tabindex={0}>
+                      {_item3().output}
+                    </pre>
                   )}
-                  <span class="agent-meta">{meta()}</span>
-                  <ChevronRight
-                    size={13}
-                    class="agent-chevron"
-                    aria-hidden="true"
-                  />
-                </button>
-                <div
-                  class="ui-collapse"
-                  data-motion={attributeValue(output.motion())}
-                  inert={!output.expanded()}
-                  onTransitionEnd={output.settle}
-                >
-                  <div>
-                    {output.shown() && _item3().output && (
-                      // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll long child output.
-                      <pre class="agent-output" tabindex={0}>
-                        {_item3().output}
-                      </pre>
-                    )}
-                  </div>
                 </div>
-              </li>
-            );
-          }}
-        </For>
-      }
+              </div>
+            </li>
+          );
+        }}
+      </For>
     </ol>
   );
 }
@@ -753,44 +742,42 @@ export function parseJobs(output: string): Job[] {
 function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
   return (
     <ul class="agent-jobs">
-      {
-        <For each={_props6.jobs} keyed={(job) => job.id}>
-          {(_item4, _index4) => {
-            const meta = createMemo(() => {
-              const job = _item4();
-              return !job.enabled
-                ? _props6.agentToolTranslations.paused
-                : job.status === "error"
-                  ? _props6.agentToolTranslations.failed
-                  : job.next
-                    ? _props6.agentToolTranslations.next(job.next)
-                    : "";
-            });
-            return (
-              <li
-                data-enabled={attributeValue(_item4().enabled)}
-                data-status={attributeValue(_item4().status)}
-              >
-                {_item4().type === "interval" ? (
-                  <Repeat size={13} aria-hidden="true" />
-                ) : (
-                  <CalendarClock size={13} aria-hidden="true" />
+      <For each={_props6.jobs} keyed={(job) => job.id}>
+        {(_item4, _index4) => {
+          const meta = createMemo(() => {
+            const job = _item4();
+            return !job.enabled
+              ? _props6.agentToolTranslations.paused
+              : job.status === "error"
+                ? _props6.agentToolTranslations.failed
+                : job.next
+                  ? _props6.agentToolTranslations.next(job.next)
+                  : "";
+          });
+          return (
+            <li
+              data-enabled={attributeValue(_item4().enabled)}
+              data-status={_item4().status}
+            >
+              {_item4().type === "interval" ? (
+                <Repeat size={13} aria-hidden="true" />
+              ) : (
+                <CalendarClock size={13} aria-hidden="true" />
+              )}
+              <span class="agent-job-name">{_item4().name}</span>
+              <code class="agent-cadence">
+                {cadence(
+                  _item4().type,
+                  _item4().schedule,
+                  _props6.agentToolTranslations,
                 )}
-                <span class="agent-job-name">{_item4().name}</span>
-                <code class="agent-cadence">
-                  {cadence(
-                    _item4().type,
-                    _item4().schedule,
-                    _props6.agentToolTranslations,
-                  )}
-                </code>
-                <span class="agent-meta">{meta()}</span>
-                <small class="agent-job-prompt">{_item4().prompt}</small>
-              </li>
-            );
-          }}
-        </For>
-      }
+              </code>
+              <span class="agent-meta">{meta()}</span>
+              <small class="agent-job-prompt">{_item4().prompt}</small>
+            </li>
+          );
+        }}
+      </For>
     </ul>
   );
 }

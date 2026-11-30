@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
+import { createJSXDecorator, type Preview } from "storybook-solidjs-vite";
 import { createThemeTokens } from "../src/mainview/dynamic-theme";
 import { StoryTurn } from "../src/stories/StoryTurn";
-import type { Preview } from "./solid/types";
 import "katex/dist/katex.min.css";
 import "../src/stories/glass-stage.css";
 import "../src/mainview/styles.css";
@@ -74,7 +74,7 @@ export default {
     },
   },
   decorators: [
-    (Story, { parameters }) => (
+    createJSXDecorator((Story, { parameters }) => (
       <GlassStage
         windowPreview={parameters.windowPreview}
         appPreview={parameters.appPreview}
@@ -91,6 +91,6 @@ export default {
           </StoryTurn>
         )}
       </GlassStage>
-    ),
+    )),
   ],
 } satisfies Preview;

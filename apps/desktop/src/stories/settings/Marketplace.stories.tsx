@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { shallow } from "zustand/vanilla/shallow";
 import { Extensions } from "../../mainview/Extensions";
 import { useStore } from "../../mainview/store";

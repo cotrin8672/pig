@@ -61,7 +61,7 @@ export function PairingTable(p: {
         <label class="layout-switch">
           <span>{LABEL}</span>
           <Switch
-            aria-label={attributeValue(LABEL)}
+            aria-label={LABEL}
             checked={p.allow}
             disabled={p.disabled}
             onChange={(event) => p.setAllow(event.currentTarget.checked)}
@@ -123,88 +123,86 @@ export function PairingTable(p: {
             </tr>
           </thead>
           <tbody>
-            {
-              <For each={rows()} keyed={(row) => `${row.out}:${row.id}`}>
-                {(_item, _index) => (
-                  <tr
-                    data-leaving={attributeValue(
-                      p.leaving?.includes(_item().id) || undefined,
-                    )}
-                  >
-                    <td>
-                      <span class="table-name">
-                        {_item().out ? (
-                          <Monitor size={14} aria-hidden="true" />
-                        ) : (
-                          <Laptop size={14} aria-hidden="true" />
-                        )}
-                        {renaming() === `${_item().out}:${_item().id}` ? (
-                          <InlineRename
-                            value={_item().name}
-                            label="PC名"
-                            allowEmpty
-                            onCommit={(name) => p.rename(_item().id, name)}
-                            onDone={() => setRenaming(undefined)}
-                          />
-                        ) : (
-                          _item().name
-                        )}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        class="table-dir"
-                        data-out={attributeValue(_item().out || undefined)}
-                      >
-                        {_item().out ? "接続先" : "接続元"}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="mac-row-detail">
-                        {_item().online === undefined ? (
-                          "登録済み"
-                        ) : (
-                          <Presence online={!!_item().online} />
-                        )}
-                      </span>
-                    </td>
-                    <td class="table-muted">{_item().seen || "—"}</td>
-                    <td class="table-muted">{_item().sidebar ?? "—"}</td>
-                    <td>
-                      <span class="mac-row-actions">
-                        {_item().out && p.addProjects && (
-                          <IconButton
-                            aria-label="Projectを選ぶ"
-                            disabled={_item().online === false}
-                            onClick={() => p.addProjects?.(_item().id)}
-                          >
-                            <FolderPlus size={14} aria-hidden="true" />
-                          </IconButton>
-                        )}
-                        <IconButton
-                          aria-label="名前を変更"
-                          aria-description={attributeValue(_item().name)}
-                          disabled={p.disabled}
-                          onClick={() =>
-                            setRenaming(`${_item().out}:${_item().id}`)
-                          }
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                        </IconButton>
-                        <RemoveButton
-                          name={_item().name}
-                          onRemove={() =>
-                            _item().out
-                              ? p.removeHost(_item().id)
-                              : p.removeDevice(_item().id)
-                          }
+            <For each={rows()} keyed={(row) => `${row.out}:${row.id}`}>
+              {(_item, _index) => (
+                <tr
+                  data-leaving={attributeValue(
+                    p.leaving?.includes(_item().id) || undefined,
+                  )}
+                >
+                  <td>
+                    <span class="table-name">
+                      {_item().out ? (
+                        <Monitor size={14} aria-hidden="true" />
+                      ) : (
+                        <Laptop size={14} aria-hidden="true" />
+                      )}
+                      {renaming() === `${_item().out}:${_item().id}` ? (
+                        <InlineRename
+                          value={_item().name}
+                          label="PC名"
+                          allowEmpty
+                          onCommit={(name) => p.rename(_item().id, name)}
+                          onDone={() => setRenaming(undefined)}
                         />
-                      </span>
-                    </td>
-                  </tr>
-                )}
-              </For>
-            }
+                      ) : (
+                        _item().name
+                      )}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      class="table-dir"
+                      data-out={attributeValue(_item().out || undefined)}
+                    >
+                      {_item().out ? "接続先" : "接続元"}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="mac-row-detail">
+                      {_item().online === undefined ? (
+                        "登録済み"
+                      ) : (
+                        <Presence online={!!_item().online} />
+                      )}
+                    </span>
+                  </td>
+                  <td class="table-muted">{_item().seen || "—"}</td>
+                  <td class="table-muted">{_item().sidebar ?? "—"}</td>
+                  <td>
+                    <span class="mac-row-actions">
+                      {_item().out && p.addProjects && (
+                        <IconButton
+                          aria-label="Projectを選ぶ"
+                          disabled={_item().online === false}
+                          onClick={() => p.addProjects?.(_item().id)}
+                        >
+                          <FolderPlus size={14} aria-hidden="true" />
+                        </IconButton>
+                      )}
+                      <IconButton
+                        aria-label="名前を変更"
+                        aria-description={_item().name}
+                        disabled={p.disabled}
+                        onClick={() =>
+                          setRenaming(`${_item().out}:${_item().id}`)
+                        }
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                      </IconButton>
+                      <RemoveButton
+                        name={_item().name}
+                        onRemove={() =>
+                          _item().out
+                            ? p.removeHost(_item().id)
+                            : p.removeDevice(_item().id)
+                        }
+                      />
+                    </span>
+                  </td>
+                </tr>
+              )}
+            </For>
           </tbody>
         </table>
         {(p.notice || !rows().length) && (

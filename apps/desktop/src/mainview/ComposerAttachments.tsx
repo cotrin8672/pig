@@ -3,7 +3,6 @@
 import { createMemo, For } from "solid-js";
 import type { DraftContent } from "../shared/runtime-contract";
 import { attachmentReads } from "./composer-attachments";
-import { attributeValue } from "./element-attributes";
 import { ImagePreview } from "./ImageGallery";
 import { useTranslationDictionary } from "./i18n";
 import { X } from "./lucide";
@@ -26,9 +25,7 @@ export function ComposerAttachments(
     <button
       type="button"
       class="composer-attachment-remove"
-      aria-label={attributeValue(
-        `${translationDictionary()["Remove attachment"]}: ${name()}`,
-      )}
+      aria-label={`${translationDictionary()["Remove attachment"]}: ${name()}`}
       onClick={onClick}
     >
       <X size={14} aria-hidden="true" />
@@ -36,34 +33,26 @@ export function ComposerAttachments(
   );
   return (
     <>
-      {
-        <For each={_props.images} keyed={({ id }) => id}>
-          {(_item, _index) => {
-            const name = createMemo(() =>
-              translationDictionary().imageN(
-                _index() + 1,
-                _props.images.length,
-              ),
-            );
-            return (
-              <div class="composer-attachment">
-                <ImagePreview
-                  sources={sources()}
-                  index={_index()}
-                  alt={name()}
-                />
-                {removeButton(name, () => _props.onRemoveImage(_item().id))}
-              </div>
-            );
-          }}
-        </For>
-      }
+      <For each={_props.images} keyed={({ id }) => id}>
+        {(_item, _index) => {
+          const name = createMemo(() =>
+            translationDictionary().imageN(_index() + 1, _props.images.length),
+          );
+          return (
+            <div class="composer-attachment">
+              <ImagePreview sources={sources()} index={_index()} alt={name()} />
+              {removeButton(name, () => _props.onRemoveImage(_item().id))}
+            </div>
+          );
+        }}
+      </For>
+
       <For each={_props.files} keyed={(file) => file.id}>
         {(file) => (
           <div
             class="composer-attachment file"
             data-ui-surface="card"
-            aria-description={attributeValue(file().path)}
+            aria-description={file().path}
           >
             <FileIcon name={file().name} size={28} />
             <span>{file().name}</span>
@@ -74,28 +63,27 @@ export function ComposerAttachments(
           </div>
         )}
       </For>
-      {
-        <For
-          each={_props.loads.filter((load) => load.preview)}
-          keyed={({ id, kind, name }) => id}
-        >
-          {(_item2, _index2) => (
-            <div
-              class={`composer-attachment pending ${_item2().kind === "file" ? "file" : ""}`}
-              data-ui-surface="card"
-              aria-description={attributeValue(_item2().name)}
-              aria-busy="true"
-            >
-              <Spinner size={22} />
-              <span>{_item2().name}</span>
-              {removeButton(
-                () => _item2().name,
-                () => attachmentReads.cancel(_item2().id),
-              )}
-            </div>
-          )}
-        </For>
-      }
+
+      <For
+        each={_props.loads.filter((load) => load.preview)}
+        keyed={({ id, kind, name }) => id}
+      >
+        {(_item2, _index2) => (
+          <div
+            class={`composer-attachment pending ${_item2().kind === "file" ? "file" : ""}`}
+            data-ui-surface="card"
+            aria-description={_item2().name}
+            aria-busy="true"
+          >
+            <Spinner size={22} />
+            <span>{_item2().name}</span>
+            {removeButton(
+              () => _item2().name,
+              () => attachmentReads.cancel(_item2().id),
+            )}
+          </div>
+        )}
+      </For>
     </>
   );
 }

@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { CatalogPage } from "../design-system/ReviewPage";
 import { EffortLevelsPreview } from "./ModelTriggerPreview";
 export default {

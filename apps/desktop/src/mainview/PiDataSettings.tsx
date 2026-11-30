@@ -1,7 +1,5 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { PiDataReport } from "../shared/pi-data";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
@@ -12,21 +10,18 @@ import { showError } from "./store";
 export function PiDataSettings() {
   const translationDictionary = useTranslationDictionary();
   const [report, setReport] = createSignal<PiDataReport>();
-  createEffect(
-    () => [],
-    () => {
-      let live = true;
-      void rpc.request
-        .getPiData()
-        .then((next) => {
-          if (live) setReport(next);
-        })
-        .catch(showError);
-      return () => {
-        live = false;
-      };
-    },
-  );
+  onSettled(() => {
+    let live = true;
+    void rpc.request
+      .getPiData()
+      .then((next) => {
+        if (live) setReport(next);
+      })
+      .catch(showError);
+    return () => {
+      live = false;
+    };
+  });
   return (
     <Show when={report()}>
       {(current) => {
@@ -48,20 +43,15 @@ export function PiDataSettings() {
               {translationDictionary().piDataTitle}
             </h3>
             <SettingsCard data-setting="pi-data">
-              {
-                <For each={rows()} keyed={([label, value]) => label}>
-                  {(_item, _index) => (
-                    <SettingsRow label={_item()[0]}>
-                      <code
-                        class="settings-path"
-                        aria-description={attributeValue(_item()[1])}
-                      >
-                        {_item()[1]}
-                      </code>
-                    </SettingsRow>
-                  )}
-                </For>
-              }
+              <For each={rows()} keyed={([label, value]) => label}>
+                {(_item, _index) => (
+                  <SettingsRow label={_item()[0]}>
+                    <code class="settings-path" aria-description={_item()[1]}>
+                      {_item()[1]}
+                    </code>
+                  </SettingsRow>
+                )}
+              </For>
             </SettingsCard>
             <Show when={authError()}>
               {(state) => (

@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PairingTable } from "../../mainview/PairingTable";
 import { installPreview, previewDefaults } from "../current-ui/fixtures";
 import { PreviewTheme } from "../current-ui/Previews";

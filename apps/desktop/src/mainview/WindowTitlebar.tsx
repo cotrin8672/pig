@@ -1,4 +1,4 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -86,19 +86,11 @@ export function WindowTitlebar(_props: {
     _props,
   );
   const translationDictionary = useTranslationDictionary();
-  const root = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
-  const pointer = {
-    current: null,
-  } as {
-    current: {
-      x: number;
-      y: number;
-    } | null | null;
-  };
+  let root: HTMLDivElement | null = null;
+  let pointer: {
+    x: number;
+    y: number;
+  } | null | null = null;
   const previousMaximized = untrack(() => ({
     current: _props.maximized,
   }));
@@ -106,8 +98,8 @@ export function WindowTitlebar(_props: {
   const hover = untrack(
     () =>
       new TitlebarHover(setExpanded, (expanded) => {
-        const point = pointer.current;
-        const bounds = root.current?.getBoundingClientRect();
+        const point = pointer;
+        const bounds = root?.getBoundingClientRect();
         return (
           !!point &&
           !!bounds &&
@@ -123,11 +115,11 @@ export function WindowTitlebar(_props: {
       const _current = hover;
       // WebView2's native move loop may consume mouseup; recover on the next move.
       const onMouseMove = (event: MouseEvent) => {
-        pointer.current = {
+        pointer = {
           x: event.clientX,
           y: event.clientY,
         };
-        const bounds = root.current?.getBoundingClientRect();
+        const bounds = root?.getBoundingClientRect();
         if (
           bounds &&
           isTitlebarHotzone(
@@ -143,14 +135,14 @@ export function WindowTitlebar(_props: {
       };
       const onLeaveWindow = (event: MouseEvent) => {
         // Snapped Windows frames can report a leave just above the client area.
-        pointer.current = {
+        pointer = {
           x: event.clientX,
           y: event.clientY,
         };
         _current.leave();
       };
       const onBlur = () => {
-        pointer.current = null;
+        pointer = null;
         _current.reset();
       };
       window.addEventListener("mouseup", _current.endDrag);
@@ -185,18 +177,18 @@ export function WindowTitlebar(_props: {
   );
   return (
     <div
-      ref={(_element) => (root.current = _element)}
+      ref={(_element) => (root = _element)}
       class="window-titlebar"
       style={_props.style}
       role="toolbar"
-      aria-label={attributeValue(translationDictionary()["Window controls"])}
+      aria-label={translationDictionary()["Window controls"]}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard entry point reveals the collapsed toolbar before its buttons can receive focus.
       tabindex={0}
       data-expanded={attributeValue(expanded())}
       onMouseDown={(event) => event.preventDefault()}
       onMouseEnter={hover.enter}
       onMouseLeave={(event) => {
-        pointer.current = {
+        pointer = {
           x: event.clientX,
           y: event.clientY,
         };
@@ -223,9 +215,7 @@ export function WindowTitlebar(_props: {
           <div class="window-controls window-pane-controls window-no-drag">
             <button
               type="button"
-              aria-label={attributeValue(
-                translationDictionary().paneSplitColumns,
-              )}
+              aria-label={translationDictionary().paneSplitColumns}
               disabled={_props.splitDisabled}
               onClick={() => _props.onSplit?.("columns")}
             >
@@ -233,7 +223,7 @@ export function WindowTitlebar(_props: {
             </button>
             <button
               type="button"
-              aria-label={attributeValue(translationDictionary().paneSplitRows)}
+              aria-label={translationDictionary().paneSplitRows}
               disabled={_props.splitDisabled}
               onClick={() => _props.onSplit?.("rows")}
             >
@@ -244,18 +234,18 @@ export function WindowTitlebar(_props: {
         <div class="window-controls window-no-drag">
           <button
             type="button"
-            aria-label={attributeValue(translationDictionary().Minimize)}
+            aria-label={translationDictionary().Minimize}
             onClick={() => _props.onAction("minimize")}
           >
             <Minus size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
-            aria-label={attributeValue(
+            aria-label={
               _props.maximized
                 ? translationDictionary().Restore
-                : translationDictionary().Maximize,
-            )}
+                : translationDictionary().Maximize
+            }
             onClick={() => _props.onAction("toggleMaximize")}
           >
             {_props.maximized ? (
@@ -267,7 +257,7 @@ export function WindowTitlebar(_props: {
           <button
             type="button"
             class="window-close"
-            aria-label={attributeValue(translationDictionary()["Close window"])}
+            aria-label={translationDictionary()["Close window"]}
             onClick={() => _props.onAction("close")}
           >
             <X size={15} aria-hidden="true" />

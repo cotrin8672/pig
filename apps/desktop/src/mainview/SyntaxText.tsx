@@ -5,13 +5,11 @@ import {
   createEffect,
   createMemo,
   For,
+  onSettled,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { registerSyntaxPaint } from "./syntax-paint";
 import { syntaxLines, syntaxParts, updateSyntaxText } from "./syntax-text";
-import { sameTokens } from "./token-runs";
 
 // Trusted custom renderers keep their original representation.
 export const SyntaxRangesContext = createContext<Accessor<boolean>>(() => true);
@@ -24,34 +22,26 @@ const SyntaxPart = function SyntaxPart(_props: {
   style?: ThemedToken;
   line: number;
 }) {
-  const element = {
-    current: null,
-  } as {
-    current: HTMLSpanElement | null;
-  };
-  const node = {
-    current: undefined,
-  } as {
-    current: Text | undefined | undefined;
-  };
+  let element: HTMLSpanElement | null = null;
+  let node: Text | undefined | undefined;
   createEffect(
     createMemo(() => [_props.text], {
       equals: shallow,
     }),
     () => {
       const _current = _props.text;
-      if (!element.current) return;
-      if (!node.current) {
-        node.current = document.createTextNode(_current);
-        element.current.append(node.current);
-      } else updateSyntaxText(node.current, _current);
+      if (!element) return;
+      if (!node) {
+        node = document.createTextNode(_current);
+        element.append(node);
+      } else updateSyntaxText(node, _current);
     },
   );
   const flags = createMemo(() => _props.style?.fontStyle ?? 0);
   return (
     <span
-      ref={(_element) => (element.current = _element)}
-      data-syntax-line={attributeValue(_props.line)}
+      ref={(_element) => (element = _element)}
+      data-syntax-line={_props.line}
       class={
         _props.style
           ? [
@@ -84,47 +74,33 @@ const SyntaxLine = function SyntaxLine(_props2: {
 }) {
   return (
     <>
-      {
-        <For each={syntaxParts(_props2.text, _props2.tokens)} keyed={false}>
-          {(_item, _index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: Font runs retain their ordered slots within one source line.
-            <SyntaxPart {..._item()} line={_props2.index} />
-          )}
-        </For>
-      }
+      <For each={syntaxParts(_props2.text, _props2.tokens)} keyed={false}>
+        {(_item, _index) => <SyntaxPart {..._item()} line={_props2.index} />}
+      </For>
+
       {_props2.newline ? "\n" : ""}
     </>
   );
 };
 
-/** Own only the text leaves; React continues to own all surrounding UI/state. */
+/** Retain text leaves and syntax ranges across native token updates. */
 export function SyntaxText(_props3: {
   text: string;
   tokens?: (ThemedToken[] | undefined)[];
 }) {
-  const element = {
-    current: null,
-  } as {
-    current: HTMLSpanElement | null;
-  };
-  const painter = {
-    current: undefined,
-  } as {
-    current: ReturnType<typeof registerSyntaxPaint> | undefined | undefined;
-  };
+  let element: HTMLSpanElement | null = null;
+  let painter: ReturnType<typeof registerSyntaxPaint> | undefined | undefined;
   const lines = createMemo(() => syntaxLines(_props3.text));
-  createEffect(
-    () => [],
-    () => {
-      if (!element.current) return;
-      const current = registerSyntaxPaint(element.current);
-      painter.current = current;
-      return () => {
-        current.dispose();
-        painter.current = undefined;
-      };
-    },
-  );
+  onSettled(() => {
+    if (!element) return;
+    const current = registerSyntaxPaint(element);
+    painter = current;
+    current.update(lines(), _props3.tokens);
+    return () => {
+      current.dispose();
+      painter = undefined;
+    };
+  });
   createEffect(
     createMemo(() => [lines(), _props3.tokens], {
       equals: shallow,
@@ -132,26 +108,20 @@ export function SyntaxText(_props3: {
     () => {
       const _current2 = lines(),
         _current3 = _props3.tokens;
-      painter.current?.update(_current2, _current3);
+      painter?.update(_current2, _current3);
     },
   );
   return (
-    <span
-      ref={(_element2) => (element.current = _element2)}
-      class="syntax-source"
-    >
-      {
-        <For each={lines()} keyed={false}>
-          {(_item2, _index2) => (
-            <SyntaxLine
-              // biome-ignore lint/suspicious/noArrayIndexKey: Source line slots remain stable while streaming.
-              {..._item2()}
-              tokens={_props3.tokens?.[_index2]}
-              index={_index2}
-            />
-          )}
-        </For>
-      }
+    <span ref={(_element2) => (element = _element2)} class="syntax-source">
+      <For each={lines()} keyed={false}>
+        {(_item2, _index2) => (
+          <SyntaxLine
+            {..._item2()}
+            tokens={_props3.tokens?.[_index2]}
+            index={_index2}
+          />
+        )}
+      </For>
     </span>
   );
 }

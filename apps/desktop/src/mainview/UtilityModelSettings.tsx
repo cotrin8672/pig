@@ -67,13 +67,10 @@ export function ModelSelect(_props: {
     ...new Set(visible().map((model) => model.provider)),
   ]);
   return (
-    <SettingsCard
-      class="utility-model-select"
-      data-setting={attributeValue(_props.setting)}
-    >
+    <SettingsCard class="utility-model-select" data-setting={_props.setting}>
       <label for={id}>{_props.label}</label>
       <SearchField
-        aria-label={attributeValue(translationDictionary()["Search models"])}
+        aria-label={translationDictionary()["Search models"]}
         placeholder={translationDictionary()["Search models"]}
         value={query()}
         onInput={(event) => setQuery(event.currentTarget.value)}
@@ -104,28 +101,23 @@ export function ModelSelect(_props: {
             </option>
           )}
         </Show>
-        {
-          <For each={groups()} keyed={(provider) => provider}>
-            {(_item2, _index2) => (
-              <optgroup label={name(_item2())}>
-                {
-                  <For
-                    each={visible().filter(
-                      (model) => model.provider === _item2(),
-                    )}
-                    keyed={(model) => selectionKey(model)}
-                  >
-                    {(_item, _index) => (
-                      <option value={selectionKey(_item())}>
-                        {_item().name} ({_item().id})
-                      </option>
-                    )}
-                  </For>
-                }
-              </optgroup>
-            )}
-          </For>
-        }
+
+        <For each={groups()} keyed={(provider) => provider}>
+          {(_item2, _index2) => (
+            <optgroup label={name(_item2())}>
+              <For
+                each={visible().filter((model) => model.provider === _item2())}
+                keyed={(model) => selectionKey(model)}
+              >
+                {(_item, _index) => (
+                  <option value={selectionKey(_item())}>
+                    {_item().name} ({_item().id})
+                  </option>
+                )}
+              </For>
+            </optgroup>
+          )}
+        </For>
       </Select>
       {!available() && typeof _props.value !== "string" && (
         <p class="settings-hint" role="status">
@@ -223,33 +215,27 @@ export function ClassificationSettings() {
       </p>
       <nav
         class="classification-providers"
-        aria-label={attributeValue(
-          translationDictionary()["Classification providers"],
-        )}
+        aria-label={translationDictionary()["Classification providers"]}
       >
-        {
-          <For each={candidates()} keyed={(provider) => provider.id}>
-            {(_item3, _index3) => (
-              <button
-                type="button"
-                aria-pressed={attributeValue(current()?.id === _item3().id)}
-                onClick={() => setSelected(_item3().id)}
-              >
-                <ProviderIcon provider={_item3().id} size={16} />
-                {_item3().name}
-                {_item3().configured && (
-                  <span
-                    class="provider-dot"
-                    role="img"
-                    aria-label={attributeValue(
-                      translationDictionary().Connected,
-                    )}
-                  />
-                )}
-              </button>
-            )}
-          </For>
-        }
+        <For each={candidates()} keyed={(provider) => provider.id}>
+          {(_item3, _index3) => (
+            <button
+              type="button"
+              aria-pressed={attributeValue(current()?.id === _item3().id)}
+              onClick={() => setSelected(_item3().id)}
+            >
+              <ProviderIcon provider={_item3().id} size={16} />
+              {_item3().name}
+              {_item3().configured && (
+                <span
+                  class="provider-dot"
+                  role="img"
+                  aria-label={translationDictionary().Connected}
+                />
+              )}
+            </button>
+          )}
+        </For>
       </nav>
       <Show
         when={current()}

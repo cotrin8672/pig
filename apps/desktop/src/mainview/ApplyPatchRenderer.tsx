@@ -4,7 +4,6 @@ import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import { type PatchFile, parsePatch } from "../shared/apply-patch";
-import { attributeValue } from "./element-attributes";
 import { CodeText, HighlightedDiff } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowRight, FileDiff, FileMinus, FilePen, FilePlus } from "./lucide";
@@ -46,11 +45,11 @@ function FileCard(_props: { file: PatchFile }) {
       <header>
         <Dynamic component={kind().Icon} size={13} />
         <code
-          aria-description={attributeValue(
+          aria-description={
             _props.file.moveTo
               ? `${_props.file.path} → ${_props.file.moveTo}`
-              : path(),
-          )}
+              : path()
+          }
         >
           {_props.file.moveTo && (
             <>
@@ -123,14 +122,9 @@ export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
         <ToolResultContent result={_props2.data.state?.result} />
       )}
       <div class="patch-files">
-        {
-          <For each={files()} keyed={false}>
-            {(_item, _index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: A patch may touch the same path twice.
-              <FileCard file={_item()} />
-            )}
-          </For>
-        }
+        <For each={files()} keyed={false}>
+          {(_item, _index) => <FileCard file={_item()} />}
+        </For>
       </div>
     </ToolRow>
   );

@@ -6,8 +6,6 @@ import {
   onCleanup,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "../element-attributes";
 import { Check, Copy } from "../lucide";
 import { IconButton } from "../primitives/IconButton";
 import "./copy-button.css";
@@ -47,9 +45,7 @@ export function CopyButton(
   );
   const button = {
     get "aria-label"() {
-      return attributeValue(
-        copied() ? (props.copiedLabel ?? props.label) : props.label,
-      );
+      return copied() ? (props.copiedLabel ?? props.label) : props.label;
     },
     get disabled() {
       return props.disabled;

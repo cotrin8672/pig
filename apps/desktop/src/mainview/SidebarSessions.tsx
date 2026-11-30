@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { visibleProjects } from "../shared/projects";
 import { ArchiveToggle } from "./ArchiveToggle";
@@ -42,15 +42,12 @@ export const SidebarSessions = function SidebarSessions(_props: {
   const projectsId = createUniqueId();
   return (
     <div class="project-list">
-      <section
-        class="sidebar-section"
-        aria-labelledby={attributeValue(chatsId)}
-      >
+      <section class="sidebar-section" aria-labelledby={chatsId}>
         <div class="sidebar-section-heading">
           <h2 id={chatsId}>{translationDictionary().Chats}</h2>
           <button
             type="button"
-            aria-label={attributeValue(translationDictionary()["New chat"])}
+            aria-label={translationDictionary()["New chat"]}
             disabled={!generalCwd()}
             onClick={() => void openChat(generalCwd())}
           >
@@ -59,33 +56,30 @@ export const SidebarSessions = function SidebarSessions(_props: {
         </div>
         {generalCwd() && <SessionList cwd={generalCwd()} />}
       </section>
-      <section
-        class="sidebar-section"
-        aria-labelledby={attributeValue(projectsId)}
-      >
+      <section class="sidebar-section" aria-labelledby={projectsId}>
         <div class="sidebar-section-heading">
           <h2 id={projectsId}>{translationDictionary().Projects}</h2>
           <button
             type="button"
-            aria-label={attributeValue(translationDictionary()["Add project"])}
+            aria-label={translationDictionary()["Add project"]}
             onClick={() => rpc.send.addProject()}
           >
             <FolderPlusCorner size={14} aria-hidden="true" />
           </button>
         </div>
-        {
-          <For
-            each={visibleProjects(
-              projects(),
-              projectFlags(),
-              archived(),
-              projectModified(),
-            )}
-            keyed={(cwd) => cwd}
-          >
-            {(_item, _index) => <ProjectSessions cwd={_item()} />}
-          </For>
-        }
+
+        <For
+          each={visibleProjects(
+            projects(),
+            projectFlags(),
+            archived(),
+            projectModified(),
+          )}
+          keyed={(cwd) => cwd}
+        >
+          {(_item, _index) => <ProjectSessions cwd={_item()} />}
+        </For>
+
         <ArchiveToggle
           active={archived()}
           count={archivedCount()}
@@ -163,8 +157,8 @@ export function ProjectSessions(_props2: { cwd: string }) {
             class="project-toggle"
             type="button"
             aria-expanded={attributeValue(expanded())}
-            aria-controls={attributeValue(listId)}
-            aria-description={attributeValue(_props2.cwd)}
+            aria-controls={listId}
+            aria-description={_props2.cwd}
             {...pathTip(() => _props2.cwd)}
             onClick={() => expand(!expanded())}
           >
@@ -178,9 +172,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
             {projectFlags()?.pinned && (
               <Pin
                 size={11}
-                aria-label={attributeValue(
-                  translationDictionary()["Pin project"],
-                )}
+                aria-label={translationDictionary()["Pin project"]}
               />
             )}
           </button>
@@ -189,9 +181,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
           <span
             class="project-activity"
             role="img"
-            aria-label={attributeValue(
-              `${translationDictionary()[sessionStatusLabels[leading]]}: ${counts[leading]}`,
-            )}
+            aria-label={`${translationDictionary()[sessionStatusLabels[leading]]}: ${counts[leading]}`}
           >
             <IndicatorDot state={leading} />
             {counts[leading]}
@@ -201,17 +191,13 @@ export function ProjectSessions(_props2: { cwd: string }) {
           <span
             class="project-unread"
             role="img"
-            aria-label={attributeValue(
-              `${translationDictionary()["Unread chats"]}: ${unread}`,
-            )}
+            aria-label={`${translationDictionary()["Unread chats"]}: ${unread}`}
           />
         )}
         <div class="project-actions">
           <button
             type="button"
-            aria-label={attributeValue(
-              translationDictionary().newChatIn(displayName()),
-            )}
+            aria-label={translationDictionary().newChatIn(displayName())}
             onClick={() => {
               expand(true);
               void openChat(_props2.cwd);
@@ -229,7 +215,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
       <div
         id={listId}
         class="sidebar-collapse ui-collapse"
-        data-motion={attributeValue(motion())}
+        data-motion={motion()}
         inert={!expanded()}
         onTransitionEnd={settle}
       >

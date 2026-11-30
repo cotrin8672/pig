@@ -1,19 +1,11 @@
 /** @jsxImportSource @solidjs/web */
 
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onSettled,
-  untrack,
-} from "solid-js";
+import { createMemo, createSignal, For, onSettled, untrack } from "solid-js";
 import type {
   ChatHistoryItem,
   ChatHistoryPreview,
   LocalHistorySource,
 } from "../shared/chat-history-import";
-import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
 import { FileJson } from "./lucide";
 import { ProviderIcon } from "./ProviderIcon";
@@ -87,13 +79,10 @@ export function ChatHistoryImport() {
       return preview ? (preview.source ?? "file") : "codex";
     }),
   );
-  createEffect(
-    () => [],
-    () => {
-      // Showing the page lists the first app right away; an existing list is kept.
-      if (!useStore.getState().chatHistoryFile) load("codex");
-    },
-  );
+  onSettled(() => {
+    // Showing the page lists the first app right away; an existing list is kept.
+    if (!useStore.getState().chatHistoryFile) load("codex");
+  });
   const select = (source: Source) => {
     if (useStore.getState().chatHistoryImporting || source === tab()) return;
     setTab(source);
@@ -119,7 +108,7 @@ export function ChatHistoryImport() {
       </p>
       <SegmentedControl
         class="history-tabs"
-        aria-label={attributeValue(translationDictionary().historySources)}
+        aria-label={translationDictionary().historySources}
         value={tab()}
         onChange={select}
         options={sources.map((source) => ({
@@ -141,7 +130,7 @@ export function ChatHistoryImport() {
       />
       <SettingsCard
         class="history-panel"
-        aria-label={attributeValue(translationDictionary().historyImportTitle)}
+        aria-label={translationDictionary().historyImportTitle}
       >
         <For
           each={previews()}
@@ -284,9 +273,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
       <div class="history-toolbar">
         <SearchField
           class="history-search"
-          aria-label={attributeValue(
-            translationDictionary().historyImportSearch,
-          )}
+          aria-label={translationDictionary().historyImportSearch}
           placeholder={translationDictionary().historyImportSearch}
           value={query()}
           disabled={busy()}
@@ -295,7 +282,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
         {projectCounts().length > 0 && (
           <Select
             class="history-filter"
-            aria-label={attributeValue(translationDictionary().historyProject)}
+            aria-label={translationDictionary().historyProject}
             value={project()}
             disabled={busy()}
             onChange={(event) => setProject(event.currentTarget.value)}
@@ -303,20 +290,19 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
             <option value={ALL}>
               {translationDictionary().historyAllProjects(total())}
             </option>
-            {
-              <For each={projectCounts()} keyed={([path, n]) => path}>
-                {(_item, _index) => (
-                  <option value={_item()[0]}>
-                    {projectName(_item()[0])} ({_item()[1]})
-                  </option>
-                )}
-              </For>
-            }
+
+            <For each={projectCounts()} keyed={([path, n]) => path}>
+              {(_item, _index) => (
+                <option value={_item()[0]}>
+                  {projectName(_item()[0])} ({_item()[1]})
+                </option>
+              )}
+            </For>
           </Select>
         )}
         <Select
           class="history-sort"
-          aria-label={attributeValue(translationDictionary().historySort)}
+          aria-label={translationDictionary().historySort}
           value={sort()}
           disabled={busy()}
           onChange={(event) => {
@@ -359,68 +345,67 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
 
       <fieldset
         class="history-list"
-        aria-label={attributeValue(translationDictionary().historyImportTitle)}
+        aria-label={translationDictionary().historyImportTitle}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll region needs keyboard paging.
         tabindex={0}
         disabled={busy()}
       >
-        {
-          <For each={items()} keyed={(item) => item.id}>
-            {(_item2, _index2) => {
-              const detail = createMemo(() => {
-                const item = _item2();
-                return (
-                  [
-                    item.workspace && projectName(item.workspace),
-                    item.messageCount !== undefined &&
-                      translationDictionary().historyImportMessages(
-                        item.messageCount,
-                      ),
-                    ...item.warnings.map(
-                      (warning) =>
-                        translationDictionary().historyImportWarnings[warning],
-                    ),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "\u00a0"
-                );
-              });
+        <For each={items()} keyed={(item) => item.id}>
+          {(_item2, _index2) => {
+            const detail = createMemo(() => {
+              const item = _item2();
               return (
-                <label class="history-item">
-                  <Checkbox
-                    aria-label={attributeValue(_item2().title)}
-                    checked={selected().has(_item2().id)}
-                    onChange={(event) =>
-                      toggle([_item2().id], event.currentTarget.checked)
-                    }
-                  />
-                  <span class="history-item-body">
-                    <span
-                      class="history-item-title"
-                      aria-description={attributeValue(_item2().title)}
-                    >
-                      {_item2().title}
-                    </span>
-                    <span
-                      class="history-item-detail"
-                      {...pathTip(() => _item2().workspace)}
-                    >
-                      {detail()}
-                    </span>
-                  </span>
-                  {_item2().modified > 0 && (
-                    <time
-                      class="history-item-date"
-                      datetime={new Date(_item2().modified).toISOString()}
-                    >
-                      {format().format(_item2().modified)}
-                    </time>
-                  )}
-                </label>
+                [
+                  item.workspace && projectName(item.workspace),
+                  item.messageCount !== undefined &&
+                    translationDictionary().historyImportMessages(
+                      item.messageCount,
+                    ),
+                  ...item.warnings.map(
+                    (warning) =>
+                      translationDictionary().historyImportWarnings[warning],
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "\u00a0"
               );
-            }}
-          </For>
-        }
+            });
+            return (
+              <label class="history-item">
+                <Checkbox
+                  aria-label={_item2().title}
+                  checked={selected().has(_item2().id)}
+                  onChange={(event) =>
+                    toggle([_item2().id], event.currentTarget.checked)
+                  }
+                />
+                <span class="history-item-body">
+                  <span
+                    class="history-item-title"
+                    aria-description={_item2().title}
+                  >
+                    {_item2().title}
+                  </span>
+                  <span
+                    class="history-item-detail"
+                    {...pathTip(() => _item2().workspace)}
+                  >
+                    {detail()}
+                  </span>
+                </span>
+                {_item2().modified > 0 && (
+                  <time
+                    class="history-item-date"
+                    datetime={new Date(_item2().modified).toISOString()}
+                  >
+                    {format().format(_item2().modified)}
+                  </time>
+                )}
+              </label>
+            );
+          }}
+        </For>
+
         {!items().length && (
           <p class="history-empty">{translationDictionary().searchNoResults}</p>
         )}

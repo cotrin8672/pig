@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { Puzzle } from "../../mainview/lucide";
 import { IconButton } from "../../mainview/primitives/IconButton";
 import {

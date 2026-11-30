@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { UserMessage } from "../../mainview/MessageContent";
 import { scheduledMarker } from "../../mainview/scheduled-prompt-model";
 import { TooltipLayer } from "../../mainview/Tooltip";

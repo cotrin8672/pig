@@ -112,7 +112,7 @@ export function useComposerTray<T extends string>(
           ref={(el) => (element = el)}
           id={id}
           class="composer-tray-panel"
-          aria-label={attributeValue(props["aria-label"])}
+          aria-label={props["aria-label"]}
           tabindex={-1}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;

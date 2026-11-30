@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { fileLinkAction, isFileLink } from "./file-links";
+import { isFileLink, isLocalImageLink } from "./file-links";
 
-test("only images and explicitly supported documents are opened instead of revealed", () => {
+test("only supported local image destinations can request image previews", () => {
   for (const extension of ["png", "jpg", "jpeg", "gif", "webp"])
-    expect(fileLinkAction(`C:/work/image.${extension.toUpperCase()}`)).toBe(
-      "image",
+    expect(isLocalImageLink(`C:/work/image.${extension.toUpperCase()}`)).toBe(
+      true,
     );
   for (const extension of [
     "html",
@@ -26,9 +26,9 @@ test("only images and explicitly supported documents are opened instead of revea
     "csv",
     "epub",
   ])
-    expect(fileLinkAction(`C:/work/document.${extension.toUpperCase()}`)).toBe(
-      "default",
-    );
+    expect(
+      isLocalImageLink(`C:/work/document.${extension.toUpperCase()}`),
+    ).toBe(false);
   for (const name of [
     "source.ts",
     "source.js",
@@ -47,7 +47,16 @@ test("only images and explicitly supported documents are opened instead of revea
     "unknown.xyz",
     "README",
   ])
-    expect(fileLinkAction(`C:/work/${name}`)).toBe("reveal");
+    expect(isLocalImageLink(`C:/work/${name}`)).toBe(false);
+  for (const href of [
+    "https://example.com/image.png",
+    "//example.com/image.png",
+    "javascript:image.png",
+    "image%xx.png",
+  ])
+    expect(isLocalImageLink(href)).toBe(false);
+  expect(isLocalImageLink("image%20one.PNG")).toBe(true);
+  expect(isLocalImageLink("file:///C:/work/image.png#preview")).toBe(true);
 });
 
 test("Windows UNC and file URLs are local links, protocol-relative websites are not", () => {

@@ -1,10 +1,11 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
   For,
+  onSettled,
   untrack,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
@@ -33,32 +34,16 @@ export function ColorPicker(_props: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const id = createUniqueId();
-  const trigger = {
-    current: null,
-  } as {
-    current: HTMLButtonElement | null;
-  };
-  const panel = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let trigger: HTMLButtonElement | null = null;
+  let panel: HTMLDivElement | null = null;
   const [open, setOpen] = createSignal(false);
   const [hsv, setHsv] = createSignal((() => hexToHsv(_props.value))());
   const [draft, setDraft] = createSignal(_props.value);
   const emitted = untrack(() => ({
     current: _props.value,
   }));
-  const frame = {
-    current: undefined,
-  } as {
-    current: number | undefined | undefined;
-  };
-  const pending = {
-    current: undefined,
-  } as {
-    current: string | undefined | undefined;
-  };
+  let frame: number | undefined | undefined;
+  let pending: string | undefined | undefined;
   createEffect(
     createMemo(() => [_props.value], {
       equals: shallow,
@@ -76,41 +61,38 @@ export function ColorPicker(_props: {
   // At most one preview/store update per painted frame while dragging.
   function emit(color: string) {
     emitted.current = color;
-    pending.current = color;
-    if (frame.current !== undefined) return;
-    frame.current = requestAnimationFrame(() => {
-      frame.current = undefined;
-      if (pending.current) _props.onChange(pending.current);
-      pending.current = undefined;
+    pending = color;
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      if (pending) _props.onChange(pending);
+      pending = undefined;
     });
   }
   function flush() {
-    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-    frame.current = undefined;
-    if (pending.current) _props.onChange(pending.current);
-    pending.current = undefined;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    if (pending) _props.onChange(pending);
+    pending = undefined;
   }
-  createEffect(
-    () => [],
-    () => {
-      return () => {
-        if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-        // A navigation/close between pointer frames must not lose the final choice.
-        if (pending.current) _props.onChange(pending.current);
-      };
-    },
-  );
+  onSettled(() => {
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      // A navigation/close between pointer frames must not lose the final choice.
+      if (pending) _props.onChange(pending);
+    };
+  });
   createEffect(
     createMemo(() => [open()], {
       equals: shallow,
     }),
     () => {
       const _current4 = open();
-      const element = panel.current;
+      const element = panel;
       if (!element) return;
       if (!_current4) return;
       function position() {
-        const anchor = trigger.current?.getBoundingClientRect();
+        const anchor = trigger?.getBoundingClientRect();
         if (!anchor || !element) return;
         const margin = 12;
         const width = element.getBoundingClientRect().width;
@@ -173,14 +155,12 @@ export function ColorPicker(_props: {
   return (
     <div class="color-picker" style={paint()}>
       <button
-        ref={(_element) => (trigger.current = _element)}
+        ref={(_element) => (trigger = _element)}
         type="button"
         class="color-picker-trigger"
-        aria-label={attributeValue(
-          `${_props.label}: ${_props.value.toUpperCase()}`,
-        )}
+        aria-label={`${_props.label}: ${_props.value.toUpperCase()}`}
         aria-expanded={attributeValue(open())}
-        aria-controls={attributeValue(id)}
+        aria-controls={id}
         aria-haspopup="dialog"
         popovertarget={id}
       >
@@ -189,22 +169,22 @@ export function ColorPicker(_props: {
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       <div
-        ref={(_element2) => (panel.current = _element2)}
+        ref={(_element2) => (panel = _element2)}
         id={id}
         popover="auto"
         role="dialog"
-        aria-label={attributeValue(_props.label)}
+        aria-label={_props.label}
         class="color-picker-panel"
         onToggle={() => {
-          const visible = !!panel.current?.matches(":popover-open");
+          const visible = !!panel?.matches(":popover-open");
           setOpen(visible);
           if (!visible) {
             flush();
             if (
               document.activeElement === document.body ||
-              panel.current?.contains(document.activeElement)
+              panel?.contains(document.activeElement)
             )
-              trigger.current?.focus();
+              trigger?.focus();
           }
         }}
       >
@@ -215,9 +195,7 @@ export function ColorPicker(_props: {
               <button
                 type="button"
                 class="color-picker-reset"
-                aria-label={attributeValue(
-                  translationDictionary()["Reset to default"],
-                )}
+                aria-label={translationDictionary()["Reset to default"]}
                 onClick={() => select(defaultThemeColor)}
               >
                 <RotateCcw size={14} aria-hidden="true" />
@@ -248,9 +226,7 @@ export function ColorPicker(_props: {
                 min="0"
                 max="100"
                 step="1"
-                aria-label={attributeValue(
-                  translationDictionary().colorSaturation,
-                )}
+                aria-label={translationDictionary().colorSaturation}
                 value={hsv().s}
                 onInput={(event) =>
                   update({
@@ -265,9 +241,7 @@ export function ColorPicker(_props: {
                 min="0"
                 max="100"
                 step="1"
-                aria-label={attributeValue(
-                  translationDictionary().colorBrightness,
-                )}
+                aria-label={translationDictionary().colorBrightness}
                 value={hsv().v}
                 onInput={(event) =>
                   update({
@@ -284,7 +258,7 @@ export function ColorPicker(_props: {
               min="0"
               max="360"
               step="1"
-              aria-label={attributeValue(translationDictionary().colorHue)}
+              aria-label={translationDictionary().colorHue}
               value={hsv().h}
               onInput={(event) =>
                 update({
@@ -295,26 +269,24 @@ export function ColorPicker(_props: {
             />
             <fieldset
               class="color-picker-presets"
-              aria-label={attributeValue(translationDictionary().colorPresets)}
+              aria-label={translationDictionary().colorPresets}
             >
-              {
-                <For each={colorPresets} keyed={(color) => color}>
-                  {(_item, _index) => (
-                    <button
-                      type="button"
-                      class="color-picker-preset"
-                      aria-label={attributeValue(_item().toUpperCase())}
-                      aria-pressed={attributeValue(_props.value === _item())}
-                      style={
-                        {
-                          "--swatch": _item(),
-                        } as JSX.CSSProperties
-                      }
-                      onClick={() => select(_item())}
-                    />
-                  )}
-                </For>
-              }
+              <For each={colorPresets} keyed={(color) => color}>
+                {(_item, _index) => (
+                  <button
+                    type="button"
+                    class="color-picker-preset"
+                    aria-label={_item().toUpperCase()}
+                    aria-pressed={attributeValue(_props.value === _item())}
+                    style={
+                      {
+                        "--swatch": _item(),
+                      } as JSX.CSSProperties
+                    }
+                    onClick={() => select(_item())}
+                  />
+                )}
+              </For>
             </fieldset>
             <div class="color-picker-hex">
               <label for={`${id}-hex`}>HEX</label>
@@ -324,7 +296,7 @@ export function ColorPicker(_props: {
                 maxlength={7}
                 spellcheck="false"
                 autocomplete="off"
-                aria-label={attributeValue(translationDictionary().colorHex)}
+                aria-label={translationDictionary().colorHex}
                 aria-invalid={attributeValue(!normalizeThemeColor(draft()))}
                 onInput={(event) => {
                   const text = event.currentTarget.value;

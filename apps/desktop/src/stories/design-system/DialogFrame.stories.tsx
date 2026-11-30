@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { X } from "../../mainview/lucide";
 import { DialogFrame } from "../../mainview/patterns/DialogFrame";
 import { Button } from "../../mainview/primitives/Button";

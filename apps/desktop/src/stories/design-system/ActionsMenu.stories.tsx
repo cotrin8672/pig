@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { Pencil, Pin, Trash2 } from "../../mainview/lucide";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
 import { ConfirmButton } from "../../mainview/patterns/ConfirmButton";

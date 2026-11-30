@@ -125,19 +125,15 @@ export function ProviderModels(_props: {
   return (
     <fieldset
       class="provider-model-panel"
-      aria-label={attributeValue(
-        translationDictionary().providerModels(name()),
-      )}
+      aria-label={translationDictionary().providerModels(name())}
     >
       <div class="provider-section-heading">
         <h3>{translationDictionary().Models}</h3>
         {!!group().length && (
           <small
-            aria-description={attributeValue(
-              translationDictionary().modelsEnabled(
-                enabledCount(),
-                group().length,
-              ),
+            aria-description={translationDictionary().modelsEnabled(
+              enabledCount(),
+              group().length,
             )}
           >
             {enabledCount()}/{group().length}
@@ -148,11 +144,11 @@ export function ProviderModels(_props: {
           class="provider-model-refresh"
           data-refreshing={attributeValue(refreshing() || undefined)}
           aria-busy={attributeValue(refreshing())}
-          aria-label={attributeValue(
+          aria-label={
             refreshing()
               ? translationDictionary()["Refreshing models…"]
-              : translationDictionary()["Refresh models"],
-          )}
+              : translationDictionary()["Refresh models"]
+          }
           disabled={refreshing()}
           onClick={() => void refreshModels()}
         >
@@ -177,9 +173,7 @@ export function ProviderModels(_props: {
             <SearchField
               variant="inline"
               class="provider-model-search"
-              aria-label={attributeValue(
-                translationDictionary().searchProviderModels(name()),
-              )}
+              aria-label={translationDictionary().searchProviderModels(name())}
               placeholder={translationDictionary()["Filter models"]}
               value={query()}
               onInput={(event) => setQuery(event.currentTarget.value)}
@@ -211,72 +205,67 @@ export function ProviderModels(_props: {
             />
           </label>
           <div class="provider-model-list">
-            {
-              <For
-                each={visible()}
-                keyed={(model) => {
-                  const key = modelKey(model);
-                  return key;
-                }}
-              >
-                {(_item, _index) => {
-                  const key = createMemo(() => modelKey(_item()));
-                  const expanded = createMemo(() => open() === key());
-                  return (
-                    <div class="provider-model-item">
-                      <div class="provider-model-line">
-                        <label
-                          class="provider-model-row"
-                          aria-description={attributeValue(_item().id)}
-                        >
-                          <span class="provider-model-name">
-                            {_item().name}
-                          </span>
-                          <Show when={_item().contextWindow}>
-                            {(contextWindow) => (
-                              <small class="provider-model-limits">
-                                {formatTokens(contextWindow())}
-                                <Show when={_item().maxTokens}>
-                                  {(maxTokens) =>
-                                    ` · ${formatTokens(maxTokens())}`
-                                  }
-                                </Show>
-                              </small>
-                            )}
-                          </Show>
-                          <Switch
-                            checked={isModelEnabled(
-                              _item(),
-                              _value().disabledModels,
-                            )}
-                            onChange={(event) =>
-                              void update(
-                                [_item().id],
-                                event.currentTarget.checked,
-                              )
-                            }
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          class="provider-model-expand"
-                          aria-expanded={attributeValue(expanded())}
-                          aria-label={attributeValue(
-                            translationDictionary().modelSettings(_item().name),
+            <For
+              each={visible()}
+              keyed={(model) => {
+                const key = modelKey(model);
+                return key;
+              }}
+            >
+              {(_item, _index) => {
+                const key = createMemo(() => modelKey(_item()));
+                const expanded = createMemo(() => open() === key());
+                return (
+                  <div class="provider-model-item">
+                    <div class="provider-model-line">
+                      <label
+                        class="provider-model-row"
+                        aria-description={_item().id}
+                      >
+                        <span class="provider-model-name">{_item().name}</span>
+                        <Show when={_item().contextWindow}>
+                          {(contextWindow) => (
+                            <small class="provider-model-limits">
+                              {formatTokens(contextWindow())}
+                              <Show when={_item().maxTokens}>
+                                {(maxTokens) =>
+                                  ` · ${formatTokens(maxTokens())}`
+                                }
+                              </Show>
+                            </small>
                           )}
-                          onClick={() =>
-                            setOpen(expanded() ? undefined : key())
+                        </Show>
+                        <Switch
+                          checked={isModelEnabled(
+                            _item(),
+                            _value().disabledModels,
+                          )}
+                          onChange={(event) =>
+                            void update(
+                              [_item().id],
+                              event.currentTarget.checked,
+                            )
                           }
-                        >
-                          <ChevronDown size={14} />
-                        </button>
-                      </div>
-                      {expanded() && <ModelSettings model={_item()} />}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        class="provider-model-expand"
+                        aria-expanded={attributeValue(expanded())}
+                        aria-label={translationDictionary().modelSettings(
+                          _item().name,
+                        )}
+                        onClick={() => setOpen(expanded() ? undefined : key())}
+                      >
+                        <ChevronDown size={14} />
+                      </button>
                     </div>
-                  );
-                }}
-              </For>
-            }
+                    {expanded() && <ModelSettings model={_item()} />}
+                  </div>
+                );
+              }}
+            </For>
+
             {!visible().length && (
               <p class="model-list-empty">
                 {translationDictionary()["No matching models"]}

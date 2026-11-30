@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { Chip } from "../../mainview/primitives/Chip";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

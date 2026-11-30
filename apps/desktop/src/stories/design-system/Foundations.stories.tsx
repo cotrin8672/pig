@@ -1,8 +1,8 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { CatalogPage, CatalogSection, Example } from "./ReviewPage";
 export default {
   id: "design-system-01-foundations",
@@ -30,27 +30,25 @@ export const ColorAndTypography = {
     >
       <CatalogSection title="色は場所ではなく意味で選ぶ">
         <div class="ds-review-grid">
-          {
-            <For each={colors} keyed={([label, token]) => token}>
-              {(_item, _index) => (
-                <div class="ds-review-inline">
-                  <span
-                    class="ds-review-swatch"
-                    aria-hidden="true"
-                    style={
-                      {
-                        "--sample-color": `var(${_item()[1]})`,
-                      } as JSX.CSSProperties
-                    }
-                  />
-                  <div class="ds-review-token">
-                    <strong>{_item()[0]}</strong>
-                    <code>{_item()[1]}</code>
-                  </div>
+          <For each={colors} keyed={([label, token]) => token}>
+            {(_item, _index) => (
+              <div class="ds-review-inline">
+                <span
+                  class="ds-review-swatch"
+                  aria-hidden="true"
+                  style={
+                    {
+                      "--sample-color": `var(${_item()[1]})`,
+                    } as JSX.CSSProperties
+                  }
+                />
+                <div class="ds-review-token">
+                  <strong>{_item()[0]}</strong>
+                  <code>{_item()[1]}</code>
                 </div>
-              )}
-            </For>
-          }
+              </div>
+            )}
+          </For>
         </div>
         <p class="ds-review-note">
           highlightは小さな注意の印に限り、通常の操作・大きい面・成功／失敗の意味には使いません。

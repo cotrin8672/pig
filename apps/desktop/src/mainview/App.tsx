@@ -1,5 +1,5 @@
 import type { AssistantMessage, ToolCall } from "@earendil-works/pi-ai";
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -173,22 +173,9 @@ export function App() {
   // Collapsed sidebar slides over the content while the pointer rests on the
   // left edge; it never resizes the conversation.
   const [peek, setPeek] = createSignal(false);
-  const peekTimer = {
-    current: undefined,
-  } as {
-    current: ReturnType<typeof setTimeout> | undefined;
-  };
-  createEffect(
-    () => [],
-    () => {
-      return () => clearTimeout(peekTimer.current);
-    },
-  );
-  const sidebarRef = {
-    current: null,
-  } as {
-    current: HTMLElement | null;
-  };
+  let peekTimer: ReturnType<typeof setTimeout> | undefined;
+  onSettled(() => () => clearTimeout(peekTimer));
+  let sidebarRef: HTMLElement | null = null;
   createEffect(
     createMemo(() => [sidebarOpen(), peek()], {
       equals: shallow,
@@ -197,10 +184,9 @@ export function App() {
       const _current3 = sidebarOpen(),
         _current4 = peek();
       if (_current3 || _current4) return;
-      const notifications =
-        sidebarRef.current?.querySelector<HTMLDetailsElement>(
-          ".notification-center[open]",
-        );
+      const notifications = sidebarRef?.querySelector<HTMLDetailsElement>(
+        ".notification-center[open]",
+      );
       if (notifications) notifications.open = false;
     },
   );
@@ -210,7 +196,7 @@ export function App() {
     }),
     () => {
       const _current5 = peek();
-      const sidebar = sidebarRef.current;
+      const sidebar = sidebarRef;
       if (!_current5 || !sidebar) return;
       let frame: number;
       const check = () => {
@@ -266,34 +252,26 @@ export function App() {
       else setStartupFailed(true);
     });
   };
-  createEffect(
-    () => [],
-    () => {
-      let pending = false;
-      return useStore.subscribe((state, previous) => {
-        if (state.snapshots === previous.snapshots || pending) return;
-        pending = true;
-        queueMicrotask(() => {
-          pending = false;
-          pruneThreadViews(useStore.getState().snapshots);
-        });
+  onSettled(() => {
+    let pending = false;
+    return useStore.subscribe((state, previous) => {
+      if (state.snapshots === previous.snapshots || pending) return;
+      pending = true;
+      queueMicrotask(() => {
+        pending = false;
+        pruneThreadViews(useStore.getState().snapshots);
       });
-    },
-  );
-  createEffect(() => [], initRuntimeConnection);
-  createEffect(() => [initialize], initialize);
-  createEffect(() => [], initNavigation);
-  createEffect(() => [], initShortcuts);
+    });
+  });
+  onSettled(initRuntimeConnection);
+  onSettled(initialize);
+  onSettled(initNavigation);
+  onSettled(initShortcuts);
   // After shortcuts: a handled shortcut is defaultPrevented and never types.
-  createEffect(() => [], initTypeToCompose);
-  createEffect(() => [], initSessionLinks);
-  createEffect(
-    () => [],
-    () => {
-      return initEditMenu((request) => rpc.send.editMenu(request));
-    },
-  );
-  createEffect(() => [], initSessionReadTracking);
+  onSettled(initTypeToCompose);
+  onSettled(initSessionLinks);
+  onSettled(() => initEditMenu((request) => rpc.send.editMenu(request)));
+  onSettled(initSessionReadTracking);
   createEffect(
     createMemo(() => [state().language], {
       equals: shallow,
@@ -326,7 +304,7 @@ export function App() {
       class={
         sidebarOpen() || peek() ? "sidebar-toggle window-no-drag" : undefined
       }
-      aria-label={attributeValue(translationDictionary()["Toggle sidebar"])}
+      aria-label={translationDictionary()["Toggle sidebar"]}
       aria-expanded={attributeValue(sidebarOpen())}
       aria-controls="app-sidebar"
       hidden={!state().sidebarReady}
@@ -350,7 +328,7 @@ export function App() {
         }}
         class={`app-shell${sidebarOpen() ? "" : " sidebar-collapsed"}`}
         data-peek={attributeValue((!sidebarOpen() && peek()) || undefined)}
-        data-backdrop={attributeValue(state().backdrop)}
+        data-backdrop={state().backdrop}
         onMouseDown={(event) => {
           // Do not start a second native move while double-clicking a drag handle.
           if (event.detail === 2 && isWindowDragTarget(event.target))
@@ -375,15 +353,15 @@ export function App() {
             class="sidebar-peek-zone"
             aria-hidden="true"
             onPointerEnter={() => {
-              clearTimeout(peekTimer.current);
+              clearTimeout(peekTimer);
               // A short rest, so reaching for the window edge does not open it.
-              peekTimer.current = setTimeout(() => setPeek(true), 150);
+              peekTimer = setTimeout(() => setPeek(true), 150);
             }}
-            onPointerLeave={() => clearTimeout(peekTimer.current)}
+            onPointerLeave={() => clearTimeout(peekTimer)}
           />
         )}
         <aside
-          ref={(_element) => (sidebarRef.current = _element)}
+          ref={(_element) => (sidebarRef = _element)}
           id="app-sidebar"
           class="sidebar"
           inert={!sidebarOpen() && !peek()}
@@ -522,7 +500,7 @@ function SidebarFooter(_props: {
       <button
         type="button"
         class={`sidebar-icon ${_props.page === "settings" ? "active" : ""}`}
-        aria-label={attributeValue(_props.settingsLabel)}
+        aria-label={_props.settingsLabel}
         onClick={() => toggle("settings")}
         {...tip(translationDictionary().Settings)}
       >
@@ -534,9 +512,7 @@ function SidebarFooter(_props: {
       <button
         type="button"
         class={`sidebar-icon ${_props.page === "providers" ? "active" : ""}`}
-        aria-label={attributeValue(
-          `${translationDictionary().Providers}: ${_props.providerStatus}`,
-        )}
+        aria-label={`${translationDictionary().Providers}: ${_props.providerStatus}`}
         onClick={() => toggle("providers")}
         {...tip(translationDictionary().Providers)}
       >
@@ -549,11 +525,11 @@ function SidebarFooter(_props: {
       <button
         type="button"
         class={`sidebar-icon ${_props.page === "extensions" ? "active" : ""}`}
-        aria-label={attributeValue(
+        aria-label={
           extensionUpdateAvailable()
             ? `${translationDictionary().Extensions}: ${translationDictionary()["Update available"]}`
-            : translationDictionary().Extensions,
-        )}
+            : translationDictionary().Extensions
+        }
         onClick={() => toggle("extensions")}
         {...tip(translationDictionary().Extensions)}
       >
@@ -565,7 +541,7 @@ function SidebarFooter(_props: {
       <button
         type="button"
         class={`sidebar-icon ${_props.page === "statistics" ? "active" : ""}`}
-        aria-label={attributeValue(translationDictionary().Statistics)}
+        aria-label={translationDictionary().Statistics}
         aria-pressed={attributeValue(_props.page === "statistics")}
         onClick={() => toggle("statistics")}
         {...tip(translationDictionary().Statistics)}
@@ -575,7 +551,7 @@ function SidebarFooter(_props: {
       <button
         type="button"
         class={`sidebar-icon ${_props.page === "pairing" ? "active" : ""}`}
-        aria-label={attributeValue(translationDictionary().Pairing)}
+        aria-label={translationDictionary().Pairing}
         aria-pressed={attributeValue(_props.page === "pairing")}
         onClick={() => toggle("pairing")}
         {...tip(translationDictionary().Pairing)}
@@ -693,10 +669,10 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
         return (
           <DisclosureScope id={`block:${_item().start}`}>
             <div
-              data-content-index={attributeValue(_item().start)}
-              data-tool-call-id={attributeValue(
-                _item().blocks.length === 1 ? toolCall()?.id : undefined,
-              )}
+              data-content-index={_item().start}
+              data-tool-call-id={
+                _item().blocks.length === 1 ? toolCall()?.id : undefined
+              }
               tabindex={-1}
             >
               {_item().blocks.length > 1 ? (
@@ -807,16 +783,8 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const view = untrack(() =>
     threadView(_props5.snapshot.address.hostId, _value2().info.id),
   );
-  const prependScroll = {
-    current: undefined,
-  } as {
-    current: ThreadAnchor | undefined | undefined;
-  };
-  const retainedAnchor = {
-    current: undefined,
-  } as {
-    current: ThreadAnchor | undefined | undefined;
-  };
+  let prependScroll: ThreadAnchor | undefined | undefined;
+  let retainedAnchor: ThreadAnchor | undefined | undefined;
   const resizeContent = (wasAtBottom: boolean) => {
     const element = thread.current;
     if (!element) return;
@@ -827,45 +795,42 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       // Only the virtualizer restores an off-bottom reader's anchor.
       return;
     } else if (
-      retainedAnchor.current?.record &&
-      element.contains(retainedAnchor.current.record)
+      retainedAnchor?.record &&
+      element.contains(retainedAnchor.record)
     ) {
-      restoreThreadAnchor(element, retainedAnchor.current);
+      restoreThreadAnchor(element, retainedAnchor);
       view.top = element.scrollTop;
     } else {
-      retainedAnchor.current = undefined;
+      retainedAnchor = undefined;
     }
   };
   const followOptimistic = () => resizeContent(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A new branch must not inherit a pending/retained viewport anchor.
+  // A new branch must not inherit a pending/retained viewport anchor.
   createEffect(
     createMemo(() => [_value2().transcript.history?.revision], {
       equals: shallow,
     }),
     () => {
-      prependScroll.current = undefined;
-      retainedAnchor.current = undefined;
+      prependScroll = undefined;
+      retainedAnchor = undefined;
     },
   );
-  createEffect(
-    () => [],
-    () => {
-      const element = thread.current;
-      if (!element) return;
-      const release = () => {
-        retainedAnchor.current = undefined;
-      };
-      // Do not fight native wheel/touch/keyboard/scrollbar movement after a prepend.
-      const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-      for (const event of events)
-        element.addEventListener(event, release, {
-          passive: true,
-        });
-      return () => {
-        for (const event of events) element.removeEventListener(event, release);
-      };
-    },
-  );
+  onSettled(() => {
+    const element = thread.current;
+    if (!element) return;
+    const release = () => {
+      retainedAnchor = undefined;
+    };
+    // Do not fight native wheel/touch/keyboard/scrollbar movement after a prepend.
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const event of events)
+      element.addEventListener(event, release, {
+        passive: true,
+      });
+    return () => {
+      for (const event of events) element.removeEventListener(event, release);
+    };
+  });
   const preparePrepend = () => {
     if (!thread.current || thread.current.querySelector("[data-virtual-turns]"))
       return;
@@ -873,10 +838,9 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     if (!isThreadAtBottom(thread.current)) view.follow = false;
     // Keep the same reader across batches, including asynchronous Markdown
     // growth between them. User input clears this anchor above.
-    prependScroll.current =
-      retainedAnchor.current?.record &&
-      thread.current.contains(retainedAnchor.current.record)
-        ? retainedAnchor.current
+    prependScroll =
+      retainedAnchor?.record && thread.current.contains(retainedAnchor.record)
+        ? retainedAnchor
         : captureThreadAnchor(thread.current);
   };
   const paging = useHistoryPaging(
@@ -992,7 +956,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
         return;
       }
       const id = transcript.records[index].id;
-      retainedAnchor.current = undefined;
+      retainedAnchor = undefined;
       view.follow = false;
       return revealTarget(
         () =>
@@ -1003,18 +967,15 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       );
     },
   );
-  createEffect(
-    () => [],
-    () => {
-      const element = thread.current;
-      if (
-        element &&
-        !view.follow &&
-        !element.querySelector("[data-virtual-turns]")
-      )
-        element.scrollTop = view.top;
-    },
-  );
+  onSettled(() => {
+    const element = thread.current;
+    if (
+      element &&
+      !view.follow &&
+      !element.querySelector("[data-virtual-turns]")
+    )
+      element.scrollTop = view.top;
+  });
   createEffect(
     createMemo(() => [_value2().transcript, notices(), paging.hiddenRecords], {
       equals: shallow,
@@ -1022,14 +983,12 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     () => {
       const element = thread.current;
       if (!element || element.querySelector("[data-virtual-turns]")) return;
-      if (prependScroll.current) {
+      if (prependScroll) {
         if (view.follow) element.scrollTop = element.scrollHeight;
-        else restoreThreadAnchor(element, prependScroll.current);
-        retainedAnchor.current = view.follow
-          ? undefined
-          : prependScroll.current;
+        else restoreThreadAnchor(element, prependScroll);
+        retainedAnchor = view.follow ? undefined : prependScroll;
         view.top = element.scrollTop;
-        prependScroll.current = undefined;
+        prependScroll = undefined;
       } else if (view.follow) element.scrollTop = element.scrollHeight;
     },
   );
@@ -1363,11 +1322,11 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
             onContentResize={resizeContent}
             onScroll={({ currentTarget }) => {
               view.follow = isThreadAtBottom(currentTarget);
-              if (view.follow) retainedAnchor.current = undefined;
+              if (view.follow) retainedAnchor = undefined;
               view.top = currentTarget.scrollTop;
             }}
             onJumpToBottom={() => {
-              retainedAnchor.current = undefined;
+              retainedAnchor = undefined;
               view.follow = true;
             }}
             rail={

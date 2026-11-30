@@ -18,7 +18,7 @@ export function UsageMeter(_props: {
       class={_props.class ? `usage-meter ${_props.class}` : "usage-meter"}
       data-tone={_props.tone ?? "normal"}
       role="img"
-      aria-label={attributeValue(_props.label)}
+      aria-label={_props.label}
       aria-hidden={attributeValue(_props.label ? undefined : true)}
       style={{
         "--usage-quota": `${clampPercent(_props.quotaPercent)}%`,

@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ShellCommandTips, type ShellPhase } from "./ShellCommandTip";
 import { type Backdrop, TooltipShapes, TooltipStage } from "./TooltipPreview";
 import { TooltipSwitchLab } from "./TooltipSwitchLab";

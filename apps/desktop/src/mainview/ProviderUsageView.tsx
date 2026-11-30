@@ -1,10 +1,11 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
   For,
+  onSettled,
   Show,
 } from "solid-js";
 import {
@@ -42,7 +43,7 @@ function UsageLine(_props: {
   );
   const level = createMemo(() => usageLevel(_props.window.usedPercent));
   return (
-    <span class="provider-usage-window" data-level={attributeValue(level())}>
+    <span class="provider-usage-window" data-level={level()}>
       <UsageMeter
         quotaPercent={percent()}
         timePercent={timeRemaining(_props.window, _props.now)}
@@ -76,30 +77,23 @@ function useUsagePopover() {
     key: string;
     row: HTMLElement;
   }>();
-  const timer = {
-    current: undefined,
-  } as {
-    current: ReturnType<typeof setTimeout> | undefined;
-  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const activeKey = createMemo(() => popoverAnchor()?.key);
   const close = () => {
-    clearTimeout(timer.current);
+    clearTimeout(timer);
     setPopoverAnchor(undefined);
   };
   const open = (key: string, row: HTMLElement) => {
-    clearTimeout(timer.current);
+    clearTimeout(timer);
     setPopoverAnchor({ key, row });
   };
   const leave = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(close, 150);
+    clearTimeout(timer);
+    timer = setTimeout(close, 150);
   };
-  createEffect(
-    () => [],
-    () => {
-      return () => clearTimeout(timer.current);
-    },
-  );
+  onSettled(() => {
+    return () => clearTimeout(timer);
+  });
   createEffect(
     () => ({ target: popoverAnchor(), popup: popoverPanel() }),
     ({ target, popup }) => {
@@ -147,7 +141,7 @@ function useUsagePopover() {
     },
     close,
     rowProps: (key: string) => ({
-      "aria-describedby": attributeValue(activeKey() === key ? id : undefined),
+      "aria-describedby": activeKey() === key ? id : undefined,
       onPointerEnter: (
         event: PointerEvent & {
           currentTarget: HTMLElement;
@@ -176,7 +170,7 @@ function useUsagePopover() {
             role="tooltip"
             popover="manual"
             class="usage-popover ui-tooltip ui-tooltip-follow"
-            onPointerEnter={() => clearTimeout(timer.current)}
+            onPointerEnter={() => clearTimeout(timer)}
             onPointerLeave={leave}
           >
             {/* Keyed by row: live data updates must not replay the fade. */}
@@ -220,64 +214,61 @@ function UsageDetails(_props2: {
           {_props2.problem}
         </p>
       )}
-      {
-        <For
-          each={usageWindows(_props2.entry).concat(
-            _props2.entry.data?.windows.slice(2) ?? [],
-          )}
-          keyed={(window) => window.id}
-        >
-          {(_item, _index) => {
-            const percent = createMemo(() =>
-              usagePercent(_item().usedPercent, _props2.display),
-            );
-            const level = createMemo(() => usageLevel(_item().usedPercent));
-            const resetInfo = createMemo(() => {
-              const timestamp = _item().resetsAt;
-              return timestamp === undefined
-                ? undefined
-                : {
-                    iso: new Date(timestamp).toISOString(),
-                    label: new Date(timestamp).toLocaleString(undefined, {
-                      month: "numeric",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }),
-                  };
-            });
-            return (
-              <div
-                class="usage-popover-window"
-                data-level={attributeValue(level())}
-              >
-                <div class="usage-popover-figures">
-                  <span>{_item().label}</span>
-                  <span>
-                    <small>{_props2.mode}</small>{" "}
-                    <strong>{Math.round(percent())}%</strong>
-                  </span>
-                </div>
-                <UsageMeter
-                  class="usage-popover-track"
-                  quotaPercent={percent()}
-                  timePercent={timeRemaining(_item(), _props2.now)}
-                  tone={level()}
-                />
-                <Show when={resetInfo()}>
-                  {(reset) => (
-                    <div class="usage-popover-reset">
-                      <Clock3 size={11} aria-hidden="true" />
-                      <span>{translationDictionary().usageResets}</span>
-                      <time datetime={reset().iso}>{reset().label}</time>
-                    </div>
-                  )}
-                </Show>
+
+      <For
+        each={usageWindows(_props2.entry).concat(
+          _props2.entry.data?.windows.slice(2) ?? [],
+        )}
+        keyed={(window) => window.id}
+      >
+        {(_item, _index) => {
+          const percent = createMemo(() =>
+            usagePercent(_item().usedPercent, _props2.display),
+          );
+          const level = createMemo(() => usageLevel(_item().usedPercent));
+          const resetInfo = createMemo(() => {
+            const timestamp = _item().resetsAt;
+            return timestamp === undefined
+              ? undefined
+              : {
+                  iso: new Date(timestamp).toISOString(),
+                  label: new Date(timestamp).toLocaleString(undefined, {
+                    month: "numeric",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                };
+          });
+          return (
+            <div class="usage-popover-window" data-level={level()}>
+              <div class="usage-popover-figures">
+                <span>{_item().label}</span>
+                <span>
+                  <small>{_props2.mode}</small>{" "}
+                  <strong>{Math.round(percent())}%</strong>
+                </span>
               </div>
-            );
-          }}
-        </For>
-      }
+              <UsageMeter
+                class="usage-popover-track"
+                quotaPercent={percent()}
+                timePercent={timeRemaining(_item(), _props2.now)}
+                tone={level()}
+              />
+              <Show when={resetInfo()}>
+                {(reset) => (
+                  <div class="usage-popover-reset">
+                    <Clock3 size={11} aria-hidden="true" />
+                    <span>{translationDictionary().usageResets}</span>
+                    <time datetime={reset().iso}>{reset().label}</time>
+                  </div>
+                )}
+              </Show>
+            </div>
+          );
+        }}
+      </For>
+
       <For
         each={_props2.entry.data?.balances}
         keyed={(balance) => balance.label}
@@ -384,7 +375,7 @@ export function ProviderUsageView(_props3: {
         return (
           <section
             class="provider-usage-card"
-            aria-label={attributeValue(translationDictionary().usageTitle)}
+            aria-label={translationDictionary().usageTitle}
           >
             <div class="provider-usage-heading">
               <button
@@ -399,9 +390,7 @@ export function ProviderUsageView(_props3: {
               <button
                 type="button"
                 class="provider-usage-refresh"
-                aria-label={attributeValue(
-                  translationDictionary().usageRefresh,
-                )}
+                aria-label={translationDictionary().usageRefresh}
                 {...tip({
                   tier: "label",
                   side: "top",
@@ -422,103 +411,97 @@ export function ProviderUsageView(_props3: {
             </div>
             {!collapsed() && (
               <ul class="provider-usage-list">
-                {
-                  <For each={sorted()} keyed={(entry) => entry.key}>
-                    {(_item3, _index3) => {
-                      const windows = createMemo(() => usageWindows(_item3()));
-                      const balance = createMemo(
-                        () => _item3().data?.balances[0],
-                      );
-                      const problem = createMemo(() => problemText(_item3()));
-                      const detail = createMemo(() =>
-                        usageLabel(
-                          _item3(),
-                          usageDisplay(),
-                          displayModeLabel(),
-                          currentTime(),
-                          problem(),
-                        ),
-                      );
-                      const stale = createMemo(() => {
-                        const entry = _item3();
-                        return (
-                          entry.status === "error" ||
-                          (entry.observedAt !== undefined &&
-                            currentTime() - entry.observedAt > 600_000) ||
-                          undefined
-                        );
-                      });
+                <For each={sorted()} keyed={(entry) => entry.key}>
+                  {(_item3, _index3) => {
+                    const windows = createMemo(() => usageWindows(_item3()));
+                    const balance = createMemo(
+                      () => _item3().data?.balances[0],
+                    );
+                    const problem = createMemo(() => problemText(_item3()));
+                    const detail = createMemo(() =>
+                      usageLabel(
+                        _item3(),
+                        usageDisplay(),
+                        displayModeLabel(),
+                        currentTime(),
+                        problem(),
+                      ),
+                    );
+                    const stale = createMemo(() => {
+                      const entry = _item3();
                       return (
-                        <li
-                          class="provider-usage-row"
-                          data-stale={attributeValue(stale())}
-                          data-active={attributeValue(
-                            popover.active === _item3().key || undefined,
-                          )}
-                          // biome-ignore lint/a11y/noNoninteractiveTabindex: rows reveal details on keyboard focus
-                          tabindex={0}
-                          aria-label={attributeValue(detail())}
-                          {...popover.rowProps(_item3().key)}
-                        >
-                          <ProviderIcon
-                            provider={_item3().provider}
-                            size={12}
-                            accountColor={accountColor(
-                              _item3().provider,
-                              _item3().accountId,
-                            )}
-                          />
-                          <span class="provider-usage-name">
-                            {names().get(_item3().key)}
-                          </span>
-                          {windows().length ? (
-                            <span class="provider-usage-windows">
-                              {
-                                <For each={windows()} keyed={(w) => w.id}>
-                                  {(_item2, _index2) => (
-                                    <UsageLine
-                                      window={_item2()}
-                                      now={currentTime()}
-                                      display={usageDisplay()}
-                                    />
-                                  )}
-                                </For>
-                              }
-                            </span>
-                          ) : (
-                            <span
-                              class="provider-usage-value"
-                              data-balance={attributeValue(
-                                !!balance() || undefined,
-                              )}
-                            >
-                              <Show
-                                when={balance()}
-                                fallback={
-                                  _item3().status === "loading" ? (
-                                    <Spinner
-                                      size={11}
-                                      label={
-                                        translationDictionary().usageLoading
-                                      }
-                                    />
-                                  ) : (
-                                    <CircleAlert
-                                      size={11}
-                                      aria-label={attributeValue(problem())}
-                                    />
-                                  )
-                                }
-                              >
-                                {(value) => balanceText(value())}
-                              </Show>
-                            </span>
-                          )}
-                        </li>
+                        entry.status === "error" ||
+                        (entry.observedAt !== undefined &&
+                          currentTime() - entry.observedAt > 600_000) ||
+                        undefined
                       );
-                    }}
-                  </For>
-                }
+                    });
+                    return (
+                      <li
+                        class="provider-usage-row"
+                        data-stale={attributeValue(stale())}
+                        data-active={attributeValue(
+                          popover.active === _item3().key || undefined,
+                        )}
+                        // biome-ignore lint/a11y/noNoninteractiveTabindex: rows reveal details on keyboard focus
+                        tabindex={0}
+                        aria-label={detail()}
+                        {...popover.rowProps(_item3().key)}
+                      >
+                        <ProviderIcon
+                          provider={_item3().provider}
+                          size={12}
+                          accountColor={accountColor(
+                            _item3().provider,
+                            _item3().accountId,
+                          )}
+                        />
+                        <span class="provider-usage-name">
+                          {names().get(_item3().key)}
+                        </span>
+                        {windows().length ? (
+                          <span class="provider-usage-windows">
+                            <For each={windows()} keyed={(w) => w.id}>
+                              {(_item2, _index2) => (
+                                <UsageLine
+                                  window={_item2()}
+                                  now={currentTime()}
+                                  display={usageDisplay()}
+                                />
+                              )}
+                            </For>
+                          </span>
+                        ) : (
+                          <span
+                            class="provider-usage-value"
+                            data-balance={attributeValue(
+                              !!balance() || undefined,
+                            )}
+                          >
+                            <Show
+                              when={balance()}
+                              fallback={
+                                _item3().status === "loading" ? (
+                                  <Spinner
+                                    size={11}
+                                    label={translationDictionary().usageLoading}
+                                  />
+                                ) : (
+                                  <CircleAlert
+                                    size={11}
+                                    aria-label={problem()}
+                                  />
+                                )
+                              }
+                            >
+                              {(value) => balanceText(value())}
+                            </Show>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  }}
+                </For>
               </ul>
             )}
             {!collapsed() &&

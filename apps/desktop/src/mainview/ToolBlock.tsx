@@ -154,8 +154,8 @@ function Details(_props: {
     <details
       ref={scroll.ref}
       class={_props.class}
-      data-disclosure={attributeValue(_props.name)}
-      data-tool-call-id={attributeValue(toolCallId())}
+      data-disclosure={_props.name}
+      data-tool-call-id={toolCallId()}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
       onToggle={(event) => {
@@ -226,7 +226,7 @@ function Row(_props3: {
                 ? "tool-target thinking-shimmer"
                 : "tool-target"
             }
-            aria-description={attributeValue(_props3.target)}
+            aria-description={_props3.target}
             {..._props3.targetTip}
           >
             {_props3.target}
@@ -979,23 +979,21 @@ export const ToolGroup = function ToolGroup(_props9: ToolGroupProps) {
     >
       {() => (
         <div class="tool-group-body">
-          {
-            <For each={_props9.calls} keyed={(call) => call.id}>
-              {(_item3, _index3) => (
-                <DisclosureScope
-                  id={`call:${_item3().id}`}
-                  reveal={revealFor(_item3().id)}
-                >
-                  <ToolBlock
-                    call={_item3()}
-                    state={_props9.tools[_item3().id]}
-                    live={_props9.live}
-                    card={_props9.cards?.[_item3().id]}
-                  />
-                </DisclosureScope>
-              )}
-            </For>
-          }
+          <For each={_props9.calls} keyed={(call) => call.id}>
+            {(_item3, _index3) => (
+              <DisclosureScope
+                id={`call:${_item3().id}`}
+                reveal={revealFor(_item3().id)}
+              >
+                <ToolBlock
+                  call={_item3()}
+                  state={_props9.tools[_item3().id]}
+                  live={_props9.live}
+                  card={_props9.cards?.[_item3().id]}
+                />
+              </DisclosureScope>
+            )}
+          </For>
         </div>
       )}
     </Details>

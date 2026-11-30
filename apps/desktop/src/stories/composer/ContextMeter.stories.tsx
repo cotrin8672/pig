@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ContextMeterHover } from "./ContextMeterHover";
 import { ContextMeterStates } from "./ContextMeterStates";
 import { type HoverArgs, states } from "./context-meter-fixtures";

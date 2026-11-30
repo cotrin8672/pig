@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { createEffect, createMemo, createSignal } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { shallow } from "zustand/vanilla/shallow";
 import { SegmentedControl } from "../../mainview/primitives/SegmentedControl";
 import { installPreview, previewDefaults } from "../current-ui/fixtures";

@@ -2,8 +2,6 @@ import { createMemo, Show } from "solid-js";
 import { defaultAccountModels, modelKey } from "../shared/models";
 import { npmName } from "../shared/packages";
 import { ARCHIMEDES_SESSION_NAME } from "../shared/supported-extensions";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { rpc } from "./rpc";
@@ -29,10 +27,10 @@ export function SessionTitleSettings() {
       fallback={
         <SettingsCard
           class="utility-model-select"
-          data-setting={attributeValue(setting)}
+          data-setting={setting}
           tabindex={-1}
-          aria-labelledby={attributeValue(`${setting}-label`)}
-          aria-describedby={attributeValue(`${setting}-hint`)}
+          aria-labelledby={`${setting}-label`}
+          aria-describedby={`${setting}-hint`}
         >
           <strong id={`${setting}-label`}>
             {translationDictionary().sessionTitleModel}

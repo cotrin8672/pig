@@ -1,4 +1,3 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -9,6 +8,7 @@ import {
   onSettled,
   Show,
 } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "../../mainview/element-attributes";
 import {
@@ -147,7 +147,6 @@ function Segments<T extends string>(props: {
   onChange: (value: T) => void;
 }) {
   const [root, setRoot] = createSignal<HTMLDivElement | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure the DOM whenever the selection changes.
   createEffect(
     createMemo(() => [root(), props.value, props.options] as const, {
       equals: shallow,

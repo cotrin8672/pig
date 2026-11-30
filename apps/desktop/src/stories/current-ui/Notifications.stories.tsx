@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta, StoryObj } from "@pig/storybook-solid";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Notifications } from "../../mainview/Notifications";
 import { Button } from "../../mainview/primitives/Button";
 import { useStore } from "../../mainview/store";

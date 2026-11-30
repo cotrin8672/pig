@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { clampSidebarWidth, SIDEBAR_WIDTH } from "../shared/desktop-state";
 import { attributeValue } from "./element-attributes";
@@ -19,19 +19,15 @@ export function SidebarResizer(_props: {
   onCollapse(): void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const drag = {
-    current: null,
-  } as {
-    current: {
-      start: number;
-      width: number;
-      last: number;
-    } | null | null;
-  };
+  let drag: {
+    start: number;
+    width: number;
+    last: number;
+  } | null | null = null;
   const [dragging, setDragging] = createSignal(false);
   const end = () => {
-    const current = drag.current;
-    drag.current = null;
+    const current = drag;
+    drag = null;
     setDragging(false);
     if (!current) return;
     // Keep the last usable width, so reopening never starts at the minimum.
@@ -45,11 +41,11 @@ export function SidebarResizer(_props: {
       class="sidebar-resizer window-no-drag"
       style={_props.style}
       tabindex={0}
-      aria-label={attributeValue(translationDictionary()["Resize sidebar"])}
+      aria-label={translationDictionary()["Resize sidebar"]}
       aria-orientation="vertical"
-      aria-valuenow={attributeValue(_props.width)}
-      aria-valuemin={attributeValue(SIDEBAR_WIDTH.min)}
-      aria-valuemax={attributeValue(SIDEBAR_WIDTH.max)}
+      aria-valuenow={_props.width}
+      aria-valuemin={SIDEBAR_WIDTH.min}
+      aria-valuemax={SIDEBAR_WIDTH.max}
       data-dragging={attributeValue(dragging())}
       data-collapsing={attributeValue(
         dragging() && _props.width <= SIDEBAR_WIDTH.min,
@@ -59,7 +55,7 @@ export function SidebarResizer(_props: {
         event.preventDefault();
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = {
+        drag = {
           start: event.clientX,
           width: _props.width,
           last: _props.width,
@@ -67,7 +63,7 @@ export function SidebarResizer(_props: {
         setDragging(true);
       }}
       onPointerMove={(event) => {
-        const current = drag.current;
+        const current = drag;
         if (!current) return;
         current.last = current.width + event.clientX - current.start;
         _props.onResize(clampSidebarWidth(current.last));

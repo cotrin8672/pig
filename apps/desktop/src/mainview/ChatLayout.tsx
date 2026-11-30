@@ -1,12 +1,11 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
-  createEffect,
   createMemo,
   createSignal,
   merge,
   onCleanup,
+  onSettled,
   Show,
-  untrack,
 } from "solid-js";
 import { filterModels } from "../shared/models";
 import { projectLabel } from "../shared/projects";
@@ -40,18 +39,14 @@ export function ChatLayout(_props: {
   );
   const translationDictionary = useTranslationDictionary();
   const { width, setWidth } = useChatWidth();
-  const thread = {
-    current: null,
-  } as {
-    current: HTMLElement | null;
-  };
+  let thread: HTMLElement | null = null;
   let releaseShell: (() => void) | undefined;
   let threadTarget: { current: HTMLElement | null } | undefined;
   onCleanup(() => {
     releaseShell?.();
-    const element = thread.current;
+    const element = thread;
     if (threadTarget?.current === element) threadTarget.current = null;
-    thread.current = null;
+    thread = null;
   });
   const measureThread = {
     current: undefined,
@@ -59,64 +54,61 @@ export function ChatLayout(_props: {
     current: (() => void) | undefined;
   };
   const [awayFromBottom, setAwayFromBottom] = createSignal(false);
-  createEffect(
-    () => [],
-    () => {
-      const element = thread.current;
-      const content = element?.firstElementChild;
-      if (!element || !content) return;
-      // The baseline comes from the observer's first callback, delivered before
-      // paint: reading it here would force a second layout of a freshly mounted chat.
-      let previous:
-        | {
-            scrollHeight: number;
-            clientHeight: number;
-            clientWidth: number;
-            atBottom: boolean;
-          }
-        | undefined;
-      const measure = () => {
-        const scrollTop = element.scrollTop;
-        const next = {
-          scrollHeight: element.scrollHeight,
-          clientHeight: element.clientHeight,
-          clientWidth: element.clientWidth,
-        };
-        const before = previous;
-        const viewportChanged =
-          before &&
-          (before.clientHeight !== next.clientHeight ||
-            before.clientWidth !== next.clientWidth);
-        if (
-          before &&
-          (viewportChanged || before.scrollHeight !== next.scrollHeight)
-        ) {
-          // Changing the viewport may clamp scrollTop before the event arrives.
-          const wasAtBottom =
-            (viewportChanged && before.atBottom) ||
-            isThreadAtBottom({
-              ...before,
-              scrollTop,
-            });
-          _props.onContentResize?.(wasAtBottom);
+  onSettled(() => {
+    const element = thread;
+    const content = element?.firstElementChild;
+    if (!element || !content) return;
+    // The baseline comes from the observer's first callback, delivered before
+    // paint: reading it here would force a second layout of a freshly mounted chat.
+    let previous:
+      | {
+          scrollHeight: number;
+          clientHeight: number;
+          clientWidth: number;
+          atBottom: boolean;
         }
-        const atBottom = isThreadAtBottom(element);
-        previous = {
-          ...next,
-          atBottom,
-        };
-        setAwayFromBottom(!atBottom);
+      | undefined;
+    const measure = () => {
+      const scrollTop = element.scrollTop;
+      const next = {
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        clientWidth: element.clientWidth,
       };
-      measureThread.current = measure;
-      const observer = new ResizeObserver(measure);
-      observer.observe(element);
-      observer.observe(content);
-      return () => {
-        measureThread.current = undefined;
-        observer.disconnect();
+      const before = previous;
+      const viewportChanged =
+        before &&
+        (before.clientHeight !== next.clientHeight ||
+          before.clientWidth !== next.clientWidth);
+      if (
+        before &&
+        (viewportChanged || before.scrollHeight !== next.scrollHeight)
+      ) {
+        // Changing the viewport may clamp scrollTop before the event arrives.
+        const wasAtBottom =
+          (viewportChanged && before.atBottom) ||
+          isThreadAtBottom({
+            ...before,
+            scrollTop,
+          });
+        _props.onContentResize?.(wasAtBottom);
+      }
+      const atBottom = isThreadAtBottom(element);
+      previous = {
+        ...next,
+        atBottom,
       };
-    },
-  );
+      setAwayFromBottom(!atBottom);
+    };
+    measureThread.current = measure;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(content);
+    return () => {
+      measureThread.current = undefined;
+      observer.disconnect();
+    };
+  });
   return (
     <div class="session-layout">
       <div
@@ -133,13 +125,13 @@ export function ChatLayout(_props: {
         <ChatWidthHandles width={width()} onChange={setWidth} />
         <section
           ref={(element) => {
-            thread.current = element;
+            thread = element;
             threadTarget = _props.threadRef;
             const target = threadTarget;
             if (target) target.current = element;
           }}
           class="thread-scroll"
-          aria-label={attributeValue(translationDictionary().Chats)}
+          aria-label={translationDictionary().Chats}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll region must support keyboard paging after removal of the manual load button.
           tabindex={0}
           onScroll={(event) => {
@@ -156,11 +148,9 @@ export function ChatLayout(_props: {
           <button
             type="button"
             class="thread-scroll-to-bottom"
-            aria-label={attributeValue(
-              translationDictionary()["Scroll to bottom"],
-            )}
+            aria-label={translationDictionary()["Scroll to bottom"]}
             onClick={() => {
-              const element = thread.current;
+              const element = thread;
               if (!element) return;
               _props.onJumpToBottom?.();
               element.scrollTop = element.scrollHeight;
@@ -210,9 +200,7 @@ export function ChatEmpty(_props2: {
         {(projectName) => (
           <p
             class="muted chat-empty-project"
-            aria-description={attributeValue(
-              translationDictionary().workingIn(projectName()),
-            )}
+            aria-description={translationDictionary().workingIn(projectName())}
           >
             {_props2.remoteHost ? (
               <RemoteFolderIcon host={_props2.remoteHost} size={14} />

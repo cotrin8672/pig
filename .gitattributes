@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+# Unified diff context preserves upstream tab indentation.
+*.patch whitespace=-space-before-tab

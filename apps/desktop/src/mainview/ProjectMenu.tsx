@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
 import type { ProjectFlags } from "../shared/projects";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import {
   Archive,
@@ -174,11 +173,11 @@ export function ProjectMenu(_props: {
           <ConfirmButton
             role="menuitem"
             class="session-menu-delete"
-            aria-description={attributeValue(
+            aria-description={
               translationDictionary()[
                 "Only removes this project from pig’s list. Files on disk and its chats are NOT deleted."
-              ],
-            )}
+              ]
+            }
             onConfirm={() => {
               close();
               void remove();

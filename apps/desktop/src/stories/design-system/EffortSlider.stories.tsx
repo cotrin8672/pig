@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { EffortSlider } from "../../mainview/EffortSlider";
 import type { Effort } from "../../shared/rpc-schema";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";

@@ -1,6 +1,6 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
-  Accessor,
+  type Accessor,
   createContext,
   createEffect,
   createMemo,
@@ -102,7 +102,7 @@ export function LazyDetails(_props2: {
   return (
     <details
       class={_props2.class}
-      data-disclosure={attributeValue(_props2.name)}
+      data-disclosure={_props2.name}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
       onToggle={(event) => {

@@ -1,4 +1,4 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, For, omit } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 /** @jsxImportSource @solidjs/web */
@@ -28,23 +28,18 @@ export function SegmentedControl<T extends string | boolean>(
   ),
 ) {
   const name = omit(_props, "options", "value", "onChange", "class");
-  const root = {
-    current: null,
-  } as {
-    current: HTMLFieldSetElement | null;
-  };
+  let root: HTMLFieldSetElement | null = null;
   const placed = {
     current: false,
   };
   // One highlight layer slides to the pressed option instead of reappearing.
   // Only a selection change slides; the first placement and resizes jump.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the selection changes.
   createEffect(
     createMemo(() => [_props.value], {
       equals: shallow,
     }),
     () => {
-      const field = root.current;
+      const field = root;
       if (!field) return;
       const place = (slide: boolean) => {
         const on = field.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -71,28 +66,26 @@ export function SegmentedControl<T extends string | boolean>(
   return (
     <fieldset
       {...name}
-      ref={(_element) => (root.current = _element)}
+      ref={(_element) => (root = _element)}
       class={
         _props.class ? `segmented-control ${_props.class}` : "segmented-control"
       }
     >
-      {
-        <For each={_props.options} keyed={(option) => String(option.value)}>
-          {(_item, _index) => (
-            <button
-              id={_item().id}
-              type="button"
-              aria-pressed={attributeValue(_item().value === _props.value)}
-              disabled={_item().disabled}
-              onClick={() =>
-                _item().value !== _props.value && _props.onChange(_item().value)
-              }
-            >
-              {_item().label}
-            </button>
-          )}
-        </For>
-      }
+      <For each={_props.options} keyed={(option) => String(option.value)}>
+        {(_item, _index) => (
+          <button
+            id={_item().id}
+            type="button"
+            aria-pressed={attributeValue(_item().value === _props.value)}
+            disabled={_item().disabled}
+            onClick={() =>
+              _item().value !== _props.value && _props.onChange(_item().value)
+            }
+          >
+            {_item().label}
+          </button>
+        )}
+      </For>
     </fieldset>
   );
 }

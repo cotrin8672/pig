@@ -2,7 +2,6 @@
 
 import { createEffect, createMemo } from "solid-js";
 import { WIDGET_MAX_BYTES } from "../shared/widget";
-import { attributeValue } from "./element-attributes";
 import { SIZE_MESSAGE } from "./widget-frame";
 export type McpWidgetData = {
   args: unknown;
@@ -35,15 +34,11 @@ export function InteractiveWidgetFrame(_props: {
   onUnavailable: () => void;
   mcp?: McpWidgetData;
 }) {
-  const frame = {
-    current: null,
-  } as {
-    current: HTMLIFrameElement | null;
-  };
+  let frame: HTMLIFrameElement | null = null;
   createEffect(
     createMemo(() => _props.html),
     (html) => {
-      const element = frame.current;
+      const element = frame;
       if (!element || !html) return;
       let phase: "shell" | "document" | "initialize" | "ready" = "shell";
       const send = (message: object) =>
@@ -156,8 +151,8 @@ export function InteractiveWidgetFrame(_props: {
   return (
     // biome-ignore lint/a11y/useIframeTitle: Named via aria-label; native title tooltips are banned (lint:ui).
     <iframe
-      ref={(_element) => (frame.current = _element)}
-      aria-label={attributeValue(_props.label)}
+      ref={(_element) => (frame = _element)}
+      aria-label={_props.label}
       sandbox="allow-scripts"
     />
   );

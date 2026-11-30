@@ -12,8 +12,6 @@ import {
   useContext,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { Keycap } from "./primitives/Keycap";
 
 /**
@@ -78,11 +76,9 @@ function Keys(_props: { keys?: string[] }) {
     <>
       {!_props.keys ? null : (
         <span class="tooltip-keys">
-          {
-            <For each={_props.keys} keyed={(key) => key}>
-              {(_item, _index) => <Keycap>{_item()}</Keycap>}
-            </For>
-          }
+          <For each={_props.keys} keyed={(key) => key}>
+            {(_item, _index) => <Keycap>{_item()}</Keycap>}
+          </For>
         </span>
       )}
     </>
@@ -114,16 +110,14 @@ export function TooltipBody(_props2: { content: TipContent }) {
           {_value().code && <code class="tooltip-code">{_value().code}</code>}
           {_value().rows && (
             <dl class="tooltip-rows">
-              {
-                <For each={_value().rows} keyed={([key, value]) => key}>
-                  {(_item2, _index2) => (
-                    <div>
-                      <dt>{_item2()[0]}</dt>
-                      <dd>{_item2()[1]}</dd>
-                    </div>
-                  )}
-                </For>
-              }
+              <For each={_value().rows} keyed={([key, value]) => key}>
+                {(_item2, _index2) => (
+                  <div>
+                    <dt>{_item2()[0]}</dt>
+                    <dd>{_item2()[1]}</dd>
+                  </div>
+                )}
+              </For>
             </dl>
           )}
           <Show when={action()}>
@@ -368,7 +362,7 @@ export function useTooltip() {
   return (source: Source) =>
     layer()
       ? {
-          "data-tooltip-anchor": attributeValue(""),
+          "data-tooltip-anchor": "",
           onPointerEnter: (
             event: PointerEvent & {
               currentTarget: HTMLElement;

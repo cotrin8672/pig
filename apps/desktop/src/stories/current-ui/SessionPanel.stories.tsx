@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@pig/storybook-solid";
 import { createMemo, createSignal, For } from "solid-js";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "../../mainview/primitives/Button";
 import { SessionPanel } from "../../mainview/SessionPanel";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";

@@ -1,18 +1,14 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { ImageGallery } from "./ImageGallery";
 import { FileIcon } from "./primitives/FileIcon";
 import { rpc } from "./rpc";
 export function SentAttachments(_props: { paths: string[] }) {
   return (
     <div class="sent-attachments">
-      {
-        <For each={_props.paths} keyed={(path) => path}>
-          {(_item, _index) => <SentAttachment path={_item()} />}
-        </For>
-      }
+      <For each={_props.paths} keyed={(path) => path}>
+        {(_item, _index) => <SentAttachment path={_item()} />}
+      </For>
     </div>
   );
 }
@@ -51,10 +47,7 @@ function SentAttachment(_props2: { path: string }) {
     <Show
       when={src()}
       fallback={
-        <div
-          class="sent-attachment"
-          aria-description={attributeValue(_props2.path)}
-        >
+        <div class="sent-attachment" aria-description={_props2.path}>
           <FileIcon name={name()} size={24} />
           <span>{name()}</span>
         </div>

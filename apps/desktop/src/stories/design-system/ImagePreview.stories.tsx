@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import icon from "../../../assets/icon.png";
 import iconVector from "../../../assets/icon.svg";
 import { ImagePreview } from "../../mainview/ImageGallery";

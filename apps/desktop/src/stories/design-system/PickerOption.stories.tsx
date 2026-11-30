@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 
-import type { Meta } from "@pig/storybook-solid";
 import { createSignal } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { Laptop, Monitor } from "../../mainview/lucide";
 import { PickerOption } from "../../mainview/patterns/PickerOption";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";

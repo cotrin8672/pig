@@ -5,7 +5,6 @@ import { Dynamic } from "@solidjs/web";
 import { createMemo } from "solid-js";
 import type { TranscriptRecord } from "../shared/transcript";
 import { ChatContent } from "./ChatContent";
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { FoldVertical, LoaderCircle } from "./lucide";
 import { Markdown } from "./MessageContent";
@@ -19,12 +18,12 @@ export function BuiltinCompaction(_props: ChatRendererProps<"compaction">) {
   return (
     <section
       class="compaction-card"
-      data-active={attributeValue(_props.data.active ? "" : undefined)}
-      aria-label={attributeValue(
+      data-active={_props.data.active ? "" : undefined}
+      aria-label={
         _props.data.active
           ? translationDictionary().compactionWorking
-          : translationDictionary().compactionDone,
-      )}
+          : translationDictionary().compactionDone
+      }
     >
       <div class="compaction-heading" role="status">
         <Dynamic component={Icon()} size={16} aria-hidden="true" />

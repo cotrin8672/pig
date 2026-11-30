@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import type { Meta } from "@pig/storybook-solid";
+import type { Meta } from "storybook-solidjs-vite";
 import { ErrorAlert } from "../../mainview/patterns/ErrorAlert";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

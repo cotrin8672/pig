@@ -32,7 +32,7 @@ function Reset(_props: { onClick: () => void }) {
     <button
       type="button"
       class="model-setting-reset"
-      aria-label={attributeValue(translationDictionary()["Reset to default"])}
+      aria-label={translationDictionary()["Reset to default"]}
       onClick={() => _props.onClick()}
     >
       <RotateCcw size={12} />
@@ -55,19 +55,17 @@ function TokenField(_props2: {
         )}
       </legend>
       <div class="model-setting-chips">
-        {
-          <For each={_props2.presets} keyed={(preset) => preset}>
-            {(_item, _index) => (
-              <button
-                type="button"
-                aria-pressed={attributeValue(_props2.value === _item())}
-                onClick={() => _props2.onChange(_item())}
-              >
-                {formatTokens(_item())}
-              </button>
-            )}
-          </For>
-        }
+        <For each={_props2.presets} keyed={(preset) => preset}>
+          {(_item, _index) => (
+            <button
+              type="button"
+              aria-pressed={attributeValue(_props2.value === _item())}
+              onClick={() => _props2.onChange(_item())}
+            >
+              {formatTokens(_item())}
+            </button>
+          )}
+        </For>
       </div>
       <For each={[_props2.value]}>
         {(initial) => (
@@ -75,7 +73,7 @@ function TokenField(_props2: {
             type="number"
             min={1}
             step={1}
-            aria-label={attributeValue(_props2.label)}
+            aria-label={_props2.label}
             ref={(input) => {
               if (initial !== undefined) input.defaultValue = String(initial);
             }}
@@ -272,13 +270,11 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
             )}
           </legend>
           <div class="model-setting-chips">
-            {
-              <For each={effortLevels()} keyed={(level) => level}>
-                {(_item2, _index2) => (
-                  <Chip variant="tag">{effortLabels[_item2()]}</Chip>
-                )}
-              </For>
-            }
+            <For each={effortLevels()} keyed={(level) => level}>
+              {(_item2, _index2) => (
+                <Chip variant="tag">{effortLabels[_item2()]}</Chip>
+              )}
+            </For>
           </div>
         </fieldset>
       )}

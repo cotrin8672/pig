@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
 import { createSignal, merge, onSettled } from "solid-js";
-import { attributeValue } from "../element-attributes";
 import { TextField } from "../primitives/TextField";
 import "./inline-rename.css";
 
@@ -44,7 +43,7 @@ export function InlineRename(_props: {
   return (
     <TextField
       class="inline-rename"
-      aria-label={attributeValue(_props.label)}
+      aria-label={_props.label}
       placeholder={_props.placeholder}
       value={draft()}
       maxlength={512}

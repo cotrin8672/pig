@@ -1,5 +1,5 @@
-import type { Meta } from "@pig/storybook-solid";
 import { createEffect, createSignal, onCleanup } from "solid-js";
+import type { Meta } from "storybook-solidjs-vite";
 import { ModelPicker } from "../../mainview/ModelPicker";
 import { useStore } from "../../mainview/store";
 import { TooltipLayer } from "../../mainview/Tooltip";

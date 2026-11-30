@@ -79,32 +79,30 @@ export function ShellCommandTips(_props: { phase: ShellPhase }) {
   const translationDictionary = useTranslationDictionary();
   return (
     <div class="sct-grid">
-      {
-        <For each={samples} keyed={(sample) => sample.shell}>
-          {(_item, _index) => (
-            <div class="sct-case">
-              <div class="sct-chat">
-                <ToolBlock {...toolData(_item(), _props.phase)} />
-              </div>
-              <div class={`${tooltipClass("detail")} sct-tip`}>
-                <TooltipBody
-                  content={shellTip(translationDictionary(), {
-                    command: _item().command,
-                    language: _item().shell,
-                    status: _props.phase,
-                    exitCode:
-                      _props.phase === "error" ? _item().exitCode : undefined,
-                    seconds:
-                      _props.phase === "running" ? undefined : _item().seconds,
-                    timeout: _item().timeout,
-                    lines: _item().output.split("\n").length,
-                  })}
-                />
-              </div>
+      <For each={samples} keyed={(sample) => sample.shell}>
+        {(_item, _index) => (
+          <div class="sct-case">
+            <div class="sct-chat">
+              <ToolBlock {...toolData(_item(), _props.phase)} />
             </div>
-          )}
-        </For>
-      }
+            <div class={`${tooltipClass("detail")} sct-tip`}>
+              <TooltipBody
+                content={shellTip(translationDictionary(), {
+                  command: _item().command,
+                  language: _item().shell,
+                  status: _props.phase,
+                  exitCode:
+                    _props.phase === "error" ? _item().exitCode : undefined,
+                  seconds:
+                    _props.phase === "running" ? undefined : _item().seconds,
+                  timeout: _item().timeout,
+                  lines: _item().output.split("\n").length,
+                })}
+              />
+            </div>
+          </div>
+        )}
+      </For>
     </div>
   );
 }

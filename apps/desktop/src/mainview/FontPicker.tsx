@@ -21,16 +21,8 @@ export function FontPicker(_props: {
   const translationDictionary = useTranslationDictionary();
   const { ref, element, close } = usePicker();
   const id = createUniqueId();
-  const search = {
-    current: null,
-  } as {
-    current: HTMLInputElement | null;
-  };
-  const list = {
-    current: null,
-  } as {
-    current: HTMLDivElement | null;
-  };
+  let search: HTMLInputElement | null = null;
+  let list: HTMLDivElement | null = null;
   const [query, setQuery] = createSignal("");
   const [active, setActive] = createSignal(0);
   const [open, setOpen] = createSignal(false);
@@ -49,7 +41,7 @@ export function FontPicker(_props: {
       const _current = open(),
         _current2 = active();
       if (_current)
-        list.current?.children[_current2]?.scrollIntoView({
+        list?.children[_current2]?.scrollIntoView({
           block: "nearest",
         });
     },
@@ -75,15 +67,13 @@ export function FontPicker(_props: {
         if (isOpen) {
           setQuery("");
           setActive(Math.max(0, ["", ..._props.fonts].indexOf(_props.value)));
-          search.current?.focus();
+          search?.focus();
         }
       }}
     >
       <summary
         class="picker-trigger"
-        aria-label={attributeValue(
-          `${_props.label}: ${_props.value || translationDictionary()["System default"]}`,
-        )}
+        aria-label={`${_props.label}: ${_props.value || translationDictionary()["System default"]}`}
       >
         <span>{_props.value || translationDictionary()["System default"]}</span>
         <ChevronDown size={14} aria-hidden="true" />
@@ -92,19 +82,17 @@ export function FontPicker(_props: {
         <SearchField
           variant="inline"
           class="font-picker-search"
-          ref={(_element) => (search.current = _element)}
+          ref={(_element) => (search = _element)}
           type="search"
           role="combobox"
-          aria-label={attributeValue(
-            `${_props.label}: ${translationDictionary()["Search fonts"]}`,
-          )}
+          aria-label={`${_props.label}: ${translationDictionary()["Search fonts"]}`}
           placeholder={translationDictionary()["Search fonts"]}
           aria-expanded={attributeValue(open())}
-          aria-controls={attributeValue(id)}
+          aria-controls={id}
           aria-autocomplete="list"
-          aria-activedescendant={attributeValue(
-            options()[active()] !== undefined ? `${id}-${active()}` : undefined,
-          )}
+          aria-activedescendant={
+            options()[active()] !== undefined ? `${id}-${active()}` : undefined
+          }
           value={query()}
           onInput={(event) => {
             setQuery(event.currentTarget.value);
@@ -129,33 +117,31 @@ export function FontPicker(_props: {
         />
         <div
           id={id}
-          ref={(_element2) => (list.current = _element2)}
+          ref={(_element2) => (list = _element2)}
           role="listbox"
-          aria-label={attributeValue(_props.label)}
+          aria-label={_props.label}
           class="font-picker-list"
         >
-          {
-            <For each={options()} keyed={(family) => family}>
-              {(_item, _index) => (
-                <button
-                  id={`${id}-${_index()}`}
-                  type="button"
-                  role="option"
-                  tabindex={-1}
-                  aria-selected={attributeValue(_item() === _props.value)}
-                  data-active={attributeValue(_index() === active())}
-                  onClick={() => select(_item())}
-                >
-                  <span>
-                    {_item() || translationDictionary()["System default"]}
-                  </span>
-                  {_item() === _props.value && (
-                    <Check size={14} aria-hidden="true" />
-                  )}
-                </button>
-              )}
-            </For>
-          }
+          <For each={options()} keyed={(family) => family}>
+            {(_item, _index) => (
+              <button
+                id={`${id}-${_index()}`}
+                type="button"
+                role="option"
+                tabindex={-1}
+                aria-selected={attributeValue(_item() === _props.value)}
+                data-active={attributeValue(_index() === active())}
+                onClick={() => select(_item())}
+              >
+                <span>
+                  {_item() || translationDictionary()["System default"]}
+                </span>
+                {_item() === _props.value && (
+                  <Check size={14} aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </For>
         </div>
         {options().length === 0 && (
           <p class="settings-empty" role="status">

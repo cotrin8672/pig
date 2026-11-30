@@ -1,0 +1,30 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -41,6 +41,16 @@
+       "browser": "./dist/esm/lucide-solid.mjs",
+       "require": "./dist/cjs/lucide-solid.js"
+     },
++    "./Icon": {
++      "types": {
++        "import": "./dist/types/Icon.d.mts",
++        "default": "./dist/types/Icon.d.ts"
++      },
++      "solid": "./dist/source/Icon.jsx",
++      "bun": "./dist/source/Icon.jsx",
++      "import": "./dist/source/Icon.jsx",
++      "require": "./dist/cjs/Icon.js"
++    },
+     "./icons": {
+       "types": {
+         "import": "./dist/types/lucide-solid.d.mts",
+diff --git a/dist/source/Icon.jsx b/dist/source/Icon.jsx
+--- a/dist/source/Icon.jsx
++++ b/dist/source/Icon.jsx
+@@ -142,1 +142,1 @@
+-      className: mergeClasses("lucide-icon", globalProps.class, props.class),
++      className: mergeClasses(globalProps.class, props.class),
+@@ -155,2 +155,3 @@
+       </For>
++      {props.children}
+     </svg>;

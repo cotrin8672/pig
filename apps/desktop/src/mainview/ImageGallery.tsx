@@ -61,28 +61,23 @@ export function BuiltinImageGallery(_props2: ChatRendererProps<"image">) {
           />
           {sources().length > 1 && (
             <span class="image-thumbnails">
-              {
-                <For each={sources()} keyed={false}>
-                  {(_item, _index) => (
-                    <button
-                      // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
-                      type="button"
-                      class="image-thumb"
-                      aria-label={attributeValue(
-                        translationDictionary().imageN(
-                          _index + 1,
-                          sources().length,
-                        ),
-                      )}
-                      aria-current={attributeValue(_index === index())}
-                      onClick={() => setCurrent(_index)}
-                      onContextMenu={(e) => openImageMenu(e, _item())}
-                    >
-                      <img src={_item()} alt="" loading="lazy" />
-                    </button>
-                  )}
-                </For>
-              }
+              <For each={sources()} keyed={false}>
+                {(_item, _index) => (
+                  <button
+                    type="button"
+                    class="image-thumb"
+                    aria-label={translationDictionary().imageN(
+                      _index + 1,
+                      sources().length,
+                    )}
+                    aria-current={attributeValue(_index === index())}
+                    onClick={() => setCurrent(_index)}
+                    onContextMenu={(e) => openImageMenu(e, _item())}
+                  >
+                    <img src={_item()} alt="" loading="lazy" />
+                  </button>
+                )}
+              </For>
             </span>
           )}
         </span>
@@ -130,11 +125,11 @@ export function ImagePreview(_props3: {
             type="button"
             class="image-preview"
             ref={(_element) => (trigger.current = _element)}
-            aria-label={attributeValue(
+            aria-label={
               _props3.alt
                 ? `${translationDictionary()["Open image"]}: ${_props3.alt}`
-                : translationDictionary()["Open image"],
-            )}
+                : translationDictionary()["Open image"]
+            }
             onClick={open}
             onContextMenu={(e) => {
               const source = src();
@@ -149,32 +144,30 @@ export function ImagePreview(_props3: {
           </button>
           {viewing() && (
             <Portal mount={document.body}>
-              {
-                <ImageViewer
-                  sources={_props3.sources}
-                  start={index()}
-                  alt={_props3.alt}
-                  onClose={(last) => {
-                    if (disposed) return;
-                    const target = trigger.current;
-                    _props3.onViewed?.(last);
-                    if (disposed) return;
-                    setViewing(false);
-                    if (focusFrame !== undefined)
-                      cancelAnimationFrame(focusFrame);
-                    focusFrame = requestAnimationFrame(() => {
-                      focusFrame = undefined;
-                      if (
-                        !disposed &&
-                        !viewing() &&
-                        target?.isConnected &&
-                        trigger.current === target
-                      )
-                        target.focus();
-                    });
-                  }}
-                />
-              }
+              <ImageViewer
+                sources={_props3.sources}
+                start={index()}
+                alt={_props3.alt}
+                onClose={(last) => {
+                  if (disposed) return;
+                  const target = trigger.current;
+                  _props3.onViewed?.(last);
+                  if (disposed) return;
+                  setViewing(false);
+                  if (focusFrame !== undefined)
+                    cancelAnimationFrame(focusFrame);
+                  focusFrame = requestAnimationFrame(() => {
+                    focusFrame = undefined;
+                    if (
+                      !disposed &&
+                      !viewing() &&
+                      target?.isConnected &&
+                      trigger.current === target
+                    )
+                      target.focus();
+                  });
+                }}
+              />
             </Portal>
           )}
         </>
@@ -259,7 +252,7 @@ export function ImageViewer(_props4: {
     <dialog
       ref={(_element2) => (dialog.current = _element2)}
       class="image-viewer window-no-drag"
-      aria-label={attributeValue(caption())}
+      aria-label={caption()}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -281,23 +274,21 @@ export function ImageViewer(_props4: {
         <strong>{caption()}</strong>
         <button
           type="button"
-          aria-label={attributeValue(translationDictionary()["Copy image"])}
+          aria-label={translationDictionary()["Copy image"]}
           onClick={copy}
         >
           {copied() === src() ? <Check size={18} /> : <Copy size={18} />}
         </button>
         <button
           type="button"
-          aria-label={attributeValue(translationDictionary()["Save image"])}
+          aria-label={translationDictionary()["Save image"]}
           onClick={save}
         >
           <Download size={18} />
         </button>
         <button
           type="button"
-          aria-label={attributeValue(
-            translationDictionary()["Close image viewer"],
-          )}
+          aria-label={translationDictionary()["Close image viewer"]}
           onClick={close}
         >
           <X size={18} />
@@ -306,30 +297,25 @@ export function ImageViewer(_props4: {
       <div class="image-viewer-body">
         {multiple() && (
           <div class="image-viewer-thumbs">
-            {
-              <For each={_props4.sources} keyed={false}>
-                {(_item2, _index2) => (
-                  <button
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Message images are immutable and ordered.
-                    type="button"
-                    class="image-thumb"
-                    aria-label={attributeValue(
-                      translationDictionary().imageN(
-                        _index2 + 1,
-                        _props4.sources.length,
-                      ),
-                    )}
-                    aria-current={attributeValue(_index2 === index())}
-                    onClick={() => {
-                      setIndex(_index2);
-                      setActualSize(false);
-                    }}
-                  >
-                    <img src={_item2()} alt="" />
-                  </button>
-                )}
-              </For>
-            }
+            <For each={_props4.sources} keyed={false}>
+              {(_item2, _index2) => (
+                <button
+                  type="button"
+                  class="image-thumb"
+                  aria-label={translationDictionary().imageN(
+                    _index2 + 1,
+                    _props4.sources.length,
+                  )}
+                  aria-current={attributeValue(_index2 === index())}
+                  onClick={() => {
+                    setIndex(_index2);
+                    setActualSize(false);
+                  }}
+                >
+                  <img src={_item2()} alt="" />
+                </button>
+              )}
+            </For>
           </div>
         )}
         <div class="image-viewer-viewport">
@@ -338,9 +324,7 @@ export function ImageViewer(_props4: {
             class="image-viewer-zoom"
             data-actual={attributeValue(actualSize())}
             aria-pressed={attributeValue(actualSize())}
-            aria-label={attributeValue(
-              translationDictionary()["Toggle actual size"],
-            )}
+            aria-label={translationDictionary()["Toggle actual size"]}
             onClick={() => setActualSize((value) => !value)}
             onContextMenu={(e) => {
               const source = src();
@@ -358,9 +342,7 @@ export function ImageViewer(_props4: {
         <footer class="image-viewer-footer">
           <button
             type="button"
-            aria-label={attributeValue(
-              translationDictionary()["Previous image"],
-            )}
+            aria-label={translationDictionary()["Previous image"]}
             onClick={() => go(-1)}
           >
             <ChevronLeft size={18} />
@@ -370,7 +352,7 @@ export function ImageViewer(_props4: {
           </output>
           <button
             type="button"
-            aria-label={attributeValue(translationDictionary()["Next image"])}
+            aria-label={translationDictionary()["Next image"]}
             onClick={() => go(1)}
           >
             <ChevronRight size={18} />

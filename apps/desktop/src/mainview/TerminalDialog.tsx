@@ -267,9 +267,7 @@ function TerminalModal(props: TerminalDialogProps) {
       ref={setDialog}
       data-terminal-ui="true"
       class="terminal-dialog window-no-drag"
-      aria-label={attributeValue(
-        props.request.title ?? translationDictionary().Extension,
-      )}
+      aria-label={props.request.title ?? translationDictionary().Extension}
       aria-modal={attributeValue(props.modal ?? true)}
       onCancel={(event) => event.preventDefault()}
       onKeyDown={(event) => event.stopPropagation()}
@@ -281,7 +279,7 @@ function TerminalModal(props: TerminalDialogProps) {
         </strong>
         <button
           type="button"
-          aria-label={attributeValue(translationDictionary().Close)}
+          aria-label={translationDictionary().Close}
           onClick={() => {
             const { sessionId, epoch, uiId } = props.request,
               client = connection.current,

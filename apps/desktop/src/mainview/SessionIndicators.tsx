@@ -5,8 +5,6 @@ import type { SessionAddress } from "../shared/runtime-contract";
 import { ComposerCountButton } from "./ComposerCountButton";
 import { useComposerTray } from "./ComposerTray";
 import { addressKey } from "./chat-snapshot";
-/** @jsxImportSource @solidjs/web */
-import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { AppWindow, type LucideIcon, Tag } from "./lucide";
 import { useStore } from "./store";
@@ -41,23 +39,20 @@ export function SessionIndicators(_props: { address: SessionAddress }) {
         }));
         return (
           <div class="session-indicators">
-            {
-              <For each={sections()} keyed={(key) => key}>
-                {(_item, _index) => (
-                  <ComposerCountButton
-                    {...trigger(_item())}
-                    icon={icons[_item()]}
-                    count={count(status(), _item())}
-                    aria-label={attributeValue(
-                      translationDictionary().sessionIndicator(
-                        labels()[_item()],
-                        count(status(), _item()),
-                      ),
-                    )}
-                  />
-                )}
-              </For>
-            }
+            <For each={sections()} keyed={(key) => key}>
+              {(_item, _index) => (
+                <ComposerCountButton
+                  {...trigger(_item())}
+                  icon={icons[_item()]}
+                  count={count(status(), _item())}
+                  aria-label={translationDictionary().sessionIndicator(
+                    labels()[_item()],
+                    count(status(), _item()),
+                  )}
+                />
+              )}
+            </For>
+
             <Panel
               class="session-indicator-panel"
               aria-label={labels()[shown() ?? sections()[0]]}

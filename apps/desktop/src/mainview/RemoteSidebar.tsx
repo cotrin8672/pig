@@ -1,4 +1,10 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+} from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { PairingHost } from "../shared/pairing";
 import type { RemoteChatItem, RemoteProject } from "../shared/remote-workspace";
@@ -41,16 +47,12 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
   const alive = {
     current: false,
   };
-  createEffect(
-    () => [],
-    () => {
-      alive.current = true;
-      return () => {
-        alive.current = false;
-      };
-    },
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: retry reloads the same page after failure or new chat creation.
+  onSettled(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  });
   createEffect(
     createMemo(
       () => [_props.host.id, _props.project.id, expanded(), offset(), retry()],
@@ -142,9 +144,7 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
         </button>
         <IconButton
           disabled={opening() || _props.host.online === false}
-          aria-label={attributeValue(
-            `${_props.host.name}の${_props.project.name}で新しいチャット`,
-          )}
+          aria-label={`${_props.host.name}の${_props.project.name}で新しいチャット`}
           onClick={() => {
             ++openSequence;
             openRemoteDraft({
@@ -159,18 +159,17 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
       </div>
       {expanded() && (
         <div class="project-threads">
-          {
-            <For each={rows()} keyed={(c) => c.chat}>
-              {(_item, _index) => (
-                <ChatListRow
-                  label={_item().title || "無題"}
-                  active={activeChat() === _item().chat}
-                  disabled={opening()}
-                  onClick={() => void open(_item())}
-                />
-              )}
-            </For>
-          }
+          <For each={rows()} keyed={(c) => c.chat}>
+            {(_item, _index) => (
+              <ChatListRow
+                label={_item().title || "無題"}
+                active={activeChat() === _item().chat}
+                disabled={opening()}
+                onClick={() => void open(_item())}
+              />
+            )}
+          </For>
+
           {busy() ? (
             <p class="sidebar-empty">読み込み中…</p>
           ) : error() ? (
@@ -192,76 +191,69 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
 export function RemoteSidebar() {
   const hosts = useStore((s) => s.remoteHosts);
   const [picker, setPicker] = createSignal<string>();
-  createEffect(
-    () => [],
-    () => {
-      let active = true,
-        revision = 0;
-      const load = () => {
-        const ticket = ++revision;
-        void rpc.request.remoteHosts({}).then(
-          (next) => {
-            if (active && ticket === revision)
-              useStore.setState({
-                remoteHosts: next,
-              });
-          },
-          () => {},
-        );
-      };
-      load();
-      const timer = setInterval(load, 30000);
-      window.addEventListener("remote-sidebar-changed", load);
-      return () => {
-        active = false;
-        clearInterval(timer);
-        window.removeEventListener("remote-sidebar-changed", load);
-      };
-    },
-  );
+  onSettled(() => {
+    let active = true,
+      revision = 0;
+    const load = () => {
+      const ticket = ++revision;
+      void rpc.request.remoteHosts({}).then(
+        (next) => {
+          if (active && ticket === revision)
+            useStore.setState({
+              remoteHosts: next,
+            });
+        },
+        () => {},
+      );
+    };
+    load();
+    const timer = setInterval(load, 30000);
+    window.addEventListener("remote-sidebar-changed", load);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("remote-sidebar-changed", load);
+    };
+  });
   return (
     <>
-      {
-        <For each={hosts()} keyed={(h) => h.id}>
-          {(_item3, _index3) => (
-            <section class="sidebar-section">
-              <div class="sidebar-section-heading">
-                <h2>
-                  <RemotePCIcon host={_item3().id} /> {_item3().name}{" "}
-                  {_item3().online === false ? "· オフライン" : ""}
-                </h2>
-                <IconButton
-                  aria-label={attributeValue(
-                    `${_item3().name}からProjectを追加`,
-                  )}
-                  onClick={() => setPicker(_item3().id)}
-                >
-                  <Plus size={14} />
-                </IconButton>
+      <For each={hosts()} keyed={(h) => h.id}>
+        {(_item3, _index3) => (
+          <section class="sidebar-section">
+            <div class="sidebar-section-heading">
+              <h2>
+                <RemotePCIcon host={_item3().id} /> {_item3().name}{" "}
+                {_item3().online === false ? "· オフライン" : ""}
+              </h2>
+              <IconButton
+                aria-label={`${_item3().name}からProjectを追加`}
+                onClick={() => setPicker(_item3().id)}
+              >
+                <Plus size={14} />
+              </IconButton>
+            </div>
+            {_item3().projects?.length ? (
+              <For each={_item3().projects} keyed={(p) => p.id}>
+                {(_item2, _index2) => (
+                  <ProjectChats host={_item3()} project={_item2()} />
+                )}
+              </For>
+            ) : (
+              <Button onClick={() => setPicker(_item3().id)}>
+                Projectを追加…
+              </Button>
+            )}
+            {picker() === _item3().id && (
+              <div class="pairing-motion">
+                <RemoteProjectPicker
+                  host={_item3()}
+                  close={() => setPicker(undefined)}
+                />
               </div>
-              {_item3().projects?.length ? (
-                <For each={_item3().projects} keyed={(p) => p.id}>
-                  {(_item2, _index2) => (
-                    <ProjectChats host={_item3()} project={_item2()} />
-                  )}
-                </For>
-              ) : (
-                <Button onClick={() => setPicker(_item3().id)}>
-                  Projectを追加…
-                </Button>
-              )}
-              {picker() === _item3().id && (
-                <div class="pairing-motion">
-                  <RemoteProjectPicker
-                    host={_item3()}
-                    close={() => setPicker(undefined)}
-                  />
-                </div>
-              )}
-            </section>
-          )}
-        </For>
-      }
+            )}
+          </section>
+        )}
+      </For>
     </>
   );
 }

@@ -212,35 +212,33 @@ export const SessionList = function SessionList(_props: {
         });
         return (
           <>
-            {
-              <For each={startingRows()} keyed={(row) => row.openId}>
-                {(_item, _index) => <StartingRow {..._item()} />}
-              </For>
-            }
-            {
-              <For each={rows()} keyed={(session) => session.id}>
-                {(_item2, _index2) => (
-                  <SessionRow
-                    session={_item2()}
-                    cwd={_props.cwd}
-                    reveal={
-                      !!previousVisibleSessionIds &&
-                      !previousVisibleSessionIds.has(_item2().id)
-                    }
-                  />
-                )}
-              </For>
-            }
+            <For each={startingRows()} keyed={(row) => row.openId}>
+              {(_item, _index) => <StartingRow {..._item()} />}
+            </For>
+
+            <For each={rows()} keyed={(session) => session.id}>
+              {(_item2, _index2) => (
+                <SessionRow
+                  session={_item2()}
+                  cwd={_props.cwd}
+                  reveal={
+                    !!previousVisibleSessionIds &&
+                    !previousVisibleSessionIds.has(_item2().id)
+                  }
+                />
+              )}
+            </For>
+
             {(hasMore() || showingExtra()) && (
               <button
                 type="button"
                 class="thread more-chats"
                 aria-expanded={attributeValue(showingExtra())}
-                aria-label={attributeValue(
+                aria-label={
                   hasMore()
                     ? translationDictionary()["Show older chats"]
-                    : translationDictionary()["Show fewer chats"],
-                )}
+                    : translationDictionary()["Show fewer chats"]
+                }
                 onClick={() => {
                   const showMore = hasMore();
                   if (showMore)
@@ -496,11 +494,11 @@ function SessionRow(_props3: {
           <button
             type="button"
             role="menuitem"
-            aria-description={attributeValue(
+            aria-description={
               translationDictionary()[
                 "Paste in pig outside a text field to open this local link."
-              ],
-            )}
+              ]
+            }
             onClick={() => {
               if (!navigator.clipboard) {
                 showError(translationDictionary()["Clipboard is unavailable."]);
@@ -523,11 +521,11 @@ function SessionRow(_props3: {
           <ConfirmButton
             role="menuitem"
             class="session-menu-delete"
-            aria-description={attributeValue(
+            aria-description={
               translationDictionary()[
                 "This permanently deletes this chat’s local history."
-              ],
-            )}
+              ]
+            }
             onConfirm={() => {
               closeMenu();
               void remove();
@@ -561,10 +559,7 @@ function SessionRow(_props3: {
       }
       trailing={
         flags()?.pinned && (
-          <Pin
-            size={11}
-            aria-label={attributeValue(translationDictionary().Pin)}
-          />
+          <Pin size={11} aria-label={translationDictionary().Pin} />
         )
       }
       editor={

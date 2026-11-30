@@ -1,10 +1,8 @@
 /** @jsxImportSource @solidjs/web */
 
-// biome-ignore-all lint/suspicious/noArrayIndexKey: Graph rows, chain steps and line numbers are positional and may repeat.
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
-import { attributeValue } from "./element-attributes";
 import { CodeText } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
 import {
@@ -195,55 +193,51 @@ function Graph(_props2: {
           <Aperture size={12} aria-hidden="true" />
           <span>{_props2.body.root}</span>
         </span>
-        {
-          <For each={placed()} keyed={false}>
-            {(_item3, _index3) => (
-              <div>
-                {tiered() && (
-                  <span
-                    class="lens-node lens-group"
-                    style={place({
-                      "--lens-y": `${_item3().y}px`,
-                    })}
-                    aria-description={attributeValue(_item3().group.title)}
-                  >
-                    <span>
-                      {_item3().group.isFile
-                        ? baseName(_item3().group.title)
-                        : _item3().group.title}
-                    </span>
-                    <small>{_item3().group.items.length}</small>
+
+        <For each={placed()} keyed={false}>
+          {(_item3, _index3) => (
+            <div>
+              {tiered() && (
+                <span
+                  class="lens-node lens-group"
+                  style={place({
+                    "--lens-y": `${_item3().y}px`,
+                  })}
+                  aria-description={_item3().group.title}
+                >
+                  <span>
+                    {_item3().group.isFile
+                      ? baseName(_item3().group.title)
+                      : _item3().group.title}
                   </span>
-                )}
-                {
-                  <For each={_item3().group.items} keyed={false}>
-                    {(_item2, _index2) => {
-                      const name = createMemo(() => {
-                        const item = _item2();
-                        return item.file ? baseName(item.file) : item.text;
-                      });
-                      return (
-                        <span
-                          class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
-                          style={place({
-                            "--lens-y": `${_item3().ys[_index2]}px`,
-                          })}
-                          aria-description={attributeValue(
-                            _item2().file ?? _item2().text,
-                          )}
-                        >
-                          <Glyph item={_item2()} />
-                          <span>{name()}</span>
-                          {_item2().loc && <small>{_item2().loc}</small>}
-                        </span>
-                      );
-                    }}
-                  </For>
-                }
-              </div>
-            )}
-          </For>
-        }
+                  <small>{_item3().group.items.length}</small>
+                </span>
+              )}
+
+              <For each={_item3().group.items} keyed={false}>
+                {(_item2, _index2) => {
+                  const name = createMemo(() => {
+                    const item = _item2();
+                    return item.file ? baseName(item.file) : item.text;
+                  });
+                  return (
+                    <span
+                      class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
+                      style={place({
+                        "--lens-y": `${_item3().ys[_index2]}px`,
+                      })}
+                      aria-description={_item2().file ?? _item2().text}
+                    >
+                      <Glyph item={_item2()} />
+                      <span>{name()}</span>
+                      {_item2().loc && <small>{_item2().loc}</small>}
+                    </span>
+                  );
+                }}
+              </For>
+            </div>
+          )}
+        </For>
       </div>
     </div>
   );
@@ -251,16 +245,14 @@ function Graph(_props2: {
 function Chain(_props3: { steps: JSX.Element[] }) {
   return (
     <div class="lens-chain">
-      {
-        <For each={_props3.steps} keyed={false}>
-          {(_item4, _index4) => (
-            <span class="lens-step">
-              {_index4 > 0 && <ArrowRight size={12} aria-hidden="true" />}
-              <span class="lens-node">{_item4()}</span>
-            </span>
-          )}
-        </For>
-      }
+      <For each={_props3.steps} keyed={false}>
+        {(_item4, _index4) => (
+          <span class="lens-step">
+            {_index4 > 0 && <ArrowRight size={12} aria-hidden="true" />}
+            <span class="lens-node">{_item4()}</span>
+          </span>
+        )}
+      </For>
     </div>
   );
 }
@@ -291,21 +283,19 @@ function Code(_props4: {
       <Chain steps={steps} />
       <pre class="lens-code">
         <span class="lens-gutter" aria-hidden="true">
-          {
-            <For each={lines()} keyed={false}>
-              {(_item5, _index5) => (
-                <span
-                  class={
-                    _props4.body.start + _index5 === _props4.body.mark
-                      ? "marked"
-                      : undefined
-                  }
-                >
-                  {_props4.body.start + _index5}
-                </span>
-              )}
-            </For>
-          }
+          <For each={lines()} keyed={false}>
+            {(_item5, _index5) => (
+              <span
+                class={
+                  _props4.body.start + _index5 === _props4.body.mark
+                    ? "marked"
+                    : undefined
+                }
+              >
+                {_props4.body.start + _index5}
+              </span>
+            )}
+          </For>
         </span>
         <code>
           <CodeText

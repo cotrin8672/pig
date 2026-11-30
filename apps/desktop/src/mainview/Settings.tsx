@@ -89,60 +89,52 @@ export function Settings() {
   return (
     <ContentPage class="settings-page" title={translationDictionary().Settings}>
       <div class="settings-layout">
-        <nav
-          class="settings-nav"
-          aria-label={attributeValue(translationDictionary().Settings)}
-        >
-          {
-            <For each={categories()} keyed={({ id, label, icon: Icon }) => id}>
-              {(_item, _index) => (
-                <button
-                  id={`settings-category-${_item().id}`}
-                  type="button"
-                  aria-current={attributeValue(
-                    category() === _item().id ? "page" : undefined,
-                  )}
-                  aria-controls="settings-content"
-                  tabindex={category() === _item().id ? 0 : -1}
-                  onClick={() => setCategory(_item().id)}
-                  onKeyDown={(event) => {
-                    let next = _index();
-                    if (["ArrowDown", "ArrowRight"].includes(event.key))
-                      next = (_index() + 1) % categories().length;
-                    else if (["ArrowUp", "ArrowLeft"].includes(event.key))
-                      next =
-                        (_index() + categories().length - 1) %
-                        categories().length;
-                    else if (event.key === "Home") next = 0;
-                    else if (event.key === "End")
-                      next = categories().length - 1;
-                    else return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setCategory(categories()[next].id);
-                    document
-                      .getElementById(
-                        `settings-category-${categories()[next].id}`,
-                      )
-                      ?.focus();
-                  }}
-                >
-                  <Dynamic
-                    component={_item().icon}
-                    size={16}
-                    aria-hidden="true"
-                  />
-                  {_item().label}
-                </button>
-              )}
-            </For>
-          }
+        <nav class="settings-nav" aria-label={translationDictionary().Settings}>
+          <For each={categories()} keyed={({ id, label, icon: Icon }) => id}>
+            {(_item, _index) => (
+              <button
+                id={`settings-category-${_item().id}`}
+                type="button"
+                aria-current={category() === _item().id ? "page" : undefined}
+                aria-controls="settings-content"
+                tabindex={category() === _item().id ? 0 : -1}
+                onClick={() => setCategory(_item().id)}
+                onKeyDown={(event) => {
+                  let next = _index();
+                  if (["ArrowDown", "ArrowRight"].includes(event.key))
+                    next = (_index() + 1) % categories().length;
+                  else if (["ArrowUp", "ArrowLeft"].includes(event.key))
+                    next =
+                      (_index() + categories().length - 1) %
+                      categories().length;
+                  else if (event.key === "Home") next = 0;
+                  else if (event.key === "End") next = categories().length - 1;
+                  else return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setCategory(categories()[next].id);
+                  document
+                    .getElementById(
+                      `settings-category-${categories()[next].id}`,
+                    )
+                    ?.focus();
+                }}
+              >
+                <Dynamic
+                  component={_item().icon}
+                  size={16}
+                  aria-hidden="true"
+                />
+                {_item().label}
+              </button>
+            )}
+          </For>
         </nav>
         <section
           id="settings-content"
           class="settings-content"
           ref={(element) => (content = element)}
-          aria-labelledby={attributeValue(`settings-category-${category()}`)}
+          aria-labelledby={`settings-category-${category()}`}
         >
           <h2>{categories().find(({ id }) => id === category())?.label}</h2>
           {category() === "general" && (
@@ -355,127 +347,118 @@ function KeyboardSettings() {
       <SearchField
         class="settings-search"
         type="search"
-        aria-label={attributeValue(translationDictionary()["Search shortcuts"])}
+        aria-label={translationDictionary()["Search shortcuts"]}
         placeholder={translationDictionary()["Search shortcuts"]}
         value={query()}
         onInput={(event) => setQuery(event.currentTarget.value)}
       />
       <SettingsCard>
-        {
-          <For each={filtered()} keyed={(action) => action}>
-            {(_item2, _index2) => (
-              <SettingsRow
-                setting={`shortcut-${_item2()}`}
-                label={labels()[_item2()]}
-              >
-                <div class="settings-binding">
-                  <div class="settings-binding-controls">
-                    <button
-                      type="button"
-                      class="settings-recorder"
-                      data-recording={attributeValue(capture() === _item2())}
-                      aria-label={attributeValue(
-                        `${labels()[_item2()]}: ${capture() === _item2() ? translationDictionary()["Press keys…"] : (bindings()[_item2()] ?? translationDictionary().Unbound)}`,
-                      )}
-                      aria-describedby={attributeValue(
-                        conflict()?.action === _item2()
-                          ? `conflict-${_item2()}`
-                          : undefined,
-                      )}
-                      onClick={() => {
-                        setCapture(_item2());
+        <For each={filtered()} keyed={(action) => action}>
+          {(_item2, _index2) => (
+            <SettingsRow
+              setting={`shortcut-${_item2()}`}
+              label={labels()[_item2()]}
+            >
+              <div class="settings-binding">
+                <div class="settings-binding-controls">
+                  <button
+                    type="button"
+                    class="settings-recorder"
+                    data-recording={attributeValue(capture() === _item2())}
+                    aria-label={`${labels()[_item2()]}: ${capture() === _item2() ? translationDictionary()["Press keys…"] : (bindings()[_item2()] ?? translationDictionary().Unbound)}`}
+                    aria-describedby={
+                      conflict()?.action === _item2()
+                        ? `conflict-${_item2()}`
+                        : undefined
+                    }
+                    onClick={() => {
+                      setCapture(_item2());
+                      setConflict(undefined);
+                    }}
+                    onBlur={() => setCapture(undefined)}
+                    onKeyDown={(event) => {
+                      if (capture() !== _item2()) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (event.key === "Escape") {
+                        setCapture(undefined);
                         setConflict(undefined);
-                      }}
-                      onBlur={() => setCapture(undefined)}
-                      onKeyDown={(event) => {
-                        if (capture() !== _item2()) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (event.key === "Escape") {
-                          setCapture(undefined);
-                          setConflict(undefined);
-                          return;
-                        }
-                        if (
-                          event.repeat ||
-                          event.isComposing ||
-                          event.keyCode === 229
-                        )
-                          return;
-                        const combo = comboFromEvent(event);
-                        if (combo) bind(_item2(), combo);
-                      }}
-                    >
-                      {capture() === _item2() ? (
-                        translationDictionary()["Press keys…"]
-                      ) : (
-                        <Show
-                          when={bindings()[_item2()]}
-                          fallback={
-                            <span class="settings-unbound">
-                              {translationDictionary().Unbound}
-                            </span>
-                          }
-                        >
-                          {(combo) => (
-                            <For each={combo().split("+")} keyed={false}>
-                              {(key, index) => (
-                                <>
-                                  {index > 0 && (
-                                    <span
-                                      class="settings-key-separator"
-                                      aria-hidden="true"
-                                    >
-                                      +
-                                    </span>
-                                  )}
-                                  <Keycap>{key()}</Keycap>
-                                </>
-                              )}
-                            </For>
-                          )}
-                        </Show>
-                      )}
-                    </button>
-                    <IconButton
-                      aria-label={attributeValue(
-                        `${labels()[_item2()]}: ${translationDictionary().Reset}`,
-                      )}
-                      disabled={
-                        !Object.hasOwn(settings().keybindings, _item2())
+                        return;
                       }
-                      onClick={() => bind(_item2(), undefined)}
-                    >
-                      <RotateCcw size={14} aria-hidden="true" />
-                    </IconButton>
-                    <IconButton
-                      aria-label={attributeValue(
-                        `${labels()[_item2()]}: ${translationDictionary().Clear}`,
-                      )}
-                      disabled={!bindings()[_item2()]}
-                      onClick={() => bind(_item2(), null)}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </IconButton>
-                  </div>
-                  <Show when={conflict()?.action === _item2() && conflict()}>
-                    {(current) => (
-                      <small
-                        id={`conflict-${_item2()}`}
-                        class="settings-conflict"
-                        role="status"
+                      if (
+                        event.repeat ||
+                        event.isComposing ||
+                        event.keyCode === 229
+                      )
+                        return;
+                      const combo = comboFromEvent(event);
+                      if (combo) bind(_item2(), combo);
+                    }}
+                  >
+                    {capture() === _item2() ? (
+                      translationDictionary()["Press keys…"]
+                    ) : (
+                      <Show
+                        when={bindings()[_item2()]}
+                        fallback={
+                          <span class="settings-unbound">
+                            {translationDictionary().Unbound}
+                          </span>
+                        }
                       >
-                        {translationDictionary().shortcutConflict(
-                          labels()[current().other],
+                        {(combo) => (
+                          <For each={combo().split("+")} keyed={false}>
+                            {(key, index) => (
+                              <>
+                                {index > 0 && (
+                                  <span
+                                    class="settings-key-separator"
+                                    aria-hidden="true"
+                                  >
+                                    +
+                                  </span>
+                                )}
+                                <Keycap>{key()}</Keycap>
+                              </>
+                            )}
+                          </For>
                         )}
-                      </small>
+                      </Show>
                     )}
-                  </Show>
+                  </button>
+                  <IconButton
+                    aria-label={`${labels()[_item2()]}: ${translationDictionary().Reset}`}
+                    disabled={!Object.hasOwn(settings().keybindings, _item2())}
+                    onClick={() => bind(_item2(), undefined)}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    aria-label={`${labels()[_item2()]}: ${translationDictionary().Clear}`}
+                    disabled={!bindings()[_item2()]}
+                    onClick={() => bind(_item2(), null)}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </IconButton>
                 </div>
-              </SettingsRow>
-            )}
-          </For>
-        }
+                <Show when={conflict()?.action === _item2() && conflict()}>
+                  {(current) => (
+                    <small
+                      id={`conflict-${_item2()}`}
+                      class="settings-conflict"
+                      role="status"
+                    >
+                      {translationDictionary().shortcutConflict(
+                        labels()[current().other],
+                      )}
+                    </small>
+                  )}
+                </Show>
+              </div>
+            </SettingsRow>
+          )}
+        </For>
+
         {filtered().length === 0 && (
           <p class="settings-empty">
             {translationDictionary()["No matching shortcuts"]}

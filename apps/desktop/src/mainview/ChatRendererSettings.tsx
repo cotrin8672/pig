@@ -3,7 +3,6 @@
 import { createSignal } from "solid-js";
 import { reloadChatRenderers } from "./chat-renderer-client";
 import { rendererSnapshot, subscribeRenderers } from "./chat-renderer-registry";
-import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { useTranslationDictionary } from "./i18n";
 import { SettingsCard } from "./patterns/SettingsCard";
@@ -14,9 +13,7 @@ export function ChatRendererSettings() {
   const state = createExternal(subscribeRenderers, rendererSnapshot);
   const [busy, setBusy] = createSignal(false);
   return (
-    <SettingsCard
-      aria-label={attributeValue(translationDictionary()["Chat renderers"])}
-    >
+    <SettingsCard aria-label={translationDictionary()["Chat renderers"]}>
       <SettingsRow
         setting="chat-renderers"
         label={

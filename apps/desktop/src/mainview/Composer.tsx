@@ -1,4 +1,4 @@
-import { JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -93,8 +93,8 @@ export function Composer(_props: {
   above?: JSX.Element;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const selectPicker = createMemo(createModelPickerSelector);
-  const pickerSnapshot = createMemo(() => selectPicker()(_props.snapshot));
+  const selectPicker = createModelPickerSelector();
+  const pickerSnapshot = createMemo(() => selectPicker(_props.snapshot));
   const _value2 = createMemo(() => _props.snapshot);
   const key = createMemo(() => addressKey(_value2().address));
   const editorOwner = createMemo(() => ({ key: key() }));
@@ -301,48 +301,21 @@ export function Composer(_props: {
     () => !!mention() && mentionState().query !== mentionQuery(),
   );
   createEffect(
-    createMemo(() => [key(), slashAddress(), open()], {
+    createMemo(() => [key(), slashAddress(), open()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current5 = open(),
-        _current6 = slashAddress(),
-        _current7 = key();
-      if (_current5) return;
+    ([owner, address, opened]) => {
       let live = true;
-      void rpc.request
-        .listSlashCommands(_current6)
+      const request = opened
+        ? ensureSessionRuntime(address).then(() =>
+            rpc.request.listSlashCommands(address),
+          )
+        : rpc.request.listSlashCommands(address);
+      void request
         .then((commands) => {
           if (live)
             setCommandState({
-              key: _current7,
-              commands,
-            });
-        })
-        .catch((error) => {
-          if (live) showSessionReadError(error);
-        });
-      return () => {
-        live = false;
-      };
-    },
-  );
-  createEffect(
-    createMemo(() => [key(), slashAddress(), open()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current8 = open(),
-        _current9 = slashAddress(),
-        _current0 = key();
-      if (!_current8) return;
-      let live = true;
-      void ensureSessionRuntime(_current9)
-        .then(() => rpc.request.listSlashCommands(_current9))
-        .then((commands) => {
-          if (live)
-            setCommandState({
-              key: _current0,
+              key: owner,
               commands,
             });
         })
@@ -462,18 +435,12 @@ export function Composer(_props: {
   const active = createMemo(() =>
     optionsPending() ? -1 : Math.min(selected(), options().length - 1),
   );
-  createEffect(
-    createMemo(() => [active(), listId], {
-      equals: shallow,
-    }),
-    () => {
-      const _current15 = active();
-      if (_current15 >= 0)
-        document.getElementById(`${listId}-${_current15}`)?.scrollIntoView({
-          block: "nearest",
-        });
-    },
-  );
+  createEffect(active, (index) => {
+    if (index >= 0)
+      document.getElementById(`${listId}-${index}`)?.scrollIntoView({
+        block: "nearest",
+      });
+  });
   const extensionSend = createMemo(
     () =>
       !_value3().images.length &&
@@ -537,35 +504,29 @@ export function Composer(_props: {
     const currentMention = mention(),
       currentContext = context(),
       option = options()[index];
+    if (!option) return;
+    let completion: ReturnType<typeof applyMention>;
+    let dismiss: boolean;
     if (currentMention) {
-      if (mentionPending() || !option) return;
+      if (mentionPending()) return;
       const directory = option.category === "folder";
-      const { text: next, cursor } = applyMention(
+      completion = applyMention(
         _value3().text,
         currentMention,
         option.value,
         directory,
       );
-      drafts.edit(_value2().address, (content) => ({
-        ...content,
-        text: next,
-      }));
-      setSelection({
-        key: key(),
-        start: cursor,
-        end: cursor,
-      });
-      setSelected(0);
-      setDismissed(!directory);
-      restoreCaret(captureEditor(next), cursor, true, true);
-      return;
+      dismiss = !directory;
+    } else {
+      if (!currentContext || argumentsPending()) return;
+      completion = applySlashCompletion(
+        _value3().text,
+        currentContext,
+        option.value,
+      );
+      dismiss = currentContext.kind === "argument";
     }
-    if (!currentContext || argumentsPending() || !option) return;
-    const { text: next, cursor } = applySlashCompletion(
-      _value3().text,
-      currentContext,
-      option.value,
-    );
+    const { text: next, cursor } = completion;
     drafts.edit(_value2().address, (content) => ({
       ...content,
       text: next,
@@ -576,41 +537,27 @@ export function Composer(_props: {
       end: cursor,
     });
     setSelected(0);
-    setDismissed(currentContext.kind === "argument");
-    restoreCaret(captureEditor(next), cursor);
+    setDismissed(dismiss);
+    restoreCaret(captureEditor(next), cursor, true, !!currentMention);
   }
-  const mirror = createMemo(() =>
-    createDraftMirror((params) => rpc.request.syncDraft(params)),
-  );
-  createEffect(
-    createMemo(() => [slashAddress(), mirror()], {
-      equals: shallow,
-    }),
-    () => {
-      const _current16 = slashAddress(),
-        _current17 = mirror();
-      return () => {
-        const latest = drafts.read(_current16);
-        if (latest.dirty && !latest.retired)
-          void drafts.flush(_current16, _current17, latest).catch(console.warn);
-      };
-    },
-  );
+  const mirror = createDraftMirror((params) => rpc.request.syncDraft(params));
+  createEffect(slashAddress, (address) => () => {
+    const latest = drafts.read(address);
+    if (latest.dirty && !latest.retired)
+      void drafts.flush(address, mirror, latest).catch(console.warn);
+  });
   // Background mirror is not the command barrier: send still awaits the ordered CAS queue.
   createEffect(
-    createMemo(() => [slashAddress(), draft(), mirror()], {
+    createMemo(() => [slashAddress(), draft()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current18 = draft(),
-        _current19 = slashAddress(),
-        _current20 = mirror();
-      if (!_current18.dirty || _current18.retired) return;
+    ([address, current]) => {
+      if (!current.dirty || current.retired) return;
       let cancelled = false;
       let timer: ReturnType<typeof setTimeout>;
       const flush = (retry: boolean) => {
-        void drafts.flush(_current19, _current20).catch((error) => {
-          if (cancelled || !drafts.read(_current19).dirty) return;
+        void drafts.flush(address, mirror).catch((error) => {
+          if (cancelled || !drafts.read(address).dirty) return;
           // Retry outside the send lane; the next flush picks up the latest edit.
           if (retry) timer = setTimeout(() => flush(false), 500);
           else showError(error);
@@ -889,65 +836,60 @@ export function Composer(_props: {
             shownPastes().length > 0 ||
             loads().some((load) => load.preview)) && (
             <div class="composer-attachments">
-              {
-                <For each={shownPastes()} keyed={(paste) => paste.id}>
-                  {(_item, _index) => {
-                    const body = createMemo(() =>
-                      _item().text.replace(/\r\n/g, "\n"),
-                    );
-                    return (
-                      <div
-                        class="composer-attachment file paste"
-                        data-ui-surface="card"
+              <For each={shownPastes()} keyed={(paste) => paste.id}>
+                {(_item, _index) => {
+                  const body = createMemo(() =>
+                    _item().text.replace(/\r\n/g, "\n"),
+                  );
+                  return (
+                    <div
+                      class="composer-attachment file paste"
+                      data-ui-surface="card"
+                    >
+                      <button
+                        type="button"
+                        class="composer-paste-expand"
+                        aria-label={translationDictionary().editPastes}
+                        onClick={() => {
+                          drafts.edit(_value2().address, (content) => ({
+                            ...content,
+                            text: unfoldPastes(content.text, [_item()]),
+                            pastes: content.pastes.filter(
+                              (item) => item.id !== _item().id,
+                            ),
+                          }));
+                          textareaRef.current?.focus();
+                        }}
                       >
-                        <button
-                          type="button"
-                          class="composer-paste-expand"
-                          aria-label={attributeValue(
-                            translationDictionary().editPastes,
+                        <ClipboardPaste size={24} aria-hidden="true" />
+                        <span>
+                          {translationDictionary().pasteSize(
+                            body().split("\n").length,
+                            body().length,
                           )}
-                          onClick={() => {
-                            drafts.edit(_value2().address, (content) => ({
-                              ...content,
-                              text: unfoldPastes(content.text, [_item()]),
-                              pastes: content.pastes.filter(
-                                (item) => item.id !== _item().id,
-                              ),
-                            }));
-                            textareaRef.current?.focus();
-                          }}
-                        >
-                          <ClipboardPaste size={24} aria-hidden="true" />
-                          <span>
-                            {translationDictionary().pasteSize(
-                              body().split("\n").length,
-                              body().length,
-                            )}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          class="composer-attachment-remove"
-                          aria-label={attributeValue(
-                            translationDictionary().removePaste,
-                          )}
-                          onClick={() =>
-                            drafts.edit(_value2().address, (content) => ({
-                              ...content,
-                              text: content.text.split(_item().marker).join(""),
-                              pastes: content.pastes.filter(
-                                (item) => item.id !== _item().id,
-                              ),
-                            }))
-                          }
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    );
-                  }}
-                </For>
-              }
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        class="composer-attachment-remove"
+                        aria-label={translationDictionary().removePaste}
+                        onClick={() =>
+                          drafts.edit(_value2().address, (content) => ({
+                            ...content,
+                            text: content.text.split(_item().marker).join(""),
+                            pastes: content.pastes.filter(
+                              (item) => item.id !== _item().id,
+                            ),
+                          }))
+                        }
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  );
+                }}
+              </For>
+
               <ComposerAttachments
                 images={_value3().images}
                 files={files()}
@@ -972,95 +914,84 @@ export function Composer(_props: {
               class="slash-options"
               id={listId}
               role="listbox"
-              aria-label={attributeValue(
+              aria-label={
                 mention()
                   ? translationDictionary().mentionSuggestions
-                  : translationDictionary().slashSuggestions,
-              )}
+                  : translationDictionary().slashSuggestions
+              }
               aria-busy={attributeValue(optionsPending())}
             >
-              {
-                <For
-                  each={options()}
-                  keyed={(option) =>
-                    `${option.category ?? "argument"}-${option.value}-${option.label}`
-                  }
-                >
-                  {(_item2, _index2) => (
-                    // biome-ignore lint/a11y/useFocusableInteractive: Native tabindex is supplied; combobox focus remains in the editor.
-                    <div
-                      id={`${listId}-${_index2()}`}
-                      role="option"
-                      tabindex={-1}
-                      aria-selected={attributeValue(_index2() === active())}
-                      aria-disabled={attributeValue(optionsPending())}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          acceptOption(_index2());
-                        }
-                      }}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => acceptOption(_index2())}
-                    >
-                      {_item2().category &&
-                        (() => {
-                          const category = _item2().category;
-                          if (!category) return null;
-                          const Icon =
-                            category === "folder"
-                              ? Folder
-                              : category === "file"
-                                ? null
-                                : categoryIcons[category];
-                          return (
-                            <span
-                              role="img"
-                              class="slash-category"
-                              aria-label={attributeValue(
-                                translationDictionary()[category],
-                              )}
-                            >
-                              {Icon ? (
-                                <Icon size={14} aria-hidden="true" />
-                              ) : (
-                                <FileIcon name={_item2().value} size={14} />
-                              )}
-                            </span>
-                          );
-                        })()}
-                      <span
-                        class="slash-name"
-                        aria-description={attributeValue(_item2().label)}
+              <For
+                each={options()}
+                keyed={(option) =>
+                  `${option.category ?? "argument"}-${option.value}-${option.label}`
+                }
+              >
+                {(_item2, _index2) => (
+                  // biome-ignore lint/a11y/useFocusableInteractive: Native tabindex is supplied; combobox focus remains in the editor.
+                  <div
+                    id={`${listId}-${_index2()}`}
+                    role="option"
+                    tabindex={-1}
+                    aria-selected={attributeValue(_index2() === active())}
+                    aria-disabled={attributeValue(optionsPending())}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        acceptOption(_index2());
+                      }
+                    }}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => acceptOption(_index2())}
+                  >
+                    {_item2().category &&
+                      (() => {
+                        const category = _item2().category;
+                        if (!category) return null;
+                        const Icon =
+                          category === "folder"
+                            ? Folder
+                            : category === "file"
+                              ? null
+                              : categoryIcons[category];
+                        return (
+                          <span
+                            role="img"
+                            class="slash-category"
+                            aria-label={translationDictionary()[category]}
+                          >
+                            {Icon ? (
+                              <Icon size={14} aria-hidden="true" />
+                            ) : (
+                              <FileIcon name={_item2().value} size={14} />
+                            )}
+                          </span>
+                        );
+                      })()}
+                    <span class="slash-name" aria-description={_item2().label}>
+                      {_item2().label}
+                    </span>
+                    {_item2().description && (
+                      <small
+                        class="slash-description"
+                        aria-description={_item2().description}
                       >
-                        {_item2().label}
-                      </span>
-                      {_item2().description && (
-                        <small
-                          class="slash-description"
-                          aria-description={attributeValue(
-                            _item2().description,
-                          )}
-                        >
-                          {_item2().description}
-                        </small>
-                      )}
-                    </div>
-                  )}
-                </For>
-              }
+                        {_item2().description}
+                      </small>
+                    )}
+                  </div>
+                )}
+              </For>
             </div>
           )}
           <ComposerEditor
             viewKey={key()}
             inputRef={textareaRef}
             aria-autocomplete="list"
-            aria-controls={attributeValue(
-              options().length ? listId : undefined,
-            )}
-            aria-activedescendant={attributeValue(
-              active() >= 0 ? `${listId}-${active()}` : undefined,
-            )}
+            aria-controls={options().length ? listId : undefined}
+            aria-activedescendant={
+              active() >= 0 ? `${listId}-${active()}` : undefined
+            }
             onFocus={(event) => {
               setFocused(true);
               updateSelection(event.currentTarget);
@@ -1075,7 +1006,7 @@ export function Composer(_props: {
               setComposing(false);
               updateSelection(event.currentTarget);
             }}
-            aria-label={attributeValue(translationDictionary().Message)}
+            aria-label={translationDictionary().Message}
             placeholder={
               _value2().transcript.running
                 ? translationDictionary()["Send a follow-up…"]

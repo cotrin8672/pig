@@ -14,15 +14,11 @@ export function localImagePath(href: unknown, cwd?: string) {
   return path;
 }
 
-export async function readLocalImage(
-  path: string,
-  limit = maxImageBytes,
-  allowNetwork = false,
-) {
+export async function readLocalImage(path: string, limit = maxImageBytes) {
   try {
-    if (!allowNetwork && /^[\\/]{2}/.test(path)) return null;
+    if (/^[\\/]{2}/.test(path)) return null;
     const target = await realpath(path);
-    if (!allowNetwork && /^[\\/]{2}/.test(target)) return null;
+    if (/^[\\/]{2}/.test(target)) return null;
     const targetInfo = await stat(target);
     if (!targetInfo.isFile() || !targetInfo.size || targetInfo.size > limit)
       return null;
