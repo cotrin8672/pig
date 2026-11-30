@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string | boolean>(
       }
     >
       <For each={_props.options} keyed={(option) => String(option.value)}>
-        {(_item, _index) => (
+        {(_item) => (
           <button
             id={_item().id}
             type="button"

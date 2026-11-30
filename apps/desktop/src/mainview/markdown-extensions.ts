@@ -1,5 +1,6 @@
 import type { Element, Root } from "hast";
 import type { Processor } from "unified";
+import { visit } from "unist-util-visit";
 import { complete } from "./positioned-katex";
 
 export const alertKinds = [
@@ -74,20 +75,15 @@ export function markdownExtensions({
 } = {}) {
   return (tree: Root, file: { value?: unknown }) => {
     const source = String(file.value ?? "");
-    const visit = (children: Root["children"]) => {
-      for (const node of children) {
-        if (!isElement(node)) continue;
-        const code = node.tagName === "pre" ? node.children[0] : undefined;
-        if (
-          isElement(code) &&
-          classes(code).includes("language-mermaid") &&
-          (!streaming || complete(node, code, source))
-        )
-          code.properties.dataMermaid = "";
-        if (node.tagName === "blockquote") alert(node);
-        visit(node.children);
-      }
-    };
-    visit(tree.children);
+    visit(tree, "element", (node) => {
+      const code = node.tagName === "pre" ? node.children[0] : undefined;
+      if (
+        isElement(code) &&
+        classes(code).includes("language-mermaid") &&
+        (!streaming || complete(node, code, source))
+      )
+        code.properties.dataMermaid = "";
+      if (node.tagName === "blockquote") alert(node);
+    });
   };
 }

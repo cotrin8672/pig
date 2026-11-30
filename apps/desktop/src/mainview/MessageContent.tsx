@@ -10,7 +10,6 @@ import {
   createMemo,
   createSignal,
   For,
-  merge,
   omit,
   onSettled,
   Show,
@@ -92,21 +91,10 @@ export const Markdown = function Markdown(_props: {
   );
   onSettled(() => () => sampler.dispose());
   return (
-    <RenderedMarkdown
-      text={_props.streaming ? sample() : _props.text}
-      streaming={!!_props.streaming}
-    />
-  );
-};
-const RenderedMarkdown = function RenderedMarkdown(_props2: {
-  text: string;
-  streaming: boolean;
-}) {
-  return (
-    <MarkdownStreaming value={() => _props2.streaming}>
+    <MarkdownStreaming value={() => !!_props.streaming}>
       <ChatContent
         kind="markdown"
-        data={{ text: _props2.text }}
+        data={{ text: _props.streaming ? sample() : _props.text }}
         builtin={BuiltinMarkdown}
       />
     </MarkdownStreaming>
@@ -314,11 +302,8 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
   const smooth = createMemo(() => live() && !reduced());
   const [shown, setShown] = createSignal(props.data.text);
   let pacer: ReturnType<typeof createSmoothStream> | undefined;
-  let unsubscribe: (() => void) | undefined;
   const stop = () => {
-    unsubscribe?.();
     pacer?.destroy();
-    unsubscribe = undefined;
     pacer = undefined;
   };
   onSettled(() => stop);
@@ -337,7 +322,7 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
           idleGraceMs: 50,
           boundary: "char",
         });
-        unsubscribe = pacer.subscribe((state) => setShown(state.text));
+        pacer.subscribe((state) => setShown(state.text));
       }
       const previous = pacer.getState();
       const added = text.length - previous.source.length;
@@ -419,14 +404,10 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
       : undefined,
   );
   createEffect(
-    createMemo(() => [source(), streaming(), exact(), appended()], {
+    createMemo(() => [source(), streaming(), exact(), appended()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current7 = exact(),
-        _current8 = source(),
-        _current9 = streaming(),
-        _current0 = appended();
+    ([_current8, _current9, _current7, _current0]) => {
       // Only full parses carry reliable source offsets for the fallback view.
       if (_current7) committed = { text: _current8, tree: _current7 };
       fence =
@@ -436,25 +417,20 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
     },
   );
   createEffect(
-    createMemo(() => [source(), plain(), streaming(), appended()], {
+    createMemo(() => [source(), plain(), streaming(), appended()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current1 = plain(),
-        _current10 = appended(),
-        _current11 = source(),
-        _current12 = streaming();
+    ([_current11, _current1, _current12, _current10]) => {
       if (!browserMarkdown() || _current1 || _current10) return;
       const controller = new AbortController();
       void prepareMarkdown(_current11, controller.signal, _current12).then(
         (parsed) => {
           if (parsed && !controller.signal.aborted)
-            (() =>
-              setResult({
-                text: _current11,
-                streaming: _current12,
-                tree: parsed.tree,
-              }))();
+            setResult({
+              text: _current11,
+              streaming: _current12,
+              tree: parsed.tree,
+            });
         },
         (failure) => {
           if (!controller.signal.aborted) setError(failure);
@@ -563,7 +539,7 @@ export const UserMessage = function UserMessage(_props9: {
       {shown().annotations.length > 0 && (
         <ul class="user-annotations">
           <For each={shown().annotations} keyed={false}>
-            {(_item, _index) => <AnnotationCard {..._item()} />}
+            {(_item) => <AnnotationCard {..._item()} />}
           </For>
         </ul>
       )}
@@ -673,24 +649,16 @@ export const UserMessage = function UserMessage(_props9: {
 };
 export const MessageContent = function MessageContent(_props0: {
   content: Content;
-  markdown?: boolean;
   language?: string;
 }) {
-  _props0 = merge(
-    {
-      markdown: true,
-    },
-    _props0,
-  );
-  const blocks = createMemo(() =>
-    typeof _props0.content === "string"
-      ? [{ type: "text", text: _props0.content }]
-      : _props0.content,
-  );
   const sources = createMemo(() => imageSources(_props0.content));
   const parts = createMemo(() => {
+    const blocks =
+      typeof _props0.content === "string"
+        ? [{ type: "text", text: _props0.content }]
+        : _props0.content;
     let images = false;
-    return blocks().flatMap(
+    return blocks.flatMap(
       (block, index): { key: number | "images"; text?: string }[] => {
         if (!block || typeof block !== "object") return [];
         if (
@@ -708,27 +676,23 @@ export const MessageContent = function MessageContent(_props0: {
     );
   });
   return (
-    <div class={`message-content ${_props0.markdown ? "prose" : "literal"}`}>
+    <div class="message-content literal">
       <For each={parts()} keyed={(part) => part.key}>
         {(part) => (
           <Show
             when={part().text !== undefined}
             fallback={<ImageGallery sources={sources()} />}
           >
-            {_props0.markdown ? (
-              <Markdown text={part().text ?? ""} />
-            ) : (
-              <pre>
-                {_props0.language ? (
-                  <CodeText
-                    text={part().text ?? ""}
-                    language={_props0.language}
-                  />
-                ) : (
-                  <MarkdownText value={part().text ?? ""} />
-                )}
-              </pre>
-            )}
+            <pre>
+              {_props0.language ? (
+                <CodeText
+                  text={part().text ?? ""}
+                  language={_props0.language}
+                />
+              ) : (
+                <MarkdownText value={part().text ?? ""} />
+              )}
+            </pre>
           </Show>
         )}
       </For>
@@ -748,10 +712,7 @@ export const ToolResultContent = function ToolResultContent(_props1: {
         <>
           {"content" in _props1.result &&
             Array.isArray(_props1.result.content) && (
-              <MessageContent
-                content={_props1.result.content}
-                markdown={false}
-              />
+              <MessageContent content={_props1.result.content} />
             )}
           {"isError" in _props1.result && _props1.result.isError === true && (
             <p class="error">Tool failed</p>

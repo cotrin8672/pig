@@ -1,4 +1,4 @@
-import { createSignal, merge, onSettled } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import { TextField } from "../primitives/TextField";
 import "./inline-rename.css";
 
@@ -13,20 +13,13 @@ export function InlineRename(_props: {
   onCommit: (value: string) => void;
   onDone: () => void;
 }) {
-  _props = merge(
-    {
-      allowEmpty: false,
-      selectAll: true,
-    },
-    _props,
-  );
   const [draft, setDraft] = createSignal(_props.value);
   let field: HTMLInputElement | undefined;
   onSettled(() => {
     const input = field;
     if (!input) return;
     input.focus();
-    if (_props.selectAll) input.select();
+    if (_props.selectAll ?? true) input.select();
     else input.setSelectionRange(input.value.length, input.value.length);
   });
   let settled = false;

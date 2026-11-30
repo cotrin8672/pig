@@ -127,8 +127,7 @@ export function AnnotationPopover(_props: {
   });
   createEffect(
     createMemo(() => _props.selectionRoot, { equals: Object.is }),
-    () => {
-      const _current2 = _props.selectionRoot;
+    (_current2) => {
       let selecting = false;
       const update = () => {
         if (editing() || selecting) return;
@@ -194,12 +193,10 @@ export function AnnotationPopover(_props: {
 
   // Focusing the comment field drops the native selection; paint the range instead.
   createEffect(
-    createMemo(() => [editing(), target()], {
+    createMemo(() => [editing(), target()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current3 = editing(),
-        _current4 = target();
+    ([_current3, _current4]) => {
       if (!supportsHighlights || !_current3 || !_current4) return;
       CSS.highlights.set(highlightName, new Highlight(_current4.range));
       return () => {

@@ -3,15 +3,8 @@ import type {
   ChatRendererComponent,
   ChatRenderKind,
 } from "@pig/chat-renderers";
-import { Dynamic, type JSX } from "@solidjs/web";
-import {
-  type Accessor,
-  createContext,
-  createMemo,
-  Errored,
-  For,
-  useContext,
-} from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import { createMemo, Errored, For, useContext } from "solid-js";
 import {
   isBuiltinChatRenderer,
   rendererSnapshot,
@@ -23,11 +16,6 @@ import { createExternal } from "./external-state";
 import { SavedOutputContext } from "./HighlightedCode";
 import { SyntaxRangesContext } from "./SyntaxText";
 
-const BuiltinContext = createContext<Accessor<JSX.Element>>(() => null);
-function DefaultRenderer() {
-  const builtin = useContext(BuiltinContext);
-  return <>{builtin()}</>;
-}
 const NoDefault = () => null;
 
 export function ChatContent<K extends ChatRenderKind>(props: {
@@ -63,24 +51,22 @@ export function ChatContent<K extends ChatRenderKind>(props: {
           value={() => ranges() && isBuiltinChatRenderer(entry().renderer)}
         >
           <SavedOutputContext value={() => false}>
-            <BuiltinContext value={Builtin}>
-              <Errored
-                fallback={(error) => {
-                  reportRendererError(
-                    entry().renderer.id,
-                    error(),
-                    snapshot().generation,
-                  );
-                  return <Builtin />;
-                }}
-              >
-                <Dynamic
-                  component={entry().renderer.component}
-                  data={props.data}
-                  DefaultRenderer={DefaultRenderer}
-                />
-              </Errored>
-            </BuiltinContext>
+            <Errored
+              fallback={(error) => {
+                reportRendererError(
+                  entry().renderer.id,
+                  error(),
+                  snapshot().generation,
+                );
+                return <Builtin />;
+              }}
+            >
+              <Dynamic
+                component={entry().renderer.component}
+                data={props.data}
+                DefaultRenderer={Builtin}
+              />
+            </Errored>
           </SavedOutputContext>
         </SyntaxRangesContext>
       )}

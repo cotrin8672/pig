@@ -33,17 +33,11 @@ export function GrepOutput(_props2: {
   args: Record<string, unknown>;
 }) {
   const _value = createMemo(() => _props2.args);
-  const expression = createMemo(() =>
-    grepPattern({
-      pattern: _value().pattern,
-      literal: _value().literal,
-      ignoreCase: _value().ignoreCase,
-    }),
-  );
+  const expression = createMemo(() => grepPattern(_value()));
   return (
     <pre class="tool-code tool-grep-output">
       <For each={_props2.result.files} keyed={(file) => file.path}>
-        {(_item2, _index2) => {
+        {(_item2) => {
           const parts = createMemo(() =>
             _item2().path.replaceAll("\\", "/").split("/"),
           );
@@ -61,7 +55,7 @@ export function GrepOutput(_props2: {
               </span>
 
               <For each={_item2().lines} keyed={false}>
-                {(_item, _index) => (
+                {(_item) => (
                   <span
                     class={`tool-grep-line${_item().match ? "" : " tool-grep-context"}`}
                   >

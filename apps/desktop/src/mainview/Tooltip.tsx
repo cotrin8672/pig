@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import {
-  type Accessor,
   createContext,
   createEffect,
   createMemo,
@@ -56,27 +55,26 @@ export const clipTooltipText = (text: string, limit = TOOLTIP_TEXT_LIMIT) => {
     ? `${chars.slice(0, limit - 1).join("")}…`
     : chars.join("");
 };
-const TooltipContext = createContext<
-  Accessor<{
-    schedule: Schedule;
-    close: () => void;
-    leave: () => void;
-  } | null>
->(() => null);
+const TooltipContext = createContext<{
+  schedule: Schedule;
+  close: () => void;
+  leave: () => void;
+} | null>(null);
 function Keys(_props: { keys?: string[] }) {
   return (
     <>
       {!_props.keys ? null : (
         <span class="tooltip-keys">
-          <For each={_props.keys} keyed={(key) => key}>
-            {(_item, _index) => <Keycap>{_item()}</Keycap>}
-          </For>
+          <For each={_props.keys}>{(_item) => <Keycap>{_item}</Keycap>}</For>
         </span>
       )}
     </>
   );
 }
-export function TooltipBody(_props2: { content: TipContent }) {
+export function TooltipBody(_props2: {
+  content: TipContent;
+  onAction?: (run: () => void) => void;
+}) {
   const _value = createMemo(() => _props2.content);
   const action = createMemo(() => _value().action);
   return (
@@ -103,7 +101,7 @@ export function TooltipBody(_props2: { content: TipContent }) {
           {_value().rows && (
             <dl class="tooltip-rows">
               <For each={_value().rows} keyed={([key]) => key}>
-                {(_item2, _index2) => (
+                {(_item2) => (
                   <div>
                     <dt>{_item2()[0]}</dt>
                     <dd>{_item2()[1]}</dd>
@@ -120,7 +118,9 @@ export function TooltipBody(_props2: { content: TipContent }) {
                 disabled={current().disabled}
                 onClick={() => {
                   const selectedAction = current();
-                  if (!selectedAction.disabled) selectedAction.run();
+                  if (selectedAction.disabled) return;
+                  if (_props2.onAction) _props2.onAction(selectedAction.run);
+                  else selectedAction.run();
                 }}
               >
                 {current().label}
@@ -260,25 +260,8 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
       };
     },
   );
-  const api = createMemo(() => ({ schedule, close, leave }));
-  const withAction = (content: TipContent): TipContent => {
-    const action = content.action;
-    return action
-      ? {
-          ...content,
-          action: {
-            ...action,
-            run: () => {
-              const run = action.run;
-              close();
-              run();
-            },
-          },
-        }
-      : content;
-  };
   return (
-    <TooltipContext value={() => api()}>
+    <TooltipContext value={{ schedule, close, leave }}>
       {_props3.children}
       <Show when={tip()}>
         {(currentTip) => (
@@ -296,7 +279,13 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
             <Show when={`tip:${currentTip().shown}`} keyed>
               {(_boundary) => (
                 <div class="tooltip-content ui-tooltip-swap">
-                  <TooltipBody content={withAction(currentTip())} />
+                  <TooltipBody
+                    content={currentTip()}
+                    onAction={(run) => {
+                      close();
+                      run();
+                    }}
+                  />
                 </div>
               )}
             </Show>
@@ -327,25 +316,25 @@ export function usePathTooltip(side: TooltipSide = "bottom") {
 export function useTooltip() {
   const layer = useContext(TooltipContext);
   return (source: Source) =>
-    layer()
+    layer
       ? {
           "data-tooltip-anchor": "",
           onPointerEnter: (
             event: PointerEvent & {
               currentTarget: HTMLElement;
             },
-          ) => layer()?.schedule(event.currentTarget, source),
-          onPointerLeave: () => layer()?.leave(),
-          onPointerDown: () => layer()?.close(),
+          ) => layer.schedule(event.currentTarget, source),
+          onPointerLeave: () => layer.leave(),
+          onPointerDown: () => layer.close(),
           onFocus: (
             event: FocusEvent & {
               currentTarget: HTMLElement;
             },
           ) => {
             if (event.currentTarget.matches(":focus-visible"))
-              layer()?.schedule(event.currentTarget, source);
+              layer.schedule(event.currentTarget, source);
           },
-          onBlur: () => layer()?.close(),
+          onBlur: () => layer.close(),
         }
       : {};
 }

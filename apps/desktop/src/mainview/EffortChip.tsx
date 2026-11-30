@@ -12,17 +12,17 @@ export function EffortChip(_props: {
     <>
       {_props.levels.length < 2 ? null : (
         <span class="picker-effort-label">
-          <For each={_props.levels} keyed={(level) => level}>
-            {(_item, _index) => (
+          <For each={_props.levels}>
+            {(_item) => (
               <span
                 data-active={attributeValue(
-                  _item() === _props.effort || undefined,
+                  _item === _props.effort || undefined,
                 )}
                 aria-hidden={attributeValue(
-                  _item() !== _props.effort || undefined,
+                  _item !== _props.effort || undefined,
                 )}
               >
-                {effortLabels[_item()]}
+                {effortLabels[_item]}
               </span>
             )}
           </For>

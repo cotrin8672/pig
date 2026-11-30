@@ -60,7 +60,7 @@ export function AskForm(_props2: { request: Ask }) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
   const [drafts, setDrafts] = createSignal<Draft[]>(
-    (() => _props2.request.questions.map(() => empty))(),
+    _props2.request.questions.map(() => empty),
   );
   const [step, setStep] = createSignal(0);
   const [submitting, setSubmitting] = createSignal(false);
@@ -98,8 +98,7 @@ export function AskForm(_props2: { request: Ask }) {
   const cancel = () => void reply({ ..._props2.request, kind: "cancel" });
   createEffect(
     createMemo(() => _props2.request, { equals: Object.is }),
-    () => {
-      const _current = _props2.request;
+    (_current) => {
       if (_current.expiresAt === undefined) return;
       // Deadline is cancellation, as for every other extension dialog.
       const timer = setTimeout(

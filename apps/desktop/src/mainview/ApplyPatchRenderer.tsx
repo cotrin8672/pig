@@ -105,7 +105,7 @@ export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
       )}
       <div class="patch-files">
         <For each={files()} keyed={false}>
-          {(_item, _index) => <FileCard file={_item()} />}
+          {(_item) => <FileCard file={_item()} />}
         </For>
       </div>
     </ToolRow>

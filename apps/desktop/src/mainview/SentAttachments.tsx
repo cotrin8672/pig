@@ -6,8 +6,8 @@ import { rpc } from "./rpc";
 export function SentAttachments(_props: { paths: string[] }) {
   return (
     <div class="sent-attachments">
-      <For each={_props.paths} keyed={(path) => path}>
-        {(_item, _index) => <SentAttachment path={_item()} />}
+      <For each={_props.paths}>
+        {(_item) => <SentAttachment path={_item} />}
       </For>
     </div>
   );

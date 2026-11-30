@@ -121,8 +121,13 @@ export function Composer(_props: {
   const draft = createExternal(drafts.subscribe, () =>
     drafts.read(slashAddress()),
   );
-  const sendState = createExternal(sends.subscribe, () =>
-    sends.read(slashAddress()),
+  const sendTick = createExternal(sends.subscribe, sends.getTick);
+  const sendState = createMemo(
+    () => {
+      sendTick();
+      return sends.read(slashAddress());
+    },
+    { equals: false },
   );
   const loads = createExternal(attachmentReads.subscribe, () =>
     attachmentReads.read(slashAddress()),
@@ -149,7 +154,6 @@ export function Composer(_props: {
   }
   let nextPaste = 1;
   const expanded = createMemo(() => expandedDraft(_value3()));
-  const sendTick = createExternal(sends.subscribe, sends.getTick);
   const admitted = createMemo(() => isSendAdmitted(sendState()));
   // Queued steering is already accepted; do not wait for it to enter history.
   const waiting = createMemo(() => {
@@ -707,7 +711,6 @@ export function Composer(_props: {
                 <Show when={key()} keyed>
                   {(_boundary) => (
                     <SessionPanel
-                      sessionId={_value2().address.sessionId}
                       state={_props.snapshot.sessionUI}
                       configError={_props.snapshot.configError}
                       onAction={(request) =>
@@ -768,7 +771,7 @@ export function Composer(_props: {
             loads().some((load) => load.preview)) && (
             <div class="composer-attachments">
               <For each={shownPastes()} keyed={(paste) => paste.id}>
-                {(_item, _index) => {
+                {(_item) => {
                   const body = createMemo(() =>
                     _item().text.replace(/\r\n/g, "\n"),
                   );

@@ -19,7 +19,7 @@ export function ResizeDivider(_props: {
 }) {
   const _value = createMemo(() => _props.divider);
   const rows = createMemo(() => _value().axis === "rows");
-  let drag: DividerDrag | null | null = null;
+  let drag: DividerDrag | null = null;
   const [dragging, setDragging] = createSignal(false);
   onSettled(() => {
     return () => drag?.frame.dispose();

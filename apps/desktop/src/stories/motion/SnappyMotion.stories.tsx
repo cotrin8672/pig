@@ -194,10 +194,10 @@ function Tabs() {
           value={tab()}
           onChange={setTab}
         />
-        <For each={[tab()]} keyed={(value) => value}>
+        <For each={[tab()]}>
           {(currentTab) => (
             <div class="snappy-page">
-              {tabs[tabIndex(currentTab())].label}の設定がここに並びます。
+              {tabs[tabIndex(currentTab)].label}の設定がここに並びます。
             </div>
           )}
         </For>

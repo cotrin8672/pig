@@ -80,7 +80,7 @@ export function ShellCommandTips(_props: { phase: ShellPhase }) {
   return (
     <div class="sct-grid">
       <For each={samples} keyed={(sample) => sample.shell}>
-        {(_item, _index) => (
+        {(_item) => (
           <div class="sct-case">
             <div class="sct-chat">
               <ToolBlock {...toolData(_item(), _props.phase)} />

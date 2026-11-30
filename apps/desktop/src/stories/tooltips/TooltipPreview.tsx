@@ -177,14 +177,14 @@ setStatus: (key, text) => {
 export function TooltipShapes(_props2: { backdrop: Backdrop }) {
   return (
     <div class="tt-matrix">
-      <For each={allTiers} keyed={(tier) => tier}>
-        {(_item, _index) => (
+      <For each={allTiers}>
+        {(_item) => (
           <figure>
-            <figcaption class="tt-matrix-head">{tierNames[_item()]}</figcaption>
+            <figcaption class="tt-matrix-head">{tierNames[_item]}</figcaption>
             <div class="tt-cell">
               <BackdropFill backdrop={_props2.backdrop} />
-              <div class={tooltipClass(_item())}>
-                <TooltipBody content={samples[_item()]} />
+              <div class={tooltipClass(_item)}>
+                <TooltipBody content={samples[_item]} />
               </div>
             </div>
           </figure>

@@ -53,14 +53,14 @@ function TokenField(_props2: {
         )}
       </legend>
       <div class="model-setting-chips">
-        <For each={_props2.presets} keyed={(preset) => preset}>
-          {(_item, _index) => (
+        <For each={_props2.presets}>
+          {(_item) => (
             <button
               type="button"
-              aria-pressed={attributeValue(_props2.value === _item())}
-              onClick={() => _props2.onChange(_item())}
+              aria-pressed={attributeValue(_props2.value === _item)}
+              onClick={() => _props2.onChange(_item)}
             >
-              {formatTokens(_item())}
+              {formatTokens(_item)}
             </button>
           )}
         </For>
@@ -229,10 +229,8 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
             )}
           </legend>
           <div class="model-setting-chips">
-            <For each={effortLevels()} keyed={(level) => level}>
-              {(_item2, _index2) => (
-                <Chip variant="tag">{effortLabels[_item2()]}</Chip>
-              )}
+            <For each={effortLevels()}>
+              {(_item2) => <Chip variant="tag">{effortLabels[_item2]}</Chip>}
             </For>
           </div>
         </fieldset>

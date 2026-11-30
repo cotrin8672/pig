@@ -430,8 +430,8 @@ export function SidebarWithDock(props: {
         <strong class="sidebar-brand">pig</strong>
       </header>
       <div class="ud-threads">
-        <For each={threads} keyed={(title) => title}>
-          {(title) => <div class="ud-thread">{title()}</div>}
+        <For each={threads}>
+          {(title) => <div class="ud-thread">{title}</div>}
         </For>
       </div>
       <UsageDock

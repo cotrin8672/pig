@@ -40,7 +40,7 @@ export function FontSettings() {
         }
         keyed={([field]) => field}
       >
-        {(_item, _index) => (
+        {(_item) => (
           <SettingsRow
             setting={
               _item()[0] === "fontFamily" ? "interface-font" : "code-font"

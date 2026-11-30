@@ -569,14 +569,11 @@ const ConversationWorkspace = function ConversationWorkspace(_props3: {
   // With no chat shown, the workspace is simply a new local draft. Drafts do
   // not start an SDK session until the first send, so this is free.
   createEffect(
-    createMemo(() => [idle(), _value().generalCwd], {
+    createMemo(() => [idle(), _value().generalCwd] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current7 = idle(),
-        _current8 = _value();
-      if (_current7 && _current8.generalCwd)
-        void openChat(_current8.generalCwd, undefined, false);
+    ([isIdle, cwd]) => {
+      if (isIdle && cwd) void openChat(cwd, undefined, false);
     },
   );
   const snapshot = createMemo(() =>
@@ -625,7 +622,7 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
         return `${block.type}-${start}`;
       }}
     >
-      {(_item, _index) => {
+      {(_item) => {
         const block = createMemo(() => _item().blocks[0]);
         const textBlock = createMemo(() => {
           const currentBlock = block();
@@ -752,8 +749,8 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const view = untrack(() =>
     threadView(_props5.snapshot.address.hostId, _value2().info.id),
   );
-  let prependScroll: ThreadAnchor | undefined | undefined;
-  let retainedAnchor: ThreadAnchor | undefined | undefined;
+  let prependScroll: ThreadAnchor | undefined;
+  let retainedAnchor: ThreadAnchor | undefined;
   const resizeContent = (wasAtBottom: boolean) => {
     const element = thread.current;
     if (!element) return;

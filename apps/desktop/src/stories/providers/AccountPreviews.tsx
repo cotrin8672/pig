@@ -425,18 +425,18 @@ export function ProvidersNested(props: {
           />
           <div class="provider-groups">
             <h2 class="provider-group-title">接続済み</h2>
-            <For each={providers()} keyed={(provider) => provider}>
+            <For each={providers()}>
               {(provider) => (
                 <ProviderGroup
-                  provider={provider()}
-                  rows={rows().filter((row) => row.provider === provider())}
+                  provider={provider}
+                  rows={rows().filter((row) => row.provider === provider)}
                   selected={selected()}
                   onSelect={setSelected}
                   onSignIn={(account) =>
-                    setSignIn({ provider: provider(), key: account?.key })
+                    setSignIn({ provider: provider, key: account?.key })
                   }
                   onRows={(change) => {
-                    const providerId = provider();
+                    const providerId = provider;
                     setRows((all) => {
                       const at = all.findIndex(
                         (r) => r.provider === providerId,

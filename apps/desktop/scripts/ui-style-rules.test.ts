@@ -8,6 +8,38 @@ const tsx = (source: string) =>
   lintUiTsx(source, "src/mainview/Feature.tsx").map((issue) => issue.rule);
 
 describe("UI style policy", () => {
+  test("identity list keys use native For identity instead of a key callback", () => {
+    expect(
+      tsx(
+        "<For each={items} keyed={item => item}>{item => <div>{item()}</div>}</For>",
+      ),
+    ).toEqual(["identity-list-key"]);
+    expect(tsx("<For each={items}>{item => <div>{item}</div>}</For>")).toEqual(
+      [],
+    );
+    expect(
+      tsx(
+        "<For each={items} keyed={item => item.id}>{item => <div>{item().id}</div>}</For>",
+      ),
+    ).toEqual([]);
+    expect(
+      tsx(
+        "<For each={items} keyed={async item => item}>{item => <div>{item()}</div>}</For>",
+      ),
+    ).toEqual([]);
+  });
+  test("unused list parameters do not allocate reactive indexes", () => {
+    expect(
+      tsx("<For each={items}>{(item, _index) => <div>{item}</div>}</For>"),
+    ).toEqual(["unused-list-parameter"]);
+    for (const source of [
+      "<For each={items}>{(item, index) => <div>{item}{index()}</div>}</For>",
+      "<For each={items} keyed={false}>{(item, index) => <div>{item()}{index}</div>}</For>",
+      "<For each={items}>{() => <div/>}</For>",
+      "<Show when={identity()} keyed>{_boundary => <div/>}</Show>",
+    ])
+      expect(tsx(source)).toEqual([]);
+  });
   test("identity-only boundaries do not allocate a one-item list and object", () => {
     expect(
       tsx(

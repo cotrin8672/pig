@@ -3,7 +3,6 @@ import {
   createMemo,
   createSignal,
   For,
-  merge,
   onCleanup,
   onSettled,
   Show,
@@ -94,12 +93,6 @@ export const SessionList = function SessionList(_props: {
   cwd: string;
   expanded?: boolean;
 }) {
-  _props = merge(
-    {
-      expanded: true,
-    },
-    _props,
-  );
   const translationDictionary = useTranslationDictionary();
   const listed = useStore((s) => s.sessions[_props.cwd]);
   const live = useStore((s) => selectLiveSessions(s, _props.cwd));
@@ -114,7 +107,7 @@ export const SessionList = function SessionList(_props: {
   // Rows on screen before "show older chats"; only rows outside it animate in.
   let previousVisibleSessionIds: Set<string> | undefined;
   return (
-    <Show when={_props.expanded}>
+    <Show when={_props.expanded ?? true}>
       {(_visible) => {
         const sessions = createMemo(() =>
           mergeLiveSessions(_props.cwd, listed(), live(), deleting()),
@@ -201,11 +194,11 @@ export const SessionList = function SessionList(_props: {
         return (
           <>
             <For each={startingRows()} keyed={(row) => row.openId}>
-              {(_item, _index) => <StartingRow {..._item()} />}
+              {(_item) => <StartingRow {..._item()} />}
             </For>
 
             <For each={rows()} keyed={(session) => session.id}>
-              {(_item2, _index2) => (
+              {(_item2) => (
                 <SessionRow
                   session={_item2()}
                   cwd={_props.cwd}

@@ -17,12 +17,13 @@ export function Statistics() {
   const [busy, setBusy] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
   createEffect(
-    createMemo(() => [period(), refresh(), statisticsTranslations().failed], {
-      equals: shallow,
-    }),
-    () => {
-      const _current = period(),
-        _current2 = statisticsTranslations();
+    createMemo(
+      () => [period(), refresh(), statisticsTranslations().failed] as const,
+      {
+        equals: shallow,
+      },
+    ),
+    ([_current, , failureMessage]) => {
       let disposed = false;
       let running = false;
       let timer: ReturnType<typeof setTimeout>;
@@ -50,7 +51,7 @@ export function Statistics() {
         } catch {
           if (!disposed) {
             setFailed(true);
-            if (!notified) showError(_current2.failed);
+            if (!notified) showError(failureMessage);
             notified = true;
           }
         } finally {

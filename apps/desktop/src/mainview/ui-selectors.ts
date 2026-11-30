@@ -112,15 +112,6 @@ export function selectBrokerView(s: State) {
   };
 }
 
-const preview = { ready: false as const };
-export function selectRequestPreviews(s: State) {
-  return Object.fromEntries(
-    s.pendingUI
-      .filter((request) => s.snapshots[request.sessionId]?.ready === false)
-      .map((request) => [request.sessionId, preview]),
-  );
-}
-
 /**
  * Live rows for one project as flat primitives, so streaming tokens (which never
  * change a title or entry time) leave the selection shallow-equal.

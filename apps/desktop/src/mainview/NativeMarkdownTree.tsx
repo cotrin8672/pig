@@ -5,16 +5,8 @@ import {
   MathMLElements,
   SVGElements,
 } from "@solidjs/web";
-import type { Element, Root, RootContent } from "hast";
-import {
-  createMemo,
-  createRenderEffect,
-  For,
-  Match,
-  Show,
-  Switch,
-  untrack,
-} from "solid-js";
+import type { Element, Root, RootContent, Text } from "hast";
+import { createMemo, createRenderEffect, For, untrack } from "solid-js";
 import { hastAttributes } from "./hast-attributes";
 import { updateSyntaxText } from "./syntax-text";
 
@@ -67,43 +59,29 @@ function HastChildren(props: Shared & { nodes: readonly RootContent[] }) {
   const slots = createMemo(() => siblingSlots(props.nodes));
   return (
     <For each={slots()} keyed={(slot) => slot.key}>
-      {(slot) => (
-        <HastNode
-          node={slot().node}
-          components={props.components}
-          namespace={props.namespace}
-        />
-      )}
+      {(slot) => {
+        // Slot identity fixes the node kind for this owner's lifetime.
+        const type = untrack(slot).node.type;
+        if (type === "text")
+          return <MarkdownText value={(slot().node as Text).value} />;
+        if (type === "element")
+          return (
+            <HastElement
+              node={slot().node as Element}
+              components={props.components}
+              namespace={props.namespace}
+            />
+          );
+        return null;
+      }}
     </For>
   );
 }
 
-function HastNode(props: Shared & { node: RootContent }) {
-  return (
-    <Switch>
-      <Match when={props.node.type === "text" ? props.node : undefined}>
-        {(node) => <MarkdownText value={node().value} />}
-      </Match>
-      <Match when={props.node.type === "element" ? props.node : undefined}>
-        {(node) => (
-          <HastElement
-            node={node()}
-            components={props.components}
-            namespace={props.namespace}
-          />
-        )}
-      </Match>
-    </Switch>
-  );
-}
-
 function HastElement(props: Shared & { node: Element }) {
+  const tag = untrack(() => props.node.tagName);
   const namespace = createMemo(() =>
-    props.node.tagName === "svg"
-      ? SVG
-      : props.node.tagName === "math"
-        ? MATH
-        : (props.namespace ?? HTML),
+    tag === "svg" ? SVG : tag === "math" ? MATH : (props.namespace ?? HTML),
   );
   const attributes = createMemo(() =>
     hastAttributes(props.node, namespace() === SVG),
@@ -114,12 +92,10 @@ function HastElement(props: Shared & { node: Element }) {
         | RuntimeComponent
         | undefined,
   );
-  const Custom = dynamic(custom);
-  const Tag = dynamic(() => props.node.tagName);
+  const Tag = dynamic(() => custom() ?? tag);
   const xmlns = createMemo(() => {
     const explicit = attributes().xmlns;
     if (typeof explicit === "string") return explicit;
-    const tag = props.node.tagName;
     const inferred = SVGElements.has(tag)
       ? SVG
       : MathMLElements.has(tag)
@@ -128,18 +104,19 @@ function HastElement(props: Shared & { node: Element }) {
     return namespace() === inferred ? undefined : namespace();
   });
   // Sibling slots keep tags stable; only code needs a primitive child memo.
-  const codeLiteral = untrack(() => props.node.tagName === "code")
-    ? createMemo(
-        () => {
-          const children = props.node.children,
-            first = children[0];
-          return children.length === 1 && first?.type === "text"
-            ? first.value
-            : undefined;
-        },
-        { lazy: true },
-      )
-    : () => undefined;
+  const codeLiteral =
+    tag === "code"
+      ? createMemo(
+          () => {
+            const children = props.node.children,
+              first = children[0];
+            return children.length === 1 && first?.type === "text"
+              ? first.value
+              : undefined;
+          },
+          { lazy: true },
+        )
+      : () => undefined;
   // Resolve children inside custom link contexts, not before their creation.
   const contents = (literalCode = false): JSX.Element => {
     const literal = literalCode ? codeLiteral() : undefined;
@@ -148,23 +125,17 @@ function HastElement(props: Shared & { node: Element }) {
       <HastChildren
         nodes={props.node.children}
         components={props.components}
-        namespace={props.node.tagName === "foreignObject" ? HTML : namespace()}
+        namespace={tag === "foreignObject" ? HTML : namespace()}
       />
     );
   };
   return (
-    <Show
-      when={custom()}
-      fallback={
-        <Tag {...attributes()} xmlns={xmlns()}>
-          {contents()}
-        </Tag>
-      }
+    <Tag
+      {...attributes()}
+      {...(custom() ? { node: props.node } : { xmlns: xmlns() })}
     >
-      <Custom {...attributes()} node={props.node}>
-        {contents(true)}
-      </Custom>
-    </Show>
+      {contents(!!custom())}
+    </Tag>
   );
 }
 

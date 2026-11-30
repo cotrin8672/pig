@@ -71,7 +71,6 @@ export interface SessionPanelProps {
   onAction: (request: SessionActionRequest) => Promise<void>;
   onActionError?: (error: unknown) => void;
   onReload: () => Promise<void>;
-  sessionId?: string;
   /** Opens this section on mount (Storybook previews and SSR tests). */
   initialTab?: DockTab;
 }
@@ -290,7 +289,7 @@ function Actions(_props5: { context: ActionContext; actions?: Action[] }) {
       {_props5.actions?.length ? (
         <div class="session-actions">
           <For each={_props5.actions} keyed={(action) => action.id}>
-            {(_item, _index) => (
+            {(_item) => (
               <ActionForm context={_props5.context} action={_item()} />
             )}
           </For>
@@ -501,7 +500,7 @@ function TodoRows(_props8: { context: ActionContext }) {
           )}
           <ul class="session-todo-list">
             <For each={view().items} keyed={(item) => item.id}>
-              {(_item5, _index5) => (
+              {(_item5) => (
                 <li class={`session-todo-row is-${_item5().state}`}>
                   <span
                     class="session-todo-symbol"
@@ -754,7 +753,7 @@ function ScheduleList(_props0: { context: ActionContext; now: number }) {
         <section aria-label={view().title}>
           <ul class="session-schedule-list">
             <For each={view().schedules} keyed={(schedule) => schedule.id}>
-              {(_item6, _index6) => {
+              {(_item6) => {
                 const next = createMemo(() => {
                   const schedule = _item6();
                   return schedule.enabled === false
@@ -927,14 +926,14 @@ export function SessionPanel(_props1: SessionPanelProps) {
   return (
     <Show when={tabs().length}>
       {(_visible) => {
-        const counts = createMemo<Record<DockTab, string>>(() => ({
+        const counts = createMemo(() => ({
           todo:
             progress().cancelled === progress().total
               ? "0"
               : `${progress().completed}/${progress().total - progress().cancelled}`,
-          tasks: String(runs().length),
-          schedule: String(scheduleCount()),
-          info: String(others().length + problems().length),
+          tasks: runs().length,
+          schedule: scheduleCount(),
+          info: others().length + problems().length,
         }));
         const tabLabels = createMemo<Record<DockTab, string>>(() => ({
           todo: translationDictionary().dockProgress,
@@ -959,7 +958,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
               ? `${translationDictionary().sessionIndicator(translationDictionary().dockTasks, runs().length)} · ${translationDictionary().dockRunningCount(running())}`
               : translationDictionary().sessionIndicator(
                   tabLabels()[tab],
-                  Number(counts()[tab]),
+                  counts()[tab],
                 );
         const context = (envelope: ViewEnvelope): ActionContext => {
           const state = _props1.state;
@@ -973,19 +972,19 @@ export function SessionPanel(_props1: SessionPanelProps) {
         };
         return (
           <div class="session-activity">
-            <For each={tabs()} keyed={(tab) => tab}>
-              {(_item7, _index7) => (
+            <For each={tabs()}>
+              {(_item7) => (
                 <ComposerCountButton
-                  {...trigger(_item7())}
-                  data-tab={_item7()}
-                  icon={icon(_item7())}
-                  count={counts()[_item7()]}
-                  warning={_item7() === "info" && problems().length > 0}
+                  {...trigger(_item7)}
+                  data-tab={_item7}
+                  icon={icon(_item7)}
+                  count={counts()[_item7]}
+                  warning={_item7 === "info" && problems().length > 0}
                   live={
-                    (_item7() === "tasks" && running() > 0) ||
-                    (_item7() === "todo" && progress().activeCount > 0)
+                    (_item7 === "tasks" && running() > 0) ||
+                    (_item7 === "todo" && progress().activeCount > 0)
                   }
-                  aria-label={chipLabel(_item7())}
+                  aria-label={chipLabel(_item7)}
                 />
               )}
             </For>
@@ -1018,15 +1017,13 @@ export function SessionPanel(_props1: SessionPanelProps) {
                           JSON.stringify([envelope.adapterId, envelope.view.id])
                         }
                       >
-                        {(_item8, _index8) => (
-                          <TodoRows context={context(_item8())} />
-                        )}
+                        {(_item8) => <TodoRows context={context(_item8())} />}
                       </For>
                     )}
                     {tab() === "tasks" && (
                       <ul class="session-task-list">
                         <For each={runs()} keyed={(item) => item.key}>
-                          {(_item9, _index9) => (
+                          {(_item9) => (
                             <TaskRow
                               item={_item9()}
                               context={context(_item9().envelope)}
@@ -1049,7 +1046,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
                           JSON.stringify([envelope.adapterId, envelope.view.id])
                         }
                       >
-                        {(_item0, _index0) => (
+                        {(_item0) => (
                           <div class="session-task-group-actions">
                             <Show
                               when={envelopeKey(
@@ -1076,7 +1073,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
                           JSON.stringify([envelope.adapterId, envelope.view.id])
                         }
                       >
-                        {(_item1, _index1) => (
+                        {(_item1) => (
                           <ScheduleList
                             context={context(_item1())}
                             now={now()}
@@ -1086,10 +1083,10 @@ export function SessionPanel(_props1: SessionPanelProps) {
                     )}
                     {tab() === "info" && (
                       <>
-                        <For each={problems()} keyed={(message) => message}>
-                          {(_item10, _index10) => (
+                        <For each={problems()}>
+                          {(_item10) => (
                             <p class="session-error" role="alert">
-                              {_item10()}
+                              {_item10}
                             </p>
                           )}
                         </For>
@@ -1103,7 +1100,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
                             ])
                           }
                         >
-                          {(_item11, _index11) => (
+                          {(_item11) => (
                             <ViewCard context={context(_item11())} />
                           )}
                         </For>
@@ -1114,7 +1111,7 @@ export function SessionPanel(_props1: SessionPanelProps) {
                               type="button"
                               disabled={reloading()}
                               aria-busy={attributeValue(reloading())}
-                              onClick={() => void reload()}
+                              onClick={reload}
                             >
                               {reloading()
                                 ? translationDictionary().dockReloading

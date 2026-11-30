@@ -115,21 +115,21 @@ export function FontPicker(_props: {
           aria-label={_props.label}
           class="font-picker-list"
         >
-          <For each={options()} keyed={(family) => family}>
+          <For each={options()}>
             {(_item, _index) => (
               <button
                 id={`${id}-${_index()}`}
                 type="button"
                 role="option"
                 tabindex={-1}
-                aria-selected={attributeValue(_item() === _props.value)}
+                aria-selected={attributeValue(_item === _props.value)}
                 data-active={attributeValue(_index() === active())}
-                onClick={() => select(_item())}
+                onClick={() => select(_item)}
               >
                 <span>
-                  {_item() || translationDictionary()["System default"]}
+                  {_item || translationDictionary()["System default"]}
                 </span>
-                {_item() === _props.value && (
+                {_item === _props.value && (
                   <Check size={14} aria-hidden="true" />
                 )}
               </button>

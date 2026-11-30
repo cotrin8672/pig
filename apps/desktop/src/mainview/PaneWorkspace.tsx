@@ -69,7 +69,7 @@ export function PaneWorkspace(_props: {
       data-dragging={attributeValue(!!paneDrag.dragging)}
     >
       <For each={geometry().panes} keyed={({ id }) => id}>
-        {(_item, _index) => {
+        {(_item) => {
           let section: HTMLElement | undefined;
           const select = (event: Event) => {
             if (!isPaneCloseTarget(event.target)) focusPane(_item().id);
@@ -140,7 +140,7 @@ export function PaneWorkspace(_props: {
           each={geometry().dividers}
           keyed={(divider) => `${divider.path.join(".")}:${divider.index}`}
         >
-          {(_item2, _index2) => (
+          {(_item2) => (
             <ResizeDivider
               divider={_item2()}
               tree={_value().tree}

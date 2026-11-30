@@ -176,7 +176,7 @@ function ConnectSegmentedProgress(_props7: { c: Connect }) {
         </span>
       </div>
       <div class="mac-connect-segments" aria-hidden="true">
-        <For each={CONNECT_STEPS} keyed={(label) => label}>
+        <For each={CONNECT_STEPS}>
           {(_item, _index) => (
             <span
               data-done={attributeValue(_index() < _props7.c.step || undefined)}

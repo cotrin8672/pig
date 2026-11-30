@@ -5,7 +5,6 @@ import { codeLanguage } from "./syntax-source";
 type Cached = {
   controller: AbortController;
   users: number;
-  done: boolean;
   promise: Promise<ParsedMarkdown | undefined>;
   value?: ParsedMarkdown;
 };
@@ -76,7 +75,6 @@ export async function prepareMarkdown(
     entry = {
       controller,
       users: 0,
-      done: false,
       promise: Promise.resolve(undefined),
     };
     const current = entry;
@@ -99,7 +97,6 @@ export async function prepareMarkdown(
         : parseMarkdown(text, streaming);
     })().then(
       (value) => {
-        current.done = true;
         current.value = value;
         if (pending.get(key) === current) {
           pending.delete(key);
@@ -111,7 +108,6 @@ export async function prepareMarkdown(
         return value;
       },
       (error) => {
-        current.done = true;
         if (pending.get(key) === current) pending.delete(key);
         throw error;
       },
@@ -131,9 +127,9 @@ export async function prepareMarkdown(
     };
     const abort = () => {
       if (!release()) return;
-      if (!current.done && !current.users) {
+      if (!current.users && pending.get(key) === current) {
         current.controller.abort();
-        if (pending.get(key) === current) pending.delete(key);
+        pending.delete(key);
       }
       resolve(undefined);
     };

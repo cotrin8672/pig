@@ -52,33 +52,34 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
   });
   createEffect(
     createMemo(
-      () => [_props.host.id, _props.project.id, expanded(), offset(), retry()],
+      () =>
+        [
+          _props.host.id,
+          _props.project.id,
+          expanded(),
+          offset(),
+          retry(),
+        ] as const,
       {
         equals: shallow,
       },
     ),
-    () => {
-      const _current = expanded(),
-        _current2 = _props.host,
-        _current3 = _props.project,
-        _current4 = offset();
-      if (!_current) return;
+    ([hostId, projectId, isExpanded, start]) => {
+      if (!isExpanded) return;
       let active = true;
       setBusy(true);
       setError(false);
-      remote(_current2.id, {
+      remote(hostId, {
         op: "list",
-        project: _current3.id,
-        offset: _current4,
+        project: projectId,
+        offset: start,
       })
         .then(
           (result) => {
             if (!active) return;
             setTotal(result.total);
             setRows((old) =>
-              _current4
-                ? [...old.slice(0, _current4), ...result.chats]
-                : result.chats,
+              start ? [...old.slice(0, start), ...result.chats] : result.chats,
             );
           },
           () => {
@@ -157,7 +158,7 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
       {expanded() && (
         <div class="project-threads">
           <For each={rows()} keyed={(c) => c.chat}>
-            {(_item, _index) => (
+            {(_item) => (
               <ChatListRow
                 label={_item().title || "無題"}
                 active={activeChat() === _item().chat}
@@ -213,7 +214,7 @@ export function RemoteSidebar() {
   return (
     <>
       <For each={hosts()} keyed={(h) => h.id}>
-        {(_item3, _index3) => (
+        {(_item3) => (
           <section class="sidebar-section">
             <div class="sidebar-section-heading">
               <h2>
@@ -229,7 +230,7 @@ export function RemoteSidebar() {
             </div>
             {_item3().projects?.length ? (
               <For each={_item3().projects} keyed={(p) => p.id}>
-                {(_item2, _index2) => (
+                {(_item2) => (
                   <ProjectChats host={_item3()} project={_item2()} />
                 )}
               </For>

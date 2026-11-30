@@ -42,7 +42,6 @@ export function foregroundRequests(
     page: string;
     active?: string;
     openingAddress?: SessionAddress;
-    snapshots: Record<string, { ready?: false }>;
   },
   selected?: string,
 ) {

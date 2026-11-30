@@ -85,12 +85,12 @@ export function ChatWidthHandles(_props: {
   };
   return (
     <div class={`chat-width-guides ${dragging() ? "is-dragging" : ""}`}>
-      <For each={[-1, 1] as const} keyed={(side) => side}>
-        {(_item, _index) => (
+      <For each={[-1, 1] as const}>
+        {(_item) => (
           <button
             type="button"
-            class={`chat-width-handle ${_item() === -1 ? "left" : "right"}`}
-            aria-label={translationDictionary().resizeEdge(_item() === -1)}
+            class={`chat-width-handle ${_item === -1 ? "left" : "right"}`}
+            aria-label={translationDictionary().resizeEdge(_item === -1)}
             aria-description={
               translationDictionary()[
                 "Drag to resize · Arrow keys to adjust · Double-click to reset"
@@ -107,7 +107,7 @@ export function ChatWidthHandles(_props: {
                 x: event.clientX,
                 width: guide.getBoundingClientRect().width,
                 max: Math.max(480, shell.clientWidth - 48),
-                side: _item(),
+                side: _item,
               };
               event.currentTarget.setPointerCapture(event.pointerId);
               drag = current;
@@ -137,7 +137,7 @@ export function ChatWidthHandles(_props: {
                   clampChatWidth(
                     _props.width +
                       (event.key === "ArrowRight" ? 1 : -1) *
-                        _item() *
+                        _item *
                         (event.shiftKey ? 80 : 20),
                   ),
                 );

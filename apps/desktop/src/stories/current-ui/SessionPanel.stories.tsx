@@ -91,7 +91,6 @@ function PanelSample() {
                 {(current) => (
                   <SessionPanel
                     state={current().state}
-                    sessionId={current().state.generation}
                     initialTab={current().tab}
                     onAction={async () => {}}
                     onReload={async () => {}}

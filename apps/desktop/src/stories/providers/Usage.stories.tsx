@@ -105,7 +105,7 @@ export const CompactIdeas = {
     return (
       <div class="ud-ideas">
         <For each={ideas} keyed={(idea) => idea.variant}>
-          {(_item, _index) => (
+          {(_item) => (
             <figure>
               <figcaption>
                 <strong>{_item().title}</strong>
@@ -148,7 +148,7 @@ export const RingSizes = {
           ]}
           keyed={({ size, note }) => size}
         >
-          {(_item2, _index2) => (
+          {(_item2) => (
             <figure>
               <figcaption>
                 <strong>{_item2().size}px</strong>

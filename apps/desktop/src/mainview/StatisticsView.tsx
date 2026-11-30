@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   type StatisticsPeriod as Period,
   type StatisticsData,
+  statisticsPeriods,
   type TokenSplit,
   tokenKinds,
 } from "../shared/statistics";
@@ -86,7 +87,7 @@ function Summary(_props2: {
   return (
     <dl class="stats-summary" data-ui-surface="card">
       <For each={summaryRows()} keyed={([label]) => label}>
-        {(_item, _index) => (
+        {(_item) => (
           <div>
             <dt aria-description={_item()[2]}>{_item()[0]}</dt>
             <dd>
@@ -171,8 +172,8 @@ function DailyChart(_props3: {
       ) : max() ? (
         <div class="stats-chart">
           <div class="stats-gridlines" aria-hidden="true">
-            <For each={[max(), max() / 2, 0]} keyed={(value) => value}>
-              {(_item2, _index2) => <span>{tokens(_item2())}</span>}
+            <For each={[max(), max() / 2, 0]}>
+              {(_item2) => <span>{tokens(_item2)}</span>}
             </For>
           </div>
           <div class="stats-columns">
@@ -201,7 +202,7 @@ function DailyChart(_props3: {
                       style={{ height: `${(_item4().total / max()) * 100}%` }}
                     >
                       <For each={_item4().parts} keyed={(p) => p.model.id}>
-                        {(_item3, _index3) => (
+                        {(_item3) => (
                           <span
                             data-model={_item3().color}
                             style={{
@@ -233,7 +234,7 @@ function DailyChart(_props3: {
                   <strong>{column().range}</strong>
 
                   <For each={column().parts} keyed={(p) => p.model.id}>
-                    {(_item5, _index5) => (
+                    {(_item5) => (
                       <span data-model={_item5().color}>
                         {_item5().model.name}
                         <b>{tokens(_item5().value)}</b>
@@ -517,7 +518,7 @@ function CommandTable(_props7: { data: StatisticsData }) {
                 each={_value2().rows}
                 keyed={(r) => `${r.shell}:${r.command}`}
               >
-                {(_item9, _index9) => {
+                {(_item9) => {
                   const known = createMemo(
                     () => _item9().calls - _item9().unknown,
                   );
@@ -657,7 +658,7 @@ function ToolTable(_props9: { data: StatisticsData }) {
                 each={[..._props9.data.tools].sort((a, b) => b.calls - a.calls)}
                 keyed={(tool) => tool.tool}
               >
-                {(_item0, _index0) => {
+                {(_item0) => {
                   const rate = createMemo(() =>
                     _item0().calls
                       ? (_item0().calls - _item0().failures) / _item0().calls
@@ -829,7 +830,7 @@ function Donut(_props0: {
           </div>
           <ul class="stats-donut-legend">
             <For each={arcs()} keyed={(arc) => arc.slice.id}>
-              {(_item1, _index1) => (
+              {(_item1) => (
                 <li
                   data-slice={_item1().slice.color}
                   data-active={attributeValue(
@@ -988,7 +989,6 @@ export function StatisticsView(_props10: {
   const data = createMemo(() => ({ ...empty, ..._props10.data }));
   const translationDictionary = useTranslationDictionary();
   const statisticsTranslations = () => translationDictionary().statisticsText;
-  const periods = ["today", "7d", "30d", "all"] as const;
   return (
     <ContentPage
       title={translationDictionary().Statistics}
@@ -999,7 +999,7 @@ export function StatisticsView(_props10: {
           <SegmentedControl
             class="stats-periods"
             aria-label={statisticsTranslations().period}
-            options={periods.map((value) => ({
+            options={statisticsPeriods.map((value) => ({
               value,
               label: statisticsTranslations()[value],
             }))}
@@ -1010,7 +1010,7 @@ export function StatisticsView(_props10: {
             <button
               type="button"
               class="stats-refresh sidebar-icon"
-              onClick={() => _props10.onRefresh?.()}
+              onClick={_props10.onRefresh}
               disabled={_props10.busy}
               aria-label={statisticsTranslations().refresh}
             >

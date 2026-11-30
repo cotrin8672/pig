@@ -35,28 +35,24 @@ export function ColorPicker(_props: {
   let trigger: HTMLButtonElement | null = null;
   let panel: HTMLDivElement | null = null;
   const [open, setOpen] = createSignal(false);
-  const [hsv, setHsv] = createSignal((() => hexToHsv(_props.value))());
+  const [hsv, setHsv] = createSignal(hexToHsv(_props.value));
   const [draft, setDraft] = createSignal(_props.value);
-  const emitted = untrack(() => ({
-    current: _props.value,
-  }));
-  let frame: number | undefined | undefined;
-  let pending: string | undefined | undefined;
+  let emitted = untrack(() => _props.value);
+  let frame: number | undefined;
+  let pending: string | undefined;
   createEffect(
     createMemo(() => _props.value),
-    () => {
-      const _current = _props.value,
-        _current2 = emitted;
+    (_current) => {
       setDraft(_current);
-      if (_current !== _current2.current) {
-        _current2.current = _current;
+      if (_current !== emitted) {
+        emitted = _current;
         setHsv((previous) => hexToHsv(_current, previous.h));
       }
     },
   );
   // At most one preview/store update per painted frame while dragging.
   function emit(color: string) {
-    emitted.current = color;
+    emitted = color;
     pending = color;
     if (frame !== undefined) return;
     frame = requestAnimationFrame(() => {
@@ -253,19 +249,19 @@ export function ColorPicker(_props: {
               class="color-picker-presets"
               aria-label={translationDictionary().colorPresets}
             >
-              <For each={colorPresets} keyed={(color) => color}>
-                {(_item, _index) => (
+              <For each={colorPresets}>
+                {(_item) => (
                   <button
                     type="button"
                     class="color-picker-preset"
-                    aria-label={_item().toUpperCase()}
-                    aria-pressed={attributeValue(_props.value === _item())}
+                    aria-label={_item.toUpperCase()}
+                    aria-pressed={attributeValue(_props.value === _item)}
                     style={
                       {
-                        "--swatch": _item(),
+                        "--swatch": _item,
                       } as JSX.CSSProperties
                     }
-                    onClick={() => select(_item())}
+                    onClick={() => select(_item)}
                   />
                 )}
               </For>

@@ -28,14 +28,7 @@ export function ComposerTrayScope(props: { children: JSX.Element }) {
   const [open, setOpen] = createSignal<string | null>(null);
   const [slot, setSlot] = createSignal<HTMLElement>();
   return (
-    <TrayContext
-      value={{
-        open,
-        setOpen: (value) => setOpen(() => value),
-        slot,
-        setSlot: (element) => setSlot(() => element),
-      }}
-    >
+    <TrayContext value={{ open, setOpen, slot, setSlot }}>
       {props.children}
     </TrayContext>
   );
@@ -66,7 +59,7 @@ export function useComposerTray<T extends string>(
     initial ? `${id}:${initial}` : null,
   );
   const open = tray?.open ?? local,
-    setOpen = tray?.setOpen ?? ((value: string | null) => setLocal(value));
+    setOpen = tray?.setOpen ?? setLocal;
   const selected = createMemo(() => {
     const value = open();
     if (!value?.startsWith(`${id}:`)) return null;

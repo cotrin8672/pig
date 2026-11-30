@@ -71,7 +71,7 @@ export const Default: Story = {
         ]}
         keyed={(state) => state.title}
       >
-        {(_item, _index) => (
+        {(_item) => (
           <section>
             <h3>{_item().title}</h3>
             <QueuePreview {...omit(_item(), "title")} />

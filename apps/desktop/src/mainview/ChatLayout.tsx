@@ -1,12 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import {
-  createMemo,
-  createSignal,
-  merge,
-  onCleanup,
-  onSettled,
-  Show,
-} from "solid-js";
+import { createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { filterModels } from "../shared/models";
 import { projectLabel } from "../shared/projects";
 import { ChatWidthHandles, registerChatShell, useChatWidth } from "./ChatWidth";
@@ -30,12 +23,6 @@ export function ChatLayout(_props: {
   onContentResize?: (wasAtBottom: boolean) => void;
   loading?: boolean;
 }) {
-  _props = merge(
-    {
-      loading: false,
-    },
-    _props,
-  );
   const translationDictionary = useTranslationDictionary();
   const { width, setWidth } = useChatWidth();
   let thread: HTMLElement | null = null;
@@ -128,7 +115,7 @@ export function ChatLayout(_props: {
             measureThread.current?.();
             _props.onScroll?.(event);
           }}
-          aria-busy={attributeValue(_props.loading)}
+          aria-busy={attributeValue(_props.loading ?? false)}
         >
           <div class="transcript">{_props.children}</div>
         </section>

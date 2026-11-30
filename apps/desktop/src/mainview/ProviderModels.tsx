@@ -203,7 +203,7 @@ export function ProviderModels(_props: {
                 return key;
               }}
             >
-              {(_item, _index) => {
+              {(_item) => {
                 const key = createMemo(() => modelKey(_item()));
                 const expanded = createMemo(() => open() === key());
                 return (

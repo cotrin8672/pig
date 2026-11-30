@@ -5,7 +5,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  merge,
   useContext,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
@@ -70,16 +69,10 @@ export function LazyDetails(_props2: {
   class?: string;
   name?: string;
 }) {
-  _props2 = merge(
-    {
-      name: "body",
-    },
-    _props2,
-  );
   const _value = useContext(DisclosureContext);
   const localValues: Record<string, boolean> = {};
   const values = createMemo(() => _value().values ?? localValues);
-  const key = createMemo(() => `${_value().scope}/${_props2.name}`);
+  const key = createMemo(() => `${_value().scope}/${_props2.name ?? "body"}`);
   const reveal = createMemo(() => _value().reveal);
   const [open, setOpen] = createSignal<boolean>(() => {
     const owner = values(),
@@ -98,7 +91,7 @@ export function LazyDetails(_props2: {
   return (
     <details
       class={_props2.class}
-      data-disclosure={_props2.name}
+      data-disclosure={_props2.name ?? "body"}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
       onToggle={(event) => {

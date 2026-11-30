@@ -13,12 +13,10 @@ export function ProviderUsage() {
   const [now, setNow] = createSignal(Date.now);
   const [refreshing, setRefreshing] = createSignal(false);
   createEffect(
-    createMemo(() => [initialized(), host()], {
+    createMemo(() => [initialized(), host()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current = initialized(),
-        _current2 = host();
+    ([_current, _current2]) => {
       if (!_current || !_current2) return;
       let live = true;
       const before = useStore.getState().providerUsage;

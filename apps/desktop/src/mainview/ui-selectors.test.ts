@@ -16,7 +16,6 @@ import {
   selectPaneHeading,
   selectProjectActivity,
   selectProjectModified,
-  selectRequestPreviews,
   selectSessionStatus,
 } from "./ui-selectors";
 
@@ -235,7 +234,6 @@ test("100 background tokens leave the app, broker, project and footer ownership 
   const state = fixture();
   const app = selectAppView(state);
   const broker = selectBrokerView(state);
-  const previews = selectRequestPreviews(state);
   const footerAddress = state.snapshots.b.address;
   const activity = selectProjectActivity(state, "project");
   state.snapshots.b = {
@@ -259,7 +257,6 @@ test("100 background tokens leave the app, broker, project and footer ownership 
     };
     expect(shallow(selectAppView(state), app)).toBe(true);
     expect(shallow(selectBrokerView(state), broker)).toBe(true);
-    expect(shallow(selectRequestPreviews(state), previews)).toBe(true);
     expect(shallow(state.snapshots.b.address, footerAddress)).toBe(true);
     expect(shallow(selectProjectActivity(state, "project"), running)).toBe(
       true,
@@ -417,16 +414,15 @@ test("snapshot failures turn row and project red before completion and after rea
   expect(selectSessionStatus(state, "b")).toBeUndefined();
 });
 
-test("broker readiness changes when a startup preview becomes live, but not for its tokens", () => {
+test("broker ownership does not inspect startup previews or transcript bodies", () => {
   const state = fixture();
   state.pendingUI = [request()];
-  state.snapshots.b.ready = false;
-  const previews = selectRequestPreviews(state);
-  state.snapshots.b = { ...state.snapshots.b, snapshotSeq: 2 };
-  expect(shallow(selectRequestPreviews(state), previews)).toBe(true);
-  delete state.snapshots.b.ready;
-  expect(selectRequestPreviews(state)).toEqual({});
-  expect(shallow(selectRequestPreviews(state), previews)).toBe(false);
+  Object.defineProperty(state, "snapshots", {
+    get() {
+      throw new Error("Broker must not read snapshots");
+    },
+  });
+  expect(selectBrokerView(state).pendingUI).toBe(state.pendingUI);
   state.pendingUI = [];
   expect(selectBrokerView(state).pendingUI).toEqual([]);
 });

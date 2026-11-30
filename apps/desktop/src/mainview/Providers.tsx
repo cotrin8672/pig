@@ -164,23 +164,22 @@ export function Providers() {
               class="provider-filters"
               aria-label={translationDictionary()["Provider filters"]}
             >
-              <For each={filters} keyed={(id) => id}>
-                {(_item, _index) => {
+              <For each={filters}>
+                {(_item) => {
                   const count = createMemo(
                     () =>
-                      providers().filter((p) => matchesFilter(p, _item()))
-                        .length,
+                      providers().filter((p) => matchesFilter(p, _item)).length,
                   );
                   return (
                     <>
-                      {_item() === "extension" && !count() ? null : (
+                      {_item === "extension" && !count() ? null : (
                         <button
                           type="button"
-                          aria-pressed={attributeValue(filter() === _item())}
-                          onClick={() => setFilter(_item())}
+                          aria-pressed={attributeValue(filter() === _item)}
+                          onClick={() => setFilter(_item)}
                         >
-                          {filterLabels()[_item()]}
-                          {_item() !== "all" && <small>{count()}</small>}
+                          {filterLabels()[_item]}
+                          {_item !== "all" && <small>{count()}</small>}
                         </button>
                       )}
                     </>
@@ -190,12 +189,12 @@ export function Providers() {
             </fieldset>
             <div class="provider-groups">
               <For each={groups()} keyed={(group) => group.label}>
-                {(_item3, _index3) => (
+                {(_item3) => (
                   <section aria-label={_item3().label}>
                     <h2 class="provider-group-title">{_item3().label}</h2>
 
                     <For each={_item3().items} keyed={(p) => p.id}>
-                      {(_item2, _index2) => (
+                      {(_item2) => (
                         <ProviderAccounts
                           provider={_item2()}
                           selected={activeTarget()}

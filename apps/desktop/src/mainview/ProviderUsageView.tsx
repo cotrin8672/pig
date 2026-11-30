@@ -220,7 +220,7 @@ function UsageDetails(_props2: {
         )}
         keyed={(window) => window.id}
       >
-        {(_item, _index) => {
+        {(_item) => {
           const percent = createMemo(() =>
             usagePercent(_item().usedPercent, _props2.display),
           );
@@ -411,7 +411,7 @@ export function ProviderUsageView(_props3: {
             {!collapsed() && (
               <ul class="provider-usage-list">
                 <For each={sorted()} keyed={(entry) => entry.key}>
-                  {(_item3, _index3) => {
+                  {(_item3) => {
                     const windows = createMemo(() => usageWindows(_item3()));
                     const balance = createMemo(
                       () => _item3().data?.balances[0],
@@ -461,7 +461,7 @@ export function ProviderUsageView(_props3: {
                         {windows().length ? (
                           <span class="provider-usage-windows">
                             <For each={windows()} keyed={(w) => w.id}>
-                              {(_item2, _index2) => (
+                              {(_item2) => (
                                 <UsageLine
                                   window={_item2()}
                                   now={currentTime()}

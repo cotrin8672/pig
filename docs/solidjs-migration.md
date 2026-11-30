@@ -24,8 +24,8 @@ React互換root・hook facade・VDOM bridgeは使わない。
 旧・新ソースを通すと差は3,480行で、4,261行分の差には展開・折り返しが寄与していた。
 これは書式の影響を測る比較であり、4,261行の処理が不要だという意味ではない。
 
-追加整理では本番TS/JSをさらに1,518行削減し、残差は6,223行増になった。
-同printerでの差は3,165行、元の行数との差は3,058行。残差を一括して
+追加整理では本番TS/JSを1,518行、標準API・共通処理への統合でさらに353行削減し、
+残差は5,870行増になった。同printerでの差は2,952行、元の行数との差は2,918行。残差を一括して
 「Solidに必要な実装」とは扱わない。
 
 - 元のレイアウトを復元した73ファイル・1,043行は、変更前後のASTとコメントの一致を検査した。
@@ -34,6 +34,8 @@ React互換root・hook facade・VDOM bridgeは使わない。
   静的resourceのmemo/effect、状態を書き戻すeffectを除去する。
 - 候補を仮想scrollごとに全件Map化する処理と、snapshot metadata変更での履歴再走査を止め、
   チャット行の正本を1個のMapにする。同期的な二重送信防止・非同期応答のowner検証は残す。
+- HTML変換・木の走査・void要素一覧・仮想化の型は既存ライブラリへ委譲し、Text描画は共通化した。
+  未使用のpreview購読・DefaultRendererのContext中継・identity key callback・不要index引数も撤去した。
 - Streamdown 2.8.1の公開exportはrootとCSSのみで、rootはReactに依存する。
   純粋splitterの深い非公開importやSolid 1 wrapperで代替せず、必要な純粋処理とlicenseを保持する。
 

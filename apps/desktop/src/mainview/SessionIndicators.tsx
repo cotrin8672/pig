@@ -36,15 +36,15 @@ export function SessionIndicators(_props: { address: SessionAddress }) {
         }));
         return (
           <div class="session-indicators">
-            <For each={sections()} keyed={(key) => key}>
-              {(_item, _index) => (
+            <For each={sections()}>
+              {(_item) => (
                 <ComposerCountButton
-                  {...trigger(_item())}
-                  icon={icons[_item()]}
-                  count={count(status(), _item())}
+                  {...trigger(_item)}
+                  icon={icons[_item]}
+                  count={count(status(), _item)}
                   aria-label={translationDictionary().sessionIndicator(
-                    labels()[_item()],
-                    count(status(), _item()),
+                    labels()[_item],
+                    count(status(), _item),
                   )}
                 />
               )}

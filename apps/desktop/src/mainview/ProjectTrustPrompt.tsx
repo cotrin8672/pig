@@ -79,7 +79,7 @@ export function ProjectTrustPrompt(_props: {
             each={_props.resources}
             keyed={(resource) => `${resource.kind}:${resource.path}`}
           >
-            {(_item, _index) => {
+            {(_item) => {
               const Icon = createMemo(() => kindIcons[_item().kind]);
               return (
                 <li aria-description={_item().path}>

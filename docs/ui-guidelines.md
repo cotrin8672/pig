@@ -57,6 +57,9 @@ UIの追加・変更・レビュー時に適用する。スクリーンショッ
 - identityだけで再生成する境界は `Show keyed` を使い、単一要素配列・`{ key }`・
   key抽出用callbackを作らない。`0`・空文字も表示する場合は非空の識別文字列にする。
   payloadを同じidentityのまま更新する一覧とは区別する。
+- `For` 標準の値identityへ戻すためだけのkey callbackを作らない。標準callbackのitemはraw値。
+  不要な末尾引数も省く（未使用indexでもreactive indexが作られる）。本番・Storybook共通の
+  `identity-list-key` / `unused-list-parameter` Lintで検査する。
 - effectの依存が1個なら既存accessorかscalar memoを使い、配列と`shallow`を重ねない。
   部分値のmemoによる変更抑制、複数依存の比較、commit後のDOM参照は維持する。
   前2項は本番・Storybook共通のLintで検査する。

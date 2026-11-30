@@ -559,7 +559,7 @@ export const ModelPicker = function ModelPicker(_props: {
                     )}
 
                     <For each={sources()} keyed={(entry) => entry.key}>
-                      {(_item, _index) => (
+                      {(_item) => (
                         <button
                           type="button"
                           aria-pressed={attributeValue(

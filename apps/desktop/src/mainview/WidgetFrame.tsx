@@ -330,8 +330,8 @@ export function WidgetFrame(props: {
               </For>
             </Match>
             <Match when={available() && !matchingLoaded()?.interactive}>
-              <For each={[scripts() ? "scripts" : "static"]}>
-                {(mode) => {
+              <For each={[scripts()]}>
+                {(scripted) => {
                   let ownedFrame: HTMLIFrameElement | undefined;
                   onCleanup(() => {
                     if (frame === ownedFrame) frame = undefined;
@@ -346,11 +346,9 @@ export function WidgetFrame(props: {
                       aria-label={
                         shown().title ?? translationDictionary().Visualize
                       }
-                      sandbox={widgetSandbox(mode === "scripts")}
+                      sandbox={widgetSandbox(scripted)}
                       srcdoc={
-                        !isolated() && (mode === "scripts") === scripts()
-                          ? srcDoc()
-                          : ""
+                        !isolated() && scripted === scripts() ? srcDoc() : ""
                       }
                       onLoad={onLoad}
                     />

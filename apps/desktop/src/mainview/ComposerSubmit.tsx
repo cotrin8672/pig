@@ -1,4 +1,4 @@
-import { createMemo, merge } from "solid-js";
+import { createMemo } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
 import { ArrowUp, Play, Square } from "./lucide";
 import { Spinner } from "./primitives/Spinner";
@@ -16,14 +16,6 @@ export function ComposerSubmit(_props: {
   disabled: boolean;
   onStop: () => void;
 }) {
-  _props = merge(
-    {
-      waiting: false,
-      stopping: false,
-      resumable: false,
-    },
-    _props,
-  );
   const translationDictionary = useTranslationDictionary();
   const resume = createMemo(() => _props.resumable && !_props.hasContent);
   const send = (

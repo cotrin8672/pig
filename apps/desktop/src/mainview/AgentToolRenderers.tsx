@@ -215,7 +215,7 @@ export function AskUserRenderer(_props2: ChatRendererProps<"tool">) {
         <ToolResultContent result={_props2.data.state?.result} />
       ) : (
         <For each={questions()} keyed={false}>
-          {(_item2, _index2) => (
+          {(_item2) => (
             <QuestionBlock
               item={_item2()}
               agentToolTranslations={agentToolTranslations()}
@@ -718,7 +718,7 @@ function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
   return (
     <ul class="agent-jobs">
       <For each={_props6.jobs} keyed={(job) => job.id}>
-        {(_item4, _index4) => {
+        {(_item4) => {
           const meta = createMemo(() => {
             const job = _item4();
             return !job.enabled

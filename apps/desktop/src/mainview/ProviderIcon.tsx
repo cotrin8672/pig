@@ -1,5 +1,5 @@
 import { Dynamic } from "@solidjs/web";
-import { createMemo, merge } from "solid-js";
+import { createMemo } from "solid-js";
 import { Box } from "./lucide";
 import {
   AntLing,
@@ -75,12 +75,6 @@ export function ProviderIcon(_props: {
   /** Account colour slot (`accountColorSlot`): a pale disc behind the brand icon. */
   accountColor?: string;
 }) {
-  _props = merge(
-    {
-      size: 24,
-    },
-    _props,
-  );
   const Icon = createMemo(
     () =>
       icons.find(
@@ -89,17 +83,12 @@ export function ProviderIcon(_props: {
       )?.[1],
   );
   const icon = () => (
-    <>
-      {Icon() ? (
-        <Dynamic component={Icon()} size={_props.size} aria-hidden="true" />
-      ) : (
-        <Box
-          size={_props.size}
-          aria-hidden="true"
-          class="provider-fallback-icon"
-        />
-      )}
-    </>
+    <Dynamic
+      component={Icon() ?? Box}
+      size={_props.size ?? 24}
+      aria-hidden="true"
+      class={Icon() ? undefined : "provider-fallback-icon"}
+    />
   );
   return (
     <>

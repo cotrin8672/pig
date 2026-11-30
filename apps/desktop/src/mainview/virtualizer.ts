@@ -2,6 +2,7 @@ import {
   elementScroll,
   observeElementOffset,
   observeElementRect,
+  type PartialKeys,
   Virtualizer,
   type VirtualizerOptions,
 } from "@tanstack/virtual-core";
@@ -15,16 +16,10 @@ import {
   untrack,
 } from "solid-js";
 
-type Options<T extends HTMLElement> = Omit<
+type Options<T extends HTMLElement> = PartialKeys<
   VirtualizerOptions<HTMLElement, T>,
   "scrollToFn" | "observeElementRect" | "observeElementOffset"
-> &
-  Partial<
-    Pick<
-      VirtualizerOptions<HTMLElement, T>,
-      "scrollToFn" | "observeElementRect" | "observeElementOffset"
-    >
-  >;
+>;
 
 /** Bind the shared core to this Solid owner, without an extra rendering root. */
 export function createVirtualizer<T extends HTMLElement>(

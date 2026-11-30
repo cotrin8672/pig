@@ -92,14 +92,14 @@ export function ModelSelect(_props: {
           )}
         </Show>
 
-        <For each={groups()} keyed={(provider) => provider}>
-          {(_item2, _index2) => (
-            <optgroup label={name(_item2())}>
+        <For each={groups()}>
+          {(_item2) => (
+            <optgroup label={name(_item2)}>
               <For
-                each={visible().filter((model) => model.provider === _item2())}
+                each={visible().filter((model) => model.provider === _item2)}
                 keyed={(model) => selectionKey(model)}
               >
-                {(_item, _index) => (
+                {(_item) => (
                   <option value={selectionKey(_item())}>
                     {_item().name} ({_item().id})
                   </option>
@@ -204,7 +204,7 @@ export function ClassificationSettings() {
         aria-label={translationDictionary()["Classification providers"]}
       >
         <For each={candidates()} keyed={(provider) => provider.id}>
-          {(_item3, _index3) => (
+          {(_item3) => (
             <button
               type="button"
               aria-pressed={attributeValue(current()?.id === _item3().id)}

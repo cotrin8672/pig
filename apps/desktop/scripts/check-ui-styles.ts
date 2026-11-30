@@ -34,6 +34,8 @@ export async function checkUiStyles() {
           "native-once-settled",
           "single-effect-dependency-array",
           "singleton-key-projection",
+          "unused-list-parameter",
+          "identity-list-key",
         ].includes(issue.rule),
       ),
     );

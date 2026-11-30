@@ -52,14 +52,14 @@ export const Overview = {
       </header>
       <dl class="ds-review-table">
         <For each={motions} keyed={({ label, description, stories }) => label}>
-          {(_item2, _index2) => (
+          {(_item2) => (
             <div>
               <dt>{_item2().label}</dt>
               <dd>
                 {_item2().description}
                 <div class="ds-review-inline">
                   <For each={_item2().stories} keyed={([name, id]) => id}>
-                    {(_item, _index) => (
+                    {(_item) => (
                       <a
                         class="underline"
                         href={`./?path=/story/${_item()[1]}`}

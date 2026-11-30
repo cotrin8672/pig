@@ -33,7 +33,7 @@ function ComputeGrid() {
         ]}
         keyed={([x, y]) => `${x}-${y}`}
       >
-        {(_item, _index) => (
+        {(_item) => (
           <rect
             x={_item()[0] as number}
             y={_item()[1] as number}
@@ -69,7 +69,7 @@ function HexWave() {
         ]}
         keyed={({ cx, cy }) => `${cx.toFixed(1)}-${cy.toFixed(1)}`}
       >
-        {(_item2, _index2) => (
+        {(_item2) => (
           <g
             transform={`translate(${_item2().cx.toFixed(2)} ${_item2().cy.toFixed(2)})`}
           >
@@ -91,20 +91,20 @@ function HexWave() {
 function HelixPair() {
   return (
     <Geometric>
-      <For each={[0, 1]} keyed={(row) => row}>
-        {(_item4, _index4) => (
-          <g opacity={_item4() ? 0.45 : 1}>
-            <For each={[4, 9, 14, 19]} keyed={(x) => x}>
+      <For each={[0, 1]}>
+        {(_item4) => (
+          <g opacity={_item4 ? 0.45 : 1}>
+            <For each={[4, 9, 14, 19]}>
               {(_item3, _index3) => (
                 <circle
-                  cx={_item3()}
+                  cx={_item3}
                   cy="12"
                   r="1.65"
                   fill="currentColor"
                   stroke="none"
                   class="turn-spinner-geo-phase-dot"
                   style={{
-                    "animation-delay": `${-_item4() - _index3() * 0.22}s`,
+                    "animation-delay": `${-_item4 - _index3() * 0.22}s`,
                   }}
                 />
               )}
@@ -152,13 +152,13 @@ function Vacancy() {
 function PhaseSlits() {
   return (
     <Geometric>
-      <For each={[5, 10, 15, 20]} keyed={(x) => x}>
+      <For each={[5, 10, 15, 20]}>
         {(_item6, _index6) => (
           <path
-            d={`M${_item6()} 5v14`}
+            d={`M${_item6} 5v14`}
             class="turn-spinner-geo-slit"
             style={{
-              "transform-origin": `${_item6()}px 12px`,
+              "transform-origin": `${_item6}px 12px`,
               "animation-delay": `${-_index6() * 0.18}s`,
             }}
           />
@@ -199,15 +199,15 @@ function Cradle() {
     <Mechanical>
       <path d="M5 3h22" opacity=".4" />
 
-      <For each={[10, 16, 22]} keyed={(x) => x}>
+      <For each={[10, 16, 22]}>
         {(_item7, _index7) => (
           <g
             class={
               ["turn-spinner-m-left", "", "turn-spinner-m-right"][_index7()]
             }
           >
-            <path d={`M${_item7()} 3v10`} />
-            <circle cx={_item7()} cy="15" r="2.4" fill="currentColor" />
+            <path d={`M${_item7} 3v10`} />
+            <circle cx={_item7} cy="15" r="2.4" fill="currentColor" />
           </g>
         )}
       </For>
@@ -227,7 +227,6 @@ function Switchboard() {
     </Mechanical>
   );
 }
-const vars = (v: Record<string, string | number>) => v as JSX.CSSProperties;
 const range = (n: number) =>
   Array.from(
     {
@@ -238,12 +237,12 @@ const range = (n: number) =>
 function Stardust() {
   return (
     <span class="turn-spinner-dust">
-      <For each={range(16)} keyed={(i) => i}>
-        {(_item8, _index8) => (
+      <For each={range(16)}>
+        {(_item8) => (
           <i
             style={{
-              "animation-duration": `${0.9 + ((_item8() * 7) % 5) * 0.22}s`,
-              "animation-delay": `${-((_item8() * 0.37) % 1.3)}s`,
+              "animation-duration": `${0.9 + ((_item8 * 7) % 5) * 0.22}s`,
+              "animation-delay": `${-((_item8 * 0.37) % 1.3)}s`,
             }}
           />
         )}
@@ -273,9 +272,9 @@ function Star() {
       <For each={STAR} keyed={false}>
         {(_item9, _index9) => (
           <i
-            style={vars({
+            style={{
               "--i": _index9,
-            })}
+            }}
           >
             {_item9()}
           </i>
@@ -287,17 +286,15 @@ function Star() {
 function Scanner() {
   return (
     <span class="turn-spinner-scan">
-      <For each={range(6)} keyed={(i) => i}>
-        {(_item0, _index0) => <i />}
-      </For>
+      <For each={range(6)}>{() => <i />}</For>
 
-      <For each={range(3)} keyed={(i) => i}>
-        {(_item1, _index1) => (
+      <For each={range(3)}>
+        {(_item1) => (
           <b
-            style={vars({
-              "--i": _item1(),
-              opacity: [1, 0.5, 0.22][_item1()],
-            })}
+            style={{
+              "--i": _item1,
+              opacity: [1, 0.5, 0.22][_item1],
+            }}
           />
         )}
       </For>
@@ -307,14 +304,11 @@ function Scanner() {
 function Spinner() {
   return (
     <svg class="turn-spinner-run-glyph" viewBox="0 0 16 20" aria-hidden="true">
-      <For
-        each={[0.06, 0.13, 0.26, 0.46, 0.72, 1]}
-        keyed={(opacity) => opacity}
-      >
+      <For each={[0.06, 0.13, 0.26, 0.46, 0.72, 1]}>
         {(_item10, _index10) => (
           <circle
             r={1.15 + _index10() * 0.13}
-            opacity={_item10()}
+            opacity={_item10}
             style={{
               "animation-delay": `${-(_index10() + 1) * 95}ms`,
             }}

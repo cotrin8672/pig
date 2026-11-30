@@ -16,7 +16,7 @@ import type { ThreadView } from "./thread-scroll";
 import { createVirtualizer } from "./virtualizer";
 export function VirtualTurns(_props: {
   keys: string[];
-  renderRow: (props: { index: number; rowKey: string }) => JSX.Element;
+  renderRow: (props: { rowKey: string }) => JSX.Element;
   thread: {
     current: HTMLElement | null;
   };
@@ -25,18 +25,10 @@ export function VirtualTurns(_props: {
   inlineLimit?: number;
 }) {
   // Keep row keys, measurements and selected text when a live chat reaches the limit.
-  const [wasVirtual, setVirtual] = createSignal(
-    _props.keys.length > (_props.inlineLimit ?? 0),
+  const virtual = createMemo<boolean>(
+    (previous) => previous || _props.keys.length > (_props.inlineLimit ?? 0),
   );
-  const startedVirtual = untrack(() => ({
-    current: wasVirtual(),
-  }));
-  const virtual = createMemo(
-    () => wasVirtual() || _props.keys.length > (_props.inlineLimit ?? 0),
-  );
-  createEffect(virtual, (enabled) => {
-    if (enabled && !wasVirtual()) setVirtual(true);
-  });
+  const startedVirtual = untrack(virtual);
   const [selection, pin] = createSignal<{ anchor: string; focus: string }>();
   const [extending, setExtending] = createSignal(false);
   const anchor = createMemo(() => {
@@ -53,8 +45,7 @@ export function VirtualTurns(_props: {
   );
   createEffect(
     createMemo(() => _props.thread, { equals: Object.is }),
-    () => {
-      const _current = _props.thread;
+    (_current) => {
       setScrollElement(_current.current);
     },
   );
@@ -131,12 +122,10 @@ export function VirtualTurns(_props: {
     return virtual() && !_props.follow?.follow && item.end <= offset;
   };
   createEffect(
-    createMemo(() => [scrollElement(), virtual()], {
+    createMemo(() => [scrollElement(), virtual()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current2 = scrollElement(),
-        _current3 = virtual();
+    ([_current2, _current3]) => {
       if (!_current2 || !_current3) return;
       const old = _current2.style.overflowAnchor;
       _current2.style.overflowAnchor = "none";
@@ -146,17 +135,14 @@ export function VirtualTurns(_props: {
     },
   );
   createEffect(
-    createMemo(() => [attached(), list, _props.follow], {
+    createMemo(() => [attached(), list, _props.follow] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current4 = attached(),
-        _current5 = startedVirtual,
-        _current6 = _props.follow;
+    ([_current4, , _current6]) => {
       if (!_current4) return;
-      const saved = _current5.current && _current6?.reading;
+      const saved = startedVirtual && _current6?.reading;
       let frame = 0;
-      if (_current5.current && _current6?.follow) list.scrollToEnd();
+      if (startedVirtual && _current6?.follow) list.scrollToEnd();
       else if (saved) {
         let index = 0;
         while (
@@ -193,13 +179,10 @@ export function VirtualTurns(_props: {
     _props.target ? _props.keys.indexOf(_props.target) : -1,
   );
   createEffect(
-    createMemo(() => [targetIndex(), list, attached(), virtual()], {
+    createMemo(() => [targetIndex(), list, attached(), virtual()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current7 = virtual(),
-        _current8 = targetIndex(),
-        _current9 = attached();
+    ([_current8, , _current9, _current7]) => {
       if (_current7 && _current8 >= 0 && _current9)
         list.scrollToIndex(_current8, { align: "center" });
     },
@@ -289,7 +272,7 @@ export function VirtualTurns(_props: {
                 }}
                 style={{ display: "flow-root" }}
               >
-                <Row index={_item().index} rowKey={String(_item().key)} />
+                <Row rowKey={String(_item().key)} />
               </div>
             </>
           );

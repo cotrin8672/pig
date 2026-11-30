@@ -73,9 +73,8 @@ export const SidebarSessions = function SidebarSessions(_props: {
             archived(),
             projectModified(),
           )}
-          keyed={(cwd) => cwd}
         >
-          {(_item, _index) => <ProjectSessions cwd={_item()} />}
+          {(_item) => <ProjectSessions cwd={_item} />}
         </For>
 
         <ArchiveToggle

@@ -4,6 +4,7 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
+import { visit } from "unist-util-visit";
 import { VFile } from "vfile";
 import { markdownExtensions, uncFileLinks } from "./markdown-extensions";
 import { finishMarkdownHast } from "./markdown-postprocess";
@@ -30,11 +31,8 @@ export function parseMarkdown(
     processor.runSync(processor.parse(file), file) as Root,
   );
   let nodes = 0;
-  const visit = (node: { children?: unknown[] }) => {
+  visit(tree, () => {
     nodes++;
-    for (const child of node.children ?? [])
-      visit(child as { children?: unknown[] });
-  };
-  visit(tree);
+  });
   return { tree, nodes };
 }

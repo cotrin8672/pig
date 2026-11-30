@@ -267,7 +267,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
             </option>
 
             <For each={projectCounts()} keyed={([path]) => path}>
-              {(_item, _index) => (
+              {(_item) => (
                 <option value={_item()[0]}>
                   {projectName(_item()[0])} ({_item()[1]})
                 </option>
@@ -326,7 +326,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
         disabled={busy()}
       >
         <For each={items()} keyed={(item) => item.id}>
-          {(_item2, _index2) => {
+          {(_item2) => {
             const detail = createMemo(() => {
               const item = _item2();
               return (

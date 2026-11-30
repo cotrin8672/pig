@@ -236,8 +236,7 @@ function MermaidSvg(_props4: { svg: string }) {
   let ref: HTMLDivElement | null = null;
   createEffect(
     createMemo(() => _props4.svg),
-    () => {
-      const _current = _props4.svg;
+    (_current) => {
       const host = ref;
       if (!host) return;
       const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });

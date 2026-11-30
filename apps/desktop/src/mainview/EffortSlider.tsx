@@ -71,7 +71,7 @@ export function EffortSlider(_props: {
               </div>
               <span class="effort-thumb" aria-hidden="true" />
               <div class="effort-ticks" aria-hidden="true">
-                <For each={_props.levels} keyed={(level) => level}>
+                <For each={_props.levels}>
                   {(_item, _index) => (
                     <span
                       style={{
@@ -95,7 +95,7 @@ export function EffortSlider(_props: {
                 aria-valuetext={effortLabels[draft()]}
                 onInput={(event) => {
                   const level =
-                    _props.levels[Number(event.currentTarget.value)];
+                    _props.levels[event.currentTarget.valueAsNumber];
                   if (level !== undefined) setDraft(level);
                 }}
                 onPointerDown={(event) => {
@@ -106,7 +106,7 @@ export function EffortSlider(_props: {
                 }}
                 onPointerUp={(event) => {
                   setDragging(false);
-                  commit(_props.levels[Number(event.currentTarget.value)]);
+                  commit(_props.levels[event.currentTarget.valueAsNumber]);
                 }}
                 onLostPointerCapture={() => setDragging(false)}
                 onKeyDown={(event) => {
@@ -129,7 +129,7 @@ export function EffortSlider(_props: {
                       "PageDown",
                     ].includes(event.key)
                   )
-                    commit(_props.levels[Number(event.currentTarget.value)]);
+                    commit(_props.levels[event.currentTarget.valueAsNumber]);
                 }}
                 onPointerCancel={() => {
                   setDragging(false);
@@ -139,14 +139,14 @@ export function EffortSlider(_props: {
             </div>
             {/* Every label shares one grid cell so the widest fixes the width and the slider never shifts. */}
             <output class="effort-value" for={id}>
-              <For each={_props.levels} keyed={(level) => level}>
-                {(_item2, _index2) => (
+              <For each={_props.levels}>
+                {(_item2) => (
                   <span
                     data-active={attributeValue(
-                      _item2() === draft() || undefined,
+                      _item2 === draft() || undefined,
                     )}
                   >
-                    {effortLabels[_item2()]}
+                    {effortLabels[_item2]}
                   </span>
                 )}
               </For>

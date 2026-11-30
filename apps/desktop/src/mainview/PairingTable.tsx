@@ -113,7 +113,7 @@ export function PairingTable(p: {
           </thead>
           <tbody>
             <For each={rows()} keyed={(row) => `${row.out}:${row.id}`}>
-              {(_item, _index) => (
+              {(_item) => (
                 <tr
                   data-leaving={attributeValue(
                     p.leaving?.includes(_item().id) || undefined,

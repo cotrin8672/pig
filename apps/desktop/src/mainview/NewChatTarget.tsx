@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { shallow } from "zustand/vanilla/shallow";
 import { projectLabel } from "../shared/projects";
 import { type ChatPC, type ChatTarget, ChatTargetTray } from "./ChatTargetTray";
 import { useTranslationDictionary } from "./i18n";
@@ -16,15 +17,16 @@ export function NewChatTarget(props: { openId: string; busy: boolean }) {
   const pendingOpen = useStore((state) => state.pendingOpens[props.openId]);
   const bootstrap = useStore((state) => state.bootstrap);
   const remoteLists = useStore((state) => state.remoteLists);
-  const onlineHosts = createMemo(() =>
-    remoteHosts()
-      .filter((host) => host.online !== false)
-      .map((host) => host.id)
-      .join("\n"),
+  const onlineHosts = createMemo(
+    () =>
+      remoteHosts()
+        .filter((host) => host.online !== false)
+        .map((host) => host.id),
+    { equals: shallow },
   );
   // Refresh each online PC's project list in the background; the tray shows the cached one meanwhile.
   createEffect(onlineHosts, (ids) => {
-    for (const id of ids ? ids.split("\n") : [])
+    for (const id of ids)
       void remote(id, { op: "projects" }).catch(() => {
         // Unreachable: stop showing "loading" and fall back to the sidebar projects.
         const key = remoteListKey(id);

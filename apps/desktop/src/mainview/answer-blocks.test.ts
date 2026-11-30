@@ -38,3 +38,14 @@ test("native answer block slots match the reference across appends, edits and un
       expect(parseAnswerBlocks(text)).toEqual(baseline(text));
   }
 });
+
+test("a closed footnote at the lookback limit stays whole across its next character", () => {
+  const name = "n".repeat(200);
+  let source = `Before.\n\nFirst[^${name}`;
+  parseAnswerBlocks(source);
+  source += "]";
+  for (const suffix of ["", ":", " text", "\n\nTail."]) {
+    source += suffix;
+    expect(parseAnswerBlocks(source)).toEqual([source]);
+  }
+});

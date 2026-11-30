@@ -32,7 +32,6 @@ const child: UIRequest = {
 const view = {
   page: "chat",
   active: "b",
-  snapshots: { a: { ready: false as const }, b: {} },
 };
 
 test("a background startup prompt never steals focus, including after leaving chat", () => {

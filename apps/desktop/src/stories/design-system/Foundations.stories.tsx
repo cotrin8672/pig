@@ -31,7 +31,7 @@ export const ColorAndTypography = {
       <CatalogSection title="色は場所ではなく意味で選ぶ">
         <div class="ds-review-grid">
           <For each={colors} keyed={([label, token]) => token}>
-            {(_item, _index) => (
+            {(_item) => (
               <div class="ds-review-inline">
                 <span
                   class="ds-review-swatch"

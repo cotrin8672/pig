@@ -110,9 +110,6 @@ function Glyph(_props: { item: LensItem }) {
   );
 }
 const ROW = 24;
-/** CSS custom properties are typed as plain style keys. */
-const place = (vars: { [key: `--${string}`]: string }): JSX.CSSProperties =>
-  vars;
 const curve = (x1: number, y1: number, x2: number, y2: number) =>
   `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
 
@@ -144,7 +141,7 @@ function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
   const rootY = createMemo(() => Math.min(height() / 2, 4 * ROW));
   return (
     <div class="lens-frame">
-      <div class="lens-graph" style={place({ "--lens-h": `${height()}px` })}>
+      <div class="lens-graph" style={{ "--lens-h": `${height()}px` }}>
         <svg
           viewBox={`0 0 100 ${height()}`}
           preserveAspectRatio="none"
@@ -172,19 +169,19 @@ function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
         </svg>
         <span
           class="lens-node lens-root"
-          style={place({ "--lens-y": `${rootY()}px` })}
+          style={{ "--lens-y": `${rootY()}px` }}
         >
           <Aperture size={12} aria-hidden="true" />
           <span>{_props2.body.root}</span>
         </span>
 
         <For each={placed()} keyed={false}>
-          {(_item3, _index3) => (
+          {(_item3) => (
             <div>
               {tiered() && (
                 <span
                   class="lens-node lens-group"
-                  style={place({ "--lens-y": `${_item3().y}px` })}
+                  style={{ "--lens-y": `${_item3().y}px` }}
                   aria-description={_item3().group.title}
                 >
                   <span>
@@ -205,7 +202,7 @@ function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
                   return (
                     <span
                       class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
-                      style={place({ "--lens-y": `${_item3().ys[_index2]}px` })}
+                      style={{ "--lens-y": `${_item3().ys[_index2]}px` }}
                       aria-description={_item2().file ?? _item2().text}
                     >
                       <Glyph item={_item2()} />

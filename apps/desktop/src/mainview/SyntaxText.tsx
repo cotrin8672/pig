@@ -8,8 +8,9 @@ import {
   onSettled,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
+import { MarkdownText } from "./NativeMarkdownTree";
 import { registerSyntaxPaint } from "./syntax-paint";
-import { syntaxLines, syntaxParts, updateSyntaxText } from "./syntax-text";
+import { syntaxLines, syntaxParts } from "./syntax-text";
 
 // Trusted custom renderers keep their original representation.
 export const SyntaxRangesContext = createContext<Accessor<boolean>>(() => true);
@@ -22,23 +23,9 @@ const SyntaxPart = function SyntaxPart(_props: {
   style?: ThemedToken;
   line: number;
 }) {
-  let element: HTMLSpanElement | null = null;
-  let node: Text | undefined | undefined;
-  createEffect(
-    createMemo(() => _props.text),
-    () => {
-      const _current = _props.text;
-      if (!element) return;
-      if (!node) {
-        node = document.createTextNode(_current);
-        element.append(node);
-      } else updateSyntaxText(node, _current);
-    },
-  );
   const flags = createMemo(() => _props.style?.fontStyle ?? 0);
   return (
     <span
-      ref={(_element) => (element = _element)}
       data-syntax-line={_props.line}
       class={
         _props.style
@@ -61,7 +48,9 @@ const SyntaxPart = function SyntaxPart(_props: {
             }
           : undefined
       }
-    />
+    >
+      <MarkdownText value={_props.text} />
+    </span>
   );
 };
 const SyntaxLine = function SyntaxLine(_props2: {
@@ -73,7 +62,7 @@ const SyntaxLine = function SyntaxLine(_props2: {
   return (
     <>
       <For each={syntaxParts(_props2.text, _props2.tokens)} keyed={false}>
-        {(_item, _index) => <SyntaxPart {..._item()} line={_props2.index} />}
+        {(_item) => <SyntaxPart {..._item()} line={_props2.index} />}
       </For>
 
       {_props2.newline ? "\n" : ""}
@@ -87,7 +76,7 @@ export function SyntaxText(_props3: {
   tokens?: (ThemedToken[] | undefined)[];
 }) {
   let element: HTMLSpanElement | null = null;
-  let painter: ReturnType<typeof registerSyntaxPaint> | undefined | undefined;
+  let painter: ReturnType<typeof registerSyntaxPaint> | undefined;
   const lines = createMemo(() => syntaxLines(_props3.text));
   onSettled(() => {
     if (!element) return;
@@ -100,12 +89,10 @@ export function SyntaxText(_props3: {
     };
   });
   createEffect(
-    createMemo(() => [lines(), _props3.tokens], {
+    createMemo(() => [lines(), _props3.tokens] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current2 = lines(),
-        _current3 = _props3.tokens;
+    ([_current2, _current3]) => {
       painter?.update(_current2, _current3);
     },
   );

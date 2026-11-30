@@ -171,7 +171,7 @@ export function PaneDropOverlay(_props: {
   return (
     <div class="pane-drop-layout" aria-hidden="true">
       <For each={paneGeometry(result()).panes} keyed={({ id }) => id}>
-        {(_item, _index) => {
+        {(_item) => {
           const _value = createMemo(() => _props.label(_item().id));
           return (
             <div

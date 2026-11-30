@@ -44,7 +44,7 @@ export function PiDataSettings() {
             </h3>
             <SettingsCard data-setting="pi-data">
               <For each={rows()} keyed={([label]) => label}>
-                {(_item, _index) => (
+                {(_item) => (
                   <SettingsRow label={_item()[0]}>
                     <code class="settings-path" aria-description={_item()[1]}>
                       {_item()[1]}

@@ -10,8 +10,7 @@ export function OrbitTrail(_props: { figure: Figure }) {
   let ref: HTMLCanvasElement | null = null;
   createEffect(
     createMemo(() => _props.figure, { equals: Object.is }),
-    () => {
-      const _current = _props.figure;
+    (_current) => {
       const canvas = ref;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;

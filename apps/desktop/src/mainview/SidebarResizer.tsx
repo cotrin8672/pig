@@ -17,7 +17,7 @@ export function SidebarResizer(_props: {
   onCollapse(): void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  let drag: { start: number; width: number; last: number } | null | null = null;
+  let drag: { start: number; width: number; last: number } | null = null;
   const [dragging, setDragging] = createSignal(false);
   const end = () => {
     const current = drag;

@@ -4,6 +4,7 @@ import { shallow } from "zustand/vanilla/shallow";
 import type { McpAppPreviewResult, McpAppRef } from "../shared/mcp-app";
 import type { SessionAddress } from "../shared/runtime-contract";
 import type { WidgetBlock } from "../shared/widget";
+import { sameAddress } from "./chat-snapshot";
 import type { McpWidgetData } from "./InteractiveWidgetFrame";
 import { rpc } from "./rpc";
 import { WidgetFrame } from "./WidgetFrame";
@@ -23,10 +24,7 @@ export function McpAppScope(_props: {
       epoch: _props.address.epoch,
     }),
     {
-      equals: (a, b) =>
-        a.hostId === b.hostId &&
-        a.sessionId === b.sessionId &&
-        a.epoch === b.epoch,
+      equals: sameAddress,
     },
   );
   return <McpAppContext value={value}>{_props.children}</McpAppContext>;

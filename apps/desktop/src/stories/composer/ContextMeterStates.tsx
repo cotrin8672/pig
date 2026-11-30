@@ -15,7 +15,7 @@ export function ContextMeterStates() {
             each={["used", "remaining"] as const}
             keyed={(mode) => `${name}-${mode}`}
           >
-            {(_item, _index) => {
+            {(_item) => {
               const summary = createMemo(() =>
                 contextSummary(usage, _item(), language()),
               );

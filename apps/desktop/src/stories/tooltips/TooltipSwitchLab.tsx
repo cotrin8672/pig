@@ -155,7 +155,7 @@ export function TooltipSwitchLane(props: { mode: SwitchMode }) {
           >
             {/* C: content is keyed by row so only the text cross-fades. */}
             <For each={[props.mode === "C" ? tip().row : 0]}>
-              {(bodyKey) => (
+              {() => (
                 <div class="tt-lab-body">
                   <TooltipBody
                     content={{

@@ -184,6 +184,41 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
             "Render JSX children directly, without redundant expression braces.",
         });
       }
+    if (
+      node.type === "JSXElement" &&
+      ((node.openingElement as Ast).name as Ast)?.name === "For"
+    ) {
+      const callback = (node.children as Ast[]).find(
+        (child) =>
+          child.type === "JSXExpressionContainer" &&
+          (child.expression as Ast)?.type === "ArrowFunctionExpression",
+      )?.expression as Ast | undefined;
+      const parameter = (callback?.params as Ast[] | undefined)?.at(-1);
+      if (parameter?.type === "Identifier") {
+        let used = false;
+        // Shadowed names count as uses; only report definitely unused parameters.
+        visit(callback?.body as Ast, (part) => {
+          if (
+            ["Identifier", "JSXIdentifier"].includes(part.type) &&
+            part.name === parameter.name
+          )
+            used = true;
+        });
+        if (!used) {
+          const loc = parameter.loc as {
+            start: { line: number; column: number };
+          };
+          issues.push({
+            file,
+            line: loc.start.line,
+            column: loc.start.column + 1,
+            rule: "unused-list-parameter",
+            message:
+              "Omit unused trailing For parameters; an unused index still allocates a reactive index.",
+          });
+        }
+      }
+    }
     if (node.type === "CallExpression") {
       const name = (node.callee as Ast)?.name;
       const args = node.arguments as Ast[];
@@ -303,6 +338,26 @@ export function lintUiTsx(source: string, file: string): UiStyleIssue[] {
       )?.expression as Ast | undefined;
       const item = (each?.elements as Ast[] | undefined)?.[0];
       const properties = item?.properties as Ast[] | undefined;
+      if (
+        keyed?.type === "ArrowFunctionExpression" &&
+        !keyed.async &&
+        (keyed.params as Ast[]).length === 1 &&
+        ((keyed.params as Ast[])[0] as Ast).type === "Identifier" &&
+        (keyed.body as Ast)?.type === "Identifier" &&
+        (keyed.body as Ast).name === ((keyed.params as Ast[])[0] as Ast).name
+      ) {
+        const loc = keyed.loc as {
+          start: { line: number; column: number };
+        };
+        issues.push({
+          file,
+          line: loc.start.line,
+          column: loc.start.column + 1,
+          rule: "identity-list-key",
+          message:
+            "For already keys by value identity; omit the identity callback and use the raw item parameter.",
+        });
+      }
       if (
         each?.type === "ArrayExpression" &&
         (each.elements as Ast[]).length === 1 &&

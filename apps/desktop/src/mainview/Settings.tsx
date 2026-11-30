@@ -326,31 +326,31 @@ function KeyboardSettings() {
         onInput={(event) => setQuery(event.currentTarget.value)}
       />
       <SettingsCard>
-        <For each={filtered()} keyed={(action) => action}>
-          {(_item2, _index2) => (
+        <For each={filtered()}>
+          {(_item2) => (
             <SettingsRow
-              setting={`shortcut-${_item2()}`}
-              label={labels()[_item2()]}
+              setting={`shortcut-${_item2}`}
+              label={labels()[_item2]}
             >
               <div class="settings-binding">
                 <div class="settings-binding-controls">
                   <button
                     type="button"
                     class="settings-recorder"
-                    data-recording={attributeValue(capture() === _item2())}
-                    aria-label={`${labels()[_item2()]}: ${capture() === _item2() ? translationDictionary()["Press keys…"] : (bindings()[_item2()] ?? translationDictionary().Unbound)}`}
+                    data-recording={attributeValue(capture() === _item2)}
+                    aria-label={`${labels()[_item2]}: ${capture() === _item2 ? translationDictionary()["Press keys…"] : (bindings()[_item2] ?? translationDictionary().Unbound)}`}
                     aria-describedby={
-                      conflict()?.action === _item2()
-                        ? `conflict-${_item2()}`
+                      conflict()?.action === _item2
+                        ? `conflict-${_item2}`
                         : undefined
                     }
                     onClick={() => {
-                      setCapture(_item2());
+                      setCapture(_item2);
                       setConflict(undefined);
                     }}
                     onBlur={() => setCapture(undefined)}
                     onKeyDown={(event) => {
-                      if (capture() !== _item2()) return;
+                      if (capture() !== _item2) return;
                       event.preventDefault();
                       event.stopPropagation();
                       if (event.key === "Escape") {
@@ -365,14 +365,14 @@ function KeyboardSettings() {
                       )
                         return;
                       const combo = comboFromEvent(event);
-                      if (combo) bind(_item2(), combo);
+                      if (combo) bind(_item2, combo);
                     }}
                   >
-                    {capture() === _item2() ? (
+                    {capture() === _item2 ? (
                       translationDictionary()["Press keys…"]
                     ) : (
                       <Show
-                        when={bindings()[_item2()]}
+                        when={bindings()[_item2]}
                         fallback={
                           <span class="settings-unbound">
                             {translationDictionary().Unbound}
@@ -400,24 +400,24 @@ function KeyboardSettings() {
                     )}
                   </button>
                   <IconButton
-                    aria-label={`${labels()[_item2()]}: ${translationDictionary().Reset}`}
-                    disabled={!Object.hasOwn(settings().keybindings, _item2())}
-                    onClick={() => bind(_item2(), undefined)}
+                    aria-label={`${labels()[_item2]}: ${translationDictionary().Reset}`}
+                    disabled={!Object.hasOwn(settings().keybindings, _item2)}
+                    onClick={() => bind(_item2, undefined)}
                   >
                     <RotateCcw size={14} aria-hidden="true" />
                   </IconButton>
                   <IconButton
-                    aria-label={`${labels()[_item2()]}: ${translationDictionary().Clear}`}
-                    disabled={!bindings()[_item2()]}
-                    onClick={() => bind(_item2(), null)}
+                    aria-label={`${labels()[_item2]}: ${translationDictionary().Clear}`}
+                    disabled={!bindings()[_item2]}
+                    onClick={() => bind(_item2, null)}
                   >
                     <X size={14} aria-hidden="true" />
                   </IconButton>
                 </div>
-                <Show when={conflict()?.action === _item2() && conflict()}>
+                <Show when={conflict()?.action === _item2 && conflict()}>
                   {(current) => (
                     <small
-                      id={`conflict-${_item2()}`}
+                      id={`conflict-${_item2}`}
                       class="settings-conflict"
                       role="status"
                     >

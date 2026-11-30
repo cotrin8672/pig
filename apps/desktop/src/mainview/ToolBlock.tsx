@@ -9,7 +9,6 @@ import {
   createSignal,
   For,
   Match,
-  merge,
   Show,
   Switch,
   untrack,
@@ -110,18 +109,11 @@ function Details(_props: {
   summary: JSX.Element;
   children: () => JSX.Element;
 }) {
-  _props = merge(
-    {
-      name: "body",
-      defaultOpen: false,
-    },
-    _props,
-  );
   const toolCallId = useContext(ToolCallContext);
   const parent = useContext(DisclosureContext);
   const localValues: Record<string, boolean> = untrack(() => ({}));
   const values = createMemo(() => parent().values ?? localValues);
-  const key = createMemo(() => `${parent().scope}/${_props.name}`);
+  const key = createMemo(() => `${parent().scope}/${_props.name ?? "body"}`);
   const initialDefault = untrack(() => _props.defaultOpen ?? false);
   const reveal = createMemo(() => parent().reveal);
   const [open, setOpen] = createSignal<boolean>(() => {
@@ -151,7 +143,7 @@ function Details(_props: {
     <details
       ref={scroll.ref}
       class={_props.class}
-      data-disclosure={_props.name}
+      data-disclosure={_props.name ?? "body"}
       data-tool-call-id={toolCallId()}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
@@ -181,11 +173,7 @@ function Output(_props2: { state: ToolState; language?: string }) {
     <Show when={content()?.length ? content() : undefined}>
       {(blocks) => (
         <div class="tool-output">
-          <MessageContent
-            content={blocks()}
-            markdown={false}
-            language={_props2.language}
-          />
+          <MessageContent content={blocks()} language={_props2.language} />
         </div>
       )}
     </Show>
@@ -682,16 +670,16 @@ export function ToolBlock(data: ChatRenderData["tool"]) {
       : undefined;
   });
   return (
-    <For each={[data.call.id]} keyed={(id) => id}>
+    <For each={[data.call.id]}>
       {(id) => (
-        <ToolCallContext value={id}>
+        <ToolCallContext value={() => id}>
           <SyntaxRangesContext value={() => ranges() && !data.card}>
             <SavedOutputContext value={() => saved() && final() && !data.card}>
-              <DisclosureScope id={`tool:${id()}`}>
+              <DisclosureScope id={`tool:${id}`}>
                 <ChatContent
                   kind="tool"
                   data={data}
-                  contentKey={id()}
+                  contentKey={id}
                   builtin={BuiltinTool}
                 />
                 <Show when={app()}>
@@ -958,7 +946,7 @@ export const ToolGroup = function ToolGroup(_props9: ToolGroupProps) {
       {() => (
         <div class="tool-group-body">
           <For each={_props9.calls} keyed={(call) => call.id}>
-            {(_item3, _index3) => (
+            {(_item3) => (
               <DisclosureScope
                 id={`call:${_item3().id}`}
                 reveal={revealFor(_item3().id)}

@@ -69,9 +69,7 @@ export function AnnotationDrafts(_props3: {
       {!_props3.annotations.length ? null : (
         <ul class="composer-annotations">
           <For each={_props3.annotations} keyed={(annotation) => annotation.id}>
-            {(_item, _index) => (
-              <DraftChip {..._item()} onRemove={_props3.onRemove} />
-            )}
+            {(_item) => <DraftChip {..._item()} onRemove={_props3.onRemove} />}
           </For>
         </ul>
       )}

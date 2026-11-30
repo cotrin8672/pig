@@ -144,12 +144,9 @@ function relative(
 function Badges(_props2: { types: PackageType[] }) {
   return (
     <span class="package-badges">
-      <For
-        each={_props2.types.length ? _props2.types : ["package"]}
-        keyed={(type) => type}
-      >
-        {(_item, _index) => (
-          <span class={`package-badge package-${_item()}`}>{_item()}</span>
+      <For each={_props2.types.length ? _props2.types : ["package"]}>
+        {(_item) => (
+          <span class={`package-badge package-${_item}`}>{_item}</span>
         )}
       </For>
     </span>
@@ -287,13 +284,10 @@ export function Extensions() {
     return () => clearTimeout(timer);
   });
   createEffect(
-    createMemo(() => [search(), page(), retry(), supportedOnly()], {
+    createMemo(() => [search(), page(), retry(), supportedOnly()] as const, {
       equals: shallow,
     }),
-    () => {
-      const _current2 = search(),
-        _current3 = page(),
-        _current4 = supportedOnly();
+    ([_current2, _current3, , _current4]) => {
       let cancelled = false;
       setLoading(true);
       setError(undefined);
@@ -435,29 +429,26 @@ export function Extensions() {
           );
         }}
       >
-        <For
-          each={["marketplace", "installed"] as const}
-          keyed={(name) => name}
-        >
-          {(_item2, _index2) => (
+        <For each={["marketplace", "installed"] as const}>
+          {(_item2) => (
             <button
               type="button"
-              id={`extensions-tab-${_item2()}`}
+              id={`extensions-tab-${_item2}`}
               role="tab"
-              aria-selected={attributeValue(tab() === _item2())}
-              aria-controls={`extensions-panel-${_item2()}`}
-              tabindex={tab() === _item2() ? 0 : -1}
-              onClick={() => selectTab(_item2())}
+              aria-selected={attributeValue(tab() === _item2)}
+              aria-controls={`extensions-panel-${_item2}`}
+              tabindex={tab() === _item2 ? 0 : -1}
+              onClick={() => selectTab(_item2)}
             >
-              {_item2() === "marketplace" ? (
+              {_item2 === "marketplace" ? (
                 <Puzzle size={15} />
               ) : (
                 <Download size={15} />
               )}
-              {_item2() === "marketplace"
+              {_item2 === "marketplace"
                 ? translationDictionary().Marketplace
                 : translationDictionary().Installed}
-              {_item2() === "installed" && (
+              {_item2 === "installed" && (
                 <span
                   class="package-count"
                   data-known={attributeValue(installedLoaded())}
@@ -515,7 +506,7 @@ export function Extensions() {
               aria-busy={attributeValue(loading())}
             >
               <For each={items()} keyed={(pkg) => pkg.name}>
-                {(_item3, _index3) => {
+                {(_item3) => {
                   const supported = createMemo(() =>
                     supportedExtension(_item3().name),
                   );
@@ -682,9 +673,7 @@ export function Extensions() {
               </For>
 
               {loading() && !items().length && (
-                <For each={SKELETON_KEYS} keyed={(key) => key}>
-                  {(_item4, _index4) => <SkeletonCard />}
-                </For>
+                <For each={SKELETON_KEYS}>{() => <SkeletonCard />}</For>
               )}
             </div>
             <Show when={error()}>
@@ -774,7 +763,7 @@ export function Extensions() {
                 each={installed()}
                 keyed={(pkg: InstalledPackage) => `${pkg.scope}:${pkg.source}`}
               >
-                {(_item5, _index5) => {
+                {(_item5) => {
                   const name = createMemo(() =>
                     npmName(_item5().source)
                       ? (_item5().name ??

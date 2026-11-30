@@ -708,9 +708,9 @@ if (process.env.PIG_RENDERER_BUILTINS_CHILD !== "1") {
       <Markdown text={`# Large\n\n${text}`} />
     ));
     expect(markdown).toBe(`<h1>Large</h1>\n<p>${text}</p>`);
-    expect(
-      renderMarkup(() => <MessageContent content={text} markdown={false} />),
-    ).toBe(`<div class="message-content literal"><pre>${text}</pre></div>`);
+    expect(renderMarkup(() => <MessageContent content={text} />)).toBe(
+      `<div class="message-content literal"><pre>${text}</pre></div>`,
+    );
     expect(renderMarkup(() => <ToolResultContent result={text} />)).toBe(
       `<pre>${text}</pre>`,
     );

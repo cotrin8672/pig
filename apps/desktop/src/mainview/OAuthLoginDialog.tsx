@@ -236,7 +236,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                         each={selection().options}
                         keyed={(option) => option.id}
                       >
-                        {(_item, _index) => (
+                        {(_item) => (
                           <button
                             type="button"
                             class="oauth-option"

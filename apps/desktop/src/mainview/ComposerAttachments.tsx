@@ -66,7 +66,7 @@ export function ComposerAttachments(
         each={_props.loads.filter((load) => load.preview)}
         keyed={({ id }) => id}
       >
-        {(_item2, _index2) => (
+        {(_item2) => (
           <div
             class={`composer-attachment pending ${_item2().kind === "file" ? "file" : ""}`}
             data-ui-surface="card"
