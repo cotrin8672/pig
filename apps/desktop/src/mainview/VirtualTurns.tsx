@@ -14,7 +14,7 @@ import {
 import { shallow } from "zustand/vanilla/shallow";
 import type { ThreadView } from "./thread-scroll";
 import { createVirtualizer } from "./virtualizer";
-export function VirtualTurns(_props: {
+export function VirtualTurns(props: {
   keys: string[];
   renderRow: (props: { rowKey: string }) => JSX.Element;
   thread: {
@@ -26,27 +26,27 @@ export function VirtualTurns(_props: {
 }) {
   // Keep row keys, measurements and selected text when a live chat reaches the limit.
   const virtual = createMemo<boolean>(
-    (previous) => previous || _props.keys.length > (_props.inlineLimit ?? 0),
+    (previous) => previous || props.keys.length > (props.inlineLimit ?? 0),
   );
   const startedVirtual = untrack(virtual);
   const [selection, pin] = createSignal<{ anchor: string; focus: string }>();
   const [extending, setExtending] = createSignal(false);
   const anchor = createMemo(() => {
     const value = selection();
-    return value ? _props.keys.indexOf(value.anchor) : -1;
+    return value ? props.keys.indexOf(value.anchor) : -1;
   });
   const focus = createMemo(() => {
     const value = selection();
-    return value ? _props.keys.indexOf(value.focus) : -1;
+    return value ? props.keys.indexOf(value.focus) : -1;
   });
   // The parent attaches its thread ref after children's layout effects on mount.
   const [scrollElement, setScrollElement] = createSignal<HTMLElement | null>(
     null,
   );
   createEffect(
-    createMemo(() => _props.thread, { equals: Object.is }),
-    (_current) => {
-      setScrollElement(_current.current);
+    createMemo(() => props.thread, { equals: Object.is }),
+    (thread) => {
+      setScrollElement(thread.current);
     },
   );
   const {
@@ -55,7 +55,7 @@ export function VirtualTurns(_props: {
     totalSize,
     attached,
   } = createVirtualizer<HTMLDivElement>(() => {
-    const keys = _props.keys,
+    const keys = props.keys,
       element = scrollElement(),
       firstSelected = anchor(),
       lastSelected = focus(),
@@ -78,8 +78,8 @@ export function VirtualTurns(_props: {
       overscan: 5,
       // ChatLayout owns tail following for the full transcript. Keep the
       // virtualizer's keyed anchor for readers, not for a following viewport.
-      anchorTo: virtual() && !_props.follow?.follow ? "end" : "start",
-      followOnAppend: virtual() && !_props.follow,
+      anchorTo: virtual() && !props.follow?.follow ? "end" : "start",
+      followOnAppend: virtual() && !props.follow,
       rangeExtractor(range) {
         const visible = defaultRangeExtractor(range);
         if (firstSelected < 0) return visible;
@@ -105,7 +105,7 @@ export function VirtualTurns(_props: {
         return result;
       },
       onChange(instance) {
-        const anchorTo = virtual() && !_props.follow?.follow ? "end" : "start";
+        const anchorTo = virtual() && !props.follow?.follow ? "end" : "start";
         if (instance.options.anchorTo !== anchorTo) {
           instance.setOptions({ ...instance.options, anchorTo });
           instance._willUpdate();
@@ -119,30 +119,28 @@ export function VirtualTurns(_props: {
     instance,
   ) => {
     const offset = instance.scrollOffset ?? 0;
-    return virtual() && !_props.follow?.follow && item.end <= offset;
+    return virtual() && !props.follow?.follow && item.end <= offset;
   };
   createEffect(
-    createMemo(() => [scrollElement(), virtual()] as const, {
-      equals: shallow,
-    }),
-    ([_current2, _current3]) => {
-      if (!_current2 || !_current3) return;
-      const old = _current2.style.overflowAnchor;
-      _current2.style.overflowAnchor = "none";
+    () => [scrollElement(), virtual()] as const,
+    ([currentScrollElement, currentVirtual]) => {
+      if (!currentScrollElement || !currentVirtual) return;
+      const old = currentScrollElement.style.overflowAnchor;
+      currentScrollElement.style.overflowAnchor = "none";
       return () => {
-        _current2.style.overflowAnchor = old;
+        currentScrollElement.style.overflowAnchor = old;
       };
     },
   );
   createEffect(
-    createMemo(() => [attached(), list, _props.follow] as const, {
+    createMemo(() => [attached(), list, props.follow] as const, {
       equals: shallow,
     }),
-    ([_current4, , _current6]) => {
-      if (!_current4) return;
-      const saved = startedVirtual && _current6?.reading;
+    ([currentAttached, , follow]) => {
+      if (!currentAttached) return;
+      const saved = startedVirtual && follow?.reading;
       let frame = 0;
-      if (startedVirtual && _current6?.follow) list.scrollToEnd();
+      if (startedVirtual && follow?.follow) list.scrollToEnd();
       else if (saved) {
         let index = 0;
         while (
@@ -159,32 +157,32 @@ export function VirtualTurns(_props: {
         }
       }
       const remember = () => {
-        if (!_current6) return;
-        const item = list.getVirtualItemForOffset(_current4.scrollTop);
+        if (!follow) return;
+        const item = list.getVirtualItemForOffset(currentAttached.scrollTop);
         if (item)
-          _current6.reading = {
+          follow.reading = {
             key: String(item.key),
-            offset: _current4.scrollTop - item.start,
+            offset: currentAttached.scrollTop - item.start,
           };
       };
-      _current4.addEventListener("scroll", remember);
+      currentAttached.addEventListener("scroll", remember);
       return () => {
         cancelAnimationFrame(frame);
-        _current4.removeEventListener("scroll", remember);
+        currentAttached.removeEventListener("scroll", remember);
       };
       // Restore on attachment only, not on every streamed update.
     },
   );
   const targetIndex = createMemo(() =>
-    _props.target ? _props.keys.indexOf(_props.target) : -1,
+    props.target ? props.keys.indexOf(props.target) : -1,
   );
   createEffect(
     createMemo(() => [targetIndex(), list, attached(), virtual()] as const, {
       equals: shallow,
     }),
-    ([_current8, , _current9, _current7]) => {
-      if (_current7 && _current8 >= 0 && _current9)
-        list.scrollToIndex(_current8, { align: "center" });
+    ([currentTargetIndex, , currentAttached, currentVirtual]) => {
+      if (currentVirtual && currentTargetIndex >= 0 && currentAttached)
+        list.scrollToIndex(currentTargetIndex, { align: "center" });
     },
   );
   createEffect(attached, (root) => {
@@ -237,9 +235,9 @@ export function VirtualTurns(_props: {
   const items = createMemo(() =>
     virtual()
       ? virtualItems()
-      : _props.keys.map((key, index) => ({ key, index, start: 0, end: 0 })),
+      : props.keys.map((key, index) => ({ key, index, start: 0, end: 0 })),
   );
-  const Row = dynamic(() => _props.renderRow);
+  const Row = dynamic(() => props.renderRow);
   return (
     <div data-virtual-turns={virtual() ? "" : undefined}>
       <div
@@ -248,31 +246,31 @@ export function VirtualTurns(_props: {
       />
 
       <For each={items()} keyed={({ key }) => key}>
-        {(_item, _index) => {
+        {(item, index) => {
           let element: HTMLDivElement | undefined;
           onSettled(() => {
             if (element) list.measureElement(element);
           });
           return (
             <>
-              {_index() > 0 &&
-                items()[_index() - 1].index + 1 !== _item().index && (
+              {index() > 0 &&
+                items()[index() - 1].index + 1 !== item().index && (
                   <div
                     aria-hidden="true"
                     style={{
-                      height: `${_item().start - items()[_index() - 1].end}px`,
+                      height: `${item().start - items()[index() - 1].end}px`,
                     }}
                   />
                 )}
               <div
-                data-index={_item().index}
-                data-turn-key={String(_item().key)}
+                data-index={item().index}
+                data-turn-key={String(item().key)}
                 ref={(node) => {
                   element = node;
                 }}
                 style={{ display: "flow-root" }}
               >
-                <Row rowKey={String(_item().key)} />
+                <Row rowKey={String(item().key)} />
               </div>
             </>
           );

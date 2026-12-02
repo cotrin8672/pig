@@ -8,7 +8,7 @@ import { TooltipLayer } from "../../mainview/Tooltip";
 import { PrimitiveSpecimen } from "../design-system/PrimitiveSpecimen";
 import { StoryTurn } from "../StoryTurn";
 import type { Tool } from "./tool-fixture";
-export function ToolSpecimen(_props: {
+export function ToolSpecimen(props: {
   title: string;
   intro: string;
   example: Tool;
@@ -20,10 +20,10 @@ export function ToolSpecimen(_props: {
 }) {
   const draw = (tool: Tool) => (
     <StoryTurn>
-      {_props.renderer ? (
+      {props.renderer ? (
         <DisclosureScope id={`tool:${tool.call.id}`}>
           <Dynamic
-            component={_props.renderer}
+            component={props.renderer}
             data={tool}
             DefaultRenderer={() => <ToolBlock {...tool} />}
           />
@@ -37,15 +37,15 @@ export function ToolSpecimen(_props: {
     <TooltipLayer>
       <PrimitiveSpecimen
         layer="ChatRenderer"
-        title={_props.title}
-        intro={_props.intro}
+        title={props.title}
+        intro={props.intro}
         context="会話内のツール実行"
-        variants={_props.variants.map(({ label, tool }) => ({
+        variants={props.variants.map(({ label, tool }) => ({
           label,
           sample: draw(tool),
         }))}
       >
-        {draw(_props.example)}
+        {draw(props.example)}
       </PrimitiveSpecimen>
     </TooltipLayer>
   );

@@ -1,3 +1,5 @@
+import LogIn from "@lucide/solid/icons/log-in";
+import LogOut from "@lucide/solid/icons/log-out";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import {
@@ -9,8 +11,6 @@ import type { ProviderInfo } from "../shared/rpc-schema";
 import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import LogIn from "@lucide/solid/icons/log-in";
-import LogOut from "@lucide/solid/icons/log-out";
 import { ProviderAccounts } from "./ProviderAccounts";
 import { ProviderIcon } from "./ProviderIcon";
 import { ProviderModels } from "./ProviderModels";
@@ -166,38 +166,41 @@ export function Providers() {
               aria-label={translationDictionary()["Provider filters"]}
             >
               <For each={filters}>
-                {(_item) => {
+                {(item) => {
                   const count = createMemo(
                     () =>
-                      providers().filter((p) => matchesFilter(p, _item)).length,
+                      providers().filter((p) => matchesFilter(p, item)).length,
                   );
                   return (
-                    <>
-                      {_item === "extension" && !count() ? null : (
+                    <Show
+                      when={item === "extension" && !count()}
+                      fallback={
                         <button
                           type="button"
-                          aria-pressed={attributeValue(filter() === _item)}
-                          onClick={() => setFilter(_item)}
+                          aria-pressed={attributeValue(filter() === item)}
+                          onClick={() => setFilter(item)}
                         >
-                          {filterLabels()[_item]}
-                          {_item !== "all" && <small>{count()}</small>}
+                          {filterLabels()[item]}
+                          {item !== "all" && <small>{count()}</small>}
                         </button>
-                      )}
-                    </>
+                      }
+                    >
+                      {null}
+                    </Show>
                   );
                 }}
               </For>
             </fieldset>
             <div class="provider-groups">
               <For each={groups()} keyed={(group) => group.label}>
-                {(_item3) => (
-                  <section aria-label={_item3().label}>
-                    <h2 class="provider-group-title">{_item3().label}</h2>
+                {(item) => (
+                  <section aria-label={item().label}>
+                    <h2 class="provider-group-title">{item().label}</h2>
 
-                    <For each={_item3().items} keyed={(p) => p.id}>
-                      {(_item2) => (
+                    <For each={item().items} keyed={(p) => p.id}>
+                      {(item) => (
                         <ProviderAccounts
-                          provider={_item2()}
+                          provider={item()}
                           selected={activeTarget()}
                           query={q()}
                           onSelect={select}
@@ -228,18 +231,18 @@ export function Providers() {
     </ContentPage>
   );
 }
-export function ProviderDetail(_props: {
+export function ProviderDetail(props: {
   provider: ProviderInfo;
   account?: AccountSource;
   children?: JSX.Element;
 }) {
   const target = createMemo(() => ({
-    provider: _props.provider.id,
-    accountId: _props.account?.accountId,
+    provider: props.provider.id,
+    accountId: props.account?.accountId,
   }));
   const p = createMemo<ProviderInfo>(() => {
-    const provider = _props.provider,
-      account = _props.account;
+    const provider = props.provider,
+      account = props.account;
     return account?.accountId
       ? {
           ...provider,
@@ -260,7 +263,7 @@ export function ProviderDetail(_props: {
     return (
       !!current &&
       current.provider === p().id &&
-      current.accountId === _props.account?.accountId &&
+      current.accountId === props.account?.accountId &&
       !current.addAccount
     );
   });
@@ -371,7 +374,7 @@ export function ProviderDetail(_props: {
           }
         </p>
       )}
-      {_props.children ?? (
+      {props.children ?? (
         <ProviderModels provider={p().id} connected={p().configured} />
       )}
     </section>

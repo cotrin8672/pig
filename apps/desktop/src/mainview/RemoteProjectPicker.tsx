@@ -1,17 +1,18 @@
+import ChevronLeft from "@lucide/solid/icons/chevron-left";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
   onCleanup,
+  Show,
   untrack,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import type { PairingHost } from "../shared/pairing";
 import type { RemoteProject } from "../shared/remote-workspace";
 import { attributeValue } from "./element-attributes";
-import ChevronLeft from "@lucide/solid/icons/chevron-left";
-import ChevronRight from "@lucide/solid/icons/chevron-right";
 import { Sheet } from "./patterns/Sheet";
 import { Button } from "./primitives/Button";
 import { Checkbox } from "./primitives/Checkbox";
@@ -194,36 +195,9 @@ export function RemoteProjectPicker(props: {
             <div class="settings-card remote-project-options">
               <For each={items()} keyed={(project) => project.id}>
                 {(project) => (
-                  <>
-                    {tab() === "projects" ? (
-                      <label {...pathTip(() => project().path)}>
-                        <Checkbox
-                          checked={selected().some(
-                            (selectedProject) =>
-                              selectedProject.id === project().id,
-                          )}
-                          onChange={(event) => {
-                            const checked = event.currentTarget.checked,
-                              item = project();
-                            setSelected((previous) =>
-                              checked
-                                ? [
-                                    ...previous.filter(
-                                      (selectedProject) =>
-                                        selectedProject.id !== item.id,
-                                    ),
-                                    item,
-                                  ]
-                                : previous.filter(
-                                    (selectedProject) =>
-                                      selectedProject.id !== item.id,
-                                  ),
-                            );
-                          }}
-                        />
-                        {project().name}
-                      </label>
-                    ) : (
+                  <Show
+                    when={tab() === "projects"}
+                    fallback={
                       <div class="input-row">
                         <Button
                           aria-pressed={attributeValue(
@@ -245,8 +219,36 @@ export function RemoteProjectPicker(props: {
                           <ChevronRight size={14} />
                         </IconButton>
                       </div>
-                    )}
-                  </>
+                    }
+                  >
+                    <label {...pathTip(() => project().path)}>
+                      <Checkbox
+                        checked={selected().some(
+                          (selectedProject) =>
+                            selectedProject.id === project().id,
+                        )}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked,
+                            item = project();
+                          setSelected((previous) =>
+                            checked
+                              ? [
+                                  ...previous.filter(
+                                    (selectedProject) =>
+                                      selectedProject.id !== item.id,
+                                  ),
+                                  item,
+                                ]
+                              : previous.filter(
+                                  (selectedProject) =>
+                                    selectedProject.id !== item.id,
+                                ),
+                          );
+                        }}
+                      />
+                      {project().name}
+                    </label>
+                  </Show>
                 )}
               </For>
             </div>

@@ -1,14 +1,5 @@
 /** @jsxImportSource @solidjs/web */
 
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-  untrack,
-} from "solid-js";
-import { attributeValue } from "../../mainview/element-attributes";
 import Brain from "@lucide/solid/icons/brain";
 import Check from "@lucide/solid/icons/check";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
@@ -25,6 +16,15 @@ import Settings2 from "@lucide/solid/icons/settings-2";
 import SquarePen from "@lucide/solid/icons/square-pen";
 import Trash2 from "@lucide/solid/icons/trash";
 import X from "@lucide/solid/icons/x";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  untrack,
+} from "solid-js";
+import { attributeValue } from "../../mainview/element-attributes";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { ProviderDetail } from "../../mainview/Providers";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
@@ -62,21 +62,24 @@ const stateLabel = {
 /** Left-side status keeps the right edge free for the row's actions. */
 function Dot(props: { state?: Row["state"] }) {
   return (
-    <>
-      {props.state === "signing-in" ? (
-        <LoaderCircle size={8} class="spinner acp-dot-slot" />
-      ) : !props.state ? (
-        <span class="acp-dot" aria-hidden="true" />
-      ) : (
-        <span
-          class="acp-dot"
-          data-state={props.state}
-          role="img"
-          aria-label={stateLabel[props.state]}
-          title={stateLabel[props.state]}
-        />
-      )}
-    </>
+    <Show
+      when={props.state === "signing-in"}
+      fallback={
+        !props.state ? (
+          <span class="acp-dot" aria-hidden="true" />
+        ) : (
+          <span
+            class="acp-dot"
+            data-state={props.state}
+            role="img"
+            aria-label={stateLabel[props.state]}
+            title={stateLabel[props.state]}
+          />
+        )
+      }
+    >
+      <LoaderCircle size={8} class="spinner acp-dot-slot" />
+    </Show>
   );
 }
 

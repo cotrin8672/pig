@@ -13,13 +13,13 @@ export default {
   },
 } satisfies Meta<typeof EffortSlider>;
 const levels = ["low", "medium", "high", "xhigh"] as const;
-function SliderExample(_props: { initial: Effort; disabled?: boolean }) {
-  const [value, setValue] = createSignal(_props.initial);
+function SliderExample(props: { initial: Effort; disabled?: boolean }) {
+  const [value, setValue] = createSignal(props.initial);
   return (
     <EffortSlider
       levels={levels}
       value={value()}
-      disabled={_props.disabled}
+      disabled={props.disabled}
       onCommit={async (next) => setValue(next)}
     />
   );

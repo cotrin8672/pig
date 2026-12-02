@@ -75,28 +75,28 @@ function toolData(sample: Sample, phase: ShellPhase) {
           },
   } as Parameters<typeof ToolBlock>[0];
 }
-export function ShellCommandTips(_props: { phase: ShellPhase }) {
+export function ShellCommandTips(props: { phase: ShellPhase }) {
   const translationDictionary = useTranslationDictionary();
   return (
     <div class="sct-grid">
       <For each={samples} keyed={(sample) => sample.shell}>
-        {(_item) => (
+        {(item) => (
           <div class="sct-case">
             <div class="sct-chat">
-              <ToolBlock {...toolData(_item(), _props.phase)} />
+              <ToolBlock {...toolData(item(), props.phase)} />
             </div>
             <div class={`${tooltipClass("detail")} sct-tip`}>
               <TooltipBody
                 content={shellTip(translationDictionary(), {
-                  command: _item().command,
-                  language: _item().shell,
-                  status: _props.phase,
+                  command: item().command,
+                  language: item().shell,
+                  status: props.phase,
                   exitCode:
-                    _props.phase === "error" ? _item().exitCode : undefined,
+                    props.phase === "error" ? item().exitCode : undefined,
                   seconds:
-                    _props.phase === "running" ? undefined : _item().seconds,
-                  timeout: _item().timeout,
-                  lines: _item().output.split("\n").length,
+                    props.phase === "running" ? undefined : item().seconds,
+                  timeout: item().timeout,
+                  lines: item().output.split("\n").length,
                 })}
               />
             </div>

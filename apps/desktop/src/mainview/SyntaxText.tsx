@@ -18,17 +18,17 @@ export const syntaxRangesAvailable = () =>
   typeof CSS !== "undefined" &&
   "highlights" in CSS &&
   typeof Highlight === "function";
-const SyntaxPart = function SyntaxPart(_props: {
+const SyntaxPart = function SyntaxPart(props: {
   text: string;
   style?: ThemedToken;
   line: number;
 }) {
-  const flags = createMemo(() => _props.style?.fontStyle ?? 0);
+  const flags = createMemo(() => props.style?.fontStyle ?? 0);
   return (
     <span
-      data-syntax-line={_props.line}
+      data-syntax-line={props.line}
       class={
-        _props.style
+        props.style
           ? [
               "syntax-token",
               flags() & 1 ? "syntax-italic" : "",
@@ -41,19 +41,19 @@ const SyntaxPart = function SyntaxPart(_props: {
           : "syntax-text"
       }
       style={
-        _props.style
+        props.style
           ? {
-              color: _props.style.color,
-              "background-color": _props.style.bgColor,
+              color: props.style.color,
+              "background-color": props.style.bgColor,
             }
           : undefined
       }
     >
-      <MarkdownText value={_props.text} />
+      <MarkdownText value={props.text} />
     </span>
   );
 };
-const SyntaxLine = function SyntaxLine(_props2: {
+const SyntaxLine = function SyntaxLine(props: {
   text: string;
   newline: boolean;
   tokens?: ThemedToken[];
@@ -61,49 +61,49 @@ const SyntaxLine = function SyntaxLine(_props2: {
 }) {
   return (
     <>
-      <For each={syntaxParts(_props2.text, _props2.tokens)} keyed={false}>
-        {(_item) => <SyntaxPart {..._item()} line={_props2.index} />}
+      <For each={syntaxParts(props.text, props.tokens)} keyed={false}>
+        {(item) => <SyntaxPart {...item()} line={props.index} />}
       </For>
 
-      {_props2.newline ? "\n" : ""}
+      {props.newline ? "\n" : ""}
     </>
   );
 };
 
 /** Retain text leaves and syntax ranges across native token updates. */
-export function SyntaxText(_props3: {
+export function SyntaxText(props: {
   text: string;
   tokens?: (ThemedToken[] | undefined)[];
 }) {
   let element: HTMLSpanElement | null = null;
   let painter: ReturnType<typeof registerSyntaxPaint> | undefined;
-  const lines = createMemo(() => syntaxLines(_props3.text));
+  const lines = createMemo(() => syntaxLines(props.text));
   onSettled(() => {
     if (!element) return;
     const current = registerSyntaxPaint(element);
     painter = current;
-    current.update(lines(), _props3.tokens);
+    current.update(lines(), props.tokens);
     return () => {
       current.dispose();
       painter = undefined;
     };
   });
   createEffect(
-    createMemo(() => [lines(), _props3.tokens] as const, {
+    createMemo(() => [lines(), props.tokens] as const, {
       equals: shallow,
     }),
-    ([_current2, _current3]) => {
-      painter?.update(_current2, _current3);
+    ([currentLines, tokens]) => {
+      painter?.update(currentLines, tokens);
     },
   );
   return (
     <span ref={(_element2) => (element = _element2)} class="syntax-source">
       <For each={lines()} keyed={false}>
-        {(_item2, _index2) => (
+        {(item, index) => (
           <SyntaxLine
-            {..._item2()}
-            tokens={_props3.tokens?.[_index2]}
-            index={_index2}
+            {...item()}
+            tokens={props.tokens?.[index]}
+            index={index}
           />
         )}
       </For>

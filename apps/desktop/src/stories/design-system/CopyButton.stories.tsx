@@ -11,12 +11,12 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof CopyButton>;
-function CopyExample(_props: { fail?: boolean }) {
-  _props = merge(
+function CopyExample(props: { fail?: boolean }) {
+  props = merge(
     {
       fail: false,
     },
-    _props,
+    props,
   );
   const [error, setError] = createSignal(false);
   return (
@@ -26,7 +26,7 @@ function CopyExample(_props: { fail?: boolean }) {
         label="コマンドをコピー"
         copiedLabel="コピー済み"
         copy={async () => {
-          if (_props.fail) throw new Error("コピーできませんでした");
+          if (props.fail) throw new Error("コピーできませんでした");
         }}
         onError={() => setError(true)}
       />

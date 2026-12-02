@@ -1,3 +1,7 @@
+import Bell from "@lucide/solid/icons/bell";
+import CheckCheck from "@lucide/solid/icons/check-check";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Trash2 from "@lucide/solid/icons/trash";
 import { Dynamic } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { NoticeRecord } from "../shared/notification-history";
@@ -5,10 +9,6 @@ import { sessionLink } from "../shared/session-links";
 import { CountBadge } from "./CountBadge";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
-import Bell from "@lucide/solid/icons/bell";
-import CheckCheck from "@lucide/solid/icons/check-check";
-import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
-import Trash2 from "@lucide/solid/icons/trash";
 import { usePicker } from "./Picker";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import { openChatLink } from "./rpc";

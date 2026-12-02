@@ -1,11 +1,11 @@
+import SquarePen from "@lucide/solid/icons/square-pen";
+import X from "@lucide/solid/icons/x";
 import { dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, omit, onCleanup, Show } from "solid-js";
 import { ChatOpening } from "./ChatOpening";
 import type { ChatSnapshot } from "./chat-snapshot";
 import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import SquarePen from "@lucide/solid/icons/square-pen";
-import X from "@lucide/solid/icons/x";
 import {
   PaneDragGrip,
   PaneDropOverlay,
@@ -22,13 +22,13 @@ import "./panes.css";
 function isPaneCloseTarget(target: EventTarget | null) {
   return target instanceof Element && !!target.closest(".pane-close");
 }
-export function PaneWorkspace(_props: {
+export function PaneWorkspace(props: {
   children: JSX.Element;
   snapshot?: ChatSnapshot;
   renderChat(props: { snapshot: ChatSnapshot }): JSX.Element;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const _value = useStore((s) => ({
+  const paneState = useStore((s) => ({
     tree: s.paneTree,
     panes: s.panes,
     active: s.activePane,
@@ -40,7 +40,9 @@ export function PaneWorkspace(_props: {
   // Only settled splits belong in the store (its workspace cache writes synchronously).
   const layout = createMemo(() => {
     const value = preview();
-    return value && value.from === _value().tree ? value.next : _value().tree;
+    return value && value.from === paneState().tree
+      ? value.next
+      : paneState().tree;
   });
   const geometry = createMemo(() => {
     const { panes, dividers } = paneGeometry(layout());
@@ -55,7 +57,7 @@ export function PaneWorkspace(_props: {
   });
   let workspace: HTMLDivElement | undefined;
   const paneDrag = usePaneDrag(
-    () => _value().tree,
+    () => paneState().tree,
     () => workspace,
     dropPane,
   );
@@ -70,10 +72,10 @@ export function PaneWorkspace(_props: {
       data-dragging={attributeValue(!!paneDrag.dragging)}
     >
       <For each={geometry().panes} keyed={({ id }) => id}>
-        {(_item) => {
+        {(item) => {
           let section: HTMLElement | undefined;
           const select = (event: Event) => {
-            if (!isPaneCloseTarget(event.target)) focusPane(_item().id);
+            if (!isPaneCloseTarget(event.target)) focusPane(item().id);
           };
           onCleanup(() => {
             section?.removeEventListener("pointerdown", select, true);
@@ -82,9 +84,9 @@ export function PaneWorkspace(_props: {
           return (
             <section
               class="pane-view"
-              data-pane-id={_item().id}
-              data-active={attributeValue(_value().active === _item().id)}
-              aria-label={`Pane ${_item().id}`}
+              data-pane-id={item().id}
+              data-active={attributeValue(paneState().active === item().id)}
+              aria-label={`Pane ${item().id}`}
               ref={(element) => {
                 section = element;
                 element.addEventListener("pointerdown", select, true);
@@ -92,30 +94,30 @@ export function PaneWorkspace(_props: {
               }}
               style={
                 {
-                  ...paneRect(_item().bounds),
-                  "--pane-reading-order": _item().readingOrder,
+                  ...paneRect(item().bounds),
+                  "--pane-reading-order": item().readingOrder,
                 } as JSX.CSSProperties
               }
             >
               <PaneWinbar
-                paneId={_item().id}
-                {...winbarProps(_item().id, movable())}
+                paneId={item().id}
+                {...winbarProps(item().id, movable())}
               />
               <PaneContent
-                sessionId={_value().panes[_item().id]?.sessionId}
-                openId={_value().panes[_item().id]?.openId}
-                focused={_value().active === _item().id}
-                snapshot={_props.snapshot}
-                renderChat={_props.renderChat}
+                sessionId={paneState().panes[item().id]?.sessionId}
+                openId={paneState().panes[item().id]?.openId}
+                focused={paneState().active === item().id}
+                snapshot={props.snapshot}
+                renderChat={props.renderChat}
               >
-                {_value().active === _item().id ? _props.children : null}
+                {paneState().active === item().id ? props.children : null}
               </PaneContent>
               <div class="pane-actions window-no-drag">
                 <button
                   type="button"
                   class="pane-action pane-new-chat"
-                  aria-label={`${translationDictionary()["New chat"]}: Pane ${_item().id}`}
-                  onClick={() => newChatInPane(_item().id)}
+                  aria-label={`${translationDictionary()["New chat"]}: Pane ${item().id}`}
+                  onClick={() => newChatInPane(item().id)}
                 >
                   <SquarePen size={14} aria-hidden="true" />
                 </button>
@@ -123,9 +125,9 @@ export function PaneWorkspace(_props: {
                   <button
                     type="button"
                     class="pane-action pane-close"
-                    aria-label={`${translationDictionary().paneClose}: Pane ${_item().id}`}
+                    aria-label={`${translationDictionary().paneClose}: Pane ${item().id}`}
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => closePane(_item().id)}
+                    onClick={() => closePane(item().id)}
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
@@ -141,10 +143,10 @@ export function PaneWorkspace(_props: {
           each={geometry().dividers}
           keyed={(divider) => `${divider.path.join(".")}:${divider.index}`}
         >
-          {(_item2) => (
+          {(item) => (
             <ResizeDivider
-              divider={_item2()}
-              tree={_value().tree}
+              divider={item()}
+              tree={paneState().tree}
               onPreview={(next, from) => setPreview({ from, next })}
               onChange={(paneTree, from) => {
                 setPreview(undefined);
@@ -159,10 +161,10 @@ export function PaneWorkspace(_props: {
       <Show when={paneDrag.dragging}>
         {(drag) => (
           <PaneDropOverlay
-            tree={_value().tree}
+            tree={paneState().tree}
             drag={drag()}
             label={(id) => {
-              _value();
+              paneState();
               return paneLabel(id);
             }}
           />
@@ -181,11 +183,11 @@ function paneLabel(id: number) {
   };
 }
 const PaneWinbar = function PaneWinbar(
-  _props2: { paneId: number } & JSX.HTMLAttributes<HTMLElement>,
+  props: { paneId: number } & JSX.HTMLAttributes<HTMLElement>,
 ) {
-  const drag = omit(_props2, "paneId");
+  const drag = omit(props, "paneId");
   const translationDictionary = useTranslationDictionary();
-  const heading = useStore((s) => selectPaneHeading(s, _props2.paneId));
+  const heading = useStore((s) => selectPaneHeading(s, props.paneId));
   const project = createMemo(() =>
     heading().general ? translationDictionary().Chats : heading().project,
   );
@@ -212,7 +214,7 @@ const PaneWinbar = function PaneWinbar(
     </header>
   );
 };
-const PaneContent = function PaneContent(_props3: {
+const PaneContent = function PaneContent(props: {
   sessionId?: string;
   openId?: string;
   focused: boolean;
@@ -222,28 +224,28 @@ const PaneContent = function PaneContent(_props3: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const background = useStore((s) =>
-    _props3.sessionId ? s.snapshots[_props3.sessionId] : undefined,
+    props.sessionId ? s.snapshots[props.sessionId] : undefined,
   );
   const localDraft = useStore(
-    (s) => !!(_props3.openId && s.pendingOpens[_props3.openId]?.draftId),
+    (s) => !!(props.openId && s.pendingOpens[props.openId]?.draftId),
   );
   const selected = createMemo(() => {
-    if (_props3.focused) return _props3.snapshot;
+    if (props.focused) return props.snapshot;
     const snapshot = background();
     return snapshot?.ready !== false ? snapshot : undefined;
   });
-  const RenderChat = dynamic(() => _props3.renderChat);
+  const RenderChat = dynamic(() => props.renderChat);
   return (
     <div class="pane-content">
       <Show
         when={!localDraft()}
-        fallback={<ChatOpening openId={_props3.openId} />}
+        fallback={<ChatOpening openId={props.openId} />}
       >
         <Show
           when={selected()}
           fallback={
-            _props3.focused ? (
-              _props3.children
+            props.focused ? (
+              props.children
             ) : (
               <p class="muted">{translationDictionary()["Opening chat…"]}</p>
             )

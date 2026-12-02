@@ -1,10 +1,10 @@
-import type { JSX } from "@solidjs/web";
-import appIcon from "../../../assets/icon.svg";
-import { useTranslationDictionary } from "../../mainview/i18n";
 import ChartColumn from "@lucide/solid/icons/chart-column";
 import Puzzle from "@lucide/solid/icons/puzzle";
 import Settings from "@lucide/solid/icons/settings";
 import Settings2 from "@lucide/solid/icons/settings-2";
+import type { JSX } from "@solidjs/web";
+import appIcon from "../../../assets/icon.svg";
+import { useTranslationDictionary } from "../../mainview/i18n";
 import { MainViewport } from "../../mainview/MainViewport";
 import { NotificationCenter } from "../../mainview/NotificationCenter";
 import { Notifications } from "../../mainview/Notifications";

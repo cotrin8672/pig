@@ -1,10 +1,10 @@
-import { createMemo, createSignal, For } from "solid-js";
-import { ContentPage } from "./ContentPage";
-import { attributeValue } from "./element-attributes";
 import FolderPlus from "@lucide/solid/icons/folder-plus";
 import Laptop from "@lucide/solid/icons/laptop";
 import Monitor from "@lucide/solid/icons/monitor";
 import Pencil from "@lucide/solid/icons/pencil";
+import { createMemo, createSignal, For } from "solid-js";
+import { ContentPage } from "./ContentPage";
+import { attributeValue } from "./element-attributes";
 import { Presence, RemoveButton } from "./PairingDialogs";
 import { InlineRename } from "./patterns/InlineRename";
 import { SettingsCard } from "./patterns/SettingsCard";
@@ -116,78 +116,78 @@ export function PairingTable(p: {
           </thead>
           <tbody>
             <For each={rows()} keyed={(row) => `${row.out}:${row.id}`}>
-              {(_item) => (
+              {(item) => (
                 <tr
                   data-leaving={attributeValue(
-                    p.leaving?.includes(_item().id) || undefined,
+                    p.leaving?.includes(item().id) || undefined,
                   )}
                 >
                   <td>
                     <span class="table-name">
-                      {_item().out ? (
+                      {item().out ? (
                         <Monitor size={14} aria-hidden="true" />
                       ) : (
                         <Laptop size={14} aria-hidden="true" />
                       )}
-                      {renaming() === `${_item().out}:${_item().id}` ? (
+                      {renaming() === `${item().out}:${item().id}` ? (
                         <InlineRename
-                          value={_item().name}
+                          value={item().name}
                           label="PC名"
                           allowEmpty
-                          onCommit={(name) => p.rename(_item().id, name)}
+                          onCommit={(name) => p.rename(item().id, name)}
                           onDone={() => setRenaming(undefined)}
                         />
                       ) : (
-                        _item().name
+                        item().name
                       )}
                     </span>
                   </td>
                   <td>
                     <span
                       class="table-dir"
-                      data-out={attributeValue(_item().out || undefined)}
+                      data-out={attributeValue(item().out || undefined)}
                     >
-                      {_item().out ? "接続先" : "接続元"}
+                      {item().out ? "接続先" : "接続元"}
                     </span>
                   </td>
                   <td>
                     <span class="mac-row-detail">
-                      {_item().online === undefined ? (
+                      {item().online === undefined ? (
                         "登録済み"
                       ) : (
-                        <Presence online={!!_item().online} />
+                        <Presence online={!!item().online} />
                       )}
                     </span>
                   </td>
-                  <td class="table-muted">{_item().seen || "—"}</td>
-                  <td class="table-muted">{_item().sidebar ?? "—"}</td>
+                  <td class="table-muted">{item().seen || "—"}</td>
+                  <td class="table-muted">{item().sidebar ?? "—"}</td>
                   <td>
                     <span class="mac-row-actions">
-                      {_item().out && p.addProjects && (
+                      {item().out && p.addProjects && (
                         <IconButton
                           aria-label="Projectを選ぶ"
-                          disabled={_item().online === false}
-                          onClick={() => p.addProjects?.(_item().id)}
+                          disabled={item().online === false}
+                          onClick={() => p.addProjects?.(item().id)}
                         >
                           <FolderPlus size={14} aria-hidden="true" />
                         </IconButton>
                       )}
                       <IconButton
                         aria-label="名前を変更"
-                        aria-description={_item().name}
+                        aria-description={item().name}
                         disabled={p.disabled}
                         onClick={() =>
-                          setRenaming(`${_item().out}:${_item().id}`)
+                          setRenaming(`${item().out}:${item().id}`)
                         }
                       >
                         <Pencil size={14} aria-hidden="true" />
                       </IconButton>
                       <RemoveButton
-                        name={_item().name}
+                        name={item().name}
                         onRemove={() =>
-                          _item().out
-                            ? p.removeHost(_item().id)
-                            : p.removeDevice(_item().id)
+                          item().out
+                            ? p.removeHost(item().id)
+                            : p.removeDevice(item().id)
                         }
                       />
                     </span>

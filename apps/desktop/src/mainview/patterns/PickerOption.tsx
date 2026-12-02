@@ -1,6 +1,6 @@
+import Check from "@lucide/solid/icons/check";
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
-import Check from "@lucide/solid/icons/check";
 import "../primitives/button.css";
 import "./picker-option.css";
 

@@ -1,3 +1,4 @@
+import X from "@lucide/solid/icons/x";
 import { Portal } from "@solidjs/web";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
@@ -17,7 +18,6 @@ import type {
 import { terminalAddressKey, validDimensions } from "../shared/terminal-ui";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import X from "@lucide/solid/icons/x";
 import { createTerminalConnection, safeTerminalURL } from "./terminal-ui";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
@@ -51,7 +51,7 @@ function TerminalModal(props: TerminalDialogProps) {
   const [dialog, setDialog] = createSignal<HTMLDialogElement | null>(null);
   const [viewport, setViewport] = createSignal<HTMLDivElement | null>(null);
   let connection: ReturnType<typeof createTerminalConnection> | null = null;
-  const fitNow: { current: (() => void) | null } = { current: null };
+  let fitNow: (() => void) | undefined;
   let resources: (() => void) | null = null;
   const releaseResources = () => {
     const dispose = resources;
@@ -120,7 +120,7 @@ function TerminalModal(props: TerminalDialogProps) {
       );
       connection = client;
       resources = () => {
-        fitNow.current = null;
+        fitNow = undefined;
         connection = null;
         client.dispose();
         for (const cleanup of cleanups.reverse()) {
@@ -204,7 +204,7 @@ function TerminalModal(props: TerminalDialogProps) {
             report(failure);
           }
         };
-        fitNow.current = () => {
+        fitNow = () => {
           fitViewport();
           term.focus();
         };
@@ -243,7 +243,7 @@ function TerminalModal(props: TerminalDialogProps) {
         if (active) {
           if (modal) element?.showModal();
           else element?.show();
-          if (ready) fitNow.current?.();
+          if (ready) fitNow?.();
         }
       } catch (failure) {
         connection?.cancel();

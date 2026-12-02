@@ -1,11 +1,11 @@
-import { createMemo, For } from "solid-js";
-import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
 import FileText from "@lucide/solid/icons/file-text";
+import { createMemo, For, Show } from "solid-js";
+import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
 import "./grep.css";
-function MatchText(_props: { text: string; pattern?: RegExp }) {
+function MatchText(props: { text: string; pattern?: RegExp }) {
   const parts = createMemo(() => {
-    const pattern = _props.pattern,
-      text = _props.text;
+    const pattern = props.pattern,
+      text = props.text;
     if (!pattern) return [{ offset: 0, text, match: false }];
     const segments: { offset: number; text: string; match: boolean }[] = [];
     let last = 0;
@@ -22,49 +22,50 @@ function MatchText(_props: { text: string; pattern?: RegExp }) {
   });
   return (
     <For each={parts()} keyed={(part) => `${part.match}:${part.offset}`}>
-      {(part) => <>{part().match ? <mark>{part().text}</mark> : part().text}</>}
+      {(part) => (
+        <Show when={part().match} fallback={part().text}>
+          <mark>{part().text}</mark>
+        </Show>
+      )}
     </For>
   );
 }
 
 /** The surrounding ToolRow owns disclosure, search identity and scroll restoration. */
-export function GrepOutput(_props2: {
+export function GrepOutput(props: {
   result: ReturnType<typeof parseGrepOutput>;
   args: Record<string, unknown>;
 }) {
-  const _value = createMemo(() => _props2.args);
-  const expression = createMemo(() => grepPattern(_value()));
+  const args = createMemo(() => props.args);
+  const expression = createMemo(() => grepPattern(args()));
   return (
     <pre class="tool-code tool-grep-output">
-      <For each={_props2.result.files} keyed={(file) => file.path}>
-        {(_item2) => {
+      <For each={props.result.files} keyed={(file) => file.path}>
+        {(item) => {
           const parts = createMemo(() =>
-            _item2().path.replaceAll("\\", "/").split("/"),
+            item().path.replaceAll("\\", "/").split("/"),
           );
           const name = createMemo(() => parts().at(-1));
           return (
             <span class="tool-grep-file">
-              <span
-                class="tool-grep-file-head"
-                aria-description={_item2().path}
-              >
+              <span class="tool-grep-file-head" aria-description={item().path}>
                 <FileText size={12} aria-hidden="true" />
                 <strong>{name()}</strong>
                 <small>{parts().slice(0, -1).join("/")}</small>
-                <span class="tool-grep-count">{_item2().matches}</span>
+                <span class="tool-grep-count">{item().matches}</span>
               </span>
 
-              <For each={_item2().lines} keyed={false}>
-                {(_item) => (
+              <For each={item().lines} keyed={false}>
+                {(item) => (
                   <span
-                    class={`tool-grep-line${_item().match ? "" : " tool-grep-context"}`}
+                    class={`tool-grep-line${item().match ? "" : " tool-grep-context"}`}
                   >
-                    <span class="tool-grep-number">{_item().line}</span>
+                    <span class="tool-grep-number">{item().line}</span>
                     <code>
-                      {_item().match ? (
-                        <MatchText text={_item().text} pattern={expression()} />
+                      {item().match ? (
+                        <MatchText text={item().text} pattern={expression()} />
                       ) : (
-                        _item().text
+                        item().text
                       )}
                     </code>
                   </span>
@@ -75,8 +76,8 @@ export function GrepOutput(_props2: {
         }}
       </For>
 
-      {_props2.result.notices && (
-        <span class="tool-grep-notice">{_props2.result.notices}</span>
+      {props.result.notices && (
+        <span class="tool-grep-notice">{props.result.notices}</span>
       )}
     </pre>
   );

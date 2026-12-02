@@ -12,7 +12,7 @@ function variantFor(turnKey: string) {
     hash = Math.imul(hash ^ turnKey.charCodeAt(i), 16777619);
   return variants[(hash >>> 0) % variants.length];
 }
-export const RunningIndicator = function RunningIndicator(_props: {
+export const RunningIndicator = function RunningIndicator(props: {
   symbol?: string;
   message?: string;
   turnKey?: string;
@@ -21,12 +21,12 @@ export const RunningIndicator = function RunningIndicator(_props: {
   return (
     <p class="muted running" role="status">
       <Show
-        when={_props.symbol}
-        fallback={<TurnSpinner variant={variantFor(_props.turnKey ?? "")} />}
+        when={props.symbol}
+        fallback={<TurnSpinner variant={variantFor(props.turnKey ?? "")} />}
       >
         {(symbol) => <>{symbol()}</>}
       </Show>
-      <span>{_props.message ?? translationDictionary()["Working…"]}</span>
+      <span>{props.message ?? translationDictionary()["Working…"]}</span>
     </p>
   );
 };

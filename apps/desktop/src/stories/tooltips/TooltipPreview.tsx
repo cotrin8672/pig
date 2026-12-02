@@ -1,18 +1,18 @@
 /** @jsxImportSource @solidjs/web */
 
-import { For } from "solid-js";
+import type { LucideIcon } from "@lucide/solid";
 import ArrowUp from "@lucide/solid/icons/arrow-up";
 import Bell from "@lucide/solid/icons/bell";
 import Copy from "@lucide/solid/icons/copy";
 import Gauge from "@lucide/solid/icons/gauge";
 import GitBranch from "@lucide/solid/icons/git-branch";
-import type { LucideIcon } from "@lucide/solid";
 import PanelLeft from "@lucide/solid/icons/panel-left";
 import Paperclip from "@lucide/solid/icons/paperclip";
 import Puzzle from "@lucide/solid/icons/puzzle";
 import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import Settings from "@lucide/solid/icons/settings";
 import SquarePen from "@lucide/solid/icons/square-pen";
+import { For, Show } from "solid-js";
 import {
   type TipContent,
   type TooltipAnchor,
@@ -139,21 +139,26 @@ const composer: Anchor[] = [
 ];
 
 /** Busy content to judge translucency and blur against. */
-function BackdropFill(_props: { backdrop: Backdrop }) {
+function BackdropFill(props: { backdrop: Backdrop }) {
   return (
-    <>
-      {_props.backdrop === "plain" ? null : _props.backdrop === "image" ? (
-        <div class="tt-bg tt-bg-image" aria-hidden="true" />
-      ) : _props.backdrop === "code" ? (
-        <pre class="tt-bg tt-bg-code" aria-hidden="true">
-          {codeSample}
-        </pre>
-      ) : (
-        <p class="tt-bg tt-bg-text" aria-hidden="true">
-          {textSample}
-        </p>
-      )}
-    </>
+    <Show
+      when={props.backdrop === "plain"}
+      fallback={
+        props.backdrop === "image" ? (
+          <div class="tt-bg tt-bg-image" aria-hidden="true" />
+        ) : props.backdrop === "code" ? (
+          <pre class="tt-bg tt-bg-code" aria-hidden="true">
+            {codeSample}
+          </pre>
+        ) : (
+          <p class="tt-bg tt-bg-text" aria-hidden="true">
+            {textSample}
+          </p>
+        )
+      }
+    >
+      {null}
+    </Show>
   );
 }
 const textSample =
@@ -172,17 +177,17 @@ setStatus: (key, text) => {
 },`;
 
 /** Every content shape, statically open over the chosen backdrop. */
-export function TooltipShapes(_props2: { backdrop: Backdrop }) {
+export function TooltipShapes(props: { backdrop: Backdrop }) {
   return (
     <div class="tt-matrix">
       <For each={allTiers}>
-        {(_item) => (
+        {(item) => (
           <figure>
-            <figcaption class="tt-matrix-head">{tierNames[_item]}</figcaption>
+            <figcaption class="tt-matrix-head">{tierNames[item]}</figcaption>
             <div class="tt-cell">
-              <BackdropFill backdrop={_props2.backdrop} />
-              <div class={tooltipClass(_item)}>
-                <TooltipBody content={samples[_item]} />
+              <BackdropFill backdrop={props.backdrop} />
+              <div class={tooltipClass(item)}>
+                <TooltipBody content={samples[item]} />
               </div>
             </div>
           </figure>
@@ -193,14 +198,14 @@ export function TooltipShapes(_props2: { backdrop: Backdrop }) {
 }
 
 /** A miniature window to hover tooltips in place. */
-export function TooltipStage(_props3: { backdrop: Backdrop }) {
+export function TooltipStage(props: { backdrop: Backdrop }) {
   return (
     <TooltipLayer>
-      <Stage backdrop={_props3.backdrop} />
+      <Stage backdrop={props.backdrop} />
     </TooltipLayer>
   );
 }
-function Stage(_props4: { backdrop: Backdrop }) {
+function Stage(props: { backdrop: Backdrop }) {
   const tooltip = useTooltip();
   const button = (anchor: Anchor, size = 15) => {
     const { icon: Icon, ...content } = anchor;
@@ -225,7 +230,7 @@ function Stage(_props4: { backdrop: Backdrop }) {
       <aside class="tt-rail">{rail.map((a) => button(a))}</aside>
       <main class="tt-chat">
         <div class="tt-chat-body">
-          <BackdropFill backdrop={_props4.backdrop} />
+          <BackdropFill backdrop={props.backdrop} />
         </div>
         <div class="tt-row">{footer.map((a) => button(a, 14))}</div>
         <div class="tt-composer">

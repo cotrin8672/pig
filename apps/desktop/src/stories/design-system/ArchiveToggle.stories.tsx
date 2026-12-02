@@ -11,12 +11,12 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof ArchiveToggle>;
-function ChatArchive(_props: { count?: number; initial?: boolean }) {
-  const [active, setActive] = createSignal(_props.initial ?? false);
+function ChatArchive(props: { count?: number; initial?: boolean }) {
+  const [active, setActive] = createSignal(props.initial ?? false);
   return (
     <ArchiveToggle
       active={active()}
-      count={_props.count ?? 3}
+      count={props.count ?? 3}
       archiveLabel="アーカイブ済みチャット"
       backLabel="チャット一覧に戻る"
       onToggle={() => setActive(!active())}

@@ -1,8 +1,8 @@
 /** @jsxImportSource @solidjs/web */
 
+import Trash2 from "@lucide/solid/icons/trash";
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import Trash2 from "@lucide/solid/icons/trash";
 import { ConfirmButton } from "../../mainview/patterns/ConfirmButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

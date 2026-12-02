@@ -13,21 +13,21 @@ export const McpAppContext = createContext<
 >(() => undefined);
 
 /** Stable per epoch, so snapshot updates do not reload frames. */
-export function McpAppScope(_props: {
+export function McpAppScope(props: {
   address: SessionAddress;
   children: JSX.Element;
 }) {
   const value = createMemo(
     () => ({
-      hostId: _props.address.hostId,
-      sessionId: _props.address.sessionId,
-      epoch: _props.address.epoch,
+      hostId: props.address.hostId,
+      sessionId: props.address.sessionId,
+      epoch: props.address.epoch,
     }),
     {
       equals: sameAddress,
     },
   );
-  return <McpAppContext value={value}>{_props.children}</McpAppContext>;
+  return <McpAppContext value={value}>{props.children}</McpAppContext>;
 }
 
 /** Scrolling back reuses HTML instead of asking the host again. */
@@ -68,16 +68,16 @@ function load(
     cache.delete(cache.keys().next().value as string);
   return html;
 }
-export const McpAppPreview = function McpAppPreview(_props2: {
+export const McpAppPreview = function McpAppPreview(props: {
   address: SessionAddress;
   appRef: McpAppRef;
   toolCallId: string;
   data: McpWidgetData;
 }) {
-  const _value = createMemo(() => _props2.appRef);
+  const appRef = createMemo(() => props.appRef);
   const block = createMemo<WidgetBlock>(() => ({
-    id: _value().id,
-    title: _value().title,
+    id: appRef().id,
+    title: appRef().title,
     source: "",
     format: "html",
     origin: "mcp",
@@ -87,11 +87,11 @@ export const McpAppPreview = function McpAppPreview(_props2: {
   const resource = createMemo(
     () =>
       [
-        _props2.address.hostId,
-        _props2.address.sessionId,
-        _props2.address.epoch,
-        _props2.appRef.id,
-        _props2.toolCallId,
+        props.address.hostId,
+        props.address.sessionId,
+        props.address.epoch,
+        appRef().id,
+        props.toolCallId,
       ] as const,
     { equals: shallow },
   );
@@ -101,5 +101,5 @@ export const McpAppPreview = function McpAppPreview(_props2: {
     return async (interactive: boolean) =>
       (await load(address, appId, toolCallId, interactive)) ?? undefined;
   });
-  return <WidgetFrame block={block()} load={read()} mcp={_props2.data} />;
+  return <WidgetFrame block={block()} load={read()} mcp={props.data} />;
 };

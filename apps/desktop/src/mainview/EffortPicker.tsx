@@ -5,20 +5,20 @@ import type { ModelPickerSnapshot } from "./model-picker-view";
 import { changeSelection } from "./Picker";
 import { requestSelection, rpc } from "./rpc";
 import { useStore } from "./store";
-export function EffortPicker(_props: { snapshot: ModelPickerSnapshot }) {
-  const id = createMemo(() => _props.snapshot.info.id);
+export function EffortPicker(props: { snapshot: ModelPickerSnapshot }) {
+  const id = createMemo(() => props.snapshot.info.id);
   return (
     <EffortSlider
-      levels={_props.snapshot.effortLevels}
-      value={_props.snapshot.effort}
+      levels={props.snapshot.effortLevels}
+      value={props.snapshot.effort}
       onCommit={async (effort: Effort) => {
         // changeSelection reports errors itself; reject so the slider snaps back.
         await changeSelection(
-          _props.snapshot.address,
-          { ..._props.snapshot, effort },
+          props.snapshot.address,
+          { ...props.snapshot, effort },
           () =>
-            requestSelection(_props.snapshot.address, () =>
-              rpc.request.setEffort({ ..._props.snapshot.address, effort }),
+            requestSelection(props.snapshot.address, () =>
+              rpc.request.setEffort({ ...props.snapshot.address, effort }),
             ),
         );
         if (useStore.getState().snapshots[id()]?.effort !== effort)

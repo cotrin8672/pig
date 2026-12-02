@@ -13,7 +13,7 @@ import "./settings.css";
 type Selection = { provider: string; id: string } | null;
 const selectionKey = (model: Selection) =>
   model ? JSON.stringify([model.provider, model.id]) : "";
-export function ModelSelect(_props: {
+export function ModelSelect(props: {
   label: string;
   /** Search palette target id, see settings-search.ts. */
   setting?: string;
@@ -27,22 +27,22 @@ export function ModelSelect(_props: {
   const providers = useStore((s) => s.bootstrap.providers);
   const [query, setQuery] = createSignal("");
   const key = createMemo(() => {
-    const value = _props.value;
+    const value = props.value;
     return typeof value === "string"
       ? JSON.stringify(value)
       : selectionKey(value);
   });
   const available = createMemo(
     () =>
-      !_props.value ||
-      _props.models.some((model) => selectionKey(model) === key()),
+      !props.value ||
+      props.models.some((model) => selectionKey(model) === key()),
   );
   const q = createMemo(() => query().trim().toLowerCase());
   const name = (provider: string) =>
     providers().find((p) => p.id === provider)?.name ?? provider;
   const unavailableLabel = createMemo(() => {
     if (available()) return undefined;
-    const value = _props.value;
+    const value = props.value;
     return value
       ? typeof value === "string"
         ? value
@@ -50,7 +50,7 @@ export function ModelSelect(_props: {
       : undefined;
   });
   const visible = createMemo(() =>
-    _props.models.filter(
+    props.models.filter(
       (model) =>
         selectionKey(model) === key() ||
         `${model.name} ${model.id} ${name(model.provider)}`
@@ -62,8 +62,8 @@ export function ModelSelect(_props: {
     ...new Set(visible().map((model) => model.provider)),
   ]);
   return (
-    <SettingsCard class="utility-model-select" data-setting={_props.setting}>
-      <label for={id}>{_props.label}</label>
+    <SettingsCard class="utility-model-select" data-setting={props.setting}>
+      <label for={id}>{props.label}</label>
       <SearchField
         aria-label={translationDictionary()["Search models"]}
         placeholder={translationDictionary()["Search models"]}
@@ -75,14 +75,14 @@ export function ModelSelect(_props: {
         value={key()}
         onChange={(event) => {
           const value = event.currentTarget.value,
-            model = _props.models.find((item) => selectionKey(item) === value);
-          _props.onChange(
+            model = props.models.find((item) => selectionKey(item) === value);
+          props.onChange(
             model ? { provider: model.provider, id: model.id } : null,
           );
         }}
       >
         <option value="">
-          {_props.emptyLabel ?? translationDictionary().None}
+          {props.emptyLabel ?? translationDictionary().None}
         </option>
         <Show when={unavailableLabel()}>
           {(label) => (
@@ -93,15 +93,15 @@ export function ModelSelect(_props: {
         </Show>
 
         <For each={groups()}>
-          {(_item2) => (
-            <optgroup label={name(_item2)}>
+          {(item) => (
+            <optgroup label={name(item)}>
               <For
-                each={visible().filter((model) => model.provider === _item2)}
+                each={visible().filter((model) => model.provider === item)}
                 keyed={(model) => selectionKey(model)}
               >
-                {(_item) => (
-                  <option value={selectionKey(_item())}>
-                    {_item().name} ({_item().id})
+                {(item) => (
+                  <option value={selectionKey(item())}>
+                    {item().name} ({item().id})
                   </option>
                 )}
               </For>
@@ -109,7 +109,7 @@ export function ModelSelect(_props: {
           )}
         </For>
       </Select>
-      {!available() && typeof _props.value !== "string" && (
+      {!available() && typeof props.value !== "string" && (
         <p class="settings-hint" role="status">
           {
             translationDictionary()[
@@ -118,12 +118,12 @@ export function ModelSelect(_props: {
           }
         </p>
       )}
-      {!_props.models.length && (
+      {!props.models.length && (
         <p class="settings-hint">
           {translationDictionary()["No connected models for this task."]}
         </p>
       )}
-      {!!_props.models.length && !visible().length && (
+      {!!props.models.length && !visible().length && (
         <p class="settings-hint">
           {translationDictionary()["No matching models"]}
         </p>
@@ -131,7 +131,7 @@ export function ModelSelect(_props: {
     </SettingsCard>
   );
 }
-export function ImageModelSettings(_props2: { onConnect: () => void }) {
+export function ImageModelSettings(props: { onConnect: () => void }) {
   const translationDictionary = useTranslationDictionary();
   const models = useStore((s) => s.bootstrap.imageModels);
   const selected = useStore((s) => s.settings.imageGenerationModel ?? null);
@@ -155,7 +155,7 @@ export function ImageModelSettings(_props2: { onConnect: () => void }) {
       <button
         class="utility-provider-link"
         type="button"
-        onClick={() => _props2.onConnect()}
+        onClick={() => props.onConnect()}
       >
         {translationDictionary()["Connect a provider"]}
       </button>
@@ -164,11 +164,11 @@ export function ImageModelSettings(_props2: { onConnect: () => void }) {
 }
 export function ClassificationSettings() {
   const translationDictionary = useTranslationDictionary();
-  const _value = useStore((s) => s.bootstrap);
+  const currentBootstrap = useStore((s) => s.bootstrap);
   const model = useStore((s) => s.settings.classificationModel ?? null);
   const [selected, setSelected] = createSignal<string>();
   const candidates = createMemo(() => {
-    const bootstrap = _value();
+    const bootstrap = currentBootstrap();
     return bootstrap.providers
       .filter((p) => bootstrap.classificationProviders.includes(p.id))
       .sort(
@@ -186,7 +186,7 @@ export function ClassificationSettings() {
     <>
       <ModelSelect
         label={translationDictionary()["Classification model"]}
-        models={_value().classificationModels}
+        models={currentBootstrap().classificationModels}
         value={model()}
         onChange={(classificationModel) =>
           updateSettings({ classificationModel })
@@ -204,15 +204,15 @@ export function ClassificationSettings() {
         aria-label={translationDictionary()["Classification providers"]}
       >
         <For each={candidates()} keyed={(provider) => provider.id}>
-          {(_item3) => (
+          {(item) => (
             <button
               type="button"
-              aria-pressed={attributeValue(current()?.id === _item3().id)}
-              onClick={() => setSelected(_item3().id)}
+              aria-pressed={attributeValue(current()?.id === item().id)}
+              onClick={() => setSelected(item().id)}
             >
-              <ProviderIcon provider={_item3().id} size={16} />
-              {_item3().name}
-              {_item3().configured && (
+              <ProviderIcon provider={item().id} size={16} />
+              {item().name}
+              {item().configured && (
                 <span
                   class="provider-dot"
                   role="img"

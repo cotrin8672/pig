@@ -6,18 +6,18 @@ export type Figure = keyof typeof FIGURES;
 const cache = new Map<Figure, Orbit>();
 
 /** Dots moving along precomputed paths, each trailing a hairline that fades with age. */
-export function OrbitTrail(_props: { figure: Figure }) {
+export function OrbitTrail(props: { figure: Figure }) {
   let ref: HTMLCanvasElement | null = null;
   createEffect(
-    createMemo(() => _props.figure, { equals: Object.is }),
-    (_current) => {
+    createMemo(() => props.figure, { equals: Object.is }),
+    (figure) => {
       const canvas = ref;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
-      let data = cache.get(_current);
+      let data = cache.get(figure);
       if (!data) {
-        data = FIGURES[_current]();
-        cache.set(_current, data);
+        data = FIGURES[figure]();
+        cache.set(figure, data);
       }
       const { bodies, seconds } = data;
       const n = bodies[0].length;

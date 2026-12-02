@@ -1,3 +1,6 @@
+import type { LucideIcon } from "@lucide/solid";
+import AppWindow from "@lucide/solid/icons/app-window";
+import Tag from "@lucide/solid/icons/tag";
 import { Dynamic } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import type { ExtensionStatus } from "../shared/extension-ui";
@@ -6,9 +9,6 @@ import { ComposerCountButton } from "./ComposerCountButton";
 import { useComposerTray } from "./ComposerTray";
 import { addressKey } from "./chat-snapshot";
 import { useTranslationDictionary } from "./i18n";
-import AppWindow from "@lucide/solid/icons/app-window";
-import type { LucideIcon } from "@lucide/solid";
-import Tag from "@lucide/solid/icons/tag";
 import { useStore } from "./store";
 import "./session-indicators.css";
 type Section = "status" | "widgets";
@@ -20,10 +20,10 @@ const count = (status: ExtensionStatus | undefined, section: Section) =>
  * Session-wide extension state (`setStatus` / `setWidget`) as counters in the
  * composer toolbar. Contents open in the composer tray, under waiting messages.
  */
-export function SessionIndicators(_props: { address: SessionAddress }) {
+export function SessionIndicators(props: { address: SessionAddress }) {
   const translationDictionary = useTranslationDictionary();
   const status = useStore(
-    (s) => s.extensionStatuses[addressKey(_props.address)],
+    (s) => s.extensionStatuses[addressKey(props.address)],
   );
   const sections = createMemo(() =>
     (["status", "widgets"] as const).filter((key) => count(status(), key) > 0),
@@ -39,14 +39,14 @@ export function SessionIndicators(_props: { address: SessionAddress }) {
         return (
           <div class="session-indicators">
             <For each={sections()}>
-              {(_item) => (
+              {(item) => (
                 <ComposerCountButton
-                  {...trigger(_item)}
-                  icon={icons[_item]}
-                  count={count(status(), _item)}
+                  {...trigger(item)}
+                  icon={icons[item]}
+                  count={count(status(), item)}
                   aria-label={translationDictionary().sessionIndicator(
-                    labels()[_item],
-                    count(status(), _item),
+                    labels()[item],
+                    count(status(), item),
                   )}
                 />
               )}

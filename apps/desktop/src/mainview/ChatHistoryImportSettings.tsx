@@ -1,11 +1,18 @@
-import { createMemo, createSignal, For, onSettled, untrack } from "solid-js";
+import FileJson from "@lucide/solid/icons/file-braces";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
 import type {
   ChatHistoryItem,
   ChatHistoryPreview,
   LocalHistorySource,
 } from "../shared/chat-history-import";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import FileJson from "@lucide/solid/icons/file-braces";
 import { ProviderIcon } from "./ProviderIcon";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { Button } from "./primitives/Button";
@@ -22,16 +29,17 @@ type Sort = "newest" | "oldest" | "title";
 const sources: Source[] = ["codex", "claude-code", "file"];
 const ALL = "";
 const sourceIcon = (source: Source) => (
-  <>
-    {source === "file" ? (
-      <FileJson size={16} aria-hidden="true" />
-    ) : (
+  <Show
+    when={source === "file"}
+    fallback={
       <ProviderIcon
         provider={source === "codex" ? "openai" : "anthropic"}
         size={18}
       />
-    )}
-  </>
+    }
+  >
+    <FileJson size={16} aria-hidden="true" />
+  </Show>
 );
 const projectName = (path: string) =>
   path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
@@ -150,12 +158,12 @@ export function ChatHistoryImport() {
     </div>
   );
 }
-function ImportList(_props: { preview: ChatHistoryPreview }) {
+function ImportList(props: { preview: ChatHistoryPreview }) {
+  const total = createMemo(() => props.preview.conversations.length);
   const translationDictionary = useTranslationDictionary();
   const pathTip = usePathTooltip();
   const language = useStore((s) => s.settings.language);
   const busy = useStore((s) => s.chatHistoryImporting);
-  const total = createMemo(() => _props.preview.conversations.length);
   const [query, setQuery] = createSignal("");
   const [project, setProject] = createSignal(ALL);
   const [sort, setSort] = createSignal<Sort>("newest");
@@ -164,8 +172,8 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
     untrack(
       () =>
         new Set(
-          _props.preview.kind === "file"
-            ? _props.preview.conversations.map((item) => item.id)
+          props.preview.kind === "file"
+            ? props.preview.conversations.map((item) => item.id)
             : [],
         ),
     ),
@@ -176,14 +184,14 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
   });
   const projectCounts = createMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of _props.preview.conversations)
+    for (const item of props.preview.conversations)
       if (item.workspace)
         counts.set(item.workspace, (counts.get(item.workspace) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1]);
   });
   const items = createMemo(() => {
     const needle = query().toLocaleLowerCase().trim();
-    const visible = _props.preview.conversations.filter(
+    const visible = props.preview.conversations.filter(
       (item) =>
         (project() === ALL || item.workspace === project()) &&
         item.title.toLocaleLowerCase().includes(needle),
@@ -218,7 +226,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
   }
   async function submit() {
     if (useStore.getState().chatHistoryImporting || !count()) return;
-    const previewId = _props.preview.id,
+    const previewId = props.preview.id,
       ids = count() === total() ? null : [...selected()],
       text = getTranslationDictionary();
     useStore.setState({ chatHistoryImporting: true });
@@ -235,7 +243,7 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
               .map(({ title, message }) => `${title}: ${message}`),
           ].join("\n"),
         });
-      else if (live && _props.preview.id === previewId)
+      else if (live && props.preview.id === previewId)
         setSelected(new Set<string>());
     } catch (error) {
       showError(error);
@@ -267,9 +275,9 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
             </option>
 
             <For each={projectCounts()} keyed={([path]) => path}>
-              {(_item) => (
-                <option value={_item()[0]}>
-                  {projectName(_item()[0])} ({_item()[1]})
+              {(item) => (
+                <option value={item()[0]}>
+                  {projectName(item()[0])} ({item()[1]})
                 </option>
               )}
             </For>
@@ -326,17 +334,17 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
         disabled={busy()}
       >
         <For each={items()} keyed={(item) => item.id}>
-          {(_item2) => {
+          {(item) => {
             const detail = createMemo(() => {
-              const item = _item2();
+              const entry = item();
               return (
                 [
-                  item.workspace && projectName(item.workspace),
-                  item.messageCount !== undefined &&
+                  entry.workspace && projectName(entry.workspace),
+                  entry.messageCount !== undefined &&
                     translationDictionary().historyImportMessages(
-                      item.messageCount,
+                      entry.messageCount,
                     ),
-                  ...item.warnings.map(
+                  ...entry.warnings.map(
                     (warning) =>
                       translationDictionary().historyImportWarnings[warning],
                   ),
@@ -348,32 +356,32 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
             return (
               <label class="history-item">
                 <Checkbox
-                  aria-label={_item2().title}
-                  checked={selected().has(_item2().id)}
+                  aria-label={item().title}
+                  checked={selected().has(item().id)}
                   onChange={(event) =>
-                    toggle([_item2().id], event.currentTarget.checked)
+                    toggle([item().id], event.currentTarget.checked)
                   }
                 />
                 <span class="history-item-body">
                   <span
                     class="history-item-title"
-                    aria-description={_item2().title}
+                    aria-description={item().title}
                   >
-                    {_item2().title}
+                    {item().title}
                   </span>
                   <span
                     class="history-item-detail"
-                    {...pathTip(() => _item2().workspace)}
+                    {...pathTip(() => item().workspace)}
                   >
                     {detail()}
                   </span>
                 </span>
-                {_item2().modified > 0 && (
+                {item().modified > 0 && (
                   <time
                     class="history-item-date"
-                    datetime={new Date(_item2().modified).toISOString()}
+                    datetime={new Date(item().modified).toISOString()}
                   >
-                    {format().format(_item2().modified)}
+                    {format().format(item().modified)}
                   </time>
                 )}
               </label>
@@ -388,12 +396,12 @@ function ImportList(_props: { preview: ChatHistoryPreview }) {
 
       <div class="history-footer">
         <span class="history-note">
-          {_props.preview.kind === "local"
+          {props.preview.kind === "local"
             ? translationDictionary().historyImportToProjects
             : translationDictionary().historyImportToGeneral}{" "}
           {translationDictionary().historyImportLimits}
-          {_props.preview.rejected > 0 &&
-            ` ${translationDictionary().historyImportRejected(_props.preview.rejected)}`}
+          {props.preview.rejected > 0 &&
+            ` ${translationDictionary().historyImportRejected(props.preview.rejected)}`}
         </span>
         <Button
           variant="primary"

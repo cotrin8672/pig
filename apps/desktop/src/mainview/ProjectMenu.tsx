@@ -1,5 +1,3 @@
-import type { ProjectFlags } from "../shared/projects";
-import { useTranslationDictionary } from "./i18n";
 import Archive from "@lucide/solid/icons/archive";
 import FolderOpen from "@lucide/solid/icons/folder-open";
 import Pencil from "@lucide/solid/icons/pencil";
@@ -7,6 +5,8 @@ import Pin from "@lucide/solid/icons/pin";
 import PinOff from "@lucide/solid/icons/pin-off";
 import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import Trash2 from "@lucide/solid/icons/trash";
+import type { ProjectFlags } from "../shared/projects";
+import { useTranslationDictionary } from "./i18n";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ConfirmButton } from "./patterns/ConfirmButton";
 import { refresh, rpc } from "./rpc";
@@ -50,26 +50,26 @@ export function renameProject(cwd: string, desired: string) {
     },
   );
 }
-export function ProjectMenu(_props: {
+export function ProjectMenu(props: {
   cwd: string;
   displayName: string;
   onRename: () => void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const flags = useStore((s) => s.bootstrap.desktop.projects?.[_props.cwd]);
+  const flags = useStore((s) => s.bootstrap.desktop.projects?.[props.cwd]);
   function setFlags(patch: ProjectFlags) {
     for (const field of ["pinned", "archived"] as const) {
       const value = patch[field];
       if (value !== undefined)
-        void updateFlag("projects", _props.cwd, field, value, () =>
-          rpc.request.setProjectState({ cwd: _props.cwd, [field]: value }),
+        void updateFlag("projects", props.cwd, field, value, () =>
+          rpc.request.setProjectState({ cwd: props.cwd, [field]: value }),
         );
     }
   }
   async function remove() {
-    if (removingProjects.has(_props.cwd)) return;
+    if (removingProjects.has(props.cwd)) return;
     // The list only forgets the folder, so hide it now and restore on failure.
-    removingProjects.add(_props.cwd);
+    removingProjects.add(props.cwd);
     useStore.setState((s) => ({
       bootstrap: {
         ...s.bootstrap,
@@ -77,10 +77,10 @@ export function ProjectMenu(_props: {
       },
     }));
     try {
-      await waitPreferenceWrites("projects", _props.cwd);
-      await rpc.request.removeProject({ cwd: _props.cwd });
+      await waitPreferenceWrites("projects", props.cwd);
+      await rpc.request.removeProject({ cwd: props.cwd });
     } catch (error) {
-      removingProjects.delete(_props.cwd);
+      removingProjects.delete(props.cwd);
       showError(error);
       // The host's list is authoritative after a refused removal.
       void refresh().catch(showError);
@@ -88,7 +88,7 @@ export function ProjectMenu(_props: {
   }
   return (
     <ActionsMenu
-      label={`${translationDictionary()["Project actions"]}: ${_props.displayName}`}
+      label={`${translationDictionary()["Project actions"]}: ${props.displayName}`}
     >
       {(close) => (
         <>
@@ -98,7 +98,7 @@ export function ProjectMenu(_props: {
             onClick={() => {
               close();
               void rpc.request
-                .openProjectFolder({ cwd: _props.cwd })
+                .openProjectFolder({ cwd: props.cwd })
                 .then((opened) => {
                   if (!opened)
                     showError(
@@ -116,7 +116,7 @@ export function ProjectMenu(_props: {
             role="menuitem"
             onClick={() => {
               close();
-              _props.onRename();
+              props.onRename();
             }}
           >
             <Pencil size={13} />

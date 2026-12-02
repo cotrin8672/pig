@@ -1,13 +1,14 @@
+import Check from "@lucide/solid/icons/check";
+import Copy from "@lucide/solid/icons/copy";
 import {
   createEffect,
   createMemo,
   createSignal,
   For,
   onCleanup,
+  Show,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-import Check from "@lucide/solid/icons/check";
-import Copy from "@lucide/solid/icons/copy";
 import { IconButton } from "../primitives/IconButton";
 import "./copy-button.css";
 export function CopyButton(
@@ -63,21 +64,16 @@ export function CopyButton(
     },
   };
   const icon = (
-    <>
-      {copied() ? (
-        <For each={[copied()]}>
-          {() => <Check size={14} class="completion-pop" aria-hidden="true" />}
-        </For>
-      ) : (
-        <Copy size={14} aria-hidden="true" />
-      )}
-    </>
+    <Show when={copied()} fallback={<Copy size={14} aria-hidden="true" />}>
+      <For each={[copied()]}>
+        {() => <Check size={14} class="completion-pop" aria-hidden="true" />}
+      </For>
+    </Show>
   );
   return (
-    <>
-      {props.variant === "icon" ? (
-        <IconButton {...button}>{icon}</IconButton>
-      ) : (
+    <Show
+      when={props.variant === "icon"}
+      fallback={
         <button
           {...button}
           type="button"
@@ -85,7 +81,9 @@ export function CopyButton(
         >
           {icon}
         </button>
-      )}
-    </>
+      }
+    >
+      <IconButton {...button}>{icon}</IconButton>
+    </Show>
   );
 }

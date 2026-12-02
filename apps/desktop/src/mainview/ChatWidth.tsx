@@ -54,7 +54,7 @@ export function useChatWidth() {
     },
   };
 }
-export function ChatWidthHandles(_props: {
+export function ChatWidthHandles(props: {
   width: number;
   onChange: (width: number) => void;
 }) {
@@ -80,17 +80,17 @@ export function ChatWidthHandles(_props: {
     clearPreview(current);
     setDragging(false);
     if (x !== undefined && (current.next !== undefined || x !== current.x))
-      _props.onChange(dragWidth(current, x));
-    else if (current.next !== undefined) _props.onChange(current.next);
+      props.onChange(dragWidth(current, x));
+    else if (current.next !== undefined) props.onChange(current.next);
   };
   return (
     <div class={`chat-width-guides ${dragging() ? "is-dragging" : ""}`}>
       <For each={[-1, 1] as const}>
-        {(_item) => (
+        {(item) => (
           <button
             type="button"
-            class={`chat-width-handle ${_item === -1 ? "left" : "right"}`}
-            aria-label={translationDictionary().resizeEdge(_item === -1)}
+            class={`chat-width-handle ${item === -1 ? "left" : "right"}`}
+            aria-label={translationDictionary().resizeEdge(item === -1)}
             aria-description={
               translationDictionary()[
                 "Drag to resize · Arrow keys to adjust · Double-click to reset"
@@ -107,7 +107,7 @@ export function ChatWidthHandles(_props: {
                 x: event.clientX,
                 width: guide.getBoundingClientRect().width,
                 max: Math.max(480, shell.clientWidth - 48),
-                side: _item,
+                side: item,
               };
               event.currentTarget.setPointerCapture(event.pointerId);
               drag = current;
@@ -125,19 +125,19 @@ export function ChatWidthHandles(_props: {
             onPointerUp={(event) => finish(event.pointerId, event.clientX)}
             onLostPointerCapture={(event) => finish(event.pointerId)}
             onPointerCancel={(event) => finish(event.pointerId)}
-            onDblClick={() => _props.onChange(DEFAULT_CHAT_WIDTH)}
+            onDblClick={() => props.onChange(DEFAULT_CHAT_WIDTH)}
             onKeyDown={(event) => {
               if (event.key === "Home" || event.key === "Enter") {
                 event.preventDefault();
-                _props.onChange(DEFAULT_CHAT_WIDTH);
+                props.onChange(DEFAULT_CHAT_WIDTH);
               }
               if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
                 event.preventDefault();
-                _props.onChange(
+                props.onChange(
                   clampChatWidth(
-                    _props.width +
+                    props.width +
                       (event.key === "ArrowRight" ? 1 : -1) *
-                        _item *
+                        item *
                         (event.shiftKey ? 80 : 20),
                   ),
                 );

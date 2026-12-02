@@ -1,3 +1,5 @@
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -12,8 +14,6 @@ import { defaultThemeColor, normalizeThemeColor } from "../shared/theme-color";
 import { colorAtPoint, type Hsv, hexToHsv, hsvToHex } from "./color-space";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import { TextField } from "./primitives/TextField";
 import "./color-picker.css";
 export const colorPresets = [
@@ -26,7 +26,7 @@ export const colorPresets = [
   "#7dbfbd",
   "#a8a8a8",
 ];
-export function ColorPicker(_props: {
+export function ColorPicker(props: {
   value: string;
   onChange: (color: string) => void;
   label: string;
@@ -36,18 +36,18 @@ export function ColorPicker(_props: {
   let trigger: HTMLButtonElement | null = null;
   let panel: HTMLDivElement | null = null;
   const [open, setOpen] = createSignal(false);
-  const [hsv, setHsv] = createSignal(hexToHsv(_props.value));
-  const [draft, setDraft] = createSignal(_props.value);
-  let emitted = untrack(() => _props.value);
+  const [hsv, setHsv] = createSignal(hexToHsv(props.value));
+  const [draft, setDraft] = createSignal(props.value);
+  let emitted = untrack(() => props.value);
   let frame: number | undefined;
   let pending: string | undefined;
   createEffect(
-    createMemo(() => _props.value),
-    (_current) => {
-      setDraft(_current);
-      if (_current !== emitted) {
-        emitted = _current;
-        setHsv((previous) => hexToHsv(_current, previous.h));
+    createMemo(() => props.value),
+    (incoming) => {
+      setDraft(incoming);
+      if (incoming !== emitted) {
+        emitted = incoming;
+        setHsv((previous) => hexToHsv(incoming, previous.h));
       }
     },
   );
@@ -58,28 +58,28 @@ export function ColorPicker(_props: {
     if (frame !== undefined) return;
     frame = requestAnimationFrame(() => {
       frame = undefined;
-      if (pending) _props.onChange(pending);
+      if (pending) props.onChange(pending);
       pending = undefined;
     });
   }
   function flush() {
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
-    if (pending) _props.onChange(pending);
+    if (pending) props.onChange(pending);
     pending = undefined;
   }
   onSettled(() => {
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       // A navigation/close between pointer frames must not lose the final choice.
-      if (pending) _props.onChange(pending);
+      if (pending) props.onChange(pending);
     };
   });
   createEffect(open, () => {
-    const _current4 = open();
+    const currentOpen = open();
     const element = panel;
     if (!element) return;
-    if (!_current4) return;
+    if (!currentOpen) return;
     function position() {
       const anchor = trigger?.getBoundingClientRect();
       if (!anchor || !element) return;
@@ -113,7 +113,7 @@ export function ColorPicker(_props: {
   function commitHex() {
     const normalized = normalizeThemeColor(draft());
     if (normalized) select(normalized);
-    else setDraft(_props.value);
+    else setDraft(props.value);
   }
   function point(
     event: PointerEvent & {
@@ -134,7 +134,7 @@ export function ColorPicker(_props: {
   const paint = createMemo(
     () =>
       ({
-        "--picker-color": _props.value,
+        "--picker-color": props.value,
         "--picker-hue": `hsl(${hsv().h} 100% 50%)`,
         "--picker-x": `${hsv().s}%`,
         "--picker-y": `${100 - hsv().v}%`,
@@ -146,14 +146,14 @@ export function ColorPicker(_props: {
         ref={(_element) => (trigger = _element)}
         type="button"
         class="color-picker-trigger"
-        aria-label={`${_props.label}: ${_props.value.toUpperCase()}`}
+        aria-label={`${props.label}: ${props.value.toUpperCase()}`}
         aria-expanded={attributeValue(open())}
         aria-controls={id}
         aria-haspopup="dialog"
         popovertarget={id}
       >
         <i class="color-picker-swatch" aria-hidden="true" />
-        <span>{_props.value.toUpperCase()}</span>
+        <span>{props.value.toUpperCase()}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       <div
@@ -161,7 +161,7 @@ export function ColorPicker(_props: {
         id={id}
         popover="auto"
         role="dialog"
-        aria-label={_props.label}
+        aria-label={props.label}
         class="color-picker-panel"
         onToggle={() => {
           const visible = !!panel?.matches(":popover-open");
@@ -179,7 +179,7 @@ export function ColorPicker(_props: {
         {open() && (
           <>
             <div class="color-picker-heading">
-              <span>{_props.label}</span>
+              <span>{props.label}</span>
               <button
                 type="button"
                 class="color-picker-reset"
@@ -251,18 +251,18 @@ export function ColorPicker(_props: {
               aria-label={translationDictionary().colorPresets}
             >
               <For each={colorPresets}>
-                {(_item) => (
+                {(item) => (
                   <button
                     type="button"
                     class="color-picker-preset"
-                    aria-label={_item.toUpperCase()}
-                    aria-pressed={attributeValue(_props.value === _item)}
+                    aria-label={item.toUpperCase()}
+                    aria-pressed={attributeValue(props.value === item)}
                     style={
                       {
-                        "--swatch": _item,
+                        "--swatch": item,
                       } as JSX.CSSProperties
                     }
-                    onClick={() => select(_item)}
+                    onClick={() => select(item)}
                   />
                 )}
               </For>

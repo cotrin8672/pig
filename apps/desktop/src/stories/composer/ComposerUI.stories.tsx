@@ -133,17 +133,17 @@ export const Default = {
     <PreviewTheme args={previewDefaults}>
       <TooltipLayer>
         <For each={labels}>
-          {(_item, _index) => (
+          {(item, index) => (
             <section
-              class={`current-ui-composer-story-state${_index() === inactive ? " pane-view" : ""}`}
+              class={`current-ui-composer-story-state${index() === inactive ? " pane-view" : ""}`}
               data-active={attributeValue(
-                _index() === inactive ? false : undefined,
+                index() === inactive ? false : undefined,
               )}
-              aria-label={_item}
+              aria-label={item}
             >
-              <h3>{_item}</h3>
+              <h3>{item}</h3>
               <Composer
-                snapshot={useStore.getState().snapshots[sessionId(_index())]}
+                snapshot={useStore.getState().snapshots[sessionId(index())]}
               />
             </section>
           )}

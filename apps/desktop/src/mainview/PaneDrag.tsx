@@ -1,3 +1,4 @@
+import GripVertical from "@lucide/solid/icons/grip-vertical";
 import {
   type Accessor,
   createEffect,
@@ -7,7 +8,6 @@ import {
 } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import GripVertical from "@lucide/solid/icons/grip-vertical";
 import {
   type PaneNode,
   type PaneRect,
@@ -144,26 +144,26 @@ export function usePaneDrag(
 }
 
 /** The layout after the drop, drawn over the panes; the moving pane is accented. */
-export function PaneDropOverlay(_props: {
+export function PaneDropOverlay(props: {
   tree: PaneNode;
   drag: PaneDrag;
   label: (id: number) => PaneLabel;
 }) {
+  const drag = createMemo(() => props.drag);
   const translationDictionary = useTranslationDictionary();
-  const _value2 = createMemo(() => _props.drag);
-  const result = createMemo(() => _value2().drop?.tree ?? _props.tree);
+  const result = createMemo(() => drag().drop?.tree ?? props.tree);
   const targetId = createMemo(() => {
-    const drop = _value2().drop;
+    const drop = drag().drop;
     return drop && drop.side !== "divider" ? drop.target : undefined;
   });
   const hint = createMemo(() => {
-    const drop = _value2().drop;
+    const drop = drag().drop;
     if (!drop) return translationDictionary().paneDropPrompt;
     if (drop.side === "divider")
       return drop.axis === "columns"
         ? translationDictionary().paneDropColumns
         : translationDictionary().paneDropRows;
-    const title = _props.label(drop.target).title;
+    const title = props.label(drop.target).title;
     return drop.side === "center"
       ? translationDictionary().paneDropSwap(title)
       : translationDictionary().paneDropPlace(title, drop.side);
@@ -171,19 +171,19 @@ export function PaneDropOverlay(_props: {
   return (
     <div class="pane-drop-layout" aria-hidden="true">
       <For each={paneGeometry(result()).panes} keyed={({ id }) => id}>
-        {(_item) => {
-          const _value = createMemo(() => _props.label(_item().id));
+        {(item) => {
+          const paneLabel = createMemo(() => props.label(item().id));
           return (
             <div
               class="pane-drop-slot"
-              data-moving={attributeValue(_item().id === _props.drag.id)}
-              data-target={attributeValue(_item().id === targetId())}
-              style={paneRect(_item().bounds)}
+              data-moving={attributeValue(item().id === drag().id)}
+              data-target={attributeValue(item().id === targetId())}
+              style={paneRect(item().bounds)}
             >
               <span class="pane-drop-slot-title">
-                {_value().project} / {_value().title}
+                {paneLabel().project} / {paneLabel().title}
               </span>
-              {_item().id === _props.drag.id && (
+              {item().id === drag().id && (
                 <span class="pane-drop-slot-hint">{hint()}</span>
               )}
             </div>
@@ -193,10 +193,10 @@ export function PaneDropOverlay(_props: {
 
       <div
         class="pane-drag-ghost"
-        style={{ left: `${_props.drag.x}px`, top: `${_props.drag.y}px` }}
+        style={{ left: `${drag().x}px`, top: `${drag().y}px` }}
       >
         <GripVertical size={12} aria-hidden="true" />
-        {_props.label(_props.drag.id).title}
+        {props.label(drag().id).title}
         <Keycap>Esc</Keycap>
       </div>
     </div>

@@ -1,11 +1,11 @@
+import MoreHorizontal from "@lucide/solid/icons/ellipsis";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId } from "solid-js";
 import { attributeValue } from "../element-attributes";
-import MoreHorizontal from "@lucide/solid/icons/ellipsis";
 import "./actions-menu.css";
 
 /** Shared native popover, positioning and keyboard behavior for sidebar actions. */
-export function ActionsMenu(_props: {
+export function ActionsMenu(props: {
   label: string;
   disabled?: boolean;
   children: (close: () => void) => JSX.Element;
@@ -19,8 +19,8 @@ export function ActionsMenu(_props: {
     if (menu?.matches(":popover-open")) menu.hidePopover();
   }
   createEffect(open, () => {
-    const _current = open();
-    if (!_current) return;
+    const currentOpen = open();
+    if (!currentOpen) return;
     const close = () => {
       if (menu?.matches(":popover-open")) menu.hidePopover();
     };
@@ -41,11 +41,11 @@ export function ActionsMenu(_props: {
         popovertarget={id}
         aria-haspopup="menu"
         aria-expanded={attributeValue(open())}
-        aria-label={_props.label}
-        disabled={_props.disabled}
+        aria-label={props.label}
+        disabled={props.disabled}
         onClick={() => {
           if (menu?.matches(":popover-open")) return;
-          _props.onOpen?.();
+          props.onOpen?.();
           requestAnimationFrame(() => {
             const popup = menu,
               button = trigger;
@@ -71,7 +71,7 @@ export function ActionsMenu(_props: {
         popover="auto"
         class="session-menu"
         role="menu"
-        aria-label={_props.label}
+        aria-label={props.label}
         onToggle={() => setOpen(!!menu?.matches(":popover-open"))}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -104,7 +104,7 @@ export function ActionsMenu(_props: {
           buttons[next]?.focus();
         }}
       >
-        {_props.children(close)}
+        {props.children(close)}
       </div>
     </>
   );

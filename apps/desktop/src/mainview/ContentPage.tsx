@@ -1,9 +1,9 @@
+import ArrowLeft from "@lucide/solid/icons/arrow-left";
 import type { JSX } from "@solidjs/web";
 import { useTranslationDictionary } from "./i18n";
-import ArrowLeft from "@lucide/solid/icons/arrow-left";
 import { navigate } from "./navigation";
 import "./content-page.css";
-export function ContentPage(_props: {
+export function ContentPage(props: {
   title: string;
   description?: JSX.Element;
   actions?: JSX.Element;
@@ -12,7 +12,7 @@ export function ContentPage(_props: {
 }) {
   const translationDictionary = useTranslationDictionary();
   return (
-    <div class={`content-page ${_props.class}`}>
+    <div class={`content-page ${props.class}`}>
       <div class="content-page-shell">
         <header class="content-page-header">
           <button
@@ -23,19 +23,19 @@ export function ContentPage(_props: {
             <ArrowLeft size={14} aria-hidden="true" />{" "}
             {translationDictionary()["Back to chat"]}
           </button>
-          {_props.actions ? (
+          {props.actions ? (
             <div class="content-page-title-row">
-              <h1>{_props.title}</h1>
-              <div class="content-page-actions">{_props.actions}</div>
+              <h1>{props.title}</h1>
+              <div class="content-page-actions">{props.actions}</div>
             </div>
           ) : (
-            <h1>{_props.title}</h1>
+            <h1>{props.title}</h1>
           )}
-          {_props.description && (
-            <p class="muted page-description">{_props.description}</p>
+          {props.description && (
+            <p class="muted page-description">{props.description}</p>
           )}
         </header>
-        {_props.children}
+        {props.children}
       </div>
     </div>
   );

@@ -1,3 +1,13 @@
+import Check from "@lucide/solid/icons/check";
+import ArrowUpCircle from "@lucide/solid/icons/circle-arrow-up";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Copy from "@lucide/solid/icons/copy";
+import Download from "@lucide/solid/icons/download";
+import ExternalLink from "@lucide/solid/icons/external-link";
+import Package from "@lucide/solid/icons/package";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import Search from "@lucide/solid/icons/search";
+import Trash2 from "@lucide/solid/icons/trash";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -7,7 +17,6 @@ import {
   onSettled,
   Show,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { npmName } from "../shared/packages";
 import type {
   InstalledPackage,
@@ -19,16 +28,6 @@ import { supportedExtension } from "../shared/supported-extensions";
 import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import ArrowUpCircle from "@lucide/solid/icons/circle-arrow-up";
-import Check from "@lucide/solid/icons/check";
-import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
-import Copy from "@lucide/solid/icons/copy";
-import Download from "@lucide/solid/icons/download";
-import ExternalLink from "@lucide/solid/icons/external-link";
-import Package from "@lucide/solid/icons/package";
-import Puzzle from "@lucide/solid/icons/puzzle";
-import Search from "@lucide/solid/icons/search";
-import Trash2 from "@lucide/solid/icons/trash";
 import { ConfirmButton } from "./patterns/ConfirmButton";
 import { Button } from "./primitives/Button";
 import { SearchField } from "./primitives/SearchField";
@@ -37,10 +36,10 @@ import { rpc } from "./rpc";
 import { receivePackageOp, showError, useStore } from "./store";
 import { useTooltip } from "./Tooltip";
 import "./extensions.css";
-function CopyCommand(_props: { source: string }) {
+function CopyCommand(props: { source: string }) {
   const translationDictionary = useTranslationDictionary();
   const [copiedSource, setCopiedSource] = createSignal<string>();
-  const copied = createMemo(() => copiedSource() === _props.source);
+  const copied = createMemo(() => copiedSource() === props.source);
   let componentMounted = true,
     copyRequestRevision = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -50,7 +49,7 @@ function CopyCommand(_props: { source: string }) {
     clearTimeout(timer);
   });
   async function copy() {
-    const source = _props.source,
+    const source = props.source,
       requestRevision = ++copyRequestRevision;
     try {
       if (!navigator.clipboard?.writeText)
@@ -59,7 +58,7 @@ function CopyCommand(_props: { source: string }) {
       if (
         !componentMounted ||
         requestRevision !== copyRequestRevision ||
-        _props.source !== source
+        props.source !== source
       )
         return;
       setCopiedSource(source);
@@ -73,10 +72,10 @@ function CopyCommand(_props: { source: string }) {
     <button
       type="button"
       class="package-command"
-      aria-label={translationDictionary().copyCommand(_props.source)}
+      aria-label={translationDictionary().copyCommand(props.source)}
       onClick={() => void copy()}
     >
-      <span class="package-command-text">$ pi install {_props.source}</span>
+      <span class="package-command-text">$ pi install {props.source}</span>
       <span
         class={`package-copy-feedback ${copied() ? "is-copied" : ""}`}
         aria-live="polite"
@@ -140,42 +139,39 @@ function relative(
         ? translationDictionary.relativeDate(Math.floor(days / 30), "mo")
         : translationDictionary.relativeDate(Math.floor(days / 365), "y");
 }
-function Badges(_props2: { types: PackageType[] }) {
+function Badges(props: { types: PackageType[] }) {
   return (
     <span class="package-badges">
-      <For each={_props2.types.length ? _props2.types : ["package"]}>
-        {(_item) => (
-          <span class={`package-badge package-${_item}`}>{_item}</span>
-        )}
+      <For each={props.types.length ? props.types : ["package"]}>
+        {(item) => <span class={`package-badge package-${item}`}>{item}</span>}
       </For>
     </span>
   );
 }
-function Link(_props3: { url: string; children: JSX.Element }) {
+function Link(props: { url: string; children: JSX.Element }) {
   return (
     <a
-      href={_props3.url}
+      href={props.url}
       onClick={(e) => {
         e.preventDefault();
-        rpc.send.openExternal({ url: _props3.url });
+        rpc.send.openExternal({ url: props.url });
       }}
     >
-      {_props3.children}
+      {props.children}
       <ExternalLink size={10} aria-hidden="true" />
     </a>
   );
 }
-function Preview(_props4: { url?: string | null }) {
+function Preview(props: { url?: string | null }) {
   const [failed, setFailed] = createSignal(false);
   return (
-    <>
-      {_props4.url === undefined ? (
-        <div class="package-preview skeleton" aria-hidden="true" />
-      ) : (
+    <Show
+      when={props.url === undefined}
+      fallback={
         <div class="package-preview">
-          {_props4.url && !failed() ? (
+          {props.url && !failed() ? (
             <img
-              src={_props4.url}
+              src={props.url}
               alt=""
               loading="lazy"
               decoding="async"
@@ -185,8 +181,10 @@ function Preview(_props4: { url?: string | null }) {
             <Package size={28} strokeWidth={1.25} aria-hidden="true" />
           )}
         </div>
-      )}
-    </>
+      }
+    >
+      <div class="package-preview skeleton" aria-hidden="true" />
+    </Show>
   );
 }
 const SKELETON_KEYS = ["s0", "s1", "s2", "s3", "s4", "s5"];
@@ -228,9 +226,9 @@ function operation(source: string, ops: Record<string, PackageOpStatus>) {
   );
   return matches.find((op) => op.status === "running") ?? matches.at(-1);
 }
-function OpError(_props5: { op?: PackageOpStatus }) {
+function OpError(props: { op?: PackageOpStatus }) {
   const failedOperation = createMemo(() => {
-    const packageOperation = _props5.op;
+    const packageOperation = props.op;
     return packageOperation?.status === "error" ? packageOperation : undefined;
   });
   return (
@@ -283,24 +281,22 @@ export function Extensions() {
     return () => clearTimeout(timer);
   });
   createEffect(
-    createMemo(() => [search(), page(), retry(), supportedOnly()] as const, {
-      equals: shallow,
-    }),
-    ([_current2, _current3, , _current4]) => {
+    () => [search(), page(), retry(), supportedOnly()] as const,
+    ([currentSearch, currentPage, , currentSupportedOnly]) => {
       let cancelled = false;
       setLoading(true);
       setError(undefined);
       void request(
         rpc.request.searchPackages({
-          query: _current2,
-          page: _current3,
-          supported: _current4,
+          query: currentSearch,
+          page: currentPage,
+          supported: currentSupportedOnly,
         }),
       )
         .then(async (result) => {
           if (cancelled) return;
           setItems((previous) =>
-            _current3 === 0
+            currentPage === 0
               ? result.items
               : [
                   ...previous,
@@ -310,7 +306,7 @@ export function Extensions() {
                 ],
           );
           setTotal(result.total);
-          setResultQuery(_current2);
+          setResultQuery(currentSearch);
           setLoading(false);
           for (let i = 0; i < result.items.length; i += 64) {
             if (cancelled) return;
@@ -429,25 +425,25 @@ export function Extensions() {
         }}
       >
         <For each={["marketplace", "installed"] as const}>
-          {(_item2) => (
+          {(item) => (
             <button
               type="button"
-              id={`extensions-tab-${_item2}`}
+              id={`extensions-tab-${item}`}
               role="tab"
-              aria-selected={attributeValue(tab() === _item2)}
-              aria-controls={`extensions-panel-${_item2}`}
-              tabindex={tab() === _item2 ? 0 : -1}
-              onClick={() => selectTab(_item2)}
+              aria-selected={attributeValue(tab() === item)}
+              aria-controls={`extensions-panel-${item}`}
+              tabindex={tab() === item ? 0 : -1}
+              onClick={() => selectTab(item)}
             >
-              {_item2 === "marketplace" ? (
+              {item === "marketplace" ? (
                 <Puzzle size={15} />
               ) : (
                 <Download size={15} />
               )}
-              {_item2 === "marketplace"
+              {item === "marketplace"
                 ? translationDictionary().Marketplace
                 : translationDictionary().Installed}
-              {_item2 === "installed" && (
+              {item === "installed" && (
                 <span
                   class="package-count"
                   data-known={attributeValue(installedLoaded())}
@@ -505,18 +501,16 @@ export function Extensions() {
               aria-busy={attributeValue(loading())}
             >
               <For each={items()} keyed={(pkg) => pkg.name}>
-                {(_item3) => {
+                {(item) => {
                   const supported = createMemo(() =>
-                    supportedExtension(_item3().name),
+                    supportedExtension(item().name),
                   );
-                  const installSource = createMemo(
-                    () => `npm:${_item3().name}`,
-                  );
+                  const installSource = createMemo(() => `npm:${item().name}`);
                   const match = createMemo(() =>
                     installed().find(
                       (p) =>
                         p.source === installSource() ||
-                        npmName(p.source) === _item3().name,
+                        npmName(p.source) === item().name,
                     ),
                   );
                   const source = createMemo(
@@ -524,7 +518,7 @@ export function Extensions() {
                   );
                   const op = createMemo(() => operation(source(), ops()));
                   const report = createMemo(() => {
-                    const marketPackage = _item3(),
+                    const marketPackage = item(),
                       reportUrl = new URL(
                         "https://github.com/earendil-works/pi/issues/new",
                       );
@@ -541,40 +535,40 @@ export function Extensions() {
                     <article class="market-card">
                       <div class="package-card-heading">
                         <Show
-                          when={`preview:${previews()[_item3().name] ?? _item3().name}`}
+                          when={`preview:${previews()[item().name] ?? item().name}`}
                           keyed
                         >
                           {(_boundary) => (
-                            <Preview url={previews()[_item3().name]} />
+                            <Preview url={previews()[item().name]} />
                           )}
                         </Show>
                         <div class="package-content">
-                          <h2>{_item3().name}</h2>
+                          <h2>{item().name}</h2>
                           <p class="package-meta">
-                            {_item3().publisher ||
+                            {item().publisher ||
                               translationDictionary()["Unknown publisher"]}{" "}
                             ·{" "}
                             {downloads(
-                              _item3().monthlyDownloads,
+                              item().monthlyDownloads,
                               translationDictionary(),
                             )}{" "}
-                            · {relative(_item3().date, translationDictionary())}
+                            · {relative(item().date, translationDictionary())}
                           </p>
                         </div>
                       </div>
                       <p
                         class="package-description"
                         aria-description={
-                          _item3().description ||
+                          item().description ||
                           translationDictionary()["No description provided."]
                         }
                       >
-                        {_item3().description ||
+                        {item().description ||
                           translationDictionary()["No description provided."]}
                       </p>
                       <div class="package-details">
                         <span class="package-badges">
-                          <Badges types={_item3().types} />
+                          <Badges types={item().types} />
                           <Show when={supported()}>
                             {(supportedPackage) => (
                               <span
@@ -597,12 +591,12 @@ export function Extensions() {
                           </Show>
                         </span>
                         <div class="package-links">
-                          <Show when={_item3().npmUrl}>
+                          <Show when={item().npmUrl}>
                             {(packageUrl) => (
                               <Link url={packageUrl()}>npm</Link>
                             )}
                           </Show>
-                          <Show when={_item3().repoUrl}>
+                          <Show when={item().repoUrl}>
                             {(repositoryUrl) => (
                               <Link url={repositoryUrl()}>
                                 {translationDictionary().repo}
@@ -655,7 +649,7 @@ export function Extensions() {
                                     ]
                               }
                               onConfirm={() =>
-                                run("install", source(), _item3().name)
+                                run("install", source(), item().name)
                               }
                             >
                               <Download size={14} />
@@ -762,34 +756,30 @@ export function Extensions() {
                 each={installed()}
                 keyed={(pkg: InstalledPackage) => `${pkg.scope}:${pkg.source}`}
               >
-                {(_item5) => {
+                {(item) => {
                   const name = createMemo(() =>
-                    npmName(_item5().source)
-                      ? (_item5().name ??
-                        npmName(_item5().source) ??
-                        _item5().source)
-                      : _item5().source,
+                    npmName(item().source)
+                      ? (item().name ?? npmName(item().source) ?? item().source)
+                      : item().source,
                   );
-                  const op = createMemo(() =>
-                    operation(_item5().source, ops()),
-                  );
+                  const op = createMemo(() => operation(item().source, ops()));
                   return (
                     <article class="installed-card">
                       <div class="package-content">
                         <div class="installed-heading">
                           <h2>{name()}</h2>
-                          <span class="package-scope">{_item5().scope}</span>
+                          <span class="package-scope">{item().scope}</span>
                         </div>
-                        {_item5().version && (
-                          <span class="package-meta">v{_item5().version}</span>
+                        {item().version && (
+                          <span class="package-meta">v{item().version}</span>
                         )}
-                        {_item5().description && (
+                        {item().description && (
                           <p class="package-description">
-                            {_item5().description}
+                            {item().description}
                           </p>
                         )}
-                        <Badges types={_item5().types} />
-                        {_item5().updateAvailable && (
+                        <Badges types={item().types} />
+                        {item().updateAvailable && (
                           <span class="package-update">
                             <ArrowUpCircle size={13} />
 
@@ -799,14 +789,14 @@ export function Extensions() {
                         <OpError op={op()} />
                       </div>
                       <div class="package-actions">
-                        {_item5().updateAvailable && (
+                        {item().updateAvailable && (
                           <Button
                             variant="primary"
                             disabled={op()?.status === "running"}
                             aria-busy={attributeValue(
                               op()?.status === "running",
                             )}
-                            onClick={() => run("update", _item5().source)}
+                            onClick={() => run("update", item().source)}
                           >
                             <ArrowUpCircle size={14} />
 
@@ -822,7 +812,7 @@ export function Extensions() {
                           }
                           disabled={op()?.status === "running"}
                           aria-busy={attributeValue(op()?.status === "running")}
-                          onConfirm={() => run("uninstall", _item5().source)}
+                          onConfirm={() => run("uninstall", item().source)}
                         >
                           <Trash2 size={13} />
 
@@ -840,16 +830,16 @@ export function Extensions() {
     </ContentPage>
   );
 }
-function ErrorState(_props6: { message: string; retry: () => void }) {
+function ErrorState(props: { message: string; retry: () => void }) {
   const translationDictionary = useTranslationDictionary();
   return (
     <div class="package-error" role="alert">
       <CircleAlert size={18} />
       <div>
         <h2>{translationDictionary()["Couldn’t load packages"]}</h2>
-        <p>{_props6.message}</p>
+        <p>{props.message}</p>
       </div>
-      <Button onClick={() => _props6.retry()}>
+      <Button onClick={() => props.retry()}>
         {translationDictionary().Retry}
       </Button>
     </div>

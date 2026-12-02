@@ -1,5 +1,16 @@
 /** @jsxImportSource @solidjs/web */
-import { type JSX } from "@solidjs/web";
+
+import type { LucideIcon } from "@lucide/solid";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import Bot from "@lucide/solid/icons/bot";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import Info from "@lucide/solid/icons/info";
+import PanelRightClose from "@lucide/solid/icons/panel-right-close";
+import PanelRightOpen from "@lucide/solid/icons/panel-right-open";
+import PanelTop from "@lucide/solid/icons/panel-top";
+import Terminal from "@lucide/solid/icons/terminal";
+import X from "@lucide/solid/icons/x";
+import type { JSX } from "@solidjs/web";
 import {
   type Accessor,
   createEffect,
@@ -12,16 +23,6 @@ import {
   untrack,
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
-import ArrowUp from "@lucide/solid/icons/arrow-up";
-import Bot from "@lucide/solid/icons/bot";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import Info from "@lucide/solid/icons/info";
-import type { LucideIcon } from "@lucide/solid";
-import PanelRightClose from "@lucide/solid/icons/panel-right-close";
-import PanelRightOpen from "@lucide/solid/icons/panel-right-open";
-import PanelTop from "@lucide/solid/icons/panel-top";
-import Terminal from "@lucide/solid/icons/terminal";
-import X from "@lucide/solid/icons/x";
 import "../../mainview/panes.css";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
 import { IndicatorDot } from "../../mainview/IndicatorDot";

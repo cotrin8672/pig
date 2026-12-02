@@ -13,8 +13,8 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof ColorPicker>;
-function SamplePicker(_props: { initial: string }) {
-  const [value, setValue] = createSignal(_props.initial);
+function SamplePicker(props: { initial: string }) {
+  const [value, setValue] = createSignal(props.initial);
   return (
     <ColorPicker value={value()} label="テーマカラー" onChange={setValue} />
   );

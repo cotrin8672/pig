@@ -12,15 +12,15 @@ export const contextTip = ({
   heading && detail
     ? { tier: "detail", label: heading, description: detail }
     : { tier: "label", label: title };
-export function ContextMeter(_props: {
+export function ContextMeter(props: {
   summary: ContextSummary;
   mode: Settings["contextDisplay"];
   action?: TipContent["action"];
 }) {
+  const title = createMemo(() => props.summary.title);
   const percent = createMemo(
-    () => _props.summary.percent ?? (_props.mode === "used" ? 0 : 100),
+    () => props.summary.percent ?? (props.mode === "used" ? 0 : 100),
   );
-  const title = createMemo(() => _props.summary.title);
   const tooltip = useTooltip();
   return (
     <span
@@ -28,8 +28,8 @@ export function ContextMeter(_props: {
       role="img"
       aria-label={title()}
       {...tooltip(() => ({
-        ...contextTip(_props.summary),
-        action: _props.action,
+        ...contextTip(props.summary),
+        action: props.action,
         side: "top",
       }))}
     >

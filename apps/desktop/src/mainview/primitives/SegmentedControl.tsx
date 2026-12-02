@@ -11,20 +11,20 @@ export type Segment<T> = {
 
 /** One choice out of a few, always visible. `className` is for placement only. */
 export function SegmentedControl<T extends string | boolean>(
-  _props: {
+  props: {
     options: readonly Segment<T>[];
     value: T;
     onChange: (value: T) => void;
     class?: string;
   } & ({ "aria-label": string } | { "aria-labelledby": string }),
 ) {
-  const name = omit(_props, "options", "value", "onChange", "class");
+  const name = omit(props, "options", "value", "onChange", "class");
   let root: HTMLFieldSetElement | null = null;
   let placed = false;
   // One highlight layer slides to the pressed option instead of reappearing.
   // Only a selection change slides; the first placement and resizes jump.
   createEffect(
-    createMemo(() => _props.value, { equals: Object.is }),
+    createMemo(() => props.value, { equals: Object.is }),
     () => {
       const field = root;
       if (!field) return;
@@ -55,21 +55,21 @@ export function SegmentedControl<T extends string | boolean>(
       {...name}
       ref={(_element) => (root = _element)}
       class={
-        _props.class ? `segmented-control ${_props.class}` : "segmented-control"
+        props.class ? `segmented-control ${props.class}` : "segmented-control"
       }
     >
-      <For each={_props.options} keyed={(option) => String(option.value)}>
-        {(_item) => (
+      <For each={props.options} keyed={(option) => String(option.value)}>
+        {(item) => (
           <button
-            id={_item().id}
+            id={item().id}
             type="button"
-            aria-pressed={attributeValue(_item().value === _props.value)}
-            disabled={_item().disabled}
+            aria-pressed={attributeValue(item().value === props.value)}
+            disabled={item().disabled}
             onClick={() =>
-              _item().value !== _props.value && _props.onChange(_item().value)
+              item().value !== props.value && props.onChange(item().value)
             }
           >
-            {_item().label}
+            {item().label}
           </button>
         )}
       </For>

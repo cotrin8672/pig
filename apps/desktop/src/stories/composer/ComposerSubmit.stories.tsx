@@ -68,14 +68,14 @@ export const ComposerActions = {
     >
       <div class="ds-review-grid">
         <For each={states} keyed={(state) => state.title}>
-          {(_item) => (
+          {(item) => (
             <section>
-              <h3>{_item().title}</h3>
+              <h3>{item().title}</h3>
               <form
                 class="ds-review-submit"
                 onSubmit={(event) => event.preventDefault()}
               >
-                <ComposerSubmit {...omit(_item(), "title")} onStop={() => {}} />
+                <ComposerSubmit {...omit(item(), "title")} onStop={() => {}} />
               </form>
             </section>
           )}

@@ -103,18 +103,18 @@ export function interleaveExtensionNotices(
   append(undefined);
   return items;
 }
-export function ExtensionNoticeLine(_props: { notice: ExtensionNotice }) {
+export function ExtensionNoticeLine(props: { notice: ExtensionNotice }) {
   return (
     <p
-      class={`extension-notice ${_props.notice.level === "info" ? "muted" : _props.notice.level}`}
-      role={_props.notice.level === "error" ? "alert" : "status"}
+      class={`extension-notice ${props.notice.level === "info" ? "muted" : props.notice.level}`}
+      role={props.notice.level === "error" ? "alert" : "status"}
     >
-      {_props.notice.level === "warning"
+      {props.notice.level === "warning"
         ? "Warning: "
-        : _props.notice.level === "error"
+        : props.notice.level === "error"
           ? "Error: "
           : ""}
-      {_props.notice.message}
+      {props.notice.message}
     </p>
   );
 }

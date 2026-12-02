@@ -1,12 +1,12 @@
+import FileUp from "@lucide/solid/icons/file-up";
 import { type JSX, Portal } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
-import FileUp from "@lucide/solid/icons/file-up";
 import { frameTask, isThreadAtBottom } from "./thread-scroll";
 
 const carriesFiles = (event: DragEvent) =>
   !!event.dataTransfer?.types.includes("Files");
-export function ComposerFrame(_props: {
+export function ComposerFrame(props: {
   children: JSX.Element;
   /** Files dropped anywhere on the chat pane. */
   onFiles?: (files: File[]) => void;
@@ -35,7 +35,7 @@ export function ComposerFrame(_props: {
     const observer = new ResizeObserver(resize.schedule);
     observer.observe(dock);
     const over = (event: DragEvent) => {
-      if (!_props.onFiles || !carriesFiles(event)) return;
+      if (!props.onFiles || !carriesFiles(event)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
       setDragging(true);
@@ -46,9 +46,9 @@ export function ComposerFrame(_props: {
     };
     const drop = (event: DragEvent) => {
       setDragging(false);
-      if (!_props.onFiles || !carriesFiles(event)) return;
+      if (!props.onFiles || !carriesFiles(event)) return;
       event.preventDefault();
-      _props.onFiles(Array.from(event.dataTransfer?.files ?? []));
+      props.onFiles(Array.from(event.dataTransfer?.files ?? []));
     };
     shell.addEventListener("dragenter", over);
     shell.addEventListener("dragover", over);
@@ -66,7 +66,7 @@ export function ComposerFrame(_props: {
   });
   return (
     <div class="composer-dock" ref={(_element) => (dockRef = _element)}>
-      {_props.children}
+      {props.children}
       {dragging() && shell() && (
         <Portal mount={shell()}>
           <div class="file-drop-overlay" aria-hidden="true">

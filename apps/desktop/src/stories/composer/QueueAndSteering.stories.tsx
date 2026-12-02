@@ -71,10 +71,10 @@ export const Default: Story = {
         ]}
         keyed={(state) => state.title}
       >
-        {(_item) => (
+        {(item) => (
           <section>
-            <h3>{_item().title}</h3>
-            <QueuePreview {...omit(_item(), "title")} />
+            <h3>{item().title}</h3>
+            <QueuePreview {...omit(item(), "title")} />
           </section>
         )}
       </For>

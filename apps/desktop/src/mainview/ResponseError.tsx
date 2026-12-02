@@ -1,3 +1,7 @@
+import Check from "@lucide/solid/icons/check";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import CircleStop from "@lucide/solid/icons/circle-stop";
+import RotateCw from "@lucide/solid/icons/rotate-cw";
 import type { ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import {
@@ -10,20 +14,16 @@ import {
 import { responseErrorKind } from "../shared/response-error";
 import { ChatContent } from "./ChatContent";
 import { useTranslationDictionary } from "./i18n";
-import Check from "@lucide/solid/icons/check";
-import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
-import CircleStop from "@lucide/solid/icons/circle-stop";
-import RotateCw from "@lucide/solid/icons/rotate-cw";
 import { LazyDetails } from "./patterns/LazyDetails";
 import "./transcript-notices.css";
-export function BuiltinResponseError(_props: ChatRendererProps<"error">) {
+export function BuiltinResponseError(props: ChatRendererProps<"error">) {
   const translationDictionary = useTranslationDictionary();
   const reason = createMemo(() =>
-    responseErrorKind(_props.data.message, _props.data.stopReason),
+    responseErrorKind(props.data.message, props.data.stopReason),
   );
   const stopped = createMemo(() => reason() === "stopped");
   const Icon = createMemo(() => (stopped() ? CircleStop : CircleAlert));
-  const _value = createMemo(() =>
+  const failure = createMemo(() =>
     translationDictionary().responseFailure(reason()),
   );
   return (
@@ -34,15 +34,15 @@ export function BuiltinResponseError(_props: ChatRendererProps<"error">) {
     >
       <div class="response-error-heading">
         <Dynamic component={Icon()} size={16} aria-hidden="true" />
-        <strong>{_value().title}</strong>
+        <strong>{failure().title}</strong>
       </div>
-      <p>{_value().detail}</p>
-      {!stopped() && _props.data.message && (
+      <p>{failure().detail}</p>
+      {!stopped() && props.data.message && (
         <LazyDetails
           summary={translationDictionary().responseErrorDetails}
           name="error"
         >
-          {() => <pre>{_props.data.message}</pre>}
+          {() => <pre>{props.data.message}</pre>}
         </LazyDetails>
       )}
     </section>
@@ -62,22 +62,22 @@ function useSecondsUntil(at: Accessor<number | undefined>) {
     return value ? Math.max(0, Math.ceil((value - now()) / 1000)) : 0;
   });
 }
-export function BuiltinRetryNotice(_props2: ChatRendererProps<"retry">) {
+export function BuiltinRetryNotice(props: ChatRendererProps<"retry">) {
   const translationDictionary = useTranslationDictionary();
-  const seconds = useSecondsUntil(() => _props2.data.waiting?.retryAt);
+  const seconds = useSecondsUntil(() => props.data.waiting?.retryAt);
   return (
     <span
       class="response-retry"
-      data-waiting={_props2.data.waiting ? "" : undefined}
+      data-waiting={props.data.waiting ? "" : undefined}
       role="status"
-      aria-description={_props2.data.message}
+      aria-description={props.data.message}
     >
       <Show
-        when={_props2.data.waiting}
+        when={props.data.waiting}
         fallback={
           <>
             <Check size={12} aria-hidden="true" />
-            {translationDictionary().retryDone(_props2.data.attempt)}
+            {translationDictionary().retryDone(props.data.attempt)}
           </>
         }
       >
@@ -85,7 +85,7 @@ export function BuiltinRetryNotice(_props2: ChatRendererProps<"retry">) {
           <>
             <RotateCw size={12} aria-hidden="true" />
             {translationDictionary().retryWaiting(
-              _props2.data.attempt,
+              props.data.attempt,
               waiting().maxAttempts,
               seconds(),
             )}
@@ -105,16 +105,13 @@ export function RetryNotice(data: ChatRendererProps<"retry">["data"]) {
     />
   );
 }
-export function ResponseError(_props3: {
-  message: string;
-  stopReason?: string;
-}) {
+export function ResponseError(props: { message: string; stopReason?: string }) {
   return (
     <ChatContent
       kind="error"
-      contentKey={`${_props3.stopReason ?? "error"}:${_props3.message}`}
+      contentKey={`${props.stopReason ?? "error"}:${props.message}`}
       builtin={BuiltinResponseError}
-      data={{ message: _props3.message, stopReason: _props3.stopReason }}
+      data={{ message: props.message, stopReason: props.stopReason }}
     />
   );
 }

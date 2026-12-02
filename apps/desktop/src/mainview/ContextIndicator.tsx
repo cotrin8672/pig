@@ -3,20 +3,20 @@ import type { ContextUsage } from "../shared/rpc-schema";
 import { ContextMeter } from "./ContextMeter";
 import { useStore } from "./store";
 import type { TipContent } from "./Tooltip";
-export function ContextIndicator(_props: {
+export function ContextIndicator(props: {
   usage?: ContextUsage | null;
   action?: TipContent["action"];
 }) {
-  const _value = useStore((s) => s.settings);
+  const settings = useStore((s) => s.settings);
   return (
     <ContextMeter
       summary={contextSummary(
-        _props.usage,
-        _value().contextDisplay,
-        _value().language,
+        props.usage,
+        settings().contextDisplay,
+        settings().language,
       )}
-      mode={_value().contextDisplay}
-      action={_props.action}
+      mode={settings().contextDisplay}
+      action={props.action}
     />
   );
 }

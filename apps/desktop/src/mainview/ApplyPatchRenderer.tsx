@@ -1,14 +1,14 @@
+import ArrowRight from "@lucide/solid/icons/arrow-right";
+import FileDiff from "@lucide/solid/icons/file-diff";
+import FileMinus from "@lucide/solid/icons/file-minus";
+import FilePen from "@lucide/solid/icons/file-pen";
+import FilePlus from "@lucide/solid/icons/file-plus";
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { Dynamic } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import { type PatchFile, parsePatch } from "../shared/apply-patch";
 import { CodeText, HighlightedDiff } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
-import ArrowRight from "@lucide/solid/icons/arrow-right";
-import FileDiff from "@lucide/solid/icons/file-diff";
-import FileMinus from "@lucide/solid/icons/file-minus";
-import FilePen from "@lucide/solid/icons/file-pen";
-import FilePlus from "@lucide/solid/icons/file-plus";
 import { ToolResultContent } from "./MessageContent";
 import { languageFromPath } from "./syntax-highlighting";
 import { ToolRow, toolTone } from "./ToolBlock";
@@ -20,26 +20,26 @@ const kinds = {
   delete: { Icon: FileMinus, tone: "delete", label: "patchDeleted" },
 } as const;
 const baseName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
-function FileCard(_props: { file: PatchFile }) {
+function FileCard(props: { file: PatchFile }) {
   const translationDictionary = useTranslationDictionary();
   const kind = createMemo(
-    () => kinds[_props.file.moveTo ? "move" : _props.file.kind],
+    () => kinds[props.file.moveTo ? "move" : props.file.kind],
   );
-  const path = createMemo(() => _props.file.moveTo ?? _props.file.path);
+  const path = createMemo(() => props.file.moveTo ?? props.file.path);
   return (
     <article class={`patch-file-card ${kind().tone}`}>
       <header>
         <Dynamic component={kind().Icon} size={13} />
         <code
           aria-description={
-            _props.file.moveTo
-              ? `${_props.file.path} → ${_props.file.moveTo}`
+            props.file.moveTo
+              ? `${props.file.path} → ${props.file.moveTo}`
               : path()
           }
         >
-          {_props.file.moveTo && (
+          {props.file.moveTo && (
             <>
-              <span class="patch-file-from">{_props.file.path}</span> →{" "}
+              <span class="patch-file-from">{props.file.path}</span> →{" "}
             </>
           )}
           {path()}
@@ -48,17 +48,17 @@ function FileCard(_props: { file: PatchFile }) {
           {translationDictionary()[kind().label]}
         </span>
       </header>
-      {_props.file.kind === "add" && _props.file.hunks.length > 0 && (
+      {props.file.kind === "add" && props.file.hunks.length > 0 && (
         <pre class="tool-code">
           <CodeText
-            text={_props.file.hunks.join("\n")}
+            text={props.file.hunks.join("\n")}
             language={languageFromPath(path())}
           />
         </pre>
       )}
-      {_props.file.kind === "update" && _props.file.hunks.length > 0 && (
+      {props.file.kind === "update" && props.file.hunks.length > 0 && (
         <HighlightedDiff
-          text={_props.file.hunks.join("\n ...\n")}
+          text={props.file.hunks.join("\n ...\n")}
           path={path()}
         />
       )}
@@ -67,10 +67,10 @@ function FileCard(_props: { file: PatchFile }) {
 }
 
 /** Codex apply_patch: one card per file; the patch argument streams, so files appear while it runs. */
-export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
+export function ApplyPatchRenderer(props: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
   const files = createMemo(() => {
-    const patch = _props2.data.call.arguments?.patch;
+    const patch = props.data.call.arguments?.patch;
     return parsePatch(typeof patch === "string" ? patch : "");
   });
   const added = createMemo(() =>
@@ -79,9 +79,7 @@ export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
   const removed = createMemo(() =>
     files().reduce((sum, file) => sum + file.removed, 0),
   );
-  const status = createMemo(() =>
-    toolTone(_props2.data.state, _props2.data.live),
-  );
+  const status = createMemo(() => toolTone(props.data.state, props.data.live));
   const target = createMemo(() => {
     const items = files(),
       first = items[0];
@@ -101,15 +99,15 @@ export function ApplyPatchRenderer(_props2: ChatRendererProps<"tool">) {
           <span class="tool-del">−{removed()}</span>
         </>
       }
-      state={_props2.data.state}
+      state={props.data.state}
       status={status()}
     >
       {status() === "error" && (
-        <ToolResultContent result={_props2.data.state?.result} />
+        <ToolResultContent result={props.data.state?.result} />
       )}
       <div class="patch-files">
         <For each={files()} keyed={false}>
-          {(_item) => <FileCard file={_item()} />}
+          {(item) => <FileCard file={item()} />}
         </For>
       </div>
     </ToolRow>

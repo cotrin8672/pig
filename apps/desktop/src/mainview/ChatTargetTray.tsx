@@ -1,3 +1,8 @@
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import Folder from "@lucide/solid/icons/folder";
+import Laptop from "@lucide/solid/icons/laptop";
+import MessageSquare from "@lucide/solid/icons/message-square";
+import Plus from "@lucide/solid/icons/plus";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -10,11 +15,6 @@ import {
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import Folder from "@lucide/solid/icons/folder";
-import Laptop from "@lucide/solid/icons/laptop";
-import MessageSquare from "@lucide/solid/icons/message-square";
-import Plus from "@lucide/solid/icons/plus";
 import { usePicker } from "./Picker";
 import { PickerOption } from "./patterns/PickerOption";
 import { SearchField } from "./primitives/SearchField";
@@ -83,6 +83,7 @@ function TargetPicker(props: {
     <details
       ref={ref}
       class="picker chat-target-picker"
+      data-closing={present() && !open() ? "" : undefined}
       onToggle={(event) => {
         const isOpen = event.currentTarget.open;
         toggle();
@@ -266,13 +267,9 @@ export function ChatTargetTray(props: {
         : translationDictionary().chatTargetChooseProject),
   );
   const renderPCIcon = (pc: ChatPC) => (
-    <>
-      {pc.local ? (
-        <Laptop size={13} aria-hidden="true" />
-      ) : (
-        <RemotePCIcon host={pc.id} />
-      )}
-    </>
+    <Show when={pc.local} fallback={<RemotePCIcon host={pc.id} />}>
+      <Laptop size={13} aria-hidden="true" />
+    </Show>
   );
   // Remote projects carry their PC's colour; local ones keep the plain folder.
   const renderProjectIcon = () =>

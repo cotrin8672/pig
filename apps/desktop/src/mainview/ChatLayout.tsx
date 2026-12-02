@@ -1,3 +1,6 @@
+import ArrowDown from "@lucide/solid/icons/arrow-down";
+import Folder from "@lucide/solid/icons/folder";
+import Settings2 from "@lucide/solid/icons/settings-2";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { filterModels } from "../shared/models";
@@ -5,16 +8,13 @@ import { projectLabel } from "../shared/projects";
 import { ChatWidthHandles, registerChatShell, useChatWidth } from "./ChatWidth";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import ArrowDown from "@lucide/solid/icons/arrow-down";
-import Folder from "@lucide/solid/icons/folder";
-import Settings2 from "@lucide/solid/icons/settings-2";
 import { navigate } from "./navigation";
 import { Button } from "./primitives/Button";
 import { RemoteFolderIcon } from "./RemoteIcons";
 import { useStore } from "./store";
 import { usePathTooltip } from "./Tooltip";
 import { isThreadAtBottom } from "./thread-scroll";
-export function ChatLayout(_props: {
+export function ChatLayout(props: {
   children: JSX.Element;
   composer: JSX.Element;
   /** Overlay pinned beside the thread (turn index). */
@@ -76,7 +76,7 @@ export function ChatLayout(_props: {
         const wasAtBottom =
           (viewportChanged && before.atBottom) ||
           isThreadAtBottom({ ...before, scrollTop });
-        _props.onContentResize?.(wasAtBottom);
+        props.onContentResize?.(wasAtBottom);
       }
       const atBottom = isThreadAtBottom(element);
       previous = { ...next, atBottom };
@@ -104,7 +104,7 @@ export function ChatLayout(_props: {
         <section
           ref={(element) => {
             thread = element;
-            threadTarget = _props.threadRef;
+            threadTarget = props.threadRef;
             const target = threadTarget;
             if (target) target.current = element;
           }}
@@ -115,13 +115,13 @@ export function ChatLayout(_props: {
           onScroll={(event) => {
             // A scroll caused by layout can arrive before the resize observer.
             measureThread.current?.();
-            _props.onScroll?.(event);
+            props.onScroll?.(event);
           }}
-          aria-busy={attributeValue(_props.loading ?? false)}
+          aria-busy={attributeValue(props.loading ?? false)}
         >
-          <div class="transcript">{_props.children}</div>
+          <div class="transcript">{props.children}</div>
         </section>
-        {_props.rail}
+        {props.rail}
         {awayFromBottom() && (
           <button
             type="button"
@@ -130,7 +130,7 @@ export function ChatLayout(_props: {
             onClick={() => {
               const element = thread;
               if (!element) return;
-              _props.onJumpToBottom?.();
+              props.onJumpToBottom?.();
               element.scrollTop = element.scrollHeight;
               setAwayFromBottom(false);
             }}
@@ -138,12 +138,12 @@ export function ChatLayout(_props: {
             <ArrowDown size={18} aria-hidden="true" />
           </button>
         )}
-        {_props.composer}
+        {props.composer}
       </div>
     </div>
   );
 }
-export function ChatEmpty(_props2: {
+export function ChatEmpty(props: {
   cwd?: string;
   remoteProject?: string;
   remotePath?: string;
@@ -151,13 +151,13 @@ export function ChatEmpty(_props2: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const pathTip = usePathTooltip();
-  const _value = useStore((s) => s.bootstrap);
-  const remote = createMemo(() => _props2.remoteProject !== undefined);
+  const bootstrap = useStore((s) => s.bootstrap);
+  const remote = createMemo(() => props.remoteProject !== undefined);
   const project = createMemo(() =>
     remote()
-      ? _props2.remoteProject
-      : _props2.cwd && _value().generalCwd !== _props2.cwd
-        ? projectLabel(_props2.cwd, _value().desktop.projects?.[_props2.cwd])
+      ? props.remoteProject
+      : props.cwd && bootstrap().generalCwd !== props.cwd
+        ? projectLabel(props.cwd, bootstrap().desktop.projects?.[props.cwd])
         : undefined,
   );
   return (
@@ -169,7 +169,7 @@ export function ChatEmpty(_props2: {
           <p class="muted">
             {remote()
               ? translationDictionary().chatTargetChooseProject
-              : _value().generalCwd === _props2.cwd
+              : bootstrap().generalCwd === props.cwd
                 ? translationDictionary()["Chat without a project"]
                 : translationDictionary()["Opening chat…"]}
           </p>
@@ -180,24 +180,23 @@ export function ChatEmpty(_props2: {
             class="muted chat-empty-project"
             aria-description={translationDictionary().workingIn(projectName())}
           >
-            {_props2.remoteHost ? (
-              <RemoteFolderIcon host={_props2.remoteHost} size={14} />
+            {props.remoteHost ? (
+              <RemoteFolderIcon host={props.remoteHost} size={14} />
             ) : (
               <Folder size={14} aria-hidden="true" />
             )}
-            <span
-              {...pathTip(() => (remote() ? _props2.remotePath : _props2.cwd))}
-            >
+            <span {...pathTip(() => (remote() ? props.remotePath : props.cwd))}>
               {projectName()}
             </span>
           </p>
         )}
       </Show>
       {!remote() &&
-        !filterModels(_value().models, _value().disabledModels).length && (
+        !filterModels(bootstrap().models, bootstrap().disabledModels)
+          .length && (
           <Button variant="primary" onClick={() => navigate("providers")}>
             <Settings2 size={14} />
-            {_value().models.length
+            {bootstrap().models.length
               ? translationDictionary()["Enable models"]
               : translationDictionary()["Connect a provider"]}
           </Button>

@@ -1,3 +1,8 @@
+import Info from "@lucide/solid/icons/info";
+import Lightbulb from "@lucide/solid/icons/lightbulb";
+import MessageSquareWarning from "@lucide/solid/icons/message-square-exclamation-point";
+import OctagonAlert from "@lucide/solid/icons/octagon-exclamation-point";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
 import { type ComponentProps, Dynamic, type JSX } from "@solidjs/web";
 import type { ElementContent } from "hast";
 import {
@@ -8,11 +13,6 @@ import {
   Show,
 } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
-import Info from "@lucide/solid/icons/info";
-import Lightbulb from "@lucide/solid/icons/lightbulb";
-import MessageSquareWarning from "@lucide/solid/icons/message-square-exclamation-point";
-import OctagonAlert from "@lucide/solid/icons/octagon-exclamation-point";
-import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
 import type { AlertKind } from "./markdown-extensions";
 import {
   cachedMermaid,
@@ -60,7 +60,7 @@ export function MarkdownPre(props: ComponentProps<"pre"> & ExtraProps) {
     </Show>
   );
 }
-function CodeBlock(_props2: {
+function CodeBlock(props: {
   language?: string;
   mermaid?: string;
   children: JSX.Element;
@@ -72,7 +72,7 @@ function CodeBlock(_props2: {
     current: HTMLDivElement | null;
   };
   let pre: HTMLPreElement | null = null;
-  const diagram = useMermaid(() => _props2.mermaid, host);
+  const diagram = useMermaid(() => props.mermaid, host);
   const error = createMemo(() => {
     const value = diagram();
     return value && "error" in value ? value.error : undefined;
@@ -85,7 +85,7 @@ function CodeBlock(_props2: {
     <div class="markdown-code" ref={(_element) => (host.current = _element)}>
       <div class="markdown-code-header">
         <span class="markdown-code-language">
-          {_props2.language}
+          {props.language}
           {error() && (
             <span class="markdown-code-note" aria-description={error()}>
               {translationDictionary()["Diagram could not be rendered"]}
@@ -98,7 +98,7 @@ function CodeBlock(_props2: {
           copiedLabel={translationDictionary().Copied}
           copy={() =>
             navigator.clipboard.writeText(
-              _props2.mermaid ?? pre?.textContent?.replace(/\n$/, "") ?? "",
+              props.mermaid ?? pre?.textContent?.replace(/\n$/, "") ?? "",
             )
           }
           onError={showError}
@@ -107,7 +107,7 @@ function CodeBlock(_props2: {
       <Show
         when={svg()}
         fallback={
-          <pre ref={(_element2) => (pre = _element2)}>{_props2.children}</pre>
+          <pre ref={(_element2) => (pre = _element2)}>{props.children}</pre>
         }
       >
         {(svg) => <MermaidSvg svg={svg()} />}
@@ -144,15 +144,13 @@ export function tableToHtml(rows: string[][]): string {
 }
 
 /** GFM table with a hover copy button: HTML for spreadsheets, Markdown as text. */
-export function MarkdownTable(_props3: ComponentProps<"table">) {
+export function MarkdownTable(props: ComponentProps<"table">) {
   const translationDictionary = useTranslationDictionary();
   let table: HTMLTableElement | null = null;
   return (
     <div class="markdown-table">
       <div class="markdown-table-scroll">
-        <table ref={(_element3) => (table = _element3)}>
-          {_props3.children}
-        </table>
+        <table ref={(_element3) => (table = _element3)}>{props.children}</table>
       </div>
       <CopyButton
         class="markdown-code-copy"
@@ -230,19 +228,16 @@ const shadowStyle =
 
 /** Shadow root: the SVG's own <style>, ids and markers stay isolated per
  * diagram while theme variables still inherit for live recoloring. */
-function MermaidSvg(_props4: { svg: string }) {
+function MermaidSvg(props: { svg: string }) {
   let ref: HTMLDivElement | null = null;
   createEffect(
-    createMemo(() => _props4.svg),
-    (_current) => {
+    createMemo(() => props.svg),
+    (svg) => {
       const host = ref;
       if (!host) return;
       const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
       // DOMParser documents are inert (no script execution); sanitize, then adopt.
-      const parsed = new DOMParser().parseFromString(
-        _current,
-        "text/html",
-      ).body;
+      const parsed = new DOMParser().parseFromString(svg, "text/html").body;
       const style = document.createElement("style");
       style.textContent = shadowStyle;
       root.replaceChildren(

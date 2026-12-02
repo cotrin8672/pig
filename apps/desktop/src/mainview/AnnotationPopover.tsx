@@ -5,12 +5,11 @@ import {
   offset,
   shift,
 } from "@floating-ui/dom";
+import MessageSquareQuote from "@lucide/solid/icons/message-square-quote";
 import { Portal } from "@solidjs/web";
-import { createEffect, createMemo, createSignal } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import MessageSquareQuote from "@lucide/solid/icons/message-square-quote";
 import { Button } from "./primitives/Button";
 
 const highlightName = "pig-annotation";
@@ -75,7 +74,7 @@ const measure = (range: Range) => {
 };
 
 /** Select text in an agent response, then attach a comment on it. */
-export function AnnotationPopover(_props: {
+export function AnnotationPopover(props: {
   onAdd(annotation: { quote: string; comment: string }, range: Range): void;
   selectionRoot?: {
     current: HTMLElement | null;
@@ -87,14 +86,14 @@ export function AnnotationPopover(_props: {
   const [comment, setComment] = createSignal("");
   let panel: HTMLDivElement | null = null;
   createEffect(target, () => {
-    const _current = target();
+    const currentTarget = target();
     const element = panel;
-    if (!element || !_current) return;
-    const start = _current.range.startContainer;
+    if (!element || !currentTarget) return;
+    const start = currentTarget.range.startContainer;
     const reference = {
       contextElement:
         (start instanceof Element ? start : start.parentElement) ?? undefined,
-      getBoundingClientRect: () => measure(_current.range),
+      getBoundingClientRect: () => measure(currentTarget.range),
     };
     let revision = 0;
     const stop = autoUpdate(reference, element, async () => {
@@ -126,12 +125,12 @@ export function AnnotationPopover(_props: {
     };
   });
   createEffect(
-    createMemo(() => _props.selectionRoot, { equals: Object.is }),
-    (_current2) => {
+    createMemo(() => props.selectionRoot, { equals: Object.is }),
+    (selectionRoot) => {
       let selecting = false;
       const update = () => {
         if (editing() || selecting) return;
-        const found = responseSelection(_current2?.current);
+        const found = responseSelection(selectionRoot?.current);
         setTarget(found);
       };
       const startSelection = (event: PointerEvent) => {
@@ -165,7 +164,7 @@ export function AnnotationPopover(_props: {
       // selection survives there, so drop the bubble instead of floating it
       // over the covering page.
       const covered = new MutationObserver(() => {
-        if (!_current2?.current?.closest("[inert]")) return;
+        if (!selectionRoot?.current?.closest("[inert]")) return;
         setEditing(false);
         setComment("");
         setTarget(undefined);
@@ -193,20 +192,18 @@ export function AnnotationPopover(_props: {
 
   // Focusing the comment field drops the native selection; paint the range instead.
   createEffect(
-    createMemo(() => [editing(), target()] as const, {
-      equals: shallow,
-    }),
-    ([_current3, _current4]) => {
-      if (!supportsHighlights || !_current3 || !_current4) return;
-      CSS.highlights.set(highlightName, new Highlight(_current4.range));
+    () => [editing(), target()] as const,
+    ([currentEditing, currentTarget]) => {
+      if (!supportsHighlights || !currentEditing || !currentTarget) return;
+      CSS.highlights.set(highlightName, new Highlight(currentTarget.range));
       return () => {
         CSS.highlights.delete(highlightName);
       };
     },
   );
   createEffect(editing, () => {
-    const _current5 = editing();
-    if (!_current5) return;
+    const currentEditing = editing();
+    if (!currentEditing) return;
     const close = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
@@ -232,11 +229,12 @@ export function AnnotationPopover(_props: {
     const text = comment().trim();
     cancel();
     document.getSelection()?.removeAllRanges();
-    _props.onAdd({ quote, comment: text }, range);
+    props.onAdd({ quote, comment: text }, range);
   }
   return (
-    <>
-      {!target() ? null : (
+    <Show
+      when={!target()}
+      fallback={
         <Portal mount={document.body}>
           <div
             ref={(_element) => (panel = _element)}
@@ -297,7 +295,9 @@ export function AnnotationPopover(_props: {
             )}
           </div>
         </Portal>
-      )}
-    </>
+      }
+    >
+      {null}
+    </Show>
   );
 }

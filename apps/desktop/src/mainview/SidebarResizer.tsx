@@ -8,7 +8,7 @@ import { useTranslationDictionary } from "./i18n";
 export const SIDEBAR_COLLAPSE_AT = SIDEBAR_WIDTH.min - 64;
 
 /** Pane-style divider between the sidebar and the content area. */
-export function SidebarResizer(_props: {
+export function SidebarResizer(props: {
   width: number;
   style?: JSX.CSSProperties;
   /** Live width while dragging; not persisted. */
@@ -26,23 +26,23 @@ export function SidebarResizer(_props: {
     if (!current) return;
     // Keep the last usable width, so reopening never starts at the minimum.
     if (current.last < SIDEBAR_COLLAPSE_AT) {
-      _props.onResize(current.width);
-      _props.onCollapse();
-    } else _props.onCommit(clampSidebarWidth(current.last));
+      props.onResize(current.width);
+      props.onCollapse();
+    } else props.onCommit(clampSidebarWidth(current.last));
   };
   return (
     <hr
       class="sidebar-resizer window-no-drag"
-      style={_props.style}
+      style={props.style}
       tabindex={0}
       aria-label={translationDictionary()["Resize sidebar"]}
       aria-orientation="vertical"
-      aria-valuenow={_props.width}
+      aria-valuenow={props.width}
       aria-valuemin={SIDEBAR_WIDTH.min}
       aria-valuemax={SIDEBAR_WIDTH.max}
       data-dragging={attributeValue(dragging())}
       data-collapsing={attributeValue(
-        dragging() && _props.width <= SIDEBAR_WIDTH.min,
+        dragging() && props.width <= SIDEBAR_WIDTH.min,
       )}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -51,8 +51,8 @@ export function SidebarResizer(_props: {
         event.currentTarget.setPointerCapture(event.pointerId);
         drag = {
           start: event.clientX,
-          width: _props.width,
-          last: _props.width,
+          width: props.width,
+          last: props.width,
         };
         setDragging(true);
       }}
@@ -60,19 +60,19 @@ export function SidebarResizer(_props: {
         const current = drag;
         if (!current) return;
         current.last = current.width + event.clientX - current.start;
-        _props.onResize(clampSidebarWidth(current.last));
+        props.onResize(clampSidebarWidth(current.last));
       }}
       onPointerUp={end}
       onPointerCancel={end}
       onLostPointerCapture={end}
-      onDblClick={() => _props.onCommit(SIDEBAR_WIDTH.default)}
+      onDblClick={() => props.onCommit(SIDEBAR_WIDTH.default)}
       onKeyDown={(event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         const step =
           (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 40 : 10);
-        if (step < 0 && _props.width <= SIDEBAR_WIDTH.min) _props.onCollapse();
-        else _props.onCommit(clampSidebarWidth(_props.width + step));
+        if (step < 0 && props.width <= SIDEBAR_WIDTH.min) props.onCollapse();
+        else props.onCommit(clampSidebarWidth(props.width + step));
       }}
     />
   );

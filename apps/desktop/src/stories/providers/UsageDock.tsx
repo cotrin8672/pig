@@ -1,5 +1,12 @@
 /** @jsxImportSource @solidjs/web */
 
+import Bell from "@lucide/solid/icons/bell";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import SettingsIcon from "@lucide/solid/icons/settings";
+import Settings2 from "@lucide/solid/icons/settings-2";
 import {
   createEffect,
   createMemo,
@@ -11,13 +18,6 @@ import {
   untrack,
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
-import Bell from "@lucide/solid/icons/bell";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
-import Puzzle from "@lucide/solid/icons/puzzle";
-import RefreshCw from "@lucide/solid/icons/refresh-cw";
-import Settings2 from "@lucide/solid/icons/settings-2";
-import SettingsIcon from "@lucide/solid/icons/settings";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";

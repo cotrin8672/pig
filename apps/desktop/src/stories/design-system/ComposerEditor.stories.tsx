@@ -17,9 +17,9 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof ComposerEditor>;
-function EditorExample(_props: { initial: string; readOnly?: boolean }) {
+function EditorExample(props: { initial: string; readOnly?: boolean }) {
   const id = createUniqueId();
-  const [value, setValue] = createSignal(_props.initial);
+  const [value, setValue] = createSignal(props.initial);
   createEffect(
     createMemo(() => id, { equals: Object.is }),
     () => {
@@ -30,8 +30,8 @@ function EditorExample(_props: { initial: string; readOnly?: boolean }) {
     <ComposerEditor
       viewKey={id}
       value={value()}
-      readonly={_props.readOnly}
-      aria-label={_props.readOnly ? "読み取り専用の下書き" : "下書き"}
+      readonly={props.readOnly}
+      aria-label={props.readOnly ? "読み取り専用の下書き" : "下書き"}
       onInput={(event) => setValue(event.currentTarget.value)}
       onRestore={(edit) => setValue(edit.text)}
     />

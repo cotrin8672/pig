@@ -1,3 +1,11 @@
+import Bot from "@lucide/solid/icons/bot";
+import CalendarClock from "@lucide/solid/icons/calendar-clock";
+import Check from "@lucide/solid/icons/check";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import CornerDownRight from "@lucide/solid/icons/corner-down-right";
+import MessageCircleQuestion from "@lucide/solid/icons/message-circle-question-mark";
+import MessageSquareText from "@lucide/solid/icons/message-square-text";
+import Repeat from "@lucide/solid/icons/repeat";
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import {
   type Accessor,
@@ -12,14 +20,6 @@ import {
 import type { AgentRun, SessionUIState } from "../../../../packages/config/src";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Bot from "@lucide/solid/icons/bot";
-import CalendarClock from "@lucide/solid/icons/calendar-clock";
-import Check from "@lucide/solid/icons/check";
-import ChevronRight from "@lucide/solid/icons/chevron-right";
-import CornerDownRight from "@lucide/solid/icons/corner-down-right";
-import MessageCircleQuestion from "@lucide/solid/icons/message-circle-question-mark";
-import MessageSquareText from "@lucide/solid/icons/message-square-text";
-import Repeat from "@lucide/solid/icons/repeat";
 import { ToolResultContent } from "./MessageContent";
 import { createCollapse } from "./patterns/Collapse";
 import { Spinner } from "./primitives/Spinner";
@@ -120,41 +120,34 @@ function questionsOf(tool: Tool): Question[] {
     },
   ];
 }
-function QuestionBlock(_props: {
-  item: Question;
-  agentToolTranslations: Dict;
-}) {
+function QuestionBlock(props: { item: Question; agentToolTranslations: Dict }) {
   const chosen = createMemo(() =>
-    _props.item.response?.kind === "selection"
-      ? _props.item.response.selections
+    props.item.response?.kind === "selection"
+      ? props.item.response.selections
       : [],
   );
   const reply = createMemo(() =>
-    _props.item.response?.kind === "freeform"
-      ? _props.item.response.text
-      : _props.item.response?.comment,
+    props.item.response?.kind === "freeform"
+      ? props.item.response.text
+      : props.item.response?.comment,
   );
   return (
     <section class="agent-question">
-      <h4>{_props.item.question}</h4>
-      {_props.item.context && (
-        <p class="agent-context">{_props.item.context}</p>
-      )}
-      {_props.item.options.length > 0 && (
+      <h4>{props.item.question}</h4>
+      {props.item.context && <p class="agent-context">{props.item.context}</p>}
+      {props.item.options.length > 0 && (
         <ul class="agent-options">
-          <For each={_props.item.options} keyed={false}>
-            {(_item, _index) => {
-              const picked = createMemo(() => chosen().includes(_item().title));
+          <For each={props.item.options} keyed={false}>
+            {(item, index) => {
+              const picked = createMemo(() => chosen().includes(item().title));
               return (
                 <li data-picked={attributeValue(picked())}>
                   <span class="agent-key" aria-hidden="true">
-                    {picked() ? <Check size={12} /> : _index + 1}
+                    {picked() ? <Check size={12} /> : index + 1}
                   </span>
                   <span>
-                    <strong>{_item().title}</strong>
-                    {_item().description && (
-                      <small>{_item().description}</small>
-                    )}
+                    <strong>{item().title}</strong>
+                    {item().description && <small>{item().description}</small>}
                   </span>
                 </li>
               );
@@ -168,8 +161,8 @@ function QuestionBlock(_props: {
           {reply()}
         </p>
       )}
-      {_props.item.skipped && (
-        <p class="agent-context">{_props.agentToolTranslations.skipped}</p>
+      {props.item.skipped && (
+        <p class="agent-context">{props.agentToolTranslations.skipped}</p>
       )}
     </section>
   );
@@ -180,12 +173,12 @@ const summary = (item: Question) =>
     : (item.response?.selections.join(", ") ?? "");
 
 /** A regular tool row: the question and answer in the summary; every option, and which one won, inside. */
-export function AskUserRenderer(_props2: ChatRendererProps<"tool">) {
+export function AskUserRenderer(props: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
-  const tone = createMemo(() => status(_props2.data));
-  const questions = createMemo(() => questionsOf(_props2.data));
-  const cancelled = createMemo(() => details(_props2.data).cancelled === true);
+  const tone = createMemo(() => status(props.data));
+  const questions = createMemo(() => questionsOf(props.data));
+  const cancelled = createMemo(() => details(props.data).cancelled === true);
   const heading = createMemo(() => {
     const items = questions(),
       single = items.length === 1 ? items[0] : undefined,
@@ -206,16 +199,16 @@ export function AskUserRenderer(_props2: ChatRendererProps<"tool">) {
       verb={agentToolTranslations().question}
       target={heading().target}
       meta={heading().meta}
-      state={_props2.data.state}
+      state={props.data.state}
       status={tone()}
     >
       {tone() === "error" ? (
-        <ToolResultContent result={_props2.data.state?.result} />
+        <ToolResultContent result={props.data.state?.result} />
       ) : (
         <For each={questions()} keyed={false}>
-          {(_item2) => (
+          {(item) => (
             <QuestionBlock
-              item={_item2()}
+              item={item()}
               agentToolTranslations={agentToolTranslations()}
             />
           )}
@@ -296,29 +289,29 @@ function lanesOf(tool: Tool, tone: string): Lane[] {
 }
 const duration = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m${seconds % 60}s`;
-function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
+function Lanes(props: { lanes: Lane[]; agentToolTranslations: Dict }) {
   let open: ReturnType<typeof createCollapse> | undefined;
   return (
     <ol class="agent-lanes">
-      <For each={_props3.lanes} keyed={false}>
-        {(_item3) => {
+      <For each={props.lanes} keyed={false}>
+        {(item) => {
           const meta = createMemo(() => {
-            const lane = _item3();
+            const lane = item();
             return lane.state === "running"
-              ? _props3.agentToolTranslations.running
+              ? props.agentToolTranslations.running
               : lane.state === "error"
-                ? _props3.agentToolTranslations.failed
+                ? props.agentToolTranslations.failed
                 : lane.seconds !== undefined
                   ? duration(lane.seconds)
                   : "";
           });
           const output = createCollapse(false);
           return (
-            <li data-state={_item3().state}>
+            <li data-state={item().state}>
               <button
                 type="button"
                 aria-expanded={attributeValue(output.expanded())}
-                disabled={!_item3().output}
+                disabled={!item().output}
                 onClick={() => {
                   // One output at a time: opening a lane closes the previous one.
                   const next = !output.expanded();
@@ -328,12 +321,12 @@ function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
                 }}
               >
                 <span class="agent-state" aria-hidden="true">
-                  {_item3().state === "running" ? <Spinner size={11} /> : <i />}
+                  {item().state === "running" ? <Spinner size={11} /> : <i />}
                 </span>
-                <span class="agent-name">@{_item3().agent}</span>
-                <span class="agent-task">{_item3().task}</span>
-                {_item3().model && (
-                  <span class="agent-model">{_item3().model}</span>
+                <span class="agent-name">@{item().agent}</span>
+                <span class="agent-task">{item().task}</span>
+                {item().model && (
+                  <span class="agent-model">{item().model}</span>
                 )}
                 <span class="agent-meta">{meta()}</span>
                 <ChevronRight
@@ -349,10 +342,10 @@ function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
                 onTransitionEnd={output.settle}
               >
                 <div>
-                  {output.shown() && _item3().output && (
+                  {output.shown() && item().output && (
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll long child output.
                     <pre class="agent-output" tabindex={0}>
-                      {_item3().output}
+                      {item().output}
                     </pre>
                   )}
                 </div>
@@ -366,11 +359,11 @@ function Lanes(_props3: { lanes: Lane[]; agentToolTranslations: Dict }) {
 }
 
 /** One row per child run: state dot, agent, task and time; output on demand. */
-export function SubagentRenderer(_props4: ChatRendererProps<"tool">) {
+export function SubagentRenderer(props: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
-  const tone = createMemo(() => status(_props4.data));
-  const a = createMemo(() => args(_props4.data));
+  const tone = createMemo(() => status(props.data));
+  const a = createMemo(() => args(props.data));
   // Management calls (status, stop, …) have no child runs to show.
   return (
     <Show
@@ -380,15 +373,15 @@ export function SubagentRenderer(_props4: ChatRendererProps<"tool">) {
           icon={<Bot size={14} />}
           verb={agentToolTranslations().subagent}
           target={[str(a().action), str(a().agent)].filter(Boolean).join(" ")}
-          state={_props4.data.state}
+          state={props.data.state}
           status={tone()}
         >
-          <ToolResultContent result={_props4.data.state?.result} />
+          <ToolResultContent result={props.data.state?.result} />
         </ToolRow>
       }
     >
       {(_visible) => {
-        const lanes = createMemo(() => lanesOf(_props4.data, tone()));
+        const lanes = createMemo(() => lanesOf(props.data, tone()));
         const failed = createMemo(
           () => lanes().filter((lane) => lane.state === "error").length,
         );
@@ -408,7 +401,7 @@ export function SubagentRenderer(_props4: ChatRendererProps<"tool">) {
                   )
                 : agentToolTranslations().allDone(lanes().length)
             }
-            state={_props4.data.state}
+            state={props.data.state}
             status={tone()}
           >
             <Lanes
@@ -554,13 +547,13 @@ const targets = (value: unknown) =>
   Array.isArray(value) ? value.map(mention).filter(Boolean).join(" · ") : "";
 
 /** Codex-style agent tools: one row each, child results as agent lanes. */
-export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
+export function CodexAgentRenderer(props: ChatRendererProps<"tool">) {
+  const name = createMemo(() => props.data.call.name);
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
-  const tone = createMemo(() => status(_props5.data));
-  const a = createMemo(() => args(_props5.data));
-  const d = createMemo(() => details(_props5.data));
-  const name = createMemo(() => _props5.data.call.name);
+  const tone = createMemo(() => status(props.data));
+  const a = createMemo(() => args(props.data));
+  const d = createMemo(() => details(props.data));
   const done = createMemo(() => tone() === "done");
   const sessionUI = useContext(SessionUIContext);
   const activity = createMemo(() =>
@@ -571,7 +564,7 @@ export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
   const view = createMemo(() => {
     const input = a(),
       info = d(),
-      tool = _props5.data,
+      tool = props.data,
       dictionary = agentToolTranslations();
     let target = mention(input.target),
       meta = "",
@@ -631,7 +624,7 @@ export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
         verb={agentToolTranslations().agentVerbs[name()] ?? name()}
         target={view().target}
         meta={view().meta}
-        state={_props5.data.state}
+        state={props.data.state}
         status={tone()}
       >
         {done() && view().lanes.length ? (
@@ -642,7 +635,7 @@ export function CodexAgentRenderer(_props5: ChatRendererProps<"tool">) {
         ) : done() && view().prompt ? (
           <blockquote class="agent-prompt">{view().prompt}</blockquote>
         ) : (
-          <ToolResultContent result={_props5.data.state?.result} />
+          <ToolResultContent result={props.data.state?.result} />
         )}
       </ToolRow>
       <AgentActivity activity={activity()} />
@@ -712,41 +705,41 @@ export function parseJobs(output: string): Job[] {
   }
   return jobs;
 }
-function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
+function JobList(props: { jobs: Job[]; agentToolTranslations: Dict }) {
   return (
     <ul class="agent-jobs">
-      <For each={_props6.jobs} keyed={(job) => job.id}>
-        {(_item4) => {
+      <For each={props.jobs} keyed={(job) => job.id}>
+        {(item) => {
           const meta = createMemo(() => {
-            const job = _item4();
+            const job = item();
             return !job.enabled
-              ? _props6.agentToolTranslations.paused
+              ? props.agentToolTranslations.paused
               : job.status === "error"
-                ? _props6.agentToolTranslations.failed
+                ? props.agentToolTranslations.failed
                 : job.next
-                  ? _props6.agentToolTranslations.next(job.next)
+                  ? props.agentToolTranslations.next(job.next)
                   : "";
           });
           return (
             <li
-              data-enabled={attributeValue(_item4().enabled)}
-              data-status={_item4().status}
+              data-enabled={attributeValue(item().enabled)}
+              data-status={item().status}
             >
-              {_item4().type === "interval" ? (
+              {item().type === "interval" ? (
                 <Repeat size={13} aria-hidden="true" />
               ) : (
                 <CalendarClock size={13} aria-hidden="true" />
               )}
-              <span class="agent-job-name">{_item4().name}</span>
+              <span class="agent-job-name">{item().name}</span>
               <code class="agent-cadence">
                 {cadence(
-                  _item4().type,
-                  _item4().schedule,
-                  _props6.agentToolTranslations,
+                  item().type,
+                  item().schedule,
+                  props.agentToolTranslations,
                 )}
               </code>
               <span class="agent-meta">{meta()}</span>
-              <small class="agent-job-prompt">{_item4().prompt}</small>
+              <small class="agent-job-prompt">{item().prompt}</small>
             </li>
           );
         }}
@@ -756,14 +749,14 @@ function JobList(_props6: { jobs: Job[]; agentToolTranslations: Dict }) {
 }
 
 /** A regular tool row: the action and cadence in the summary, prompt inside. */
-export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
+export function SchedulePromptRenderer(props: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
-  const tone = createMemo(() => status(_props7.data));
-  const a = createMemo(() => args(_props7.data));
+  const tone = createMemo(() => status(props.data));
+  const a = createMemo(() => args(props.data));
   const action = createMemo(() => str(a().action) || "add");
   const jobs = createMemo(() =>
-    action() === "list" ? parseJobs(outputText(_props7.data)) : [],
+    action() === "list" ? parseJobs(outputText(props.data)) : [],
   );
   const prompt = createMemo(() => str(a().prompt));
   return (
@@ -781,7 +774,7 @@ export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
               agentToolTranslations(),
             )
       }
-      state={_props7.data.state}
+      state={props.data.state}
       status={tone()}
     >
       {tone() === "done" && jobs().length ? (
@@ -792,7 +785,7 @@ export function SchedulePromptRenderer(_props7: ChatRendererProps<"tool">) {
       ) : tone() === "done" && prompt() ? (
         <blockquote class="agent-prompt">{prompt()}</blockquote>
       ) : (
-        <ToolResultContent result={_props7.data.state?.result} />
+        <ToolResultContent result={props.data.state?.result} />
       )}
     </ToolRow>
   );

@@ -3,7 +3,7 @@ import { omit } from "solid-js";
 import "../primitives/button.css";
 import "./chat-list-row.css";
 export function ChatListRow(
-  _props: Omit<
+  props: Omit<
     ComponentProps<"button">,
     "aria-current" | "children" | "class" | "title" | "type"
   > & {
@@ -17,7 +17,7 @@ export function ChatListRow(
   },
 ) {
   const button = omit(
-    _props,
+    props,
     "label",
     "active",
     "indicator",
@@ -28,23 +28,23 @@ export function ChatListRow(
   );
   return (
     <div
-      ref={_props.rowRef}
-      class={`thread-row ${_props.active ? "active" : ""}`}
-      data-actions={_props.actions ? "" : undefined}
+      ref={props.rowRef}
+      class={`thread-row ${props.active ? "active" : ""}`}
+      data-actions={props.actions ? "" : undefined}
     >
-      {_props.editor ?? (
+      {props.editor ?? (
         <button
           {...button}
           type="button"
           class="thread"
-          aria-current={_props.active ? "page" : undefined}
+          aria-current={props.active ? "page" : undefined}
         >
-          <span class="session-status-slot">{_props.indicator}</span>
-          <span class="thread-title">{_props.label}</span>
-          {_props.trailing}
+          <span class="session-status-slot">{props.indicator}</span>
+          <span class="thread-title">{props.label}</span>
+          {props.trailing}
         </button>
       )}
-      {_props.actions}
+      {props.actions}
     </div>
   );
 }

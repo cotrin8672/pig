@@ -1,5 +1,4 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { ProviderUsageView } from "./ProviderUsageView";
 import { rpc } from "./rpc";
 import { useStore } from "./store";
@@ -13,11 +12,9 @@ export function ProviderUsage() {
   const [now, setNow] = createSignal(Date.now);
   const [refreshing, setRefreshing] = createSignal(false);
   createEffect(
-    createMemo(() => [initialized(), host()] as const, {
-      equals: shallow,
-    }),
-    ([_current, _current2]) => {
-      if (!_current || !_current2) return;
+    () => [initialized(), host()] as const,
+    ([currentInitialized, currentHost]) => {
+      if (!currentInitialized || !currentHost) return;
       let live = true;
       const before = useStore.getState().providerUsage;
       void rpc.request
@@ -41,8 +38,8 @@ export function ProviderUsage() {
   createEffect(
     createMemo(() => entries().length),
     () => {
-      const _current3 = entries();
-      if (!_current3.length) return;
+      const currentEntries = entries();
+      if (!currentEntries.length) return;
       const timer = setInterval(() => {
         if (!document.hidden) setNow(Date.now());
       }, 1000);

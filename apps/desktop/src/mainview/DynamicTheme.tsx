@@ -6,8 +6,8 @@ import { useStore } from "./store";
 export function DynamicTheme() {
   const seed = useStore((state) => state.appearance.themeColor);
   createEffect(seed, () => {
-    const _current = seed();
-    return applyThemeTokens(document.documentElement.style, _current);
+    const currentSeed = seed();
+    return applyThemeTokens(document.documentElement.style, currentSeed);
   });
   return null;
 }

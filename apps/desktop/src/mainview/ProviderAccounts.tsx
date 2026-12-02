@@ -1,3 +1,9 @@
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import LogIn from "@lucide/solid/icons/log-in";
+import LogOut from "@lucide/solid/icons/log-out";
+import Pencil from "@lucide/solid/icons/pencil";
+import Plus from "@lucide/solid/icons/plus";
+import Trash2 from "@lucide/solid/icons/trash";
 import { createMemo, createSignal, createUniqueId, Show } from "solid-js";
 import {
   type AccountSource,
@@ -8,12 +14,6 @@ import type { AccountTarget } from "../shared/provider-accounts";
 import type { ProviderInfo } from "../shared/rpc-schema";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import ChevronRight from "@lucide/solid/icons/chevron-right";
-import LogIn from "@lucide/solid/icons/log-in";
-import LogOut from "@lucide/solid/icons/log-out";
-import Pencil from "@lucide/solid/icons/pencil";
-import Plus from "@lucide/solid/icons/plus";
-import Trash2 from "@lucide/solid/icons/trash";
 import { ProviderIcon } from "./ProviderIcon";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ConfirmButton } from "./patterns/ConfirmButton";
@@ -23,7 +23,7 @@ import { startProviderLogin } from "./provider-login";
 import { refresh, rpc } from "./rpc";
 import { showError, useStore } from "./store";
 import "./provider-accounts.css";
-export function ProviderAccounts(_props: {
+export function ProviderAccounts(props: {
   provider: ProviderInfo;
   selected?: AccountTarget;
   query: string;
@@ -34,29 +34,27 @@ export function ProviderAccounts(_props: {
   const [renaming, setRenaming] = createSignal<string>();
   const [busy, setBusy] = createSignal(false);
   const listId = createUniqueId();
-  const accounts = createMemo(() => providerAccountSources(_props.provider));
+  const accounts = createMemo(() => providerAccountSources(props.provider));
   const nested = createMemo(() => accounts().length > 1);
   const canAdd = createMemo(
     () =>
-      _props.provider.oauth?.subscription &&
+      props.provider.oauth?.subscription &&
       accounts().some((account) => account.configured),
   );
-  const mine = createMemo(
-    () => _props.selected?.provider === _props.provider.id,
-  );
-  const visible = createMemo(() => expanded() || !!_props.query);
+  const mine = createMemo(() => props.selected?.provider === props.provider.id);
+  const visible = createMemo(() => expanded() || !!props.query);
   function target(account: AccountSource): AccountTarget {
-    return { provider: _props.provider.id, accountId: account.accountId };
+    return { provider: props.provider.id, accountId: account.accountId };
   }
   function rename(account: AccountSource, label: string) {
     const change = account.accountId
       ? rpc.request.renameProviderAccount({
-          provider: _props.provider.id,
+          provider: props.provider.id,
           accountId: account.accountId,
           label,
         })
       : rpc.request.renameDefaultProviderAccount({
-          provider: _props.provider.id,
+          provider: props.provider.id,
           label,
         });
     void change.then(refresh).catch(showError);
@@ -66,7 +64,7 @@ export function ProviderAccounts(_props: {
     try {
       const login = useStore.getState().login;
       if (
-        login?.provider === _props.provider.id &&
+        login?.provider === props.provider.id &&
         login.accountId === account.accountId &&
         !login.addAccount
       ) {
@@ -75,11 +73,11 @@ export function ProviderAccounts(_props: {
       }
       if (remove && account.accountId) {
         await rpc.request.removeProviderAccount({
-          provider: _props.provider.id,
+          provider: props.provider.id,
           accountId: account.accountId,
         });
-        if (_props.selected?.accountId === account.accountId)
-          _props.onSelect({ provider: _props.provider.id });
+        if (props.selected?.accountId === account.accountId)
+          props.onSelect({ provider: props.provider.id });
       } else await rpc.request.logout(target(account));
       await refresh();
     } catch (error) {
@@ -90,7 +88,7 @@ export function ProviderAccounts(_props: {
   }
   function actions(account: AccountSource) {
     return (
-      <Show when={_props.provider.oauth?.subscription}>
+      <Show when={props.provider.oauth?.subscription}>
         {(_visible) => {
           return (
             <ActionsMenu
@@ -110,7 +108,7 @@ export function ProviderAccounts(_props: {
                     <Pencil size={13} /> {translationDictionary()["Edit name"]}
                   </button>
                   {account.configured &&
-                  (account.accountId || _props.provider.stored) ? (
+                  (account.accountId || props.provider.stored) ? (
                     <ConfirmButton
                       role="menuitem"
                       onConfirm={() => {
@@ -171,11 +169,11 @@ export function ProviderAccounts(_props: {
   function icon(account: AccountSource) {
     return (
       <ProviderIcon
-        provider={_props.provider.id}
+        provider={props.provider.id}
         size={16}
         accountColor={accountColorSlot(
-          [_props.provider],
-          _props.provider.id,
+          [props.provider],
+          props.provider.id,
           account.accountId,
         )}
       />
@@ -183,7 +181,7 @@ export function ProviderAccounts(_props: {
   }
   function row(account: AccountSource, child = false) {
     const active = createMemo(
-      () => mine() && _props.selected?.accountId === account.accountId,
+      () => mine() && props.selected?.accountId === account.accountId,
     );
     return (
       <Show when={`account:${account.key}`} keyed>
@@ -209,7 +207,7 @@ export function ProviderAccounts(_props: {
                 type="button"
                 class="provider-row"
                 aria-current={attributeValue(active() || undefined)}
-                onClick={() => _props.onSelect(target(account))}
+                onClick={() => props.onSelect(target(account))}
               >
                 {status(account)}
                 {icon(account)}
@@ -219,7 +217,7 @@ export function ProviderAccounts(_props: {
                     {translationDictionary().standardAccount}
                   </Chip>
                 )}
-                {!child && _props.provider.extension && (
+                {!child && props.provider.extension && (
                   <Chip variant="accent-tag">
                     {translationDictionary().Extension}
                   </Chip>
@@ -240,11 +238,11 @@ export function ProviderAccounts(_props: {
       <button
         type="button"
         class="provider-account-add"
-        aria-label={translationDictionary().addAccountTo(_props.provider.name)}
+        aria-label={translationDictionary().addAccountTo(props.provider.name)}
         onClick={() => {
           setExpanded(true);
           startProviderLogin({
-            provider: _props.provider.id,
+            provider: props.provider.id,
             addAccount: true,
           });
         }}
@@ -254,13 +252,12 @@ export function ProviderAccounts(_props: {
     );
   }
   return (
-    <>
-      {!nested() ? (
-        row(accounts()[0])
-      ) : (
+    <Show
+      when={!nested()}
+      fallback={
         <section
           class="provider-account-group"
-          aria-label={_props.provider.name}
+          aria-label={props.provider.name}
         >
           <div class="provider-account-row">
             <button
@@ -275,8 +272,8 @@ export function ProviderAccounts(_props: {
                 size={12}
                 aria-hidden="true"
               />
-              <ProviderIcon provider={_props.provider.id} size={16} />
-              <span class="provider-row-name">{_props.provider.name}</span>
+              <ProviderIcon provider={props.provider.id} size={16} />
+              <span class="provider-row-name">{props.provider.name}</span>
             </button>
             {canAdd() && (
               <div class="provider-account-actions">{addButton()}</div>
@@ -286,7 +283,9 @@ export function ProviderAccounts(_props: {
             {accounts().map((account) => row(account, true))}
           </div>
         </section>
-      )}
-    </>
+      }
+    >
+      {row(accounts()[0])}
+    </Show>
   );
 }

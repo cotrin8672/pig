@@ -1,4 +1,17 @@
 import type { ToolCall } from "@earendil-works/pi-ai";
+import Brain from "@lucide/solid/icons/brain";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import FilePlus from "@lucide/solid/icons/file-plus";
+import FileText from "@lucide/solid/icons/file-text";
+import Folder from "@lucide/solid/icons/folder";
+import Globe from "@lucide/solid/icons/globe";
+import Layers from "@lucide/solid/icons/layers";
+import Pencil from "@lucide/solid/icons/pencil";
+import Plug from "@lucide/solid/icons/plug";
+import Search from "@lucide/solid/icons/search";
+import Shapes from "@lucide/solid/icons/shapes";
+import SquareFunction from "@lucide/solid/icons/square-function";
+import Terminal from "@lucide/solid/icons/terminal";
 import type { ChatRenderData, ChatRendererProps } from "@pig/chat-renderers";
 import type { JSX } from "@solidjs/web";
 import {
@@ -14,7 +27,6 @@ import {
   untrack,
   useContext,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import type { ToolCard, ToolCardBlock } from "../../../../packages/config/src";
 import { parseGrepOutput } from "../shared/grep-output";
 import { type McpAppRef, mcpAppRef } from "../shared/mcp-app";
@@ -44,19 +56,6 @@ import {
   TerminalOutput,
 } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
-import Brain from "@lucide/solid/icons/brain";
-import ChevronRight from "@lucide/solid/icons/chevron-right";
-import FilePlus from "@lucide/solid/icons/file-plus";
-import FileText from "@lucide/solid/icons/file-text";
-import Folder from "@lucide/solid/icons/folder";
-import Globe from "@lucide/solid/icons/globe";
-import Layers from "@lucide/solid/icons/layers";
-import Pencil from "@lucide/solid/icons/pencil";
-import Plug from "@lucide/solid/icons/plug";
-import Search from "@lucide/solid/icons/search";
-import Shapes from "@lucide/solid/icons/shapes";
-import SquareFunction from "@lucide/solid/icons/square-function";
-import Terminal from "@lucide/solid/icons/terminal";
 import { McpAppContext, McpAppPreview } from "./McpAppPreview";
 import { Markdown, MessageContent, ToolResultContent } from "./MessageContent";
 import {
@@ -100,7 +99,7 @@ const ToolCallContext = createContext<Accessor<string | undefined>>(
 );
 
 /** Keep disclosure state and search identity on the original details node. */
-function Details(_props: {
+function Details(props: {
   class: string;
   name?: string;
   defaultOpen?: boolean;
@@ -111,8 +110,8 @@ function Details(_props: {
   const parent = useContext(DisclosureContext);
   const localValues: Record<string, boolean> = untrack(() => ({}));
   const values = createMemo(() => parent().values ?? localValues);
-  const key = createMemo(() => `${parent().scope}/${_props.name ?? "body"}`);
-  const initialDefault = untrack(() => _props.defaultOpen ?? false);
+  const key = createMemo(() => `${parent().scope}/${props.name ?? "body"}`);
+  const initialDefault = untrack(() => props.defaultOpen ?? false);
   const reveal = createMemo(() => parent().reveal);
   const [open, setOpen] = createSignal<boolean>(() => {
     const owner = values(),
@@ -130,9 +129,7 @@ function Details(_props: {
     return open() || motion.moving() || hasAnnotationRange(scroll.element());
   });
   createEffect(
-    createMemo(() => [reveal(), key(), values()] as const, {
-      equals: shallow,
-    }),
+    () => [reveal(), key(), values()] as const,
     ([serial, name, owner]) => {
       if (serial) owner[name] = true;
     },
@@ -140,8 +137,8 @@ function Details(_props: {
   return (
     <details
       ref={scroll.ref}
-      class={_props.class}
-      data-disclosure={_props.name ?? "body"}
+      class={props.class}
+      data-disclosure={props.name ?? "body"}
       data-tool-call-id={toolCallId()}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
@@ -152,7 +149,7 @@ function Details(_props: {
         setOpen(next);
       }}
     >
-      {_props.summary}
+      {props.summary}
       <DisclosureContext
         value={() => ({
           values: values(),
@@ -160,18 +157,18 @@ function Details(_props: {
           reveal: parent().reveal,
         })}
       >
-        {keepBody() && _props.children()}
+        {keepBody() && props.children()}
       </DisclosureContext>
     </details>
   );
 }
-function Output(_props2: { state: ToolState; language?: string }) {
-  const content = createMemo(() => resultContent(_props2.state?.result));
+function Output(props: { state: ToolState; language?: string }) {
+  const content = createMemo(() => resultContent(props.state?.result));
   return (
     <Show when={content()?.length ? content() : undefined}>
       {(blocks) => (
         <div class="tool-output">
-          <MessageContent content={blocks()} language={_props2.language} />
+          <MessageContent content={blocks()} language={props.language} />
         </div>
       )}
     </Show>
@@ -179,7 +176,7 @@ function Output(_props2: { state: ToolState; language?: string }) {
 }
 
 /** One-line row; expands to its body. */
-function Row(_props3: {
+function Row(props: {
   icon: JSX.Element;
   verb: string;
   target: string;
@@ -196,30 +193,30 @@ function Row(_props3: {
   const translationDictionary = useTranslationDictionary();
   return (
     <Details
-      class={`tool-row ${_props3.status}`}
-      defaultOpen={_props3.defaultOpen}
+      class={`tool-row ${props.status}`}
+      defaultOpen={props.defaultOpen}
       summary={
         <summary>
-          {_props3.icon}
-          <span class="tool-verb">{_props3.verb}</span>
+          {props.icon}
+          <span class="tool-verb">{props.verb}</span>
           <code
             class={
-              _props3.shimmer && _props3.status === "running"
+              props.shimmer && props.status === "running"
                 ? "tool-target thinking-shimmer"
                 : "tool-target"
             }
-            aria-description={_props3.target}
-            {..._props3.targetTip}
+            aria-description={props.target}
+            {...props.targetTip}
           >
-            {_props3.target}
+            {props.target}
           </code>
           <span class="tool-meta">
-            {_props3.status === "running" ? (
+            {props.status === "running" ? (
               <Spinner size={12} />
-            ) : _props3.status === "error" ? (
+            ) : props.status === "error" ? (
               <span class="tool-failed">{translationDictionary().Failed}</span>
             ) : (
-              _props3.meta
+              props.meta
             )}
             <Chevron />
           </span>
@@ -228,25 +225,25 @@ function Row(_props3: {
     >
       {() => (
         <div class="tool-body">
-          {_props3.children ?? <Output state={_props3.state} />}
+          {props.children ?? <Output state={props.state} />}
         </div>
       )}
     </Details>
   );
 }
-function Grep(_props4: {
+function Grep(props: {
   args: Record<string, unknown>;
   state: ToolState;
   status: Tone;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const raw = createMemo(() => resultText(_props4.state?.result));
+  const raw = createMemo(() => resultText(props.state?.result));
   // Failed searches and non-text extension results retain the original literal output.
-  const content = createMemo(() => resultContent(_props4.state?.result));
+  const content = createMemo(() => resultContent(props.state?.result));
   const canGroup = createMemo(() => {
     const blocks = content();
     return (
-      _props4.status !== "error" &&
+      props.status !== "error" &&
       blocks !== undefined &&
       blocks.every((block) => block.type === "text")
     );
@@ -258,9 +255,9 @@ function Grep(_props4: {
       icon={<Search size={14} />}
       verb={translationDictionary().Search}
       target={[
-        str(_props4.args.pattern),
-        str(_props4.args.path),
-        str(_props4.args.glob),
+        str(props.args.pattern),
+        str(props.args.path),
+        str(props.args.glob),
       ]
         .filter(Boolean)
         .join("  ")}
@@ -272,17 +269,17 @@ function Grep(_props4: {
             )
           : undefined
       }
-      state={_props4.state}
-      status={_props4.status}
+      state={props.state}
+      status={props.status}
     >
       {result().files.length > 0 ? (
-        <GrepOutput result={result()} args={_props4.args} />
-      ) : _props4.status === "done" && !content()?.length ? (
+        <GrepOutput result={result()} args={props.args} />
+      ) : props.status === "done" && !content()?.length ? (
         <pre class="tool-code">
           {translationDictionary()["No matches found"]}
         </pre>
       ) : (
-        <Output state={_props4.state} />
+        <Output state={props.state} />
       )}
     </Row>
   );
@@ -484,7 +481,7 @@ export const codeSummary = (code: string) =>
 // Multi-line commands collapse into one header line even when they fit.
 const clipped = (el: HTMLElement, command: string) =>
   el.scrollWidth > el.clientWidth || command.includes("\n");
-function Shell(_props5: {
+function Shell(props: {
   command: string;
   state: ToolState;
   status: Tone;
@@ -493,53 +490,45 @@ function Shell(_props5: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const tooltip = useTooltip();
-  const _value2 = createMemo(() =>
-    shellOutcome(resultText(_props5.state?.result)),
+  const outcome = createMemo(() =>
+    shellOutcome(resultText(props.state?.result)),
   );
-  const text = createMemo(() => terminalText(_value2().output).trimEnd());
+  const text = createMemo(() => terminalText(outcome().output).trimEnd());
   const lines = createMemo(() => (text() ? text().split("\n").length : 0));
-  const seconds = createMemo(() => wallTime(_props5.state?.result));
-  const tip = createMemo(() => {
-    const props = tooltip(() =>
+  const seconds = createMemo(() => wallTime(props.state?.result));
+  // Content is read lazily at hover time, so one builder call is enough.
+  const tip = tooltip(
+    () =>
       shellTip(translationDictionary(), {
-        command: _props5.command,
-        language: _props5.language,
-        status: _props5.status,
-        exitCode: _value2().exitCode,
+        command: props.command,
+        language: props.language,
+        status: props.status,
+        exitCode: outcome().exitCode,
         seconds: seconds(),
-        timeout: _props5.timeout,
+        timeout: props.timeout,
         lines: lines(),
       }),
-    );
-    return {
-      ...props,
-      onPointerEnter: (
-        event: PointerEvent & { currentTarget: HTMLElement },
-      ) => {
-        if (clipped(event.currentTarget, _props5.command))
-          props.onPointerEnter?.(event);
-      },
-    };
-  });
+    (el) => clipped(el, props.command),
+  );
   return (
     <Row
-      defaultOpen={_props5.language === "bash"}
+      defaultOpen={props.language === "bash"}
       icon={<Terminal size={ICON} />}
       verb={translationDictionary()["Run command"]}
-      target={_props5.command}
-      targetTip={tip()}
+      target={props.command}
+      targetTip={tip}
       meta={
         seconds() !== undefined && (
           <span class="tool-term-time">{shellDuration(seconds()!)}</span>
         )
       }
-      state={_props5.state}
-      status={_props5.status}
+      state={props.state}
+      status={props.status}
     >
       <pre class="tool-term-output">
-        {lines() > 0 && <TerminalOutput text={_value2().output.trimEnd()} />}
+        {lines() > 0 && <TerminalOutput text={outcome().output.trimEnd()} />}
         {/* Empty, so copying and the output text stay exactly the log. */}
-        {_props5.status === "running" ? (
+        {props.status === "running" ? (
           <span class="tool-term-caret" aria-hidden="true" />
         ) : (
           lines() === 0 && translationDictionary()["No output"]
@@ -555,15 +544,14 @@ function CardBlock(props: { block: ToolCardBlock }) {
     <Switch>
       <Match when={props.block.type === "text" ? props.block : undefined}>
         {(block) => (
-          <>
-            {block().format === "markdown" ? (
-              <div class="prose">
-                <Markdown text={block().text} />
-              </div>
-            ) : (
-              <pre class="tool-code">{block().text}</pre>
-            )}
-          </>
+          <Show
+            when={block().format === "markdown"}
+            fallback={<pre class="tool-code">{block().text}</pre>}
+          >
+            <div class="prose">
+              <Markdown text={block().text} />
+            </div>
+          </Show>
         )}
       </Match>
       <Match when={props.block.type === "code" ? props.block : undefined}>
@@ -698,10 +686,13 @@ export function ToolBlock(data: ChatRenderData["tool"]) {
   );
 }
 export function BuiltinTool(props: ChatRendererProps<"tool">) {
+  const cardMemo = createMemo(() => props.data.card);
+  const stateMemo = createMemo(() => props.data.state);
+  const callMemo = createMemo(() => props.data.call);
   const translationDictionary = useTranslationDictionary(),
-    call = createMemo(() => props.data.call),
-    state = createMemo(() => props.data.state);
-  const card = createMemo(() => props.data.card),
+    call = createMemo(() => callMemo()),
+    state = createMemo(() => stateMemo());
+  const card = createMemo(() => cardMemo()),
     status = createMemo(() => tone(state(), props.data.live));
   const args = createMemo(() => call().arguments ?? noArgs),
     path = createMemo(() => str(args().path));
@@ -903,22 +894,22 @@ type ToolGroupProps = {
 };
 
 /** Two or more consecutive read/grep/find/ls calls, collapsed into one row. */
-export const ToolGroup = function ToolGroup(_props9: ToolGroupProps) {
+export const ToolGroup = function ToolGroup(props: ToolGroupProps) {
   const translationDictionary = useTranslationDictionary();
   const tones = createMemo(() =>
-    _props9.calls.map((call) => tone(_props9.tools[call.id], _props9.live)),
+    props.calls.map((call) => tone(props.tools[call.id], props.live)),
   );
   const running = createMemo(() => tones().includes("running"));
   const failed = createMemo(() => tones().includes("error"));
   const count = (...names: string[]) =>
-    _props9.calls.filter((call) => names.includes(call.name)).length;
+    props.calls.filter((call) => names.includes(call.name)).length;
   const revealFor = (id: string) => {
-    const target = _props9.target;
+    const target = props.target;
     return target?.toolCallId === id ? target.serial : 0;
   };
   return (
     <Details
-      name={`group:${_props9.calls[0]?.id}`}
+      name={`group:${props.calls[0]?.id}`}
       class={`tool-row tool-group ${running() ? "running" : failed() ? "error" : "done"}`}
       summary={
         <summary>
@@ -943,17 +934,17 @@ export const ToolGroup = function ToolGroup(_props9: ToolGroupProps) {
     >
       {() => (
         <div class="tool-group-body">
-          <For each={_props9.calls} keyed={(call) => call.id}>
-            {(_item3) => (
+          <For each={props.calls} keyed={(call) => call.id}>
+            {(item) => (
               <DisclosureScope
-                id={`call:${_item3().id}`}
-                reveal={revealFor(_item3().id)}
+                id={`call:${item().id}`}
+                reveal={revealFor(item().id)}
               >
                 <ToolBlock
-                  call={_item3()}
-                  state={_props9.tools[_item3().id]}
-                  live={_props9.live}
-                  card={_props9.cards?.[_item3().id]}
+                  call={item()}
+                  state={props.tools[item().id]}
+                  live={props.live}
+                  card={props.cards?.[item().id]}
                 />
               </DisclosureScope>
             )}
@@ -971,15 +962,9 @@ export const ThinkingBlock = function ThinkingBlock(
 export function BuiltinThinking(props: ChatRendererProps<"thinking">) {
   const translationDictionary = useTranslationDictionary();
   return (
-    <>
-      {props.data.active ? (
-        <div class="thinking active">
-          <Brain size={ICON} />
-          <span class="thinking-shimmer">
-            {translationDictionary()["Thinking…"]}
-          </span>
-        </div>
-      ) : (
+    <Show
+      when={props.data.active}
+      fallback={
         <Details
           class="thinking"
           defaultOpen
@@ -1001,12 +986,19 @@ export function BuiltinThinking(props: ChatRendererProps<"thinking">) {
             </>
           )}
         </Details>
-      )}
-    </>
+      }
+    >
+      <div class="thinking active">
+        <Brain size={ICON} />
+        <span class="thinking-shimmer">
+          {translationDictionary()["Thinking…"]}
+        </span>
+      </div>
+    </Show>
   );
 }
 /** Folds a finished response's work (thinking, tools, interim text) above its final answer. */
-export function WorkToggle(_props1: {
+export function WorkToggle(props: {
   open: boolean;
   tools: number;
   onToggle: () => void;
@@ -1016,16 +1008,16 @@ export function WorkToggle(_props1: {
     <button
       type="button"
       class="work-toggle"
-      aria-expanded={attributeValue(_props1.open)}
-      onClick={_props1.onToggle}
+      aria-expanded={attributeValue(props.open)}
+      onClick={props.onToggle}
     >
       <Chevron />
-      {_props1.open
+      {props.open
         ? translationDictionary()["Hide work"]
         : translationDictionary()["Show work"]}
-      {_props1.tools > 0 && (
+      {props.tools > 0 && (
         <span class="work-toggle-meta">
-          {translationDictionary().toolCalls(_props1.tools)}
+          {translationDictionary().toolCalls(props.tools)}
         </span>
       )}
     </button>

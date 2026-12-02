@@ -41,15 +41,14 @@ export function RecordData(props: {
               {(block) => (
                 <Show when={block()}>
                   {(current) => (
-                    <>
-                      {current().kind === "text" ? (
-                        <p style={{ "white-space": "pre-wrap" }}>
-                          {current().text}
-                        </p>
-                      ) : (
-                        <pre>{current().text}</pre>
-                      )}
-                    </>
+                    <Show
+                      when={current().kind === "text"}
+                      fallback={<pre>{current().text}</pre>}
+                    >
+                      <p style={{ "white-space": "pre-wrap" }}>
+                        {current().text}
+                      </p>
+                    </Show>
                   )}
                 </Show>
               )}

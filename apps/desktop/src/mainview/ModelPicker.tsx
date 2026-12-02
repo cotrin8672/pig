@@ -1,3 +1,11 @@
+import Brain from "@lucide/solid/icons/brain";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import Clock3 from "@lucide/solid/icons/clock-3";
+import Image from "@lucide/solid/icons/image";
+import Lock from "@lucide/solid/icons/lock";
+import LogIn from "@lucide/solid/icons/log-in";
+import SquarePen from "@lucide/solid/icons/square-pen";
+import Zap from "@lucide/solid/icons/zap";
 import {
   type Accessor,
   createEffect,
@@ -28,14 +36,6 @@ import { EffortPicker } from "./EffortPicker";
 import { EffortSlider } from "./EffortSlider";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Brain from "@lucide/solid/icons/brain";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import Clock3 from "@lucide/solid/icons/clock-3";
-import Image from "@lucide/solid/icons/image";
-import Lock from "@lucide/solid/icons/lock";
-import LogIn from "@lucide/solid/icons/log-in";
-import SquarePen from "@lucide/solid/icons/square-pen";
-import Zap from "@lucide/solid/icons/zap";
 import type { ModelPickerSnapshot } from "./model-picker-view";
 import { changeSelection, usePicker } from "./Picker";
 import { ProviderIcon } from "./ProviderIcon";
@@ -99,7 +99,7 @@ function updateMarquee(row: Element | null | undefined) {
     `${(2 + distance / 30).toFixed(2)}s`,
   );
 }
-export const ModelPicker = function ModelPicker(_props: {
+export const ModelPicker = function ModelPicker(props: {
   snapshot?: ModelPickerSnapshot;
   selection?: ModelSelection;
   onSelect?: (selection: ModelSelection) => void;
@@ -108,15 +108,14 @@ export const ModelPicker = function ModelPicker(_props: {
   const accountColor = useAccountColor();
   const current = createMemo<ModelSelection>(
     () =>
-      _props.selection ??
-      _props.snapshot ?? { effort: "off", effortLevels: [] },
+      props.selection ?? props.snapshot ?? { effort: "off", effortLevels: [] },
   );
   const bootstrap = useStore((state) => state.bootstrap);
   const fastMode = useStore((state) => state.settings.fastMode);
   const { ref, element, close, open, present, toggle } = usePicker();
   createEffect(
     createMemo(() => {
-      const snapshot = _props.snapshot;
+      const snapshot = props.snapshot;
       return open() && snapshot?.suspended ? snapshot.address : undefined;
     }),
     (address) => {
@@ -124,7 +123,7 @@ export const ModelPicker = function ModelPicker(_props: {
     },
   );
   const sources = createMemo(() =>
-    present() ? accountModelSources(bootstrap(), _props.snapshot) : [],
+    present() ? accountModelSources(bootstrap(), props.snapshot) : [],
   );
   const choices = createMemo(() =>
     sources().flatMap((source) =>
@@ -173,46 +172,19 @@ export const ModelPicker = function ModelPicker(_props: {
   usePanelRoom(open, element, panel);
   const tooltip = useTooltip();
   // The rail shows only icons in narrow panels; then the name moves to a Tooltip.
-  const railTip = (label: string, description?: string) => {
-    const props: {
-      onPointerEnter?: (
-        event: PointerEvent & {
-          currentTarget: HTMLElement;
-        },
-      ) => void;
-      onFocus?: (
-        event: FocusEvent & {
-          currentTarget: HTMLElement;
-        },
-      ) => void;
-    } = tooltip({
-      tier: description ? "detail" : "label",
-      label,
-      description,
-      side: "right",
-    });
-    const compact = (el: HTMLElement) => {
-      const text = el.querySelector(":scope > span");
-      return !text || getComputedStyle(text).display === "none";
-    };
-    return {
-      ...props,
-      onPointerEnter: (
-        event: PointerEvent & {
-          currentTarget: HTMLElement;
-        },
-      ) => {
-        if (compact(event.currentTarget)) props.onPointerEnter?.(event);
+  const railTip = (label: string, description?: string) =>
+    tooltip(
+      {
+        tier: description ? "detail" : "label",
+        label,
+        description,
+        side: "right",
       },
-      onFocus: (
-        event: FocusEvent & {
-          currentTarget: HTMLElement;
-        },
-      ) => {
-        if (compact(event.currentTarget)) props.onFocus?.(event);
+      (el) => {
+        const text = el.querySelector(":scope > span");
+        return !text || getComputedStyle(text).display === "none";
       },
-    };
-  };
+    );
   const activeKey = createMemo(() =>
     (!source() || source() === "recent") && recent().length
       ? "recent"
@@ -253,7 +225,7 @@ export const ModelPicker = function ModelPicker(_props: {
   });
   const locked = createMemo(() => {
     const source = activeSource();
-    return !!source && accountLocked(source, _props.snapshot);
+    return !!source && accountLocked(source, props.snapshot);
   });
   const signedOut = createMemo(() => {
     const source = activeSource();
@@ -364,12 +336,12 @@ export const ModelPicker = function ModelPicker(_props: {
     };
   }
   function select(choice: AccountModel) {
-    const snapshot = _props.snapshot;
+    const snapshot = props.snapshot;
     if (accountLocked(choice.source, snapshot)) return;
     const next = desired(choice);
     close();
     if (!snapshot || snapshot.ready === false) {
-      _props.onSelect?.(next);
+      props.onSelect?.(next);
       return;
     }
     const address = snapshot.address;
@@ -401,7 +373,12 @@ export const ModelPicker = function ModelPicker(_props: {
     search?.focus();
   }
   return (
-    <details class="picker model-picker" ref={ref} onToggle={toggle}>
+    <details
+      class="picker model-picker"
+      ref={ref}
+      data-closing={present() && !open() ? "" : undefined}
+      onToggle={toggle}
+    >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Native summary is keyboard-interactive. */}
       <summary
         class="picker-trigger"
@@ -557,40 +534,40 @@ export const ModelPicker = function ModelPicker(_props: {
                     )}
 
                     <For each={sources()} keyed={(entry) => entry.key}>
-                      {(_item) => (
+                      {(item) => (
                         <button
                           type="button"
                           aria-pressed={attributeValue(
-                            activeKey() === _item().key && !searching(),
+                            activeKey() === item().key && !searching(),
                           )}
                           data-unavailable={attributeValue(
-                            !_item().configured ||
-                              accountLocked(_item(), _props.snapshot) ||
+                            !item().configured ||
+                              accountLocked(item(), props.snapshot) ||
                               undefined,
                           )}
-                          onClick={() => selectSource(_item().key)}
-                          aria-label={_item().label}
+                          onClick={() => selectSource(item().key)}
+                          aria-label={item().label}
                           {...railTip(
-                            _item().label,
-                            accountLocked(_item(), _props.snapshot)
+                            item().label,
+                            accountLocked(item(), props.snapshot)
                               ? translationDictionary().accountLocked
-                              : !_item().configured
+                              : !item().configured
                                 ? translationDictionary().accountSignInNeeded(
-                                    _item().label,
+                                    item().label,
                                   )
                                 : undefined,
                           )}
                         >
                           <ProviderIcon
-                            provider={_item().provider}
+                            provider={item().provider}
                             size={12}
                             accountColor={accountColor(
-                              _item().provider,
-                              _item().accountId,
+                              item().provider,
+                              item().accountId,
                             )}
                           />
-                          <span>{_item().label}</span>
-                          {accountLocked(_item(), _props.snapshot) ? (
+                          <span>{item().label}</span>
+                          {accountLocked(item(), props.snapshot) ? (
                             <Lock
                               size={10}
                               class="model-source-lock"
@@ -598,7 +575,7 @@ export const ModelPicker = function ModelPicker(_props: {
                             />
                           ) : (
                             <small>
-                              {_item().configured ? _item().models.length : "!"}
+                              {item().configured ? item().models.length : "!"}
                             </small>
                           )}
                         </button>
@@ -657,7 +634,7 @@ export const ModelPicker = function ModelPicker(_props: {
                               onClick={() => {
                                 const source = account(),
                                   model = source.models[0],
-                                  snapshot = _props.snapshot;
+                                  snapshot = props.snapshot;
                                 if (!model || !snapshot) return;
                                 close();
                                 void openChat(
@@ -690,10 +667,10 @@ export const ModelPicker = function ModelPicker(_props: {
                         each={displayRows()}
                         keyed={(row) => choiceKey(row.choice)}
                       >
-                        {(_item2) => {
-                          const index = () => _item2().index;
-                          const choice = () => _item2().choice;
-                          const _value = createMemo(() => choice());
+                        {(item) => {
+                          const index = () => item().index;
+                          const choice = () => item().choice;
+                          const currentChoice = createMemo(() => choice());
                           const selected = createMemo(
                             () =>
                               choiceKey(choice()) === selectionKey(current()),
@@ -703,7 +680,7 @@ export const ModelPicker = function ModelPicker(_props: {
                               searching() &&
                               (index() === 0 ||
                                 visible()[index() - 1]?.source.key !==
-                                  _value().source.key),
+                                  currentChoice().source.key),
                           );
                           let rowNode: HTMLDivElement | undefined;
                           createEffect(
@@ -724,40 +701,42 @@ export const ModelPicker = function ModelPicker(_props: {
                             >
                               {showGroup() && (
                                 <div class="picker-group-title">
-                                  {_value().source.label}
+                                  {currentChoice().source.label}
                                 </div>
                               )}
                               <PickerOption
-                                label={<span>{_value().model.name}</span>}
+                                label={
+                                  <span>{currentChoice().model.name}</span>
+                                }
                                 selected={selected()}
                                 aria-disabled={attributeValue(
                                   accountLocked(
-                                    _value().source,
-                                    _props.snapshot,
+                                    currentChoice().source,
+                                    props.snapshot,
                                   ) || undefined,
                                 )}
                                 highlighted={index() === activeIndex()}
                                 data-model-index={index()}
                                 id={`${listId}-${index()}`}
-                                aria-description={`${_value().source.label}\n${_value().model.name}\n${_value().model.id}`}
+                                aria-description={`${currentChoice().source.label}\n${currentChoice().model.name}\n${currentChoice().model.id}`}
                                 onPointerMove={() => setHighlight(index())}
                                 onClick={() => select(choice())}
                                 icon={
                                   !searching() &&
                                   activeKey() === "recent" && (
                                     <ProviderIcon
-                                      provider={_value().source.provider}
+                                      provider={currentChoice().source.provider}
                                       size={12}
                                       accountColor={accountColor(
-                                        _value().source.provider,
-                                        _value().source.accountId,
+                                        currentChoice().source.provider,
+                                        currentChoice().source.accountId,
                                       )}
                                     />
                                   )
                                 }
                                 detail={
                                   <>
-                                    {_value().model.reasoning && (
+                                    {currentChoice().model.reasoning && (
                                       <Brain
                                         size={12}
                                         aria-label={
@@ -765,7 +744,7 @@ export const ModelPicker = function ModelPicker(_props: {
                                         }
                                       />
                                     )}
-                                    {_value().model.vision && (
+                                    {currentChoice().model.vision && (
                                       <Image
                                         size={12}
                                         aria-label={
@@ -773,7 +752,9 @@ export const ModelPicker = function ModelPicker(_props: {
                                         }
                                       />
                                     )}
-                                    <Show when={_value().model.contextWindow}>
+                                    <Show
+                                      when={currentChoice().model.contextWindow}
+                                    >
                                       {(size) => (
                                         <small>
                                           {Math.round(size() / 1000)}k
@@ -809,16 +790,16 @@ export const ModelPicker = function ModelPicker(_props: {
                   )}
                 </div>
               </div>
-              {!_props.snapshot && _props.onSelect && (
+              {!props.snapshot && props.onSelect && (
                 <EffortSlider
                   levels={current().effortLevels}
                   value={current().effort}
                   onCommit={async (effort) =>
-                    _props.onSelect?.({ ...current(), effort })
+                    props.onSelect?.({ ...current(), effort })
                   }
                 />
               )}
-              <Show when={_props.snapshot}>
+              <Show when={props.snapshot}>
                 {(snapshot) => (
                   <Show
                     when={`${current().model?.provider}/${current().model?.id}/${current().effortLevels.join()}`}

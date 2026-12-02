@@ -13,8 +13,8 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof ComposerForm>;
-function FormExample(_props: { initial?: string }) {
-  const [draft, setDraft] = createSignal(_props.initial ?? "");
+function FormExample(props: { initial?: string }) {
+  const [draft, setDraft] = createSignal(props.initial ?? "");
   return (
     <ComposerForm
       onSubmit={(event) => {

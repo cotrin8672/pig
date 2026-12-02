@@ -1,3 +1,4 @@
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import { createMemo, For } from "solid-js";
 import { displayedEffort, effortLabels } from "../shared/effort";
 import type { ModelOverride } from "../shared/model-overrides";
@@ -6,7 +7,6 @@ import type { Effort, ModelInfo } from "../shared/rpc-schema";
 import { EffortSlider } from "./EffortSlider";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import { Chip } from "./primitives/Chip";
 import { Select } from "./primitives/Select";
 import { Switch } from "./primitives/Switch";
@@ -24,20 +24,20 @@ export const formatTokens = (n: number) =>
     : n >= 1000
       ? `${+(n / 1000).toFixed(1)}k`
       : `${n}`;
-function Reset(_props: { onClick: () => void }) {
+function Reset(props: { onClick: () => void }) {
   const translationDictionary = useTranslationDictionary();
   return (
     <button
       type="button"
       class="model-setting-reset"
       aria-label={translationDictionary()["Reset to default"]}
-      onClick={() => _props.onClick()}
+      onClick={() => props.onClick()}
     >
       <RotateCcw size={12} />
     </button>
   );
 }
-function TokenField(_props2: {
+function TokenField(props: {
   label: string;
   value?: number;
   presets: number[];
@@ -47,41 +47,41 @@ function TokenField(_props2: {
   return (
     <fieldset class="model-setting">
       <legend>
-        {_props2.label}
-        {_props2.overridden && (
-          <Reset onClick={() => _props2.onChange(undefined)} />
+        {props.label}
+        {props.overridden && (
+          <Reset onClick={() => props.onChange(undefined)} />
         )}
       </legend>
       <div class="model-setting-chips">
-        <For each={_props2.presets}>
-          {(_item) => (
+        <For each={props.presets}>
+          {(item) => (
             <button
               type="button"
-              aria-pressed={attributeValue(_props2.value === _item)}
-              onClick={() => _props2.onChange(_item)}
+              aria-pressed={attributeValue(props.value === item)}
+              onClick={() => props.onChange(item)}
             >
-              {formatTokens(_item)}
+              {formatTokens(item)}
             </button>
           )}
         </For>
       </div>
-      <For each={[_props2.value]}>
+      <For each={[props.value]}>
         {(initial) => (
           <TextField
             type="number"
             min={1}
             step={1}
-            aria-label={_props2.label}
+            aria-label={props.label}
             ref={(input) => {
               if (initial !== undefined) input.defaultValue = String(initial);
             }}
             onBlur={(event) => {
               const next = Number(event.currentTarget.value);
-              if (Number.isInteger(next) && next > 0 && next !== _props2.value)
-                _props2.onChange(next);
+              if (Number.isInteger(next) && next > 0 && next !== props.value)
+                props.onChange(next);
               else
                 event.currentTarget.value =
-                  _props2.value === undefined ? "" : String(_props2.value);
+                  props.value === undefined ? "" : String(props.value);
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
@@ -92,13 +92,13 @@ function TokenField(_props2: {
     </fieldset>
   );
 }
-export function ModelSettings(_props3: { model: ModelInfo }) {
+export function ModelSettings(props: { model: ModelInfo }) {
   const translationDictionary = useTranslationDictionary();
   const override = useStore<ModelOverride>(
-    (s) => s.bootstrap.modelOverrides[modelKey(_props3.model)] ?? {},
+    (s) => s.bootstrap.modelOverrides[modelKey(props.model)] ?? {},
   );
   function save(patch: Partial<ModelOverride>, replace = false) {
-    const { provider, id } = _props3.model;
+    const { provider, id } = props.model;
     const key = modelKey({ provider, id });
     const confirmed = useStore.getState().bootstrap.modelOverrides[key] ?? {};
     const next: ModelOverride = { ...(replace ? {} : confirmed), ...patch };
@@ -124,7 +124,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
     );
   }
   function setDefaultEffort(effort: Effort | null) {
-    const model = _props3.model,
+    const model = props.model,
       { provider, id } = model;
     const key = modelKey(model);
     const confirmed = model.defaultEffort ?? null;
@@ -159,20 +159,19 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
     });
   }
   const contextWindow = createMemo(
-    () => override().contextWindow ?? _props3.model.contextWindow,
+    () => override().contextWindow ?? props.model.contextWindow,
   );
   const maxTokens = createMemo(
-    () => override().maxTokens ?? _props3.model.maxTokens,
+    () => override().maxTokens ?? props.model.maxTokens,
   );
   const vision = createMemo(() => {
     const input = override().input;
-    return input ? input.includes("image") : !!_props3.model.vision;
+    return input ? input.includes("image") : !!props.model.vision;
   });
-  const effortLevels = createMemo(() => _props3.model.effortLevels ?? []);
+  const effortLevels = createMemo(() => props.model.effortLevels ?? []);
   const adaptive = createMemo(
     () =>
-      override().compat?.forceAdaptiveThinking ??
-      _props3.model.adaptiveThinking,
+      override().compat?.forceAdaptiveThinking ?? props.model.adaptiveThinking,
   );
   return (
     <div class="model-settings">
@@ -190,7 +189,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
               ref={(input) => {
                 if (initial !== undefined) input.defaultValue = initial;
               }}
-              placeholder={_props3.model.id}
+              placeholder={props.model.id}
               maxlength={60}
               onBlur={(event) => {
                 const name = event.currentTarget.value.trim();
@@ -230,7 +229,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
           </legend>
           <div class="model-setting-chips">
             <For each={effortLevels()}>
-              {(_item2) => <Chip variant="tag">{effortLabels[_item2]}</Chip>}
+              {(item) => <Chip variant="tag">{effortLabels[item]}</Chip>}
             </For>
           </div>
         </fieldset>
@@ -239,7 +238,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
         <div class="model-setting">
           <span class="model-setting-label">
             {translationDictionary()["Default reasoning effort"]}
-            {_props3.model.defaultEffort ? (
+            {props.model.defaultEffort ? (
               <Reset onClick={() => void setDefaultEffort(null)} />
             ) : (
               <small class="muted">{translationDictionary().Inherited}</small>
@@ -248,7 +247,7 @@ export function ModelSettings(_props3: { model: ModelInfo }) {
           <EffortSlider
             levels={effortLevels()}
             value={displayedEffort(
-              _props3.model.effectiveDefaultEffort ?? effortLevels()[0],
+              props.model.effectiveDefaultEffort ?? effortLevels()[0],
               effortLevels(),
             )}
             onCommit={(effort) => setDefaultEffort(effort)}

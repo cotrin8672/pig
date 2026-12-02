@@ -31,20 +31,20 @@ export const ColorAndTypography = {
       <CatalogSection title="色は場所ではなく意味で選ぶ">
         <div class="ds-review-grid">
           <For each={colors} keyed={([label, token]) => token}>
-            {(_item) => (
+            {(item) => (
               <div class="ds-review-inline">
                 <span
                   class="ds-review-swatch"
                   aria-hidden="true"
                   style={
                     {
-                      "--sample-color": `var(${_item()[1]})`,
+                      "--sample-color": `var(${item()[1]})`,
                     } as JSX.CSSProperties
                   }
                 />
                 <div class="ds-review-token">
-                  <strong>{_item()[0]}</strong>
-                  <code>{_item()[1]}</code>
+                  <strong>{item()[0]}</strong>
+                  <code>{item()[1]}</code>
                 </div>
               </div>
             )}

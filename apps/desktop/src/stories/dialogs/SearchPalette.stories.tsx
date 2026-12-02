@@ -78,11 +78,11 @@ interface Args {
   /** Content search keeps reporting an index refresh in progress. */
   indexing: boolean;
 }
-function PaletteStory(_props: Args) {
+function PaletteStory(props: Args) {
   setStoryConversationSearch(({ query: text }) => {
     const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
     return {
-      indexing: _props.indexing,
+      indexing: props.indexing,
       hits: terms.some((term) => term.length >= 2)
         ? hits.filter((hit) =>
             terms.every((term) => hit.snippet.toLowerCase().includes(term)),
@@ -109,8 +109,8 @@ function PaletteStory(_props: Args) {
           Ctrl+K
         </button>
       )}
-      <For each={[`${_props.language}:${_props.query}`]}>
-        {() => <SearchPalette initialQuery={_props.query} />}
+      <For each={[`${props.language}:${props.query}`]}>
+        {() => <SearchPalette initialQuery={props.query} />}
       </For>
     </>
   );

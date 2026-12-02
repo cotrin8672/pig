@@ -2,7 +2,7 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import { OrbitTrail } from "./OrbitTrail";
 import "./turn-spinner.css";
-function Geometric(_props: { children: JSX.Element }) {
+function Geometric(props: { children: JSX.Element }) {
   return (
     <svg
       class="turn-spinner-geo"
@@ -12,7 +12,7 @@ function Geometric(_props: { children: JSX.Element }) {
       stroke-width="1.6"
       aria-hidden="true"
     >
-      {_props.children}
+      {props.children}
     </svg>
   );
 }
@@ -33,16 +33,16 @@ function ComputeGrid() {
         ]}
         keyed={([x, y]) => `${x}-${y}`}
       >
-        {(_item) => (
+        {(item) => (
           <rect
-            x={_item()[0] as number}
-            y={_item()[1] as number}
+            x={item()[0] as number}
+            y={item()[1] as number}
             width="5.2"
             height="5.2"
             rx="1.2"
             fill="currentColor"
             stroke="none"
-            class={`turn-spinner-geo-cell turn-spinner-geo-cell-${_item()[2]}`}
+            class={`turn-spinner-geo-cell turn-spinner-geo-cell-${item()[2]}`}
           />
         )}
       </For>
@@ -69,17 +69,17 @@ function HexWave() {
         ]}
         keyed={({ cx, cy }) => `${cx.toFixed(1)}-${cy.toFixed(1)}`}
       >
-        {(_item2) => (
+        {(item) => (
           <g
-            transform={`translate(${_item2().cx.toFixed(2)} ${_item2().cy.toFixed(2)})`}
+            transform={`translate(${item().cx.toFixed(2)} ${item().cy.toFixed(2)})`}
           >
             <polygon
               points="0,-3.1 2.68,-1.55 2.68,1.55 0,3.1 -2.68,1.55 -2.68,-1.55"
               fill="currentColor"
               stroke="none"
-              class={_item2().cls}
+              class={item().cls}
               style={{
-                "animation-delay": `${_item2().delay}s`,
+                "animation-delay": `${item().delay}s`,
               }}
             />
           </g>
@@ -92,19 +92,19 @@ function HelixPair() {
   return (
     <Geometric>
       <For each={[0, 1]}>
-        {(_item4) => (
-          <g opacity={_item4 ? 0.45 : 1}>
+        {(item) => (
+          <g opacity={item ? 0.45 : 1}>
             <For each={[4, 9, 14, 19]}>
-              {(_item3, _index3) => (
+              {(item, index) => (
                 <circle
-                  cx={_item3}
+                  cx={item}
                   cy="12"
                   r="1.65"
                   fill="currentColor"
                   stroke="none"
                   class="turn-spinner-geo-phase-dot"
                   style={{
-                    "animation-delay": `${-_item4 - _index3() * 0.22}s`,
+                    "animation-delay": `${-item - index() * 0.22}s`,
                   }}
                 />
               )}
@@ -127,10 +127,10 @@ function Vacancy() {
         ]}
         keyed={([x, y]) => `${x}-${y}`}
       >
-        {(_item5, _index5) => (
+        {(item, index) => (
           <rect
-            x={_item5()[0]}
-            y={_item5()[1]}
+            x={item()[0]}
+            y={item()[1]}
             width="7"
             height="7"
             fill="currentColor"
@@ -138,9 +138,9 @@ function Vacancy() {
             class="turn-spinner-geo-vacancy"
             style={
               {
-                "animation-delay": `${-_index5() * 0.6}s`,
-                "--dx": `${_item5()[2] * 9}px`,
-                "--dy": `${_item5()[3] * 9}px`,
+                "animation-delay": `${-index() * 0.6}s`,
+                "--dx": `${item()[2] * 9}px`,
+                "--dy": `${item()[3] * 9}px`,
               } as JSX.CSSProperties
             }
           />
@@ -153,13 +153,13 @@ function PhaseSlits() {
   return (
     <Geometric>
       <For each={[5, 10, 15, 20]}>
-        {(_item6, _index6) => (
+        {(item, index) => (
           <path
-            d={`M${_item6} 5v14`}
+            d={`M${item} 5v14`}
             class="turn-spinner-geo-slit"
             style={{
-              "transform-origin": `${_item6}px 12px`,
-              "animation-delay": `${-_index6() * 0.18}s`,
+              "transform-origin": `${item}px 12px`,
+              "animation-delay": `${-index() * 0.18}s`,
             }}
           />
         )}
@@ -178,7 +178,7 @@ function OffsetArc() {
     </Geometric>
   );
 }
-function Mechanical(_props2: { children: JSX.Element }) {
+function Mechanical(props: { children: JSX.Element }) {
   return (
     <svg
       aria-hidden="true"
@@ -190,7 +190,7 @@ function Mechanical(_props2: { children: JSX.Element }) {
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      {_props2.children}
+      {props.children}
     </svg>
   );
 }
@@ -200,14 +200,12 @@ function Cradle() {
       <path d="M5 3h22" opacity=".4" />
 
       <For each={[10, 16, 22]}>
-        {(_item7, _index7) => (
+        {(item, index) => (
           <g
-            class={
-              ["turn-spinner-m-left", "", "turn-spinner-m-right"][_index7()]
-            }
+            class={["turn-spinner-m-left", "", "turn-spinner-m-right"][index()]}
           >
-            <path d={`M${_item7} 3v10`} />
-            <circle cx={_item7} cy="15" r="2.4" fill="currentColor" />
+            <path d={`M${item} 3v10`} />
+            <circle cx={item} cy="15" r="2.4" fill="currentColor" />
           </g>
         )}
       </For>
@@ -238,11 +236,11 @@ function Stardust() {
   return (
     <span class="turn-spinner-dust">
       <For each={range(16)}>
-        {(_item8) => (
+        {(item) => (
           <i
             style={{
-              "animation-duration": `${0.9 + ((_item8 * 7) % 5) * 0.22}s`,
-              "animation-delay": `${-((_item8 * 0.37) % 1.3)}s`,
+              "animation-duration": `${0.9 + ((item * 7) % 5) * 0.22}s`,
+              "animation-delay": `${-((item * 0.37) % 1.3)}s`,
             }}
           />
         )}
@@ -270,13 +268,13 @@ function Star() {
   return (
     <span class="turn-spinner-star">
       <For each={STAR} keyed={false}>
-        {(_item9, _index9) => (
+        {(item, index) => (
           <i
             style={{
-              "--i": _index9,
+              "--i": index,
             }}
           >
-            {_item9()}
+            {item()}
           </i>
         )}
       </For>
@@ -289,11 +287,11 @@ function Scanner() {
       <For each={range(6)}>{() => <i />}</For>
 
       <For each={range(3)}>
-        {(_item1) => (
+        {(item) => (
           <b
             style={{
-              "--i": _item1,
-              opacity: [1, 0.5, 0.22][_item1],
+              "--i": item,
+              opacity: [1, 0.5, 0.22][item],
             }}
           />
         )}
@@ -305,12 +303,12 @@ function Spinner() {
   return (
     <svg class="turn-spinner-run-glyph" viewBox="0 0 16 20" aria-hidden="true">
       <For each={[0.06, 0.13, 0.26, 0.46, 0.72, 1]}>
-        {(_item10, _index10) => (
+        {(item, index) => (
           <circle
-            r={1.15 + _index10() * 0.13}
-            opacity={_item10}
+            r={1.15 + index() * 0.13}
+            opacity={item}
             style={{
-              "animation-delay": `${-(_index10() + 1) * 95}ms`,
+              "animation-delay": `${-(index() + 1) * 95}ms`,
             }}
           />
         )}
@@ -357,13 +355,13 @@ export const TURN_SPINNERS = {
   FigureEight: () => <OrbitTrail figure="FigureEight" />,
   Lorenz: () => <OrbitTrail figure="Lorenz" />,
 };
-export function TurnSpinner(_props3: { variant: keyof typeof TURN_SPINNERS }) {
-  const Glyph = createMemo(() => TURN_SPINNERS[_props3.variant]);
+export function TurnSpinner(props: { variant: keyof typeof TURN_SPINNERS }) {
+  const Glyph = createMemo(() => TURN_SPINNERS[props.variant]);
   return (
     <span
       class="turn-spinner"
       aria-hidden="true"
-      data-turn-spinner={_props3.variant}
+      data-turn-spinner={props.variant}
     >
       <Dynamic component={Glyph()} />
     </span>

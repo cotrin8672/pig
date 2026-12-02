@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 import "./message-bubble.css";
 export function MessageBubble(props: {
   children: JSX.Element;
@@ -6,15 +7,9 @@ export function MessageBubble(props: {
   onSubmit?: JSX.EventHandler<HTMLFormElement, SubmitEvent>;
 }) {
   return (
-    <>
-      {props.onSubmit ? (
-        <form
-          class="user-edit user-bubble"
-          onSubmit={(event) => props.onSubmit?.(event)}
-        >
-          {props.children}
-        </form>
-      ) : (
+    <Show
+      when={props.onSubmit}
+      fallback={
         <div
           class={[
             "user-bubble",
@@ -26,7 +21,14 @@ export function MessageBubble(props: {
           {props.sender}
           {props.children}
         </div>
-      )}
-    </>
+      }
+    >
+      <form
+        class="user-edit user-bubble"
+        onSubmit={(event) => props.onSubmit?.(event)}
+      >
+        {props.children}
+      </form>
+    </Show>
   );
 }

@@ -1,35 +1,35 @@
+import Bot from "@lucide/solid/icons/bot";
+import CalendarClock from "@lucide/solid/icons/calendar-clock";
 import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
 import { createMemo, Show } from "solid-js";
 import type { TranscriptRecord } from "../shared/transcript";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Bot from "@lucide/solid/icons/bot";
-import CalendarClock from "@lucide/solid/icons/calendar-clock";
 import "./scheduled-prompt.css";
 import { MessageBubble } from "./patterns/MessageBubble";
 import { SenderHead } from "./SenderBubble";
 import { scheduledMarker } from "./scheduled-prompt-model";
 
 /** The label riding on top of a scheduled prompt's bubble. */
-export function ScheduledHead(_props: { name: string; session?: string }) {
+export function ScheduledHead(props: { name: string; session?: string }) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
   return (
     <SenderHead
       icon={<CalendarClock size={12} aria-hidden="true" />}
       label={agentToolTranslations().scheduled}
-      name={_props.name}
-      detail={_props.session}
+      name={props.name}
+      detail={props.session}
     />
   );
 }
 
 /** Separate-session jobs: the prompt as a scheduled bubble, then its result. */
-export function ScheduledPromptRecord(_props2: ChatRendererProps<"custom">) {
+export function ScheduledPromptRecord(props: ChatRendererProps<"custom">) {
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
   const marker = createMemo(() =>
-    scheduledMarker(_props2.data.raw as TranscriptRecord),
+    scheduledMarker(props.data.raw as TranscriptRecord),
   );
   return (
     <Show when={marker()}>

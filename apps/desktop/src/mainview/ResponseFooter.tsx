@@ -1,12 +1,12 @@
-import { Dynamic, type JSX } from "@solidjs/web";
-import { createMemo, createSignal, onCleanup } from "solid-js";
-import type { Message, ResponseStats } from "../shared/transcript";
-import { useTranslationDictionary } from "./i18n";
 import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
 import CircleStop from "@lucide/solid/icons/circle-stop";
 import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import Sparkles from "@lucide/solid/icons/sparkles";
 import Split from "@lucide/solid/icons/split";
+import { Dynamic, type JSX } from "@solidjs/web";
+import { createMemo, createSignal, onCleanup } from "solid-js";
+import type { Message, ResponseStats } from "../shared/transcript";
+import { useTranslationDictionary } from "./i18n";
 import { CopyButton } from "./patterns/CopyButton";
 import { Chip } from "./primitives/Chip";
 import { forkChat, regenerate } from "./rpc";
@@ -44,11 +44,11 @@ export function usageTip(
   return { tier: "rich", label: "", rows };
 }
 type Files = NonNullable<ResponseStats["files"]>;
-function LineDelta(_props: { added: number; removed: number }) {
+function LineDelta(props: { added: number; removed: number }) {
   return (
     <span class="response-delta">
-      <span class="tool-add">+{_props.added}</span>
-      <span class="tool-del">−{_props.removed}</span>
+      <span class="tool-add">+{props.added}</span>
+      <span class="tool-del">−{props.removed}</span>
     </span>
   );
 }
@@ -75,7 +75,7 @@ function duration(ms: number) {
   if (m < 60) return `${m}m ${s % 60}s`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
-export const ResponseFooter = function ResponseFooter(_props2: {
+export const ResponseFooter = function ResponseFooter(props: {
   sessionId: string;
   entryId?: string;
   userEntryId?: string;
@@ -86,9 +86,12 @@ export const ResponseFooter = function ResponseFooter(_props2: {
   const translationDictionary = useTranslationDictionary();
   const language = useStore((s) => s.settings.language);
   const tooltip = useTooltip();
-  const address = useStore((s) => s.snapshots[_props2.sessionId]?.address);
+  const address = useStore((s) => s.snapshots[props.sessionId]?.address);
+  // Forks run on this PC's runtime, never on a paired PC's chat.
   const ready = useStore(
-    (s) => s.snapshots[_props2.sessionId]?.ready !== false,
+    (s) =>
+      s.snapshots[props.sessionId]?.ready !== false &&
+      !s.remoteChats[props.sessionId],
   );
   const [action, setAction] = createSignal<"fork" | "regenerate">();
   let actionPending = false,
@@ -97,12 +100,12 @@ export const ResponseFooter = function ResponseFooter(_props2: {
     alive = false;
   });
   const canBranch = createMemo(() => !!address() && ready());
-  const changedFiles = createMemo(() => _props2.stats.files ?? []);
+  const changedFiles = createMemo(() => props.stats.files ?? []);
   const changedFilesTooltip = createMemo(() =>
     filesTip(changedFiles(), translationDictionary()),
   );
   const outputSpeed = createMemo(() => {
-    const tokensPerSecond = _props2.stats.tokensPerSecond;
+    const tokensPerSecond = props.stats.tokensPerSecond;
     return tokensPerSecond === undefined
       ? undefined
       : translationDictionary().tokensPerSecond(Math.round(tokensPerSecond));
@@ -123,51 +126,49 @@ export const ResponseFooter = function ResponseFooter(_props2: {
     }
   }
   const status = createMemo(() =>
-    _props2.stats.stopReason === "error"
+    props.stats.stopReason === "error"
       ? { icon: CircleAlert, label: translationDictionary().Failed }
-      : _props2.stats.stopReason === "aborted"
+      : props.stats.stopReason === "aborted"
         ? { icon: CircleStop, label: translationDictionary().Stopped }
         : { icon: Sparkles, label: translationDictionary().Finished },
   );
   return (
-    <div class={`response-footer ${_props2.stats.stopReason}`}>
+    <div class={`response-footer ${props.stats.stopReason}`}>
       <div class="response-summary">
         <Dynamic component={status().icon} size={14} />
         <strong>
-          {_props2.stats.imported
+          {props.stats.imported
             ? translationDictionary().historyImported
             : status().label}
         </strong>
-        {!_props2.stats.imported && (
-          <span>· {duration(_props2.stats.durationMs)}</span>
+        {!props.stats.imported && (
+          <span>· {duration(props.stats.durationMs)}</span>
         )}
-        {_props2.stats.tools > 0 && (
-          <span>
-            · {translationDictionary().toolCount(_props2.stats.tools)}
-          </span>
+        {props.stats.tools > 0 && (
+          <span>· {translationDictionary().toolCount(props.stats.tools)}</span>
         )}
       </div>
       <div class="response-meta">
-        <Chip>{_props2.stats.model}</Chip>
-        {(outputSpeed() !== undefined || _props2.stats.totalTokens > 0) && (
+        <Chip>{props.stats.model}</Chip>
+        {(outputSpeed() !== undefined || props.stats.totalTokens > 0) && (
           <Chip
             aria-description={
               translationDictionary()["Output speed · total tokens"]
             }
             {...tooltip(() => ({
-              ...usageTip(_props2.stats, translationDictionary(), language()),
+              ...usageTip(props.stats, translationDictionary(), language()),
               side: "top",
             }))}
           >
             {outputSpeed()}
             {outputSpeed() !== undefined &&
-              _props2.stats.totalTokens > 0 &&
+              props.stats.totalTokens > 0 &&
               " · "}
-            {_props2.stats.totalTokens > 0 &&
+            {props.stats.totalTokens > 0 &&
               new Intl.NumberFormat(language(), {
                 notation: "compact",
                 maximumFractionDigits: 1,
-              }).format(_props2.stats.totalTokens)}
+              }).format(props.stats.totalTokens)}
           </Chip>
         )}
         {changedFiles().length ? (
@@ -190,38 +191,38 @@ export const ResponseFooter = function ResponseFooter(_props2: {
         ) : null}
       </div>
       <div class="response-actions">
-        <time datetime={new Date(_props2.stats.endedAt).toISOString()}>
-          {new Date(_props2.stats.endedAt).toLocaleTimeString(language())}
+        <time datetime={new Date(props.stats.endedAt).toISOString()}>
+          {new Date(props.stats.endedAt).toLocaleTimeString(language())}
         </time>
         <CopyButton
           label={translationDictionary()["Copy response"]}
-          disabled={!_props2.stats.text}
-          copy={() => navigator.clipboard.writeText(_props2.stats.text)}
+          disabled={!props.stats.text}
+          copy={() => navigator.clipboard.writeText(props.stats.text)}
           onError={showError}
         />
         <button
           type="button"
           aria-label={translationDictionary()["Branch into new chat"]}
-          disabled={!_props2.entryId || !canBranch() || !!action()}
+          disabled={!props.entryId || !canBranch() || !!action()}
           onClick={() => {
-            const sessionId = _props2.sessionId,
-              entryId = _props2.entryId;
+            const sessionId = props.sessionId,
+              entryId = props.entryId;
             if (entryId && canBranch())
               run("fork", () => forkChat(sessionId, entryId));
           }}
         >
           <Split size={14} />
         </button>
-        {_props2.canRegenerate && _props2.user && _props2.userEntryId && (
+        {props.canRegenerate && props.user && props.userEntryId && (
           <button
             type="button"
             aria-label={translationDictionary().Regenerate}
             disabled={!canBranch() || !!action()}
             onClick={() => {
-              const sessionId = _props2.sessionId,
-                user = _props2.user,
-                userEntryId = _props2.userEntryId;
-              if (_props2.canRegenerate && canBranch() && user && userEntryId)
+              const sessionId = props.sessionId,
+                user = props.user,
+                userEntryId = props.userEntryId;
+              if (props.canRegenerate && canBranch() && user && userEntryId)
                 run("regenerate", () =>
                   regenerate(sessionId, user, userEntryId),
                 );

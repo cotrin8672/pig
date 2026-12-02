@@ -1,3 +1,5 @@
+import Check from "@lucide/solid/icons/check";
+import MessageCircleQuestion from "@lucide/solid/icons/message-circle-question-mark";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { AskAnswer, AskQuestion } from "../shared/ask-user";
 import type { UIReply, UIRequest } from "../shared/extension-ui";
@@ -5,8 +7,6 @@ import type { SessionAddress } from "../shared/runtime-contract";
 import { sameAddress } from "./chat-snapshot";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Check from "@lucide/solid/icons/check";
-import MessageCircleQuestion from "@lucide/solid/icons/message-circle-question-mark";
 import { Button } from "./primitives/Button";
 import { TextField } from "./primitives/TextField";
 import { rpc } from "./rpc";
@@ -40,11 +40,11 @@ function answerOf(
  * or the comment. Absolutely placed, so it never moves the Composer or the
  * conversation.
  */
-export function AskUserPanel(_props: { address: SessionAddress }) {
+export function AskUserPanel(props: { address: SessionAddress }) {
   const request = useStore((s) =>
     s.pendingUI.find(
       (item): item is Ask =>
-        item.kind === "ask" && sameAddress(item, _props.address),
+        item.kind === "ask" && sameAddress(item, props.address),
     ),
   );
   const requests = createMemo(() => {
@@ -57,29 +57,29 @@ export function AskUserPanel(_props: { address: SessionAddress }) {
     </For>
   );
 }
-export function AskForm(_props2: { request: Ask }) {
+export function AskForm(props: { request: Ask }) {
+  const total = createMemo(() => props.request.questions.length);
   const translationDictionary = useTranslationDictionary();
   const agentToolTranslations = () => translationDictionary().agentTools;
   const [drafts, setDrafts] = createSignal<Draft[]>(
-    _props2.request.questions.map(() => empty),
+    props.request.questions.map(() => empty),
   );
   const [step, setStep] = createSignal(0);
   const [submitting, setSubmitting] = createSignal(false);
   let sent = false;
-  const total = createMemo(() => _props2.request.questions.length);
   const answersOf = (list: Draft[]) =>
-    _props2.request.questions.map((entry, i) =>
-      answerOf(entry, list[i] ?? empty, _props2.request.allowComment),
+    props.request.questions.map((entry, i) =>
+      answerOf(entry, list[i] ?? empty, props.request.allowComment),
     );
   const answers = createMemo(() => answersOf(drafts()));
-  const entry = createMemo(() => _props2.request.questions[step()]);
+  const entry = createMemo(() => props.request.questions[step()]);
   const draft = createMemo(() => drafts()[step()] ?? empty);
   const free = createMemo(
     () => entry().allowFreeform || !entry().options.length,
   );
   const complete = createMemo(() => answers().every(Boolean));
   async function reply(answer: UIReply) {
-    if (sent || !validReply(_props2.request, answer)) return;
+    if (sent || !validReply(props.request, answer)) return;
     sent = true;
     setSubmitting(true);
     try {
@@ -92,25 +92,25 @@ export function AskForm(_props2: { request: Ask }) {
   }
   const submit = (value: (AskAnswer | undefined)[]) =>
     void reply({
-      ..._props2.request,
+      ...props.request,
       kind: "ask",
       value: value as AskAnswer[],
     });
-  const cancel = () => void reply({ ..._props2.request, kind: "cancel" });
+  const cancel = () => void reply({ ...props.request, kind: "cancel" });
   createEffect(
-    createMemo(() => _props2.request, { equals: Object.is }),
-    (_current) => {
-      if (_current.expiresAt === undefined) return;
+    createMemo(() => props.request, { equals: Object.is }),
+    (request) => {
+      if (request.expiresAt === undefined) return;
       // Deadline is cancellation, as for every other extension dialog.
       const timer = setTimeout(
         () => {
           if (sent) return;
           sent = true;
           void rpc.request
-            .resolveExtensionUI({ ..._current, kind: "cancel" })
+            .resolveExtensionUI({ ...request, kind: "cancel" })
             .catch(showError);
         },
-        Math.max(0, _current.expiresAt - Date.now()),
+        Math.max(0, request.expiresAt - Date.now()),
       );
       return () => clearTimeout(timer);
     },
@@ -134,7 +134,7 @@ export function AskForm(_props2: { request: Ask }) {
       return advance(
         edit(index, (draft) => ({
           picked: [title],
-          text: _props2.request.allowComment ? draft.text : "",
+          text: props.request.allowComment ? draft.text : "",
         })),
       );
     edit(index, (draft) => ({
@@ -147,7 +147,7 @@ export function AskForm(_props2: { request: Ask }) {
   return (
     <form
       class="ask-panel"
-      aria-label={_props2.request.title}
+      aria-label={props.request.title}
       onSubmit={(event) => {
         event.preventDefault();
         if (answers()[step()]) advance(drafts());
@@ -175,8 +175,8 @@ export function AskForm(_props2: { request: Ask }) {
               )}
             </legend>
             <div class="ask-panel-body">
-              {total() > 1 && _props2.request.title && (
-                <p class="agent-context">{_props2.request.title}</p>
+              {total() > 1 && props.request.title && (
+                <p class="agent-context">{props.request.title}</p>
               )}
               {entry().context && (
                 <p class="agent-context">{entry().context}</p>
@@ -184,23 +184,23 @@ export function AskForm(_props2: { request: Ask }) {
               {entry().options.length > 0 && (
                 <ul class="agent-options">
                   <For each={entry().options} keyed={false}>
-                    {(_item, _index) => {
+                    {(item, index) => {
                       const picked = createMemo(() =>
-                        draft().picked.includes(_item().title),
+                        draft().picked.includes(item().title),
                       );
                       return (
                         <li data-picked={attributeValue(picked())}>
                           <button
                             type="button"
                             aria-pressed={attributeValue(picked())}
-                            onClick={() => pick(step(), entry(), _item().title)}
+                            onClick={() => pick(step(), entry(), item().title)}
                           >
                             <span class="agent-key" aria-hidden="true">
-                              {picked() ? <Check size={11} /> : _index + 1}
+                              {picked() ? <Check size={11} /> : index + 1}
                             </span>
-                            <strong>{_item().title}</strong>
-                            {_item().description && (
-                              <small>{_item().description}</small>
+                            <strong>{item().title}</strong>
+                            {item().description && (
+                              <small>{item().description}</small>
                             )}
                           </button>
                         </li>
@@ -215,7 +215,7 @@ export function AskForm(_props2: { request: Ask }) {
       </Show>
       {/* Text field and actions share one row. */}
       <div class="ask-panel-actions">
-        {(free() || _props2.request.allowComment) && (
+        {(free() || props.request.allowComment) && (
           <TextField
             aria-label={
               free()
@@ -233,7 +233,7 @@ export function AskForm(_props2: { request: Ask }) {
               const text = event.currentTarget.value;
               // Without comments, typing switches to a free answer.
               edit(step(), (current) => ({
-                picked: _props2.request.allowComment ? current.picked : [],
+                picked: props.request.allowComment ? current.picked : [],
                 text,
               }));
             }}

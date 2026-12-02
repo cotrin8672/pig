@@ -1,23 +1,23 @@
-import type { ChatRendererProps } from "@pig/chat-renderers";
-import { Portal } from "@solidjs/web";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  onSettled,
-  untrack,
-} from "solid-js";
-import { ChatContent } from "./ChatContent";
-import { attributeValue } from "./element-attributes";
-import { useTranslationDictionary } from "./i18n";
 import Check from "@lucide/solid/icons/check";
 import ChevronLeft from "@lucide/solid/icons/chevron-left";
 import ChevronRight from "@lucide/solid/icons/chevron-right";
 import Copy from "@lucide/solid/icons/copy";
 import Download from "@lucide/solid/icons/download";
 import X from "@lucide/solid/icons/x";
+import type { ChatRendererProps } from "@pig/chat-renderers";
+import { Portal } from "@solidjs/web";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
+import { ChatContent } from "./ChatContent";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import { rpc } from "./rpc";
 import { showError } from "./store";
 
@@ -32,25 +32,26 @@ function openImageMenu(event: MouseEvent, src: string) {
 }
 
 /** One large preview plus a vertical thumbnail rail for multiple images (PI-Desktop style). */
-export function ImageGallery(_props: ChatRendererProps<"image">["data"]) {
+export function ImageGallery(props: ChatRendererProps<"image">["data"]) {
   return (
     <ChatContent
       kind="image"
-      data={{ sources: _props.sources, alt: _props.alt }}
+      data={{ sources: props.sources, alt: props.alt }}
       builtin={BuiltinImageGallery}
     />
   );
 }
-export function BuiltinImageGallery(_props2: ChatRendererProps<"image">) {
+export function BuiltinImageGallery(props: ChatRendererProps<"image">) {
+  const alt = createMemo(() => props.data.alt);
+  const sources = createMemo(() => props.data.sources);
   const translationDictionary = useTranslationDictionary();
   const [current, setCurrent] = createSignal(0);
-  const sources = createMemo(() => _props2.data.sources);
-  const alt = createMemo(() => _props2.data.alt);
   const index = createMemo(() => imageIndex(current(), sources().length));
   const src = createMemo(() => sources()[index()]);
   return (
-    <>
-      {!src() ? null : (
+    <Show
+      when={!src()}
+      fallback={
         <span class={`image-set${sources().length > 1 ? " is-multiple" : ""}`}>
           <ImagePreview
             sources={sources()}
@@ -61,49 +62,52 @@ export function BuiltinImageGallery(_props2: ChatRendererProps<"image">) {
           {sources().length > 1 && (
             <span class="image-thumbnails">
               <For each={sources()} keyed={false}>
-                {(_item, _index) => (
+                {(item, position) => (
                   <button
                     type="button"
                     class="image-thumb"
                     aria-label={translationDictionary().imageN(
-                      _index + 1,
+                      position + 1,
                       sources().length,
                     )}
-                    aria-current={attributeValue(_index === index())}
-                    onClick={() => setCurrent(_index)}
-                    onContextMenu={(e) => openImageMenu(e, _item())}
+                    aria-current={attributeValue(position === index())}
+                    onClick={() => setCurrent(position)}
+                    onContextMenu={(e) => openImageMenu(e, item())}
                   >
-                    <img src={_item()} alt="" loading="lazy" />
+                    <img src={item()} alt="" loading="lazy" />
                   </button>
                 )}
               </For>
             </span>
           )}
         </span>
-      )}
-    </>
+      }
+    >
+      {null}
+    </Show>
   );
 }
 
 /** Shared trigger and viewer for message images and unsent attachments. */
-export function ImagePreview(_props3: {
+export function ImagePreview(props: {
   sources: string[];
   index?: number;
   alt?: string;
   onViewed?: (index: number) => void;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const [viewing, setViewing] = createSignal(false);
   let trigger: HTMLButtonElement | null = null;
   let disposed = false,
     focusFrame: number | undefined;
   const index = createMemo(() =>
-    imageIndex(_props3.index ?? 0, _props3.sources.length),
+    imageIndex(props.index ?? 0, props.sources.length),
   );
-  const src = createMemo(() => _props3.sources[index()]);
+  const src = createMemo(() => props.sources[index()]);
   const available = createMemo(() => !!src());
-  createEffect(available, (next) => {
-    if (!next) setViewing(false);
+  // The viewer closes whenever the image appears or disappears.
+  const [viewing, setViewing] = createSignal(() => {
+    available();
+    return false;
   });
   onCleanup(() => {
     disposed = true;
@@ -115,16 +119,17 @@ export function ImagePreview(_props3: {
     setViewing(true);
   }
   return (
-    <>
-      {!src() ? null : (
+    <Show
+      when={!src()}
+      fallback={
         <>
           <button
             type="button"
             class="image-preview"
             ref={(_element) => (trigger = _element)}
             aria-label={
-              _props3.alt
-                ? `${translationDictionary()["Open image"]}: ${_props3.alt}`
+              props.alt
+                ? `${translationDictionary()["Open image"]}: ${props.alt}`
                 : translationDictionary()["Open image"]
             }
             onClick={open}
@@ -135,20 +140,20 @@ export function ImagePreview(_props3: {
           >
             <img
               src={src()}
-              alt={_props3.alt ?? translationDictionary().Image}
+              alt={props.alt ?? translationDictionary().Image}
               loading="lazy"
             />
           </button>
           {viewing() && (
             <Portal mount={document.body}>
               <ImageViewer
-                sources={_props3.sources}
+                sources={props.sources}
                 start={index()}
-                alt={_props3.alt}
+                alt={props.alt}
                 onClose={(last) => {
                   if (disposed) return;
                   const target = trigger;
-                  _props3.onViewed?.(last);
+                  props.onViewed?.(last);
                   if (disposed) return;
                   setViewing(false);
                   if (focusFrame !== undefined)
@@ -168,11 +173,13 @@ export function ImagePreview(_props3: {
             </Portal>
           )}
         </>
-      )}
-    </>
+      }
+    >
+      {null}
+    </Show>
   );
 }
-export function ImageViewer(_props4: {
+export function ImageViewer(props: {
   sources: string[];
   start: number;
   alt?: string;
@@ -187,24 +194,24 @@ export function ImageViewer(_props4: {
     disposed = true;
     copyRequest++;
   });
-  const [current, setIndex] = createSignal(untrack(() => _props4.start));
-  const [actualSize, setActualSize] = createSignal(false);
-  const [copied, setCopied] = createSignal<string>();
-  const count = createMemo(() => _props4.sources.length);
+  const count = createMemo(() => props.sources.length);
+  // A changed image count clamps the position the viewer keeps.
+  const [current, setIndex] = createSignal<number>((previous) =>
+    imageIndex(previous ?? untrack(() => props.start), count()),
+  );
   const index = createMemo(() => imageIndex(current(), count()));
-  const src = createMemo(() => _props4.sources[index()]);
+  const src = createMemo(() => props.sources[index()]);
+  const [actualSize, setActualSize] = createSignal(() => {
+    src();
+    return false;
+  });
+  const [copied, setCopied] = createSignal<string>();
   const multiple = createMemo(() => count() > 1);
   const caption = createMemo(() =>
     multiple()
       ? translationDictionary().imageN(index() + 1, count())
       : translationDictionary().Image,
   );
-  createEffect(count, (length) => {
-    setIndex((value) => imageIndex(value, length));
-  });
-  createEffect(src, () => {
-    setActualSize(false);
-  });
   onSettled(() => {
     const node = dialog;
     if (!node) return;
@@ -219,7 +226,7 @@ export function ImageViewer(_props4: {
     copyRequest++;
     const last = index();
     if (dialog?.open) dialog.close();
-    _props4.onClose(last);
+    props.onClose(last);
   }
   function go(step: number) {
     const length = count();
@@ -292,22 +299,22 @@ export function ImageViewer(_props4: {
       <div class="image-viewer-body">
         {multiple() && (
           <div class="image-viewer-thumbs">
-            <For each={_props4.sources} keyed={false}>
-              {(_item2, _index2) => (
+            <For each={props.sources} keyed={false}>
+              {(item, position) => (
                 <button
                   type="button"
                   class="image-thumb"
                   aria-label={translationDictionary().imageN(
-                    _index2 + 1,
-                    _props4.sources.length,
+                    position + 1,
+                    props.sources.length,
                   )}
-                  aria-current={attributeValue(_index2 === index())}
+                  aria-current={attributeValue(position === index())}
                   onClick={() => {
-                    setIndex(_index2);
+                    setIndex(position);
                     setActualSize(false);
                   }}
                 >
-                  <img src={_item2()} alt="" />
+                  <img src={item()} alt="" />
                 </button>
               )}
             </For>
@@ -326,10 +333,7 @@ export function ImageViewer(_props4: {
               if (source) openImageMenu(e, source);
             }}
           >
-            <img
-              src={src()}
-              alt={_props4.alt ?? translationDictionary().Image}
-            />
+            <img src={src()} alt={props.alt ?? translationDictionary().Image} />
           </button>
         </div>
       </div>
@@ -343,7 +347,7 @@ export function ImageViewer(_props4: {
             <ChevronLeft size={18} />
           </button>
           <output>
-            {index() + 1} / {_props4.sources.length}
+            {index() + 1} / {props.sources.length}
           </output>
           <button
             type="button"

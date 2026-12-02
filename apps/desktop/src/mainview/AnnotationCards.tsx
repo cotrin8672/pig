@@ -1,18 +1,18 @@
-import { createMemo, createSignal, For } from "solid-js";
+import Quote from "@lucide/solid/icons/quote";
+import X from "@lucide/solid/icons/x";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { DraftAnnotation } from "../shared/annotations";
 import { useAnnotationHighlight } from "./annotation-highlights";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Quote from "@lucide/solid/icons/quote";
-import X from "@lucide/solid/icons/x";
 import { clipTooltipText, useTooltip } from "./Tooltip";
 
 type Card = Omit<DraftAnnotation, "id">;
-function DraftChip(_props: DraftAnnotation & { onRemove(id: string): void }) {
+function DraftChip(props: DraftAnnotation & { onRemove(id: string): void }) {
   const translationDictionary = useTranslationDictionary();
-  const ref = useAnnotationHighlight(() => _props.id);
+  const ref = useAnnotationHighlight(() => props.id);
   const tip = useTooltip();
-  const summary = createMemo(() => clipTooltipText(_props.quote, 48));
+  const summary = createMemo(() => clipTooltipText(props.quote, 48));
   return (
     <li
       class="composer-annotation"
@@ -22,9 +22,9 @@ function DraftChip(_props: DraftAnnotation & { onRemove(id: string): void }) {
       {...tip(() => ({
         tier: "detail",
         side: "top",
-        label: clipTooltipText(_props.quote, 400),
-        description: _props.comment
-          ? clipTooltipText(_props.comment, 300)
+        label: clipTooltipText(props.quote, 400),
+        description: props.comment
+          ? clipTooltipText(props.comment, 300)
           : undefined,
       }))}
     >
@@ -34,7 +34,7 @@ function DraftChip(_props: DraftAnnotation & { onRemove(id: string): void }) {
         type="button"
         class="annotation-remove"
         aria-label={`${translationDictionary()["Remove comment"]}: ${summary()}`}
-        onClick={() => _props.onRemove(_props.id)}
+        onClick={() => props.onRemove(props.id)}
       >
         <X size={14} />
       </button>
@@ -43,7 +43,7 @@ function DraftChip(_props: DraftAnnotation & { onRemove(id: string): void }) {
 }
 
 /** A sent annotation: the quoted passage and its comment, clamped until clicked. */
-export function AnnotationCard(_props2: Card) {
+export function AnnotationCard(props: Card) {
   const [open, setOpen] = createSignal(false);
   return (
     <li class="annotation-card">
@@ -53,27 +53,30 @@ export function AnnotationCard(_props2: Card) {
         data-open={attributeValue(open() || undefined)}
         onClick={() => setOpen(!open())}
       >
-        <blockquote>{_props2.quote}</blockquote>
-        {_props2.comment && <p>{_props2.comment}</p>}
+        <blockquote>{props.quote}</blockquote>
+        {props.comment && <p>{props.comment}</p>}
       </button>
     </li>
   );
 }
 
 /** Unsent quotes above the editor, each removable before sending. */
-export function AnnotationDrafts(_props3: {
+export function AnnotationDrafts(props: {
   annotations: DraftAnnotation[];
   onRemove(id: string): void;
 }) {
   return (
-    <>
-      {!_props3.annotations.length ? null : (
+    <Show
+      when={!props.annotations.length}
+      fallback={
         <ul class="composer-annotations">
-          <For each={_props3.annotations} keyed={(annotation) => annotation.id}>
-            {(_item) => <DraftChip {..._item()} onRemove={_props3.onRemove} />}
+          <For each={props.annotations} keyed={(annotation) => annotation.id}>
+            {(item) => <DraftChip {...item()} onRemove={props.onRemove} />}
           </For>
         </ul>
-      )}
-    </>
+      }
+    >
+      {null}
+    </Show>
   );
 }

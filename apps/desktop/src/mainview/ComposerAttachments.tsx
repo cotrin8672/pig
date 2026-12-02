@@ -1,13 +1,13 @@
+import X from "@lucide/solid/icons/x";
 import { createMemo, For } from "solid-js";
 import type { DraftContent } from "../shared/runtime-contract";
 import { attachmentReads } from "./composer-attachments";
 import { ImagePreview } from "./ImageGallery";
 import { useTranslationDictionary } from "./i18n";
-import X from "@lucide/solid/icons/x";
 import { FileIcon } from "./primitives/FileIcon";
 import { Spinner } from "./primitives/Spinner";
 export function ComposerAttachments(
-  _props: Pick<DraftContent, "images" | "files"> & {
+  props: Pick<DraftContent, "images" | "files"> & {
     loads: ReturnType<typeof attachmentReads.read>;
     onRemoveImage: (id: string) => void;
     onRemoveFile: (id: string) => void;
@@ -15,7 +15,7 @@ export function ComposerAttachments(
 ) {
   const translationDictionary = useTranslationDictionary();
   const sources = createMemo(() =>
-    _props.images.map(
+    props.images.map(
       ({ image }) => `data:${image.mimeType};base64,${image.data}`,
     ),
   );
@@ -31,21 +31,21 @@ export function ComposerAttachments(
   );
   return (
     <>
-      <For each={_props.images} keyed={({ id }) => id}>
-        {(_item, _index) => {
+      <For each={props.images} keyed={({ id }) => id}>
+        {(item, index) => {
           const name = createMemo(() =>
-            translationDictionary().imageN(_index() + 1, _props.images.length),
+            translationDictionary().imageN(index() + 1, props.images.length),
           );
           return (
             <div class="composer-attachment">
-              <ImagePreview sources={sources()} index={_index()} alt={name()} />
-              {removeButton(name, () => _props.onRemoveImage(_item().id))}
+              <ImagePreview sources={sources()} index={index()} alt={name()} />
+              {removeButton(name, () => props.onRemoveImage(item().id))}
             </div>
           );
         }}
       </For>
 
-      <For each={_props.files} keyed={(file) => file.id}>
+      <For each={props.files} keyed={(file) => file.id}>
         {(file) => (
           <div
             class="composer-attachment file"
@@ -56,28 +56,28 @@ export function ComposerAttachments(
             <span>{file().name}</span>
             {removeButton(
               () => file().name,
-              () => _props.onRemoveFile(file().id),
+              () => props.onRemoveFile(file().id),
             )}
           </div>
         )}
       </For>
 
       <For
-        each={_props.loads.filter((load) => load.preview)}
+        each={props.loads.filter((load) => load.preview)}
         keyed={({ id }) => id}
       >
-        {(_item2) => (
+        {(item) => (
           <div
-            class={`composer-attachment pending ${_item2().kind === "file" ? "file" : ""}`}
+            class={`composer-attachment pending ${item().kind === "file" ? "file" : ""}`}
             data-ui-surface="card"
-            aria-description={_item2().name}
+            aria-description={item().name}
             aria-busy="true"
           >
             <Spinner size={22} />
-            <span>{_item2().name}</span>
+            <span>{item().name}</span>
             {removeButton(
-              () => _item2().name,
-              () => attachmentReads.cancel(_item2().id),
+              () => item().name,
+              () => attachmentReads.cancel(item().id),
             )}
           </div>
         )}

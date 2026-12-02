@@ -1,4 +1,9 @@
 /** @jsxImportSource @solidjs/web */
+
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import SquarePen from "@lucide/solid/icons/square-pen";
+import X from "@lucide/solid/icons/x";
 import {
   createMemo,
   createSignal,
@@ -9,10 +14,6 @@ import {
 } from "solid-js";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
 import { attributeValue } from "../../mainview/element-attributes";
-import ArrowUp from "@lucide/solid/icons/arrow-up";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import SquarePen from "@lucide/solid/icons/square-pen";
-import X from "@lucide/solid/icons/x";
 import {
   PaneDragGrip,
   PaneDropOverlay,

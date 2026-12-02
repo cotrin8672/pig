@@ -1,9 +1,9 @@
 /** @jsxImportSource @solidjs/web */
 
+import Pin from "@lucide/solid/icons/pin";
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
-import Pin from "@lucide/solid/icons/pin";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
 import { ChatListRow } from "../../mainview/patterns/ChatListRow";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";

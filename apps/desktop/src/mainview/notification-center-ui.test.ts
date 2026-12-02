@@ -39,6 +39,29 @@ const domHelpers = `
         .map(a=>[a.name,a.value]).sort(),
       el.children.length?[...el.children].map(dom):el.textContent];
     const stateOf=el=>el&&[el.localName,el.className,el.id,el.getAttribute('aria-label'),el.textContent];
+    // Lucide icons moved to the official package (new geometry, classes and keys accepted):
+    // compare each icon's presence and its <svg> paint, not its inner shapes.
+    const lucide=n=>n[0]==='svg'&&n[2].some(([k,v])=>k==='class'&&/(^| )lucide( |$)/.test(v));
+    const iconFree=n=>!Array.isArray(n)||typeof n[0]!=='string'?n:lucide(n)?['lucide-icon']:[n[0],n[1],n[2],Array.isArray(n[3])?n[3].map(iconFree):n[3]];
+    const iconShapes=node=>{
+      const inside=[];
+      const walk=(n,inSvg,inIcon)=>{
+        if(!Array.isArray(n)||typeof n[0]!=='string')return;
+        const svg=inSvg||n[0]==='svg';
+        if(svg)inside.push(inIcon);
+        if(Array.isArray(n[3]))for(const c of n[3])walk(c,svg,inIcon||lucide(n));
+      };
+      walk(node,false,false);
+      return inside;
+    };
+    const comparable=state=>{
+      const shapes=state.center&&iconShapes(state.center);
+      return {...state,
+        ...(state.center&&{center:iconFree(state.center)}),
+        ...(state.tip&&{tip:iconFree(state.tip)}),
+        ...(state.toasts&&{toasts:iconFree(state.toasts)}),
+        ...(state.paint&&{paint:state.paint.filter((_paint,i)=>!shapes[i])})};
+    };
     const resolveAria=(el,name)=>document.getElementById(el.getAttribute(name));
 `;
 
@@ -213,8 +236,9 @@ test
         check(JSON.stringify(state)===JSON.stringify(readState()),name+': state changed while capturing');
         {
           const golden=frames.get(name);
-          for(const [part,value] of Object.entries(state)){
-            const expected=JSON.stringify(golden.state[part]),actual=JSON.stringify(value);
+          const goldenState=comparable(golden.state);
+          for(const [part,value] of Object.entries(comparable(state))){
+            const expected=JSON.stringify(goldenState[part]),actual=JSON.stringify(value);
             if(actual===expected)continue;
             let i=0;
             while(i<expected.length&&expected[i]===actual[i])i++;
@@ -412,8 +436,8 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       }));
       {
         check(expectedFrames.has(name),name+': missing independent reference checkpoint');
-        check(JSON.stringify(state)===JSON.stringify(expectedFrames.get(name)),
-          name+': independently built notification state differs: '+JSON.stringify({expected:expectedFrames.get(name),actual:state}));
+        check(JSON.stringify(comparable(state))===JSON.stringify(comparable(expectedFrames.get(name))),
+          name+': independently built notification state differs: '+JSON.stringify({expected:comparable(expectedFrames.get(name)),actual:comparable(state)}));
       }
       raceFrames.set(name,state);
     };

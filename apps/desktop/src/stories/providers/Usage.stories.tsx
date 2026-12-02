@@ -58,14 +58,14 @@ export const Overview = () => {
 export const Dock = {
   name: "Dock / all providers",
   ...displayArg,
-  render: (_props: Args) => {
+  render: (props: Args) => {
     return (
       <div
         style={{
           width: `${240}px`,
         }}
       >
-        <UsageDock display={_props.display} />
+        <UsageDock display={props.display} />
       </div>
     );
   },
@@ -101,17 +101,17 @@ const ideas: {
 export const CompactIdeas = {
   name: "Ideas / time in the bar",
   ...displayArg,
-  render: (_props2: Args) => {
+  render: (props: Args) => {
     return (
       <div class="ud-ideas">
         <For each={ideas} keyed={(idea) => idea.variant}>
-          {(_item) => (
+          {(item) => (
             <figure>
               <figcaption>
-                <strong>{_item().title}</strong>
-                <span>{_item().note}</span>
+                <strong>{item().title}</strong>
+                <span>{item().note}</span>
               </figcaption>
-              <UsageDock display={_props2.display} variant={_item().variant} />
+              <UsageDock display={props.display} variant={item().variant} />
             </figure>
           )}
         </For>
@@ -124,7 +124,7 @@ export const CompactIdeas = {
 export const RingSizes = {
   name: "Ideas / ring sizes",
   ...displayArg,
-  render: (_props3: Args) => {
+  render: (props: Args) => {
     return (
       <div class="ud-ideas">
         <For
@@ -148,16 +148,16 @@ export const RingSizes = {
           ]}
           keyed={({ size, note }) => size}
         >
-          {(_item2) => (
+          {(item) => (
             <figure>
               <figcaption>
-                <strong>{_item2().size}px</strong>
-                <span>{_item2().note}</span>
+                <strong>{item().size}px</strong>
+                <span>{item().note}</span>
               </figcaption>
               <UsageDock
-                display={_props3.display}
+                display={props.display}
                 variant="ring"
-                ringSize={_item2().size}
+                ringSize={item().size}
               />
             </figure>
           )}
@@ -169,14 +169,14 @@ export const RingSizes = {
 export const DockCollapsed = {
   name: "Dock / collapsed",
   ...displayArg,
-  render: (_props4: Args) => {
+  render: (props: Args) => {
     return (
       <div
         style={{
           width: `${240}px`,
         }}
       >
-        <UsageDock collapsed display={_props4.display} />
+        <UsageDock collapsed display={props.display} />
       </div>
     );
   },
@@ -202,17 +202,17 @@ export const Setting = {
 export const Sidebar = {
   name: "Sidebar",
   ...displayArg,
-  render: (_props5: Args) => {
-    return <SidebarWithDock display={_props5.display} />;
+  render: (props: Args) => {
+    return <SidebarWithDock display={props.display} />;
   },
 };
 export const Page = {
   name: "Detail page",
   ...displayArg,
-  render: (_props6: Args) => {
+  render: (props: Args) => {
     return (
       <div class="usage-root">
-        <UsagePage display={_props6.display} />
+        <UsagePage display={props.display} />
       </div>
     );
   },

@@ -1,3 +1,7 @@
+import Bot from "@lucide/solid/icons/bot";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronUp from "@lucide/solid/icons/chevron-up";
+import Puzzle from "@lucide/solid/icons/puzzle";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -11,15 +15,11 @@ import type { TranscriptRecord } from "../shared/transcript";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { inboundMessage } from "./inbound-message";
-import Bot from "@lucide/solid/icons/bot";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import ChevronUp from "@lucide/solid/icons/chevron-up";
-import Puzzle from "@lucide/solid/icons/puzzle";
 import { MessageBubble } from "./patterns/MessageBubble";
 import "./sender-bubble.css";
 
 /** The label riding on top of a bubble the user did not type. */
-export function SenderHead(_props: {
+export function SenderHead(props: {
   icon: JSX.Element;
   label?: string;
   name: string;
@@ -29,18 +29,18 @@ export function SenderHead(_props: {
   return (
     <span
       class="sender-head"
-      data-failed={attributeValue(_props.failed || undefined)}
+      data-failed={attributeValue(props.failed || undefined)}
     >
-      {_props.icon}
-      {_props.label && <span>{_props.label}</span>}
-      <strong>{_props.name}</strong>
-      {_props.detail && <span class="sender-detail">{_props.detail}</span>}
+      {props.icon}
+      {props.label && <span>{props.label}</span>}
+      <strong>{props.name}</strong>
+      {props.detail && <span class="sender-detail">{props.detail}</span>}
     </span>
   );
 }
 
 /** An extension message to the agent: drawn as someone else's message, not as a tool card. */
-export function InboundMessage(_props2: {
+export function InboundMessage(props: {
   record: TranscriptRecord;
   images?: JSX.Element;
 }) {
@@ -48,7 +48,7 @@ export function InboundMessage(_props2: {
   const agentToolTranslations = () => translationDictionary().agentTools;
   const [open, setOpen] = createSignal(false);
   const [long, setLong] = createSignal(false);
-  const inbound = createMemo(() => inboundMessage(_props2.record));
+  const inbound = createMemo(() => inboundMessage(props.record));
   return (
     <Show when={inbound()}>
       {(message) => {
@@ -92,10 +92,10 @@ export function InboundMessage(_props2: {
           />
         );
         return (
-          <div class="response-turn" data-record-id={_props2.record.id}>
+          <div class="response-turn" data-record-id={props.record.id}>
             <article class="message user">
               <div class="user-turn">
-                {_props2.images}
+                {props.images}
                 <MessageBubble sender={head}>
                   <Show when={!!message().text}>
                     {(_text) => {

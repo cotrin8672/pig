@@ -15,7 +15,7 @@ function mcpResult(value: unknown) {
     ...(isError === true && { isError }),
   };
 }
-export function InteractiveWidgetFrame(_props: {
+export function InteractiveWidgetFrame(props: {
   html: string;
   label: string;
   onHeight: (height: number) => void;
@@ -24,14 +24,14 @@ export function InteractiveWidgetFrame(_props: {
 }) {
   let frame: HTMLIFrameElement | null = null;
   createEffect(
-    createMemo(() => _props.html),
+    createMemo(() => props.html),
     (html) => {
       const element = frame;
       if (!element || !html) return;
       let phase: "shell" | "document" | "initialize" | "ready" = "shell";
       const send = (message: object) =>
         element.contentWindow?.postMessage(message, "*");
-      const unavailable = setTimeout(() => _props.onUnavailable(), 2500);
+      const unavailable = setTimeout(() => props.onUnavailable(), 2500);
       const receive = (event: MessageEvent) => {
         if (
           event.source !== element.contentWindow ||
@@ -53,9 +53,9 @@ export function InteractiveWidgetFrame(_props: {
           typeof message.height === "number" &&
           Number.isFinite(message.height)
         ) {
-          _props.onHeight(Math.min(message.height, 20_000));
+          props.onHeight(Math.min(message.height, 20_000));
         }
-        const data = _props.mcp;
+        const data = props.mcp;
         if (!data || message.jsonrpc !== "2.0") return;
         const { id, method } = message;
         const request =
@@ -124,7 +124,7 @@ export function InteractiveWidgetFrame(_props: {
     // biome-ignore lint/a11y/useIframeTitle: Named via aria-label; native title tooltips are banned (lint:ui).
     <iframe
       ref={(_element) => (frame = _element)}
-      aria-label={_props.label}
+      aria-label={props.label}
       sandbox="allow-scripts"
     />
   );

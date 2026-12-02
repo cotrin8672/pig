@@ -1,5 +1,9 @@
 /** @jsxImportSource @solidjs/web */
 
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import ExternalLink from "@lucide/solid/icons/external-link";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Ticket from "@lucide/solid/icons/ticket";
 import {
   type Accessor,
   createContext,
@@ -13,10 +17,6 @@ import {
   useContext,
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
-import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
-import ExternalLink from "@lucide/solid/icons/external-link";
-import RefreshCw from "@lucide/solid/icons/refresh-cw";
-import Ticket from "@lucide/solid/icons/ticket";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import {
   byUrgency,

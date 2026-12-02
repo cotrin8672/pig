@@ -1,3 +1,4 @@
+import Split from "@lucide/solid/icons/split";
 import {
   createEffect,
   createMemo,
@@ -10,7 +11,6 @@ import { shallow } from "zustand/vanilla/shallow";
 import type { TranscriptRecord } from "../shared/transcript";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Split from "@lucide/solid/icons/split";
 import { forkChat } from "./rpc";
 import { showError, useStore } from "./store";
 import { collectTurns, type Turn } from "./turn-rail-model";
@@ -59,7 +59,7 @@ function swell(ticks: Element | null, y?: number) {
  * click jumps there (the search palette's `jump`), and the card's branch
  * button resumes a new chat right after that turn's response.
  */
-export function TurnRail(_props: {
+export function TurnRail(props: {
   sessionId: string;
   records: readonly TranscriptRecord[];
   thread: {
@@ -67,7 +67,7 @@ export function TurnRail(_props: {
   };
 }) {
   const translationDictionary = useTranslationDictionary();
-  const turns = createMemo(() => collectTurns(_props.records));
+  const turns = createMemo(() => collectTurns(props.records));
   const hasRail = createMemo(() => turns().length >= 2);
   const [branching, setBranching] = createSignal(false);
   const [active, setActive] = createSignal(0);
@@ -136,7 +136,7 @@ export function TurnRail(_props: {
     if (tick instanceof HTMLElement) openTick(tick, y);
   };
   createEffect(
-    createMemo(() => [_props.thread, tickElement()] as const, {
+    createMemo(() => [props.thread, tickElement()] as const, {
       equals: shallow,
     }),
     ([thread, ticks]) => {
@@ -187,9 +187,7 @@ export function TurnRail(_props: {
     },
   );
   createEffect(
-    createMemo(() => [previewVisible(), tickElement()] as const, {
-      equals: shallow,
-    }),
+    () => [previewVisible(), tickElement()] as const,
     ([visible, ticks]) => {
       if (!visible || !ticks) return;
       // Pointer and wheel share the retention zone without capturing text clicks.
@@ -269,9 +267,7 @@ export function TurnRail(_props: {
   );
 
   createEffect(
-    createMemo(() => [turns(), tickElement()] as const, {
-      equals: shallow,
-    }),
+    () => [turns(), tickElement()] as const,
     ([, element]) => {
       if (!element) return;
       if (previewTick && !element.contains(previewTick)) close();
@@ -284,9 +280,7 @@ export function TurnRail(_props: {
   );
   // While idle, keep the reading position inside the window.
   createEffect(
-    createMemo(() => [active(), tickElement(), selecting()] as const, {
-      equals: shallow,
-    }),
+    () => [active(), tickElement(), selecting()] as const,
     ([index, ticks, blocked]) => {
       const tick = ticks?.children[index];
       if (
@@ -305,7 +299,7 @@ export function TurnRail(_props: {
 
   // shortcut: only rendered rows can mark the reading position; use virtual item offsets if unmounted turns need to be marked.
   createEffect(
-    createMemo(() => [_props.thread, turns(), tickElement()] as const, {
+    createMemo(() => [props.thread, turns(), tickElement()] as const, {
       equals: shallow,
     }),
     ([thread, entries, ticks]) => {
@@ -358,7 +352,7 @@ export function TurnRail(_props: {
           if (turn.entryId)
             useStore.setState({
               jump: {
-                sessionId: _props.sessionId,
+                sessionId: props.sessionId,
                 entryId: turn.entryId,
                 nonce: Date.now(),
               },
@@ -367,7 +361,7 @@ export function TurnRail(_props: {
         const branch = (entryId: string) => {
           if (branching()) return;
           setBranching(true);
-          void forkChat(_props.sessionId, entryId)
+          void forkChat(props.sessionId, entryId)
             .catch(showError)
             .finally(() => setBranching(false));
         };
@@ -404,7 +398,7 @@ export function TurnRail(_props: {
               onScroll={follow}
             >
               <For each={turns()} keyed={(turn) => turn.id}>
-                {(_item, _index) => {
+                {(item, index) => {
                   const focus = (event: { currentTarget: HTMLElement }) => {
                     if (selecting()) return;
                     const tick = event.currentTarget;
@@ -415,21 +409,19 @@ export function TurnRail(_props: {
                     <button
                       type="button"
                       class="turn-rail-tick"
-                      data-index={_index()}
+                      data-index={index()}
                       style={{
-                        "--i": _index(),
+                        "--i": index(),
                       }}
                       data-active={attributeValue(
-                        _index() === active() || undefined,
+                        index() === active() || undefined,
                       )}
                       aria-current={
-                        _index() === active() ? "location" : undefined
+                        index() === active() ? "location" : undefined
                       }
-                      aria-label={
-                        _item().title || translationDictionary().Image
-                      }
+                      aria-label={item().title || translationDictionary().Image}
                       onFocus={focus}
-                      onClick={() => jump(_item())}
+                      onClick={() => jump(item())}
                     />
                   );
                 }}

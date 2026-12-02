@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { shallow } from "zustand/vanilla/shallow";
 import { SegmentedControl } from "../../mainview/primitives/SegmentedControl";
 import { installPreview, previewDefaults } from "../current-ui/fixtures";
 import { DesktopPreview, PreviewTheme } from "../current-ui/Previews";
@@ -18,7 +17,7 @@ function DesktopMotion() {
     createSignal<(typeof profiles)[number]["value"]>("glide");
   const [stage, setStage] = createSignal<HTMLDivElement | null>(null);
   createEffect(
-    createMemo(() => [profile(), stage()] as const, { equals: shallow }),
+    () => [profile(), stage()] as const,
     ([selectedProfile, element]) => {
       if (selectedProfile !== "current" && element)
         return previewExits(element);

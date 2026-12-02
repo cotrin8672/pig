@@ -68,13 +68,13 @@ const many: Resources = [
     path: "C:\\Users\\gummy\\.pi\\agent\\AGENTS.md",
   },
 ];
-function Dialog(_props: { resources: Resources }) {
+function Dialog(props: { resources: Resources }) {
   const [remember, setRemember] = createSignal(true);
   return (
     <div class="sdk-request trust-request" role="dialog">
       <ProjectTrustPrompt
         cwd={cwd}
-        resources={_props.resources}
+        resources={props.resources}
         remember={remember()}
         onRemember={setRemember}
         submitting={false}

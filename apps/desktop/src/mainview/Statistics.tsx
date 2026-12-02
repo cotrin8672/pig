@@ -23,7 +23,7 @@ export function Statistics() {
         equals: shallow,
       },
     ),
-    ([_current, , failureMessage]) => {
+    ([currentPeriod, , failureMessage]) => {
       let disposed = false;
       let running = false;
       let timer: ReturnType<typeof setTimeout>;
@@ -40,7 +40,7 @@ export function Statistics() {
         });
         try {
           const next = await rpc.request.statistics({
-            period: _current,
+            period: currentPeriod,
             requestId,
           });
           if (!disposed) {

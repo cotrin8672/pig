@@ -1,3 +1,10 @@
+import Import from "@lucide/solid/icons/import";
+import Info from "@lucide/solid/icons/info";
+import Keyboard from "@lucide/solid/icons/keyboard";
+import Palette from "@lucide/solid/icons/palette";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import X from "@lucide/solid/icons/x";
 import { Dynamic } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
@@ -17,13 +24,6 @@ import { DefaultModelSettings } from "./DefaultModelSettings";
 import { attributeValue } from "./element-attributes";
 import { FontSettings } from "./FontSettings";
 import { useTranslationDictionary } from "./i18n";
-import Import from "@lucide/solid/icons/import";
-import Info from "@lucide/solid/icons/info";
-import Keyboard from "@lucide/solid/icons/keyboard";
-import Palette from "@lucide/solid/icons/palette";
-import RotateCcw from "@lucide/solid/icons/rotate-ccw";
-import Settings2 from "@lucide/solid/icons/settings-2";
-import X from "@lucide/solid/icons/x";
 import { PiDataSettings } from "./PiDataSettings";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";
@@ -85,22 +85,21 @@ export function Settings() {
       <div class="settings-layout">
         <nav class="settings-nav" aria-label={translationDictionary().Settings}>
           <For each={categories()} keyed={({ id }) => id}>
-            {(_item, _index) => (
+            {(item, index) => (
               <button
-                id={`settings-category-${_item().id}`}
+                id={`settings-category-${item().id}`}
                 type="button"
-                aria-current={category() === _item().id ? "page" : undefined}
+                aria-current={category() === item().id ? "page" : undefined}
                 aria-controls="settings-content"
-                tabindex={category() === _item().id ? 0 : -1}
-                onClick={() => setCategory(_item().id)}
+                tabindex={category() === item().id ? 0 : -1}
+                onClick={() => setCategory(item().id)}
                 onKeyDown={(event) => {
-                  let next = _index();
+                  let next = index();
                   if (["ArrowDown", "ArrowRight"].includes(event.key))
-                    next = (_index() + 1) % categories().length;
+                    next = (index() + 1) % categories().length;
                   else if (["ArrowUp", "ArrowLeft"].includes(event.key))
                     next =
-                      (_index() + categories().length - 1) %
-                      categories().length;
+                      (index() + categories().length - 1) % categories().length;
                   else if (event.key === "Home") next = 0;
                   else if (event.key === "End") next = categories().length - 1;
                   else return;
@@ -114,12 +113,8 @@ export function Settings() {
                     ?.focus();
                 }}
               >
-                <Dynamic
-                  component={_item().icon}
-                  size={16}
-                  aria-hidden="true"
-                />
-                {_item().label}
+                <Dynamic component={item().icon} size={16} aria-hidden="true" />
+                {item().label}
               </button>
             )}
           </For>
@@ -325,30 +320,27 @@ function KeyboardSettings() {
       />
       <SettingsCard>
         <For each={filtered()}>
-          {(_item2) => (
-            <SettingsRow
-              setting={`shortcut-${_item2}`}
-              label={labels()[_item2]}
-            >
+          {(item) => (
+            <SettingsRow setting={`shortcut-${item}`} label={labels()[item]}>
               <div class="settings-binding">
                 <div class="settings-binding-controls">
                   <button
                     type="button"
                     class="settings-recorder"
-                    data-recording={attributeValue(capture() === _item2)}
-                    aria-label={`${labels()[_item2]}: ${capture() === _item2 ? translationDictionary()["Press keys…"] : (bindings()[_item2] ?? translationDictionary().Unbound)}`}
+                    data-recording={attributeValue(capture() === item)}
+                    aria-label={`${labels()[item]}: ${capture() === item ? translationDictionary()["Press keys…"] : (bindings()[item] ?? translationDictionary().Unbound)}`}
                     aria-describedby={
-                      conflict()?.action === _item2
-                        ? `conflict-${_item2}`
+                      conflict()?.action === item
+                        ? `conflict-${item}`
                         : undefined
                     }
                     onClick={() => {
-                      setCapture(_item2);
+                      setCapture(item);
                       setConflict(undefined);
                     }}
                     onBlur={() => setCapture(undefined)}
                     onKeyDown={(event) => {
-                      if (capture() !== _item2) return;
+                      if (capture() !== item) return;
                       event.preventDefault();
                       event.stopPropagation();
                       if (event.key === "Escape") {
@@ -363,14 +355,14 @@ function KeyboardSettings() {
                       )
                         return;
                       const combo = comboFromEvent(event);
-                      if (combo) bind(_item2, combo);
+                      if (combo) bind(item, combo);
                     }}
                   >
-                    {capture() === _item2 ? (
+                    {capture() === item ? (
                       translationDictionary()["Press keys…"]
                     ) : (
                       <Show
-                        when={bindings()[_item2]}
+                        when={bindings()[item]}
                         fallback={
                           <span class="settings-unbound">
                             {translationDictionary().Unbound}
@@ -398,24 +390,24 @@ function KeyboardSettings() {
                     )}
                   </button>
                   <IconButton
-                    aria-label={`${labels()[_item2]}: ${translationDictionary().Reset}`}
-                    disabled={!Object.hasOwn(settings().keybindings, _item2)}
-                    onClick={() => bind(_item2, undefined)}
+                    aria-label={`${labels()[item]}: ${translationDictionary().Reset}`}
+                    disabled={!Object.hasOwn(settings().keybindings, item)}
+                    onClick={() => bind(item, undefined)}
                   >
                     <RotateCcw size={14} aria-hidden="true" />
                   </IconButton>
                   <IconButton
-                    aria-label={`${labels()[_item2]}: ${translationDictionary().Clear}`}
-                    disabled={!bindings()[_item2]}
-                    onClick={() => bind(_item2, null)}
+                    aria-label={`${labels()[item]}: ${translationDictionary().Clear}`}
+                    disabled={!bindings()[item]}
+                    onClick={() => bind(item, null)}
                   >
                     <X size={14} aria-hidden="true" />
                   </IconButton>
                 </div>
-                <Show when={conflict()?.action === _item2 && conflict()}>
+                <Show when={conflict()?.action === item && conflict()}>
                   {(current) => (
                     <small
-                      id={`conflict-${_item2}`}
+                      id={`conflict-${item}`}
                       class="settings-conflict"
                       role="status"
                     >

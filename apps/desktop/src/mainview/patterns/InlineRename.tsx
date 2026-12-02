@@ -3,7 +3,7 @@ import { TextField } from "../primitives/TextField";
 import "./inline-rename.css";
 
 /** Edits a title in place: Enter or leaving the field commits, Escape restores. */
-export function InlineRename(_props: {
+export function InlineRename(props: {
   value: string;
   label: string;
   placeholder?: string;
@@ -13,13 +13,13 @@ export function InlineRename(_props: {
   onCommit: (value: string) => void;
   onDone: () => void;
 }) {
-  const [draft, setDraft] = createSignal(_props.value);
+  const [draft, setDraft] = createSignal(props.value);
   let field: HTMLInputElement | undefined;
   onSettled(() => {
     const input = field;
     if (!input) return;
     input.focus();
-    if (_props.selectAll ?? true) input.select();
+    if (props.selectAll ?? true) input.select();
     else input.setSelectionRange(input.value.length, input.value.length);
   });
   let settled = false;
@@ -27,15 +27,15 @@ export function InlineRename(_props: {
     if (settled) return;
     settled = true;
     const next = draft().trim();
-    if (commit && next !== _props.value.trim() && (next || _props.allowEmpty))
-      _props.onCommit(next);
-    _props.onDone();
+    if (commit && next !== props.value.trim() && (next || props.allowEmpty))
+      props.onCommit(next);
+    props.onDone();
   };
   return (
     <TextField
       class="inline-rename"
-      aria-label={_props.label}
-      placeholder={_props.placeholder}
+      aria-label={props.label}
+      placeholder={props.placeholder}
       value={draft()}
       maxlength={512}
       ref={(input) => {

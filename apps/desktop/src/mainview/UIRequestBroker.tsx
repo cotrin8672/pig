@@ -87,9 +87,9 @@ export const UIRequestBroker = function UIRequestBroker() {
   });
   createEffect(
     () => focus(),
-    (_current) => {
-      if (_current?.kind === "terminal") {
-        const key = uiKey(_current);
+    (currentFocus) => {
+      if (currentFocus?.kind === "terminal") {
+        const key = uiKey(currentFocus);
         setStarted((previous) =>
           previous.has(key) ? previous : new Set([...previous, key]),
         );
@@ -110,14 +110,14 @@ export const UIRequestBroker = function UIRequestBroker() {
       )}
 
       <For each={requests()} keyed={uiKey}>
-        {(_item) => {
-          const key = createMemo(() => uiKey(_item()));
+        {(item) => {
+          const key = createMemo(() => uiKey(item()));
           const nativeRequest = createMemo(() => {
-            const request = _item();
+            const request = item();
             return request.kind !== "terminal" ? request : undefined;
           });
           const terminalRequest = createMemo(() => {
-            const request = _item();
+            const request = item();
             return request.kind === "terminal" ? request : undefined;
           });
           return (
@@ -169,7 +169,7 @@ export const UIRequestBroker = function UIRequestBroker() {
     </>
   );
 };
-function NativeRequest(_props: {
+function NativeRequest(props: {
   request: Exclude<UIRequest, { kind: "terminal" | "ask" }>;
   active: boolean;
   onDismiss: () => void;
@@ -177,7 +177,7 @@ function NativeRequest(_props: {
   onRestore: () => void;
 }) {
   let dialog: HTMLDialogElement | null = null;
-  const initialRequest = untrack(() => _props.request);
+  const initialRequest = untrack(() => props.request);
   const [value, setValue] = createSignal(
     "initialValue" in initialRequest ? (initialRequest.initialValue ?? "") : "",
   );
@@ -191,12 +191,12 @@ function NativeRequest(_props: {
     live = false;
   });
   async function reply(answer: UIReply) {
-    const request = _props.request;
+    const request = props.request;
     if (submitted || !validReply(request, answer)) return;
     submitted = true;
     setSubmitting(true);
     // The answer is final once given; close now instead of waiting for requestEnd.
-    _props.onDismiss();
+    props.onDismiss();
     try {
       await rpc.request.resolveExtensionUI(answer);
       if (
@@ -231,23 +231,23 @@ function NativeRequest(_props: {
       submitted = false;
       setSubmitting(false);
       setError(String(failure));
-      _props.onRestore();
+      props.onRestore();
     }
   }
   const cancel = () => {
-    _props.onDismiss();
+    props.onDismiss();
     // Once submitted, closing the view must not send a contradictory reply.
-    if (!submitted) void reply({ ..._props.request, kind: "cancel" });
+    if (!submitted) void reply({ ...props.request, kind: "cancel" });
   };
   createEffect(
-    createMemo(() => _props.active),
+    createMemo(() => props.active),
     (active) => {
       dialog?.close();
       if (active) dialog?.show();
     },
   );
   createEffect(
-    createMemo(() => _props.request),
+    createMemo(() => props.request),
     (request) => {
       if (request.expiresAt === undefined) return;
       const timer = setTimeout(
@@ -278,11 +278,11 @@ function NativeRequest(_props: {
   return (
     <dialog
       ref={(_element) => (dialog = _element)}
-      class={`sdk-request${_props.request.kind === "project-trust" ? " trust-request" : ""}`}
+      class={`sdk-request${props.request.kind === "project-trust" ? " trust-request" : ""}`}
       aria-label={
-        _props.request.kind === "project-trust"
+        props.request.kind === "project-trust"
           ? translationDictionary().trustTitle
-          : _props.request.title
+          : props.request.title
       }
       aria-modal="false"
       onCancel={(event) => {
@@ -298,10 +298,10 @@ function NativeRequest(_props: {
       }}
     >
       <SolidBlurFilter id="sdk-request-solid" />
-      {_props.request.kind === "project-trust" ? (
+      {props.request.kind === "project-trust" ? (
         <ProjectTrustPrompt
-          cwd={_props.request.cwd}
-          resources={_props.request.resources}
+          cwd={props.request.cwd}
+          resources={props.request.resources}
           remember={remember()}
           onRemember={setRemember}
           submitting={submitting()}
@@ -309,14 +309,14 @@ function NativeRequest(_props: {
           onCancel={cancel}
           onSafe={() =>
             void reply({
-              ..._props.request,
+              ...props.request,
               kind: "project-trust",
               value: "safe",
             })
           }
           onAccept={() =>
             void reply({
-              ..._props.request,
+              ...props.request,
               kind: "project-trust",
               value: remember() ? "persist" : "once",
             })
@@ -324,40 +324,40 @@ function NativeRequest(_props: {
         />
       ) : (
         <>
-          <h2>{_props.request.title}</h2>
-          {_props.request.expiresAt && (
+          <h2>{props.request.title}</h2>
+          {props.request.expiresAt && (
             <p class="muted">
-              Expires {new Date(_props.request.expiresAt).toLocaleTimeString()}
+              Expires {new Date(props.request.expiresAt).toLocaleTimeString()}
             </p>
           )}
-          {_props.request.kind === "confirm" && <p>{_props.request.message}</p>}
-          {_props.request.kind === "select" && (
+          {props.request.kind === "confirm" && <p>{props.request.message}</p>}
+          {props.request.kind === "select" && (
             <div class="sdk-options">
-              <For each={_props.request.options}>
-                {(_item2) => (
+              <For each={props.request.options}>
+                {(item) => (
                   <button
                     type="button"
                     disabled={submitting()}
                     onClick={() =>
                       void reply({
-                        ..._props.request,
+                        ...props.request,
                         kind: "select",
-                        value: _item2,
+                        value: item,
                       })
                     }
                   >
-                    {_item2}
+                    {item}
                   </button>
                 )}
               </For>
             </div>
           )}
-          {(_props.request.kind === "input" ||
-            _props.request.kind === "editor") && (
+          {(props.request.kind === "input" ||
+            props.request.kind === "editor") && (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                const request = _props.request;
+                const request = props.request;
                 if (request.kind !== "input" && request.kind !== "editor")
                   return;
                 void reply({
@@ -367,17 +367,17 @@ function NativeRequest(_props: {
                 });
               }}
             >
-              {_props.request.kind === "editor" ? (
+              {props.request.kind === "editor" ? (
                 <textarea
-                  aria-label={_props.request.title}
+                  aria-label={props.request.title}
                   value={value()}
                   onInput={(event) => setValue(event.currentTarget.value)}
                   rows={12}
                 />
               ) : (
                 <TextField
-                  aria-label={_props.request.title}
-                  placeholder={_props.request.placeholder}
+                  aria-label={props.request.title}
+                  placeholder={props.request.placeholder}
                   value={value()}
                   onInput={(event) => setValue(event.currentTarget.value)}
                 />
@@ -392,14 +392,14 @@ function NativeRequest(_props: {
             <button type="button" onClick={cancel}>
               {translationDictionary().cancel}
             </button>
-            {_props.request.kind === "confirm" && (
+            {props.request.kind === "confirm" && (
               <>
                 <button
                   type="button"
                   disabled={submitting()}
                   onClick={() =>
                     void reply({
-                      ..._props.request,
+                      ...props.request,
                       kind: "confirm",
                       value: false,
                     })
@@ -412,7 +412,7 @@ function NativeRequest(_props: {
                   disabled={submitting()}
                   onClick={() =>
                     void reply({
-                      ..._props.request,
+                      ...props.request,
                       kind: "confirm",
                       value: true,
                     })
@@ -431,7 +431,7 @@ function NativeRequest(_props: {
 
 /** Put the single waiting list inside the current modal's top layer; controls
  * outside a showModal dialog are inert and cannot switch independent requests. */
-function RequestQueue(_props2: {
+function RequestQueue(props: {
   requests: UIRequest[];
   focused?: UIRequest;
   select: (key: string) => void;
@@ -439,10 +439,10 @@ function RequestQueue(_props2: {
   const [target, setTarget] = createSignal<Element | null>(null);
   const pendingOpens = useStore((s) => s.pendingOpens);
   const focusKey = createMemo(() =>
-    _props2.focused ? uiKey(_props2.focused) : undefined,
+    props.focused ? uiKey(props.focused) : undefined,
   );
   const openingId = createMemo(() => {
-    const current = _props2.focused;
+    const current = props.focused;
     if (!current) return undefined;
     return Object.entries(pendingOpens()).find(([, opening]) => {
       const address = opening.address;
@@ -469,19 +469,19 @@ function RequestQueue(_props2: {
       class={`ui-waiting${target() ? "" : " ui-waiting-floating"}`}
       aria-label="Waiting extension requests"
     >
-      <For each={_props2.requests} keyed={uiKey}>
-        {(_item3) => (
+      <For each={props.requests} keyed={uiKey}>
+        {(item) => (
           <button
             type="button"
-            aria-pressed={attributeValue(focusKey() === uiKey(_item3()))}
-            onClick={() => _props2.select(uiKey(_item3()))}
+            aria-pressed={attributeValue(focusKey() === uiKey(item()))}
+            onClick={() => props.select(uiKey(item()))}
           >
-            {_item3().title} · {_item3().sessionId.slice(0, 12)}
+            {item().title} · {item().sessionId.slice(0, 12)}
           </button>
         )}
       </For>
 
-      <Show when={_props2.focused}>
+      <Show when={props.focused}>
         {(request) => (
           <>
             <button

@@ -1,3 +1,5 @@
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   isModelEnabled,
@@ -6,31 +8,29 @@ import {
 } from "../shared/models";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
-import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import { formatTokens, ModelSettings } from "./ModelSettings";
 import { SearchField } from "./primitives/SearchField";
 import { Switch } from "./primitives/Switch";
 import { refresh, rpc } from "./rpc";
 import { showError, useStore } from "./store";
 import { modelVisibility } from "./ui-mutations";
-export function ProviderModels(_props: {
+export function ProviderModels(props: {
   provider: string;
   connected: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const _value = useStore((s) => s.bootstrap);
+  const bootstrap = useStore((s) => s.bootstrap);
   const name = createMemo(
     () =>
-      _value().providers.find((p) => p.id === _props.provider)?.name ??
-      _props.provider,
+      bootstrap().providers.find((p) => p.id === props.provider)?.name ??
+      props.provider,
   );
   const [query, setQuery] = createSignal("");
   const [open, setOpen] = createSignal<string>();
   const [refreshing, setRefreshing] = createSignal(false);
   let refreshingNow = false;
   const group = createMemo(() =>
-    _value().models.filter((model) => model.provider === _props.provider),
+    bootstrap().models.filter((model) => model.provider === props.provider),
   );
   const visible = createMemo(() =>
     group().filter((model) =>
@@ -41,13 +41,14 @@ export function ProviderModels(_props: {
   );
   const enabledCount = createMemo(
     () =>
-      group().filter((model) => isModelEnabled(model, _value().disabledModels))
-        .length,
+      group().filter((model) =>
+        isModelEnabled(model, bootstrap().disabledModels),
+      ).length,
   );
   const visibleEnabledCount = createMemo(
     () =>
       visible().filter((model) =>
-        isModelEnabled(model, _value().disabledModels),
+        isModelEnabled(model, bootstrap().disabledModels),
       ).length,
   );
   const allVisibleEnabled = createMemo(
@@ -57,7 +58,7 @@ export function ProviderModels(_props: {
     () => visibleEnabledCount() > 0 && visibleEnabledCount() < visible().length,
   );
   async function update(ids: string[], enabled: boolean) {
-    const provider = _props.provider,
+    const provider = props.provider,
       models = group();
     const keys = ids.map((id) => modelKey({ provider, id }));
     if (!keys.length) return;
@@ -101,7 +102,7 @@ export function ProviderModels(_props: {
   }
   async function refreshModels() {
     if (refreshingNow) return;
-    const provider = _props.provider;
+    const provider = props.provider;
     refreshingNow = true;
     setRefreshing(true);
     try {
@@ -153,7 +154,7 @@ export function ProviderModels(_props: {
       </div>
       {!group().length ? (
         <p class="model-list-empty">
-          {_props.connected
+          {props.connected
             ? translationDictionary()["No models available"]
             : translationDictionary()[
                 "Connect this provider to choose its models."
@@ -204,22 +205,22 @@ export function ProviderModels(_props: {
                 return key;
               }}
             >
-              {(_item) => {
-                const key = createMemo(() => modelKey(_item()));
+              {(item) => {
+                const key = createMemo(() => modelKey(item()));
                 const expanded = createMemo(() => open() === key());
                 return (
                   <div class="provider-model-item">
                     <div class="provider-model-line">
                       <label
                         class="provider-model-row"
-                        aria-description={_item().id}
+                        aria-description={item().id}
                       >
-                        <span class="provider-model-name">{_item().name}</span>
-                        <Show when={_item().contextWindow}>
+                        <span class="provider-model-name">{item().name}</span>
+                        <Show when={item().contextWindow}>
                           {(contextWindow) => (
                             <small class="provider-model-limits">
                               {formatTokens(contextWindow())}
-                              <Show when={_item().maxTokens}>
+                              <Show when={item().maxTokens}>
                                 {(maxTokens) =>
                                   ` · ${formatTokens(maxTokens())}`
                                 }
@@ -229,12 +230,12 @@ export function ProviderModels(_props: {
                         </Show>
                         <Switch
                           checked={isModelEnabled(
-                            _item(),
-                            _value().disabledModels,
+                            item(),
+                            bootstrap().disabledModels,
                           )}
                           onChange={(event) =>
                             void update(
-                              [_item().id],
+                              [item().id],
                               event.currentTarget.checked,
                             )
                           }
@@ -245,14 +246,14 @@ export function ProviderModels(_props: {
                         class="provider-model-expand"
                         aria-expanded={attributeValue(expanded())}
                         aria-label={translationDictionary().modelSettings(
-                          _item().name,
+                          item().name,
                         )}
                         onClick={() => setOpen(expanded() ? undefined : key())}
                       >
                         <ChevronDown size={14} />
                       </button>
                     </div>
-                    {expanded() && <ModelSettings model={_item()} />}
+                    {expanded() && <ModelSettings model={item()} />}
                   </div>
                 );
               }}

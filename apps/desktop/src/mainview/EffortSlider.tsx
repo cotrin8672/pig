@@ -1,5 +1,5 @@
+import Brain from "@lucide/solid/icons/brain";
 import {
-  createEffect,
   createMemo,
   createSignal,
   createUniqueId,
@@ -11,10 +11,9 @@ import { effortLabels } from "../shared/effort";
 import type { Effort } from "../shared/rpc-schema";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Brain from "@lucide/solid/icons/brain";
 
 // Drag/keyboard effort slider; commits only on release so drags don't spam saves.
-export function EffortSlider(_props: {
+export function EffortSlider(props: {
   levels: readonly Effort[];
   value: Effort;
   disabled?: boolean;
@@ -22,32 +21,31 @@ export function EffortSlider(_props: {
 }) {
   const translationDictionary = useTranslationDictionary();
   const id = createUniqueId();
-  const [draft, setDraft] = createSignal(() => _props.value);
-  const [dragging, setDragging] = createSignal(false);
+  const [draft, setDraft] = createSignal(() => props.value);
+  const blocked = createMemo(() => !!props.disabled || props.levels.length < 2);
+  // Dragging ends whenever the slider becomes (un)usable.
+  const [dragging, setDragging] = createSignal(() => {
+    blocked();
+    return false;
+  });
   let revision = 0;
   onCleanup(() => {
     revision++;
   });
-  createEffect(
-    () => !!_props.disabled || _props.levels.length < 2,
-    (blocked) => {
-      if (blocked) setDragging(false);
-    },
-  );
   return (
-    <Show when={!(_props.levels.length < 2)}>
+    <Show when={!(props.levels.length < 2)}>
       {(_visible) => {
         const index = createMemo(() =>
-          Math.max(0, _props.levels.indexOf(draft())),
+          Math.max(0, props.levels.indexOf(draft())),
         );
-        const progress = createMemo(() => index() / (_props.levels.length - 1));
+        const progress = createMemo(() => index() / (props.levels.length - 1));
         function commit(level: Effort | undefined) {
-          if (level === undefined || _props.disabled || level === _props.value)
+          if (level === undefined || props.disabled || level === props.value)
             return;
           // On failure the parent keeps the old value; restore the thumb to it.
           const current = ++revision;
-          void _props.onCommit(level).catch(() => {
-            if (revision === current) setDraft(_props.value);
+          void props.onCommit(level).catch(() => {
+            if (revision === current) setDraft(props.value);
           });
         }
         return (
@@ -60,7 +58,7 @@ export function EffortSlider(_props: {
             </label>
             <div
               class="effort-slider"
-              data-disabled={attributeValue(_props.disabled || undefined)}
+              data-disabled={attributeValue(props.disabled || undefined)}
               data-dragging={attributeValue(dragging() || undefined)}
               style={{
                 "--effort-position": `calc(${progress() * 100}% + ${7 - progress() * 14}px)`,
@@ -71,13 +69,13 @@ export function EffortSlider(_props: {
               </div>
               <span class="effort-thumb" aria-hidden="true" />
               <div class="effort-ticks" aria-hidden="true">
-                <For each={_props.levels}>
-                  {(_item, _index) => (
+                <For each={props.levels}>
+                  {(item, position) => (
                     <span
                       style={{
-                        left: `${(_index() / (_props.levels.length - 1)) * 100}%`,
+                        left: `${(position() / (props.levels.length - 1)) * 100}%`,
                       }}
-                      data-filled={attributeValue(_index() <= index())}
+                      data-filled={attributeValue(position() <= index())}
                     />
                   )}
                 </For>
@@ -87,15 +85,14 @@ export function EffortSlider(_props: {
                 class="effort-range"
                 type="range"
                 min={0}
-                max={_props.levels.length - 1}
+                max={props.levels.length - 1}
                 step={1}
                 value={index()}
-                disabled={_props.disabled}
+                disabled={props.disabled}
                 aria-label={translationDictionary()["Reasoning effort"]}
                 aria-valuetext={effortLabels[draft()]}
                 onInput={(event) => {
-                  const level =
-                    _props.levels[event.currentTarget.valueAsNumber];
+                  const level = props.levels[event.currentTarget.valueAsNumber];
                   if (level !== undefined) setDraft(level);
                 }}
                 onPointerDown={(event) => {
@@ -106,7 +103,7 @@ export function EffortSlider(_props: {
                 }}
                 onPointerUp={(event) => {
                   setDragging(false);
-                  commit(_props.levels[event.currentTarget.valueAsNumber]);
+                  commit(props.levels[event.currentTarget.valueAsNumber]);
                 }}
                 onLostPointerCapture={() => setDragging(false)}
                 onKeyDown={(event) => {
@@ -129,24 +126,22 @@ export function EffortSlider(_props: {
                       "PageDown",
                     ].includes(event.key)
                   )
-                    commit(_props.levels[event.currentTarget.valueAsNumber]);
+                    commit(props.levels[event.currentTarget.valueAsNumber]);
                 }}
                 onPointerCancel={() => {
                   setDragging(false);
-                  setDraft(_props.value);
+                  setDraft(props.value);
                 }}
               />
             </div>
             {/* Every label shares one grid cell so the widest fixes the width and the slider never shifts. */}
             <output class="effort-value" for={id}>
-              <For each={_props.levels}>
-                {(_item2) => (
+              <For each={props.levels}>
+                {(item) => (
                   <span
-                    data-active={attributeValue(
-                      _item2 === draft() || undefined,
-                    )}
+                    data-active={attributeValue(item === draft() || undefined)}
                   >
-                    {effortLabels[_item2]}
+                    {effortLabels[item]}
                   </span>
                 )}
               </For>

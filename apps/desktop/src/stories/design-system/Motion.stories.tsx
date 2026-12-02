@@ -19,7 +19,7 @@ const motions = [
   {
     label: "ドロップダウン",
     description:
-      "候補・操作の一覧は140msでフェードインしながら0.97倍から等倍へ。閉じるときは80msのフェードアウトのみです。",
+      "アプリ全体の開閉は120ms。候補・操作の一覧は0.97倍から等倍へフェードインし、モデル・PC／Project・通知は逆向きに閉じます。Selectと操作メニューの閉鎖はフェードのみです。",
     stories: [
       ["Select", "design-system-primitives-select--states"],
       ["ActionsMenu", "design-system-patterns-actionsmenu--states"],
@@ -29,9 +29,17 @@ const motions = [
     ],
   },
   {
+    label: "折り畳み",
+    description:
+      "使用量一覧はサイドバーと同じ120msで高さを伸縮し、矢印も回転します。閉じ終わるまで内容を残し、途中で開き直しても同じ一覧を維持します。",
+    stories: [
+      ["ProviderUsageView", "design-system-domain-providerusageview--states"],
+    ],
+  },
+  {
     label: "押下と切り替え",
     description:
-      "ボタンはホバーでは動かず、押すと96%に縮みます。Switchは100ms、SegmentedControlの選択表示は140msで切り替わります。",
+      "ボタンはホバーでは動かず、押すと96%に縮みます。Switchは100ms、SegmentedControlの選択表示は120msで切り替わります。",
     stories: [
       ["Button", "design-system-primitives-button--states"],
       ["Switch", "design-system-primitives-switch--states"],
@@ -52,20 +60,20 @@ export const Overview = {
       </header>
       <dl class="ds-review-table">
         <For each={motions} keyed={({ label, description, stories }) => label}>
-          {(_item2) => (
+          {(item) => (
             <div>
-              <dt>{_item2().label}</dt>
+              <dt>{item().label}</dt>
               <dd>
-                {_item2().description}
+                {item().description}
                 <div class="ds-review-inline">
-                  <For each={_item2().stories} keyed={([name, id]) => id}>
-                    {(_item) => (
+                  <For each={item().stories} keyed={([name, id]) => id}>
+                    {(item) => (
                       <a
                         class="underline"
-                        href={`./?path=/story/${_item()[1]}`}
+                        href={`./?path=/story/${item()[1]}`}
                         target="_top"
                       >
-                        {_item()[0]}
+                        {item()[0]}
                       </a>
                     )}
                   </For>

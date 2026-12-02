@@ -1,3 +1,10 @@
+import type { Search } from "@lucide/solid";
+import FolderPlus from "@lucide/solid/icons/folder-plus";
+import LayoutGrid from "@lucide/solid/icons/layout-grid";
+import MessageSquare from "@lucide/solid/icons/message-square";
+import MessageSquareText from "@lucide/solid/icons/message-square-text";
+import SlidersHorizontal from "@lucide/solid/icons/sliders-horizontal";
+import Zap from "@lucide/solid/icons/zap";
 import { Dynamic, Portal } from "@solidjs/web";
 import {
   createEffect,
@@ -12,13 +19,6 @@ import { searchTerms } from "../shared/fuzzy";
 import type { ConversationHit } from "../shared/rpc-schema";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import FolderPlus from "@lucide/solid/icons/folder-plus";
-import LayoutGrid from "@lucide/solid/icons/layout-grid";
-import MessageSquare from "@lucide/solid/icons/message-square";
-import MessageSquareText from "@lucide/solid/icons/message-square-text";
-import type Search from "@lucide/solid/icons/search";
-import SlidersHorizontal from "@lucide/solid/icons/sliders-horizontal";
-import Zap from "@lucide/solid/icons/zap";
 import { navigate } from "./navigation";
 import { Keycap } from "./primitives/Keycap";
 import { SearchField } from "./primitives/SearchField";
@@ -47,23 +47,19 @@ const DEBOUNCE_MS = 80;
 const INDEXING_POLL_MS = 500;
 
 /** Rendered only while open, so the closed palette costs nothing. */
-export function SearchPalette(_props: { initialQuery?: string }) {
+export function SearchPalette(props: { initialQuery?: string }) {
   const open = useStore((s) => s.searchOpen);
   return (
-    <>
-      {open() ? (
-        <Portal mount={document.body}>
-          <>
-            <div
-              class="search-palette-backdrop"
-              aria-hidden="true"
-              onMouseDown={() => useStore.setState({ searchOpen: false })}
-            />
-            <SearchDialog initialQuery={_props.initialQuery ?? ""} />
-          </>
-        </Portal>
-      ) : null}
-    </>
+    <Show when={open()}>
+      <Portal mount={document.body}>
+        <div
+          class="search-palette-backdrop"
+          aria-hidden="true"
+          onMouseDown={() => useStore.setState({ searchOpen: false })}
+        />
+        <SearchDialog initialQuery={props.initialQuery ?? ""} />
+      </Portal>
+    </Show>
   );
 }
 function go(target: PaletteTarget) {
@@ -96,10 +92,10 @@ function go(target: PaletteTarget) {
       break;
   }
 }
-function Highlight(_props2: { text: string; positions: number[] }) {
+function Highlight(props: { text: string; positions: number[] }) {
   const parts = createMemo(() => {
-    const text = _props2.text,
-      marked = new Set(_props2.positions);
+    const text = props.text,
+      marked = new Set(props.positions);
     const segments: { text: string; mark: boolean; at: number }[] = [];
     for (let index = 0; index < text.length; index++) {
       const mark = marked.has(index),
@@ -112,24 +108,20 @@ function Highlight(_props2: { text: string; positions: number[] }) {
   return (
     <For each={parts()} keyed={(part) => part.at}>
       {(part) => (
-        <>
-          {part().mark ? (
-            <mark class="search-match">{part().text}</mark>
-          ) : (
-            part().text
-          )}
-        </>
+        <Show when={part().mark} fallback={part().text}>
+          <mark class="search-match">{part().text}</mark>
+        </Show>
       )}
     </For>
   );
 }
-function SearchDialog(_props3: { initialQuery: string }) {
+function SearchDialog(props: { initialQuery: string }) {
   const translationDictionary = useTranslationDictionary();
   let dialog: HTMLDialogElement | null = null;
   let input: HTMLInputElement | null = null;
   let list: HTMLDivElement | null = null;
   const listId = createUniqueId();
-  const [query, setQuery] = createSignal(_props3.initialQuery);
+  const [query, setQuery] = createSignal(props.initialQuery);
   const [active, setActive] = createSignal(0);
   const [content, setContent] = createSignal<{
     query: string;
@@ -168,7 +160,7 @@ function SearchDialog(_props3: { initialQuery: string }) {
   });
   let refreshed = false;
   createEffect(trimmed, () => {
-    const _current = trimmed();
+    const currentTrimmed = trimmed();
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const run = async () => {
@@ -177,11 +169,11 @@ function SearchDialog(_props3: { initialQuery: string }) {
       refreshed = true;
       try {
         const result = await rpc.request.searchConversations({
-          query: _current,
+          query: currentTrimmed,
           refresh,
         });
         if (cancelled) return;
-        setContent({ query: _current, ...result });
+        setContent({ query: currentTrimmed, ...result });
         if (result.indexing) timer = setTimeout(run, INDEXING_POLL_MS);
       } catch (error) {
         if (!cancelled) showError(error);
@@ -193,10 +185,9 @@ function SearchDialog(_props3: { initialQuery: string }) {
       clearTimeout(timer);
     };
   });
-  createEffect(current, () => {
-    const _current2 = current();
+  createEffect(current, (index) => {
     list
-      ?.querySelector(`[data-index="${_current2}"]`)
+      ?.querySelector(`[data-index="${index}"]`)
       ?.scrollIntoView({ block: "nearest" });
   });
   const close = () => useStore.setState({ searchOpen: false });
@@ -267,41 +258,38 @@ function SearchDialog(_props3: { initialQuery: string }) {
         aria-label={translationDictionary().searchResults}
       >
         <For each={results()} keyed={(item) => item.key}>
-          {(_item, _index) => {
-            const Icon = createMemo(() => icons[_item().kind]);
+          {(item, index) => {
+            const Icon = createMemo(() => icons[item().kind]);
             return (
               // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: Native tabindex is supplied; the combobox input handles keyboard selection.
               <div
-                id={optionId(_index())}
+                id={optionId(index())}
                 role="option"
                 tabindex={-1}
-                data-index={_index()}
-                data-kind={_item().kind}
-                aria-selected={attributeValue(_index() === current())}
+                data-index={index()}
+                data-kind={item().kind}
+                aria-selected={attributeValue(index() === current())}
                 class="search-option"
                 onMouseDown={(event) => event.preventDefault()}
                 onPointerMove={() =>
-                  _index() !== current() && setActive(_index())
+                  index() !== current() && setActive(index())
                 }
-                onClick={() => choose(_item())}
+                onClick={() => choose(item())}
               >
                 <span
                   role="img"
                   class="search-kind"
-                  aria-label={translationDictionary().searchKind(_item().kind)}
+                  aria-label={translationDictionary().searchKind(item().kind)}
                 >
                   <Dynamic component={Icon()} size={14} aria-hidden="true" />
                 </span>
                 <span class="search-title">
-                  <Highlight
-                    text={_item().title}
-                    positions={_item().positions}
-                  />
+                  <Highlight text={item().title} positions={item().positions} />
                 </span>
-                {_item().detail && (
-                  <span class="search-detail">{_item().detail}</span>
+                {item().detail && (
+                  <span class="search-detail">{item().detail}</span>
                 )}
-                <Show when={_item().shortcut}>
+                <Show when={item().shortcut}>
                   {(shortcut) => <Keycap>{shortcut()}</Keycap>}
                 </Show>
               </div>

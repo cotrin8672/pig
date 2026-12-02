@@ -1,3 +1,7 @@
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Folder from "@lucide/solid/icons/folder";
+import Pin from "@lucide/solid/icons/pin";
+import SquarePen from "@lucide/solid/icons/square-pen";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { visibleProjects } from "../shared/projects";
@@ -6,10 +10,6 @@ import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
 import { FolderPlusCorner } from "./icons";
-import ChevronRight from "@lucide/solid/icons/chevron-right";
-import Folder from "@lucide/solid/icons/folder";
-import Pin from "@lucide/solid/icons/pin";
-import SquarePen from "@lucide/solid/icons/square-pen";
 import { ProjectMenu, renameProject } from "./ProjectMenu";
 import { createCollapse } from "./patterns/Collapse";
 import { InlineRename } from "./patterns/InlineRename";
@@ -27,7 +27,7 @@ const basename = (path: string) =>
   path.split(/[\\/]/).filter(Boolean).pop() || path;
 
 /** `after` holds sections that share the scroll area, e.g. remote PCs. */
-export const SidebarSessions = function SidebarSessions(_props: {
+export const SidebarSessions = function SidebarSessions(props: {
   after?: JSX.Element;
 }) {
   const translationDictionary = useTranslationDictionary();
@@ -77,7 +77,7 @@ export const SidebarSessions = function SidebarSessions(_props: {
             projectModified(),
           )}
         >
-          {(_item) => <ProjectSessions cwd={_item} />}
+          {(item) => <ProjectSessions cwd={item} />}
         </For>
 
         <ArchiveToggle
@@ -93,17 +93,17 @@ export const SidebarSessions = function SidebarSessions(_props: {
           </p>
         )}
       </section>
-      {_props.after}
+      {props.after}
     </div>
   );
 };
-export function ProjectSessions(_props2: { cwd: string }) {
+export function ProjectSessions(props: { cwd: string }) {
   const translationDictionary = useTranslationDictionary();
   const projectFlags = useStore(
-    (s) => s.bootstrap.desktop.projects?.[_props2.cwd],
+    (s) => s.bootstrap.desktop.projects?.[props.cwd],
   );
   const displayName = createMemo(
-    () => projectFlags()?.name || basename(_props2.cwd),
+    () => projectFlags()?.name || basename(props.cwd),
   );
   const pathTip = usePathTooltip("right");
   // Rows stay mounted while the list closes, then unmount like a collapsed list;
@@ -112,7 +112,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
   const [renaming, setRenaming] = createSignal(false);
   const listId = createUniqueId();
   const selectActivity = createMemo(createProjectActivitySelector);
-  const activity = useStore((s) => selectActivity()(s, _props2.cwd));
+  const activity = useStore((s) => selectActivity()(s, props.cwd));
   const counts = { waiting: 0, running: 0, completed: 0, failed: 0 };
   let unread = 0;
   for (let index = 0; index < activity().length; index += 2) {
@@ -140,10 +140,10 @@ export function ProjectSessions(_props2: { cwd: string }) {
             <InlineRename
               value={displayName()}
               label={translationDictionary()["Project name"]}
-              placeholder={basename(_props2.cwd)}
+              placeholder={basename(props.cwd)}
               allowEmpty
               selectAll={false}
-              onCommit={(name) => renameProject(_props2.cwd, name)}
+              onCommit={(name) => renameProject(props.cwd, name)}
               onDone={() => setRenaming(false)}
             />
           </div>
@@ -153,8 +153,8 @@ export function ProjectSessions(_props2: { cwd: string }) {
             type="button"
             aria-expanded={attributeValue(expanded())}
             aria-controls={listId}
-            aria-description={_props2.cwd}
-            {...pathTip(() => _props2.cwd)}
+            aria-description={props.cwd}
+            {...pathTip(() => props.cwd)}
             onClick={() => expand(!expanded())}
           >
             <ChevronRight
@@ -195,13 +195,13 @@ export function ProjectSessions(_props2: { cwd: string }) {
             aria-label={translationDictionary().newChatIn(displayName())}
             onClick={() => {
               expand(true);
-              void openChat(_props2.cwd);
+              void openChat(props.cwd);
             }}
           >
             <SquarePen size={13} aria-hidden="true" />
           </button>
           <ProjectMenu
-            cwd={_props2.cwd}
+            cwd={props.cwd}
             displayName={displayName()}
             onRename={() => setRenaming(true)}
           />
@@ -215,7 +215,7 @@ export function ProjectSessions(_props2: { cwd: string }) {
         onTransitionEnd={settle}
       >
         <div class="project-threads">
-          <SessionList cwd={_props2.cwd} expanded={shown()} />
+          <SessionList cwd={props.cwd} expanded={shown()} />
         </div>
       </div>
     </section>

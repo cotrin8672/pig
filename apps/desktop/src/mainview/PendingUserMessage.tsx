@@ -1,7 +1,7 @@
 import type { DraftContent } from "../shared/runtime-contract";
 import { expandedDraft } from "./draft-store";
 import { UserMessage } from "./MessageContent";
-export function PendingUserMessage(_props: {
+export function PendingUserMessage(props: {
   content: DraftContent;
   sessionId: string;
   timestamp: number;
@@ -9,16 +9,16 @@ export function PendingUserMessage(_props: {
 }) {
   return (
     <div class="response-turn">
-      <article ref={_props.arrivalRef} class="message user">
+      <article ref={props.arrivalRef} class="message user">
         <UserMessage
-          sessionId={_props.sessionId}
+          sessionId={props.sessionId}
           disabled
           message={{
             role: "user",
-            timestamp: _props.timestamp,
+            timestamp: props.timestamp,
             content: [
-              { type: "text", text: expandedDraft(_props.content) },
-              ..._props.content.images.map(({ image }) => image),
+              { type: "text", text: expandedDraft(props.content) },
+              ...props.content.images.map(({ image }) => image),
             ],
           }}
         />

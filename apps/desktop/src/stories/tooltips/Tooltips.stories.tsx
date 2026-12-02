@@ -43,24 +43,24 @@ export const LighterSurface: Story = {
       },
     },
   },
-  render: (_props) => {
+  render: (props) => {
     return (
       <div class="tt-page tt-surface-compare">
         <section class="tt-surface-original">
           <h2 class="tt-matrix-head">以前：背景のアクセント28%・枠40%</h2>
-          <TooltipShapes backdrop={_props.backdrop} />
+          <TooltipShapes backdrop={props.backdrop} />
         </section>
         <section class="tt-surface-light">
           <h2 class="tt-matrix-head">薄め：背景のアクセント14%・枠24%</h2>
-          <TooltipShapes backdrop={_props.backdrop} />
+          <TooltipShapes backdrop={props.backdrop} />
         </section>
         <section class="tt-surface-faint">
           <h2 class="tt-matrix-head">ごく薄め：背景のアクセント4%・枠16%</h2>
-          <TooltipShapes backdrop={_props.backdrop} />
+          <TooltipShapes backdrop={props.backdrop} />
         </section>
         <section>
           <h2 class="tt-matrix-head">採用：ごく薄め＋白み12%・枠16%</h2>
-          <TooltipShapes backdrop={_props.backdrop} />
+          <TooltipShapes backdrop={props.backdrop} />
         </section>
       </div>
     );
@@ -103,20 +103,20 @@ export const ShellCommand: StoryObj<{
       options: ["running", "done", "error"],
     },
   },
-  render: (_props2) => {
+  render: (props) => {
     return (
       <div class="tt-page">
-        <ShellCommandTips phase={_props2.phase} />
+        <ShellCommandTips phase={props.phase} />
       </div>
     );
   },
 };
 export const InApp: Story = {
   name: "画面内でホバー",
-  render: (_props3) => {
+  render: (props) => {
     return (
       <div class="tt-page">
-        <TooltipStage backdrop={_props3.backdrop} />
+        <TooltipStage backdrop={props.backdrop} />
       </div>
     );
   },

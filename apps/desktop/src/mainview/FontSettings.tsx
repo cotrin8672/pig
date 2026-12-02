@@ -40,18 +40,18 @@ export function FontSettings() {
         }
         keyed={([field]) => field}
       >
-        {(_item) => (
+        {(item) => (
           <SettingsRow
             setting={
-              _item()[0] === "fontFamily" ? "interface-font" : "code-font"
+              item()[0] === "fontFamily" ? "interface-font" : "code-font"
             }
-            label={_item()[1]}
+            label={item()[1]}
           >
             <FontPicker
-              label={_item()[1]}
-              value={settings()[_item()[0]]}
+              label={item()[1]}
+              value={settings()[item()[0]]}
               fonts={fonts()}
-              onChange={(family) => updateSettings({ [_item()[0]]: family })}
+              onChange={(family) => updateSettings({ [item()[0]]: family })}
             />
           </SettingsRow>
         )}

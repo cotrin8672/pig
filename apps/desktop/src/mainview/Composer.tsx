@@ -1,3 +1,10 @@
+import BookOpen from "@lucide/solid/icons/book-open";
+import ClipboardPaste from "@lucide/solid/icons/clipboard-paste";
+import FileText from "@lucide/solid/icons/file-text";
+import Folder from "@lucide/solid/icons/folder";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import SquareSlash from "@lucide/solid/icons/square-slash";
+import X from "@lucide/solid/icons/x";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -40,13 +47,6 @@ import { drafts, emptyContent, expandedDraft } from "./draft-store";
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { useTranslationDictionary } from "./i18n";
-import BookOpen from "@lucide/solid/icons/book-open";
-import ClipboardPaste from "@lucide/solid/icons/clipboard-paste";
-import FileText from "@lucide/solid/icons/file-text";
-import Folder from "@lucide/solid/icons/folder";
-import Puzzle from "@lucide/solid/icons/puzzle";
-import SquareSlash from "@lucide/solid/icons/square-slash";
-import X from "@lucide/solid/icons/x";
 import { MessageQueue } from "./MessageQueue";
 import { ModelPicker } from "./ModelPicker";
 import { applyMention, mentionContext } from "./mention-completion";
@@ -68,6 +68,7 @@ import {
 } from "./slash-completion";
 import { showError, showSessionReadError, useStore } from "./store";
 import { transcriptRequestIds } from "./transcript-requests";
+import { whileCurrent } from "./while-current";
 import "./composer.css";
 const categoryIcons = {
   builtin: SquareSlash,
@@ -82,7 +83,7 @@ async function reloadAdapters() {
       "Config reload failed; previous configuration is still active.",
     );
 }
-export function Composer(_props: {
+export function Composer(props: {
   snapshot: Snapshot;
   annotationRoot?: {
     current: HTMLElement | null;
@@ -90,11 +91,12 @@ export function Composer(_props: {
   /** A tray resting on the composer, e.g. where a new chat runs. */
   above?: JSX.Element;
 }) {
+  const cwd = createMemo(() => props.snapshot.info.cwd);
+  const snapshotMemo = createMemo(() => props.snapshot);
   const translationDictionary = useTranslationDictionary();
   const selectPicker = createModelPickerSelector();
-  const pickerSnapshot = createMemo(() => selectPicker(_props.snapshot));
-  const _value2 = createMemo(() => _props.snapshot);
-  const key = createMemo(() => addressKey(_value2().address));
+  const pickerSnapshot = createMemo(() => selectPicker(snapshotMemo()));
+  const key = createMemo(() => addressKey(snapshotMemo().address));
   const editorOwner = createMemo(() => ({ key: key() }));
   let disposed = false;
   onSettled(() => () => {
@@ -104,14 +106,14 @@ export function Composer(_props: {
   const availableModels = useStore((s) => s.bootstrap.models);
   const disabledModels = useStore((s) => s.bootstrap.disabledModels);
   const catalog = createMemo(
-    () => _props.snapshot.modelCatalog ?? availableModels(),
+    () => snapshotMemo().modelCatalog ?? availableModels(),
   );
   const models = createMemo(() => filterModels(catalog(), disabledModels()));
   const slashAddress = createMemo(
     () => ({
-      hostId: _value2().address.hostId,
-      sessionId: _value2().address.sessionId,
-      epoch: _value2().address.epoch,
+      hostId: snapshotMemo().address.hostId,
+      sessionId: snapshotMemo().address.sessionId,
+      epoch: snapshotMemo().address.epoch,
     }),
     { equals: shallow },
   );
@@ -131,11 +133,11 @@ export function Composer(_props: {
     attachmentReads.read(slashAddress()),
   );
   const loading = createMemo(() => loads().length > 0);
-  const _value3 = createMemo(() => draft().content);
-  const files = createMemo(() => _value3().files ?? []);
-  const annotations = createMemo(() => _value3().annotations ?? []);
+  const content = createMemo(() => draft().content);
+  const files = createMemo(() => content().files ?? []);
+  const annotations = createMemo(() => content().annotations ?? []);
   const shownPastes = createMemo(() =>
-    _value3().pastes.filter((paste) => _value3().text.includes(paste.marker)),
+    content().pastes.filter((paste) => content().text.includes(paste.marker)),
   );
   const [stopping, setStopping] = createSignal<string>();
   function stop() {
@@ -151,7 +153,7 @@ export function Composer(_props: {
       });
   }
   let nextPaste = 1;
-  const expanded = createMemo(() => expandedDraft(_value3()));
+  const expanded = createMemo(() => expandedDraft(content()));
   const admitted = createMemo(() => isSendAdmitted(sendState()));
   // Queued steering is already accepted; do not wait for it to enter history.
   const waiting = createMemo(() => {
@@ -167,18 +169,19 @@ export function Composer(_props: {
             send.state !== "unknown" &&
             !isSendAdmitted(send) &&
             send.disposition !== "queued" &&
-            !transcriptRequestIds(_value2().transcript.records).has(
+            !transcriptRequestIds(snapshotMemo().transcript.records).has(
               send.key.requestId,
             ),
         )
     );
   });
   const hasContent = createMemo(
-    () => !!expanded() || _value3().images.length > 0 || loading(),
+    () => !!expanded() || content().images.length > 0 || loading(),
   );
   const resumable = createMemo(
     () =>
-      !_value2().transcript.running && !!interruptedSession(_props.snapshot),
+      !snapshotMemo().transcript.running &&
+      !!interruptedSession(snapshotMemo()),
   );
   const textareaRef = {
     current: null,
@@ -221,7 +224,7 @@ export function Composer(_props: {
   }>({ owner: "", query: "", items: [] });
   const context = createMemo(() =>
     selection().key === key() && focused() && !composing() && !dismissed()
-      ? slashContext(_value3().text, selection().start, selection().end)
+      ? slashContext(content().text, selection().start, selection().end)
       : undefined,
   );
   const open = createMemo(() => !!context());
@@ -231,10 +234,9 @@ export function Composer(_props: {
     focused() &&
     !composing() &&
     !dismissed()
-      ? mentionContext(_value3().text, selection().start, selection().end)
+      ? mentionContext(content().text, selection().start, selection().end)
       : undefined,
   );
-  const cwd = createMemo(() => _props.snapshot.info.cwd);
   const mentionPrefix = createMemo(() => mention()?.prefix);
   const mentionQuery = createMemo(() =>
     mentionPrefix() === undefined ? "" : `${key()}\0${mentionPrefix()}`,
@@ -245,52 +247,44 @@ export function Composer(_props: {
     items: { path: string; directory: boolean }[];
   }>({ key: "", query: "", items: [] });
   createEffect(
-    createMemo(() => [mentionQuery(), mentionPrefix(), cwd(), key()] as const, {
-      equals: shallow,
-    }),
-    ([currentQuery, searchPrefix, directory, owner]) => {
-      if (searchPrefix === undefined) return;
-      let live = true;
-      void rpc.request
-        .searchProjectPaths({ cwd: directory, query: searchPrefix })
-        .then((items) => {
-          if (live) setMentionState({ key: owner, query: currentQuery, items });
-        })
-        .catch((error) => {
-          if (!live) return;
-          setMentionState({ key: owner, query: currentQuery, items: [] });
-          showError(error);
-        });
-      return () => {
-        live = false;
-      };
-    },
+    () =>
+      [
+        mentionQuery(),
+        mentionPrefix(),
+        snapshotMemo().info.cwd,
+        key(),
+      ] as const,
+    ([currentQuery, searchPrefix, directory, owner]) =>
+      searchPrefix === undefined
+        ? undefined
+        : whileCurrent(
+            rpc.request.searchProjectPaths({
+              cwd: directory,
+              query: searchPrefix,
+            }),
+            (items) =>
+              setMentionState({ key: owner, query: currentQuery, items }),
+            (error) => {
+              setMentionState({ key: owner, query: currentQuery, items: [] });
+              showError(error);
+            },
+          ),
   );
   const mentionPending = createMemo(
     () => !!mention() && mentionState().query !== mentionQuery(),
   );
   createEffect(
-    createMemo(() => [key(), slashAddress(), open()] as const, {
-      equals: shallow,
-    }),
-    ([owner, address, opened]) => {
-      let live = true;
-      const request = opened
-        ? ensureSessionRuntime(address).then(() =>
-            rpc.request.listSlashCommands(address),
-          )
-        : rpc.request.listSlashCommands(address);
-      void request
-        .then((commands) => {
-          if (live) setCommandState({ key: owner, commands });
-        })
-        .catch((error) => {
-          if (live) showSessionReadError(error);
-        });
-      return () => {
-        live = false;
-      };
-    },
+    () => [key(), slashAddress(), open()] as const,
+    ([owner, address, opened]) =>
+      whileCurrent(
+        opened
+          ? ensureSessionRuntime(address).then(() =>
+              rpc.request.listSlashCommands(address),
+            )
+          : rpc.request.listSlashCommands(address),
+        (commands) => setCommandState({ key: owner, commands }),
+        showSessionReadError,
+      ),
   );
   const argumentContext = createMemo(() => {
     const value = context();
@@ -308,50 +302,30 @@ export function Composer(_props: {
     commands().some((c) => c.name === name() && c.category === "extension"),
   );
   createEffect(
-    createMemo(
-      () =>
-        [
-          query(),
-          name(),
-          prefix(),
-          hasExtension(),
-          slashAddress(),
-          argumentOwner(),
-        ] as const,
-      {
-        equals: shallow,
-      },
-    ),
-    ([currentQuery, currentName, currentPrefix, extension, address, owner]) => {
-      let live = true;
-      if (
-        currentName !== undefined &&
-        currentPrefix !== undefined &&
-        extension
-      ) {
-        void rpc.request
-          .completeSlashArguments({
-            ...address,
-            name: currentName,
-            argumentPrefix: currentPrefix,
-          })
-          .then((items) => {
-            if (live) setArgumentState({ owner, query: currentQuery, items });
-          })
-          .catch((error) => {
-            if (!live) return;
-            setArgumentState({
-              owner,
-              query: currentQuery,
-              items: [],
-            });
-            showSessionReadError(error);
-          });
-      }
-      return () => {
-        live = false;
-      };
-    },
+    () =>
+      [
+        query(),
+        name(),
+        prefix(),
+        hasExtension(),
+        slashAddress(),
+        argumentOwner(),
+      ] as const,
+    ([currentQuery, currentName, currentPrefix, extension, address, owner]) =>
+      currentName === undefined || currentPrefix === undefined || !extension
+        ? undefined
+        : whileCurrent(
+            rpc.request.completeSlashArguments({
+              ...address,
+              name: currentName,
+              argumentPrefix: currentPrefix,
+            }),
+            (items) => setArgumentState({ owner, query: currentQuery, items }),
+            (error) => {
+              setArgumentState({ owner, query: currentQuery, items: [] });
+              showSessionReadError(error);
+            },
+          ),
   );
   const argumentsPending = createMemo(
     () => !!query() && hasExtension() && argumentState().query !== query(),
@@ -402,12 +376,12 @@ export function Composer(_props: {
   });
   const extensionSend = createMemo(
     () =>
-      !_value3().images.length &&
+      !content().images.length &&
       !files().length &&
       !annotations().length &&
       extensionCommand(expanded(), commands()),
   );
-  function captureEditor(value = _value3().text) {
+  function captureEditor(value = content().text) {
     return {
       owner: editorOwner(),
       address: slashAddress(),
@@ -448,7 +422,7 @@ export function Composer(_props: {
       selection().key === key() &&
       selection().start === target.selectionStart &&
       selection().end === target.selectionEnd &&
-      _value3().text === target.value
+      content().text === target.value
     )
       return;
     setSelection({
@@ -470,7 +444,7 @@ export function Composer(_props: {
       if (mentionPending()) return;
       const directory = option.category === "folder";
       completion = applyMention(
-        _value3().text,
+        content().text,
         currentMention,
         option.value,
         directory,
@@ -479,14 +453,17 @@ export function Composer(_props: {
     } else {
       if (!currentContext || argumentsPending()) return;
       completion = applySlashCompletion(
-        _value3().text,
+        content().text,
         currentContext,
         option.value,
       );
       dismiss = currentContext.kind === "argument";
     }
     const { text: next, cursor } = completion;
-    drafts.edit(_value2().address, (content) => ({ ...content, text: next }));
+    drafts.edit(snapshotMemo().address, (content) => ({
+      ...content,
+      text: next,
+    }));
     setSelection({
       key: key(),
       start: cursor,
@@ -531,7 +508,7 @@ export function Composer(_props: {
       text = expanded();
     const loading = attachmentReads.pending(address) > 0;
     const resume =
-      resumable() && !expanded() && !_value3().images.length && !loading;
+      resumable() && !expanded() && !content().images.length && !loading;
     if (
       (!hasContent() && !resume) ||
       (!canSend() && !extensionSend()) ||
@@ -540,7 +517,7 @@ export function Composer(_props: {
       return;
     const compact =
       !extensionSend() &&
-      !_value3().images.length &&
+      !content().images.length &&
       !files().length &&
       !annotations().length &&
       !loading &&
@@ -586,13 +563,13 @@ export function Composer(_props: {
       });
   }
   function attach(files: File[]) {
-    attachmentReads.startFiles(_value2().address, files, (name, data) =>
+    attachmentReads.startFiles(snapshotMemo().address, files, (name, data) =>
       rpc.request.storeAttachment({ name, data }),
     );
   }
   const steering = createMemo(() => {
     sendTick();
-    const snapshot = _value2();
+    const snapshot = snapshotMemo();
     return sends
       .pendingSteering(slashAddress(), snapshot.transcript.running)
       .flatMap((send) =>
@@ -627,14 +604,14 @@ export function Composer(_props: {
   });
   return (
     <ComposerFrame onFiles={attach}>
-      <AskUserPanel address={_value2().address} />
-      {_props.annotationRoot && (
+      <AskUserPanel address={snapshotMemo().address} />
+      {props.annotationRoot && (
         <AnnotationPopover
-          selectionRoot={_props.annotationRoot}
+          selectionRoot={props.annotationRoot}
           onAdd={(annotation, range) => {
             const id = crypto.randomUUID();
             rememberAnnotationRange(id, range);
-            drafts.edit(_value2().address, (content) => ({
+            drafts.edit(snapshotMemo().address, (content) => ({
               ...content,
               annotations: [
                 ...(content.annotations ?? []),
@@ -645,14 +622,14 @@ export function Composer(_props: {
           }}
         />
       )}
-      {_props.above}
+      {props.above}
       <ComposerTrayScope>
         <MessageQueue
           steering={steering()}
           onCheck={(requestId) => {
             const address = slashAddress(),
               send = sends
-                .pendingSteering(address, _value2().transcript.running)
+                .pendingSteering(address, snapshotMemo().transcript.running)
                 .find((item) => item.key.requestId === requestId);
             if (send) return sends.lookup(address, send.key);
           }}
@@ -709,11 +686,11 @@ export function Composer(_props: {
                 <Show when={key()} keyed>
                   {(_boundary) => (
                     <SessionPanel
-                      state={_props.snapshot.sessionUI}
-                      configError={_props.snapshot.configError}
+                      state={snapshotMemo().sessionUI}
+                      configError={snapshotMemo().configError}
                       onAction={(request) =>
                         rpc.request.invokeSessionAction({
-                          ..._value2().address,
+                          ...snapshotMemo().address,
                           ...request,
                         })
                       }
@@ -722,15 +699,16 @@ export function Composer(_props: {
                     />
                   )}
                 </Show>
-                <SessionIndicators address={_value2().address} />
+                <SessionIndicators address={snapshotMemo().address} />
               </div>
               <div class="composer-pickers">
                 <ContextIndicator
-                  usage={_props.snapshot.contextUsage}
+                  usage={snapshotMemo().contextUsage}
                   action={{
                     label: translationDictionary()["Compact context"],
                     run: () => runCompaction(),
-                    disabled: !canSend() || !!_value2().transcript.compaction,
+                    disabled:
+                      !canSend() || !!snapshotMemo().transcript.compaction,
                   }}
                 />
                 <ModelPicker snapshot={pickerSnapshot()} />
@@ -739,7 +717,7 @@ export function Composer(_props: {
           }
           submit={
             <ComposerSubmit
-              busy={_value2().transcript.running || admitted()}
+              busy={snapshotMemo().transcript.running || admitted()}
               waiting={waiting()}
               stopping={stopping() === key()}
               resumable={resumable()}
@@ -755,7 +733,7 @@ export function Composer(_props: {
           <AnnotationDrafts
             annotations={annotations()}
             onRemove={(id) =>
-              drafts.edit(_value2().address, (content) => ({
+              drafts.edit(snapshotMemo().address, (content) => ({
                 ...content,
                 annotations: content.annotations?.filter(
                   (item) => item.id !== id,
@@ -763,15 +741,15 @@ export function Composer(_props: {
               }))
             }
           />
-          {(_value3().images.length > 0 ||
+          {(content().images.length > 0 ||
             files().length > 0 ||
             shownPastes().length > 0 ||
             loads().some((load) => load.preview)) && (
             <div class="composer-attachments">
               <For each={shownPastes()} keyed={(paste) => paste.id}>
-                {(_item) => {
+                {(paste) => {
                   const body = createMemo(() =>
-                    _item().text.replace(/\r\n/g, "\n"),
+                    paste().text.replace(/\r\n/g, "\n"),
                   );
                   return (
                     <div
@@ -783,11 +761,11 @@ export function Composer(_props: {
                         class="composer-paste-expand"
                         aria-label={translationDictionary().editPastes}
                         onClick={() => {
-                          drafts.edit(_value2().address, (content) => ({
+                          drafts.edit(snapshotMemo().address, (content) => ({
                             ...content,
-                            text: unfoldPastes(content.text, [_item()]),
+                            text: unfoldPastes(content.text, [paste()]),
                             pastes: content.pastes.filter(
-                              (item) => item.id !== _item().id,
+                              (item) => item.id !== paste().id,
                             ),
                           }));
                           textareaRef.current?.focus();
@@ -806,11 +784,11 @@ export function Composer(_props: {
                         class="composer-attachment-remove"
                         aria-label={translationDictionary().removePaste}
                         onClick={() =>
-                          drafts.edit(_value2().address, (content) => ({
+                          drafts.edit(snapshotMemo().address, (content) => ({
                             ...content,
-                            text: content.text.split(_item().marker).join(""),
+                            text: content.text.split(paste().marker).join(""),
                             pastes: content.pastes.filter(
-                              (item) => item.id !== _item().id,
+                              (item) => item.id !== paste().id,
                             ),
                           }))
                         }
@@ -823,17 +801,17 @@ export function Composer(_props: {
               </For>
 
               <ComposerAttachments
-                images={_value3().images}
+                images={content().images}
                 files={files()}
                 loads={loads()}
                 onRemoveImage={(id) =>
-                  drafts.edit(_value2().address, (content) => ({
+                  drafts.edit(snapshotMemo().address, (content) => ({
                     ...content,
                     images: content.images.filter((item) => item.id !== id),
                   }))
                 }
                 onRemoveFile={(id) =>
-                  drafts.edit(_value2().address, (content) => ({
+                  drafts.edit(snapshotMemo().address, (content) => ({
                     ...content,
                     files: content.files?.filter((item) => item.id !== id),
                   }))
@@ -859,26 +837,26 @@ export function Composer(_props: {
                   `${option.category ?? "argument"}-${option.value}-${option.label}`
                 }
               >
-                {(_item2, _index2) => (
+                {(item, index) => (
                   // biome-ignore lint/a11y/useFocusableInteractive: Native tabindex is supplied; combobox focus remains in the editor.
                   <div
-                    id={`${listId}-${_index2()}`}
+                    id={`${listId}-${index()}`}
                     role="option"
                     tabindex={-1}
-                    aria-selected={attributeValue(_index2() === active())}
+                    aria-selected={attributeValue(index() === active())}
                     aria-disabled={attributeValue(optionsPending())}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        acceptOption(_index2());
+                        acceptOption(index());
                       }
                     }}
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => acceptOption(_index2())}
+                    onClick={() => acceptOption(index())}
                   >
-                    {_item2().category &&
+                    {item().category &&
                       (() => {
-                        const category = _item2().category;
+                        const category = item().category;
                         if (!category) return null;
                         const Icon =
                           category === "folder"
@@ -895,20 +873,20 @@ export function Composer(_props: {
                             {Icon ? (
                               <Icon size={14} aria-hidden="true" />
                             ) : (
-                              <FileIcon name={_item2().value} size={14} />
+                              <FileIcon name={item().value} size={14} />
                             )}
                           </span>
                         );
                       })()}
-                    <span class="slash-name" aria-description={_item2().label}>
-                      {_item2().label}
+                    <span class="slash-name" aria-description={item().label}>
+                      {item().label}
                     </span>
-                    {_item2().description && (
+                    {item().description && (
                       <small
                         class="slash-description"
-                        aria-description={_item2().description}
+                        aria-description={item().description}
                       >
-                        {_item2().description}
+                        {item().description}
                       </small>
                     )}
                   </div>
@@ -940,25 +918,27 @@ export function Composer(_props: {
             }}
             aria-label={translationDictionary().Message}
             placeholder={
-              _value2().transcript.running
+              snapshotMemo().transcript.running
                 ? translationDictionary()["Send a follow-up…"]
                 : translationDictionary()[
                     "Ask anything, or describe what to build…"
                   ]
             }
-            value={_value3().text}
-            pastes={_value3().pastes}
+            value={content().text}
+            pastes={content().pastes}
             onRestore={(edit) =>
-              drafts.edit(_value2().address, (content) => ({
+              drafts.edit(snapshotMemo().address, (content) => ({
                 ...content,
                 ...edit,
               }))
             }
-            messageHistory={() => composerHistory(_value2().transcript.records)}
+            messageHistory={() =>
+              composerHistory(snapshotMemo().transcript.records)
+            }
             onInput={(event) => {
               const target = event.currentTarget;
               updateSelection(target);
-              drafts.edit(_value2().address, (content) => ({
+              drafts.edit(snapshotMemo().address, (content) => ({
                 ...content,
                 ...editFoldedText(content.text, target.value, content.pastes),
               }));
@@ -969,7 +949,7 @@ export function Composer(_props: {
                 field.selectionStart,
                 field.selectionEnd,
               );
-              const copied = unfoldPastes(selected, _value3().pastes);
+              const copied = unfoldPastes(selected, content().pastes);
               if (copied === selected || !event.clipboardData) return;
               event.clipboardData.setData("text/plain", copied);
               event.preventDefault();
@@ -988,7 +968,7 @@ export function Composer(_props: {
                 .replace(/\r\n/g, "\n");
               if (!pasted && !clipboard.getData("text/html")) {
                 event.preventDefault();
-                attachmentReads.startClipboard(_value2().address, () =>
+                attachmentReads.startClipboard(snapshotMemo().address, () =>
                   rpc.request.readClipboardImage({}),
                 );
                 return;
@@ -996,8 +976,8 @@ export function Composer(_props: {
               if (!shouldCollapse(pasted)) return;
               let id = nextPaste++;
               while (
-                _value3().text.includes(makeMarker(id, pasted)) ||
-                _value3().pastes.some(
+                content().text.includes(makeMarker(id, pasted)) ||
+                content().pastes.some(
                   (paste) => paste.marker === makeMarker(id, pasted),
                 )
               )
@@ -1012,11 +992,11 @@ export function Composer(_props: {
               const next = editFoldedText(
                 value,
                 value.slice(0, start) + marker + value.slice(end),
-                _value3().pastes,
+                content().pastes,
               );
-              if (next.pastes !== _value3().pastes) return;
+              if (next.pastes !== content().pastes) return;
               event.preventDefault();
-              drafts.edit(_value2().address, (content) => ({
+              drafts.edit(snapshotMemo().address, (content) => ({
                 ...content,
                 text: next.text,
                 pastes: [
@@ -1068,7 +1048,7 @@ export function Composer(_props: {
                 !event.ctrlKey &&
                 !event.metaKey &&
                 !event.altKey &&
-                (_value2().transcript.running || waiting() || admitted())
+                (snapshotMemo().transcript.running || waiting() || admitted())
               ) {
                 event.preventDefault();
                 stop();
@@ -1079,14 +1059,15 @@ export function Composer(_props: {
               event.preventDefault();
               if (action === "composer.newline") {
                 insertEditorNewline(event.currentTarget, (value) =>
-                  drafts.edit(_value2().address, (content) => ({
+                  drafts.edit(snapshotMemo().address, (content) => ({
                     ...content,
                     ...editFoldedText(content.text, value, content.pastes),
                   })),
                 );
               } else if (!event.repeat)
                 send(
-                  action === "composer.queue" && _value2().transcript.running
+                  action === "composer.queue" &&
+                    snapshotMemo().transcript.running
                     ? "followUp"
                     : "steer",
                 );

@@ -1,3 +1,10 @@
+import CircleHelp from "@lucide/solid/icons/circle-question-mark";
+import GripVertical from "@lucide/solid/icons/grip-vertical";
+import ListEnd from "@lucide/solid/icons/list-end";
+import Paperclip from "@lucide/solid/icons/paperclip";
+import PencilLine from "@lucide/solid/icons/pencil-line";
+import SendHorizontal from "@lucide/solid/icons/send-horizontal";
+import X from "@lucide/solid/icons/x";
 import { Dynamic } from "@solidjs/web";
 import {
   type Accessor,
@@ -12,13 +19,6 @@ import { unfoldPastes } from "../shared/paste";
 import type { DraftContent } from "../shared/runtime-contract";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import CircleHelp from "@lucide/solid/icons/circle-question-mark";
-import GripVertical from "@lucide/solid/icons/grip-vertical";
-import ListEnd from "@lucide/solid/icons/list-end";
-import Paperclip from "@lucide/solid/icons/paperclip";
-import PencilLine from "@lucide/solid/icons/pencil-line";
-import SendHorizontal from "@lucide/solid/icons/send-horizontal";
-import X from "@lucide/solid/icons/x";
 import { Divider } from "./primitives/Divider";
 import { Spinner } from "./primitives/Spinner";
 import { showError } from "./store";
@@ -108,7 +108,7 @@ export function usePendingArrival(
  * (sent after the response). Same one-line row for both; the leading icon tells
  * the timing. Waiting input stays beside the editor, not in the conversation.
  */
-export function MessageQueue(_props: {
+export function MessageQueue(props: {
   items: QueueItem[];
   /** Unread or unconfirmed input; neither can safely be withdrawn individually. */
   steering?: { id: string; content: DraftContent; unconfirmed?: boolean }[];
@@ -119,16 +119,16 @@ export function MessageQueue(_props: {
   onSteer?: Action;
   onCheck?: Action;
 }) {
-  const steering = createMemo(() => _props.steering ?? []);
+  const steering = createMemo(() => props.steering ?? []);
   const translationDictionary = useTranslationDictionary();
   let root: HTMLElement | null = null;
   let list: HTMLOListElement | null = null;
   const [busy, setBusy] = createSignal<string>();
   const [drag, setDrag] = createSignal<{ id: string; over?: number }>();
-  const arrivalEntries = createMemo(() => [...steering(), ..._props.items]);
+  const arrivalEntries = createMemo(() => [...steering(), ...props.items]);
   const arrival = usePendingArrival(arrivalEntries);
   return (
-    <Show when={_props.items.length > 0 || steering().length > 0}>
+    <Show when={props.items.length > 0 || steering().length > 0}>
       {(_visible) => {
         let alive = true;
         onSettled(() => () => {
@@ -136,7 +136,7 @@ export function MessageQueue(_props: {
         });
         // A started head cannot be passed; everything after it can move.
         const first = createMemo(() =>
-          _props.items.findIndex((item) => !item.locked),
+          props.items.findIndex((item) => !item.locked),
         );
         async function act(id: string, action: Action, refocus = false) {
           setBusy(id);
@@ -150,11 +150,11 @@ export function MessageQueue(_props: {
           }
         }
         function move(id: string, to: number) {
-          const from = _props.items.findIndex((item) => item.id === id);
-          const action = _props.onMove;
+          const from = props.items.findIndex((item) => item.id === id);
+          const action = props.onMove;
           if (!action || from < 0 || first() < 0 || to < first() || to === from)
             return;
-          const ids = _props.items.map((item) => item.id);
+          const ids = props.items.map((item) => item.id);
           ids.splice(to, 0, ...ids.splice(from, 1));
           void Promise.resolve()
             .then(() => action(ids))
@@ -165,7 +165,7 @@ export function MessageQueue(_props: {
           const step =
             event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
           const to = index + step;
-          if (!step || to < first() || to >= _props.items.length) return;
+          if (!step || to < first() || to >= props.items.length) return;
           event.preventDefault();
           move(id, to);
           // Focus follows the moved row once it re-renders.
@@ -201,19 +201,17 @@ export function MessageQueue(_props: {
           >
             <ol ref={(_element2) => (list = _element2)}>
               <For each={steering()} keyed={({ id }) => id}>
-                {(_item, _index) => {
-                  const text = createMemo(() => preview(_item().content));
+                {(item, index) => {
+                  const text = createMemo(() => preview(item().content));
                   const Icon = createMemo(() =>
-                    _item().unconfirmed ? CircleHelp : SendHorizontal,
+                    item().unconfirmed ? CircleHelp : SendHorizontal,
                   );
                   return (
                     <li class="message-queue-steer">
-                      {_index() > 0 && (
-                        <Divider class="message-queue-divider" />
-                      )}
+                      {index() > 0 && <Divider class="message-queue-divider" />}
                       <div
                         class="message-queue-row-content"
-                        ref={arrival(_item().id, _item().content)}
+                        ref={arrival(item().id, item().content)}
                       >
                         <span class="message-queue-handle">
                           <Dynamic
@@ -222,7 +220,7 @@ export function MessageQueue(_props: {
                             class="message-queue-mode"
                             role="img"
                             aria-label={
-                              _item().unconfirmed
+                              item().unconfirmed
                                 ? translationDictionary()["Send unconfirmed"]
                                 : translationDictionary()["Steering pending"]
                             }
@@ -231,8 +229,8 @@ export function MessageQueue(_props: {
                         <p aria-description={text()}>
                           {text() || translationDictionary().Message}
                         </p>
-                        {attachments(_item().content)}
-                        {_item().unconfirmed && (
+                        {attachments(item().content)}
+                        {item().unconfirmed && (
                           <button
                             type="button"
                             class="message-queue-action message-queue-check"
@@ -242,10 +240,10 @@ export function MessageQueue(_props: {
                             aria-description={
                               translationDictionary().sendUnconfirmed
                             }
-                            disabled={busy() === _item().id}
+                            disabled={busy() === item().id}
                             onClick={() =>
-                              _props.onCheck &&
-                              void act(_item().id, _props.onCheck)
+                              props.onCheck &&
+                              void act(item().id, props.onCheck)
                             }
                           >
                             {translationDictionary()["Send unconfirmed"]}
@@ -257,22 +255,22 @@ export function MessageQueue(_props: {
                 }}
               </For>
 
-              <For each={_props.items} keyed={({ id }) => id}>
-                {(_item2, _index2) => {
-                  const text = createMemo(() => preview(_item2().content));
+              <For each={props.items} keyed={({ id }) => id}>
+                {(item, index) => {
+                  const text = createMemo(() => preview(item().content));
                   const movable = createMemo(
                     () =>
-                      !!_props.onMove &&
-                      !_item2().locked &&
-                      _props.items.length - first() > 1,
+                      !!props.onMove &&
+                      !item().locked &&
+                      props.items.length - first() > 1,
                   );
                   const drop = createMemo(() => {
                     const current = drag();
                     return current &&
-                      current.id !== _item2().id &&
-                      current.over === _index2()
-                      ? _index2() >
-                        _props.items.findIndex((item) => item.id === current.id)
+                      current.id !== item().id &&
+                      current.over === index()
+                      ? index() >
+                        props.items.findIndex((item) => item.id === current.id)
                         ? "after"
                         : "before"
                       : undefined;
@@ -280,13 +278,13 @@ export function MessageQueue(_props: {
                   return (
                     <li
                       aria-busy={attributeValue(
-                        busy() === _item2().id || undefined,
+                        busy() === item().id || undefined,
                       )}
                       data-group-start={attributeValue(
-                        (_index2() === 0 && steering().length > 0) || undefined,
+                        (index() === 0 && steering().length > 0) || undefined,
                       )}
                       data-dragging={attributeValue(
-                        drag()?.id === _item2().id || undefined,
+                        drag()?.id === item().id || undefined,
                       )}
                       data-drop={drop()}
                       draggable={attributeValue(movable())}
@@ -294,40 +292,40 @@ export function MessageQueue(_props: {
                         if (!event.dataTransfer) return;
                         event.dataTransfer.effectAllowed = "move";
                         event.dataTransfer.setData("text/plain", text());
-                        setDrag({ id: _item2().id });
+                        setDrag({ id: item().id });
                       }}
                       onDragOver={(event) => {
                         const current = drag();
-                        if (!current || _index2() < first()) return;
+                        if (!current || index() < first()) return;
                         event.preventDefault();
                         if (event.dataTransfer)
                           event.dataTransfer.dropEffect = "move";
-                        if (current.over !== _index2())
+                        if (current.over !== index())
                           setDrag({
                             ...current,
-                            over: _index2(),
+                            over: index(),
                           });
                       }}
                       onDrop={(event) => {
                         event.preventDefault();
                         const current = drag();
-                        if (current) move(current.id, _index2());
+                        if (current) move(current.id, index());
                         setDrag(undefined);
                       }}
                       onDragEnd={() => setDrag(undefined)}
                     >
-                      {(_index2() > 0 || steering().length > 0) && (
+                      {(index() > 0 || steering().length > 0) && (
                         <Divider
                           class="message-queue-divider"
-                          dashed={_index2() === 0}
+                          dashed={index() === 0}
                         />
                       )}
                       <div
                         class="message-queue-row-content"
-                        ref={arrival(_item2().id, _item2().content)}
+                        ref={arrival(item().id, item().content)}
                       >
                         <span class="message-queue-handle">
-                          {_item2().locked ? (
+                          {item().locked ? (
                             <Spinner
                               size={14}
                               label={translationDictionary()["Already sending"]}
@@ -337,10 +335,10 @@ export function MessageQueue(_props: {
                             <button
                               type="button"
                               class="message-queue-grip"
-                              aria-label={`${_index2() + 1}. ${translationDictionary()["Reorder queued message"]}`}
+                              aria-label={`${index() + 1}. ${translationDictionary()["Reorder queued message"]}`}
                               disabled={!!busy()}
                               onKeyDown={(event) =>
-                                keyMove(event, _index2(), _item2().id)
+                                keyMove(event, index(), item().id)
                               }
                             >
                               <ListEnd
@@ -368,9 +366,9 @@ export function MessageQueue(_props: {
                         <p aria-description={text()}>
                           {text() || translationDictionary().Message}
                         </p>
-                        {attachments(_item2().content)}
+                        {attachments(item().content)}
                         <div class="message-queue-actions">
-                          {_props.onSteer && (
+                          {props.onSteer && (
                             <button
                               type="button"
                               class="message-queue-action"
@@ -379,10 +377,10 @@ export function MessageQueue(_props: {
                                   "Steer with queued message"
                                 ]
                               }
-                              disabled={!!busy() || _item2().locked}
+                              disabled={!!busy() || item().locked}
                               onClick={() => {
-                                const action = _props.onSteer;
-                                if (action) void act(_item2().id, action, true);
+                                const action = props.onSteer;
+                                if (action) void act(item().id, action, true);
                               }}
                             >
                               <SendHorizontal size={14} aria-hidden="true" />
@@ -395,7 +393,7 @@ export function MessageQueue(_props: {
                               translationDictionary()["Edit queued message"]
                             }
                             disabled={!!busy()}
-                            onClick={() => void act(_item2().id, _props.onEdit)}
+                            onClick={() => void act(item().id, props.onEdit)}
                           >
                             <PencilLine size={14} aria-hidden="true" />
                           </button>
@@ -407,7 +405,7 @@ export function MessageQueue(_props: {
                             }
                             disabled={!!busy()}
                             onClick={() =>
-                              void act(_item2().id, _props.onDelete, true)
+                              void act(item().id, props.onDelete, true)
                             }
                           >
                             <X size={14} aria-hidden="true" />

@@ -1,16 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { Dynamic } from "@solidjs/web";
-import {
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-  untrack,
-} from "solid-js";
-import appIcon from "../../../assets/icon.svg";
-import { attributeValue } from "../../mainview/element-attributes";
-import { IndicatorDot } from "../../mainview/IndicatorDot";
+
 import ArrowUp from "@lucide/solid/icons/arrow-up";
 import Bell from "@lucide/solid/icons/bell";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
@@ -29,6 +18,18 @@ import Rows3 from "@lucide/solid/icons/rows-3";
 import Settings from "@lucide/solid/icons/settings";
 import Settings2 from "@lucide/solid/icons/settings-2";
 import X from "@lucide/solid/icons/x";
+import { Dynamic } from "@solidjs/web";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
+import appIcon from "../../../assets/icon.svg";
+import { attributeValue } from "../../mainview/element-attributes";
+import { IndicatorDot } from "../../mainview/IndicatorDot";
 import { ProviderUsageView } from "../../mainview/ProviderUsageView";
 import "../../mainview/notifications.css";
 import { usageFixtures, usageFixtureTime } from "../providers/usage-fixtures";

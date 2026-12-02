@@ -1,3 +1,4 @@
+import ArrowUp from "@lucide/solid/icons/arrow-up";
 import { createMemo, createSignal } from "solid-js";
 import type { SessionUIState } from "../../../../../packages/config/src";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
@@ -5,7 +6,6 @@ import {
   ComposerTrayScope,
   ComposerTraySlot,
 } from "../../mainview/ComposerTray";
-import ArrowUp from "@lucide/solid/icons/arrow-up";
 import { MessageQueue } from "../../mainview/MessageQueue";
 import { SessionPanel } from "../../mainview/SessionPanel";
 import { unfoldPastes } from "../../shared/paste";

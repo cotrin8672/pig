@@ -1,14 +1,14 @@
-import { Dynamic, type JSX } from "@solidjs/web";
-import { createMemo, For } from "solid-js";
-import type { UIRequest } from "../shared/extension-ui";
-import { useTranslationDictionary } from "./i18n";
+import type { LucideIcon } from "@lucide/solid";
 import BookOpen from "@lucide/solid/icons/book-open";
 import FileCode2 from "@lucide/solid/icons/file-code-corner";
-import type { LucideIcon } from "@lucide/solid";
 import MessageSquareText from "@lucide/solid/icons/message-square-text";
 import Settings2 from "@lucide/solid/icons/settings-2";
 import ShieldAlert from "@lucide/solid/icons/shield-exclamation-point";
 import Sparkles from "@lucide/solid/icons/sparkles";
+import { Dynamic, type JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
+import type { UIRequest } from "../shared/extension-ui";
+import { useTranslationDictionary } from "./i18n";
 import { Button } from "./primitives/Button";
 import { Switch } from "./primitives/Switch";
 
@@ -40,7 +40,7 @@ export function projectName(cwd: string) {
 }
 
 /** Body of the project trust dialog: who asks, what runs, and the choices. */
-export function ProjectTrustPrompt(_props: {
+export function ProjectTrustPrompt(props: {
   cwd: string;
   resources: Resource[];
   remember: boolean;
@@ -60,31 +60,31 @@ export function ProjectTrustPrompt(_props: {
         </span>
         <div class="trust-head-text">
           <h2>
-            {translationDictionary().trustProjectTitle(projectName(_props.cwd))}
+            {translationDictionary().trustProjectTitle(projectName(props.cwd))}
           </h2>
-          <code>{_props.cwd}</code>
+          <code>{props.cwd}</code>
         </div>
       </div>
       <p class="trust-body">{translationDictionary().trustBody}</p>
-      {_props.resources.length > 0 && (
+      {props.resources.length > 0 && (
         <ul
           class="trust-files"
           aria-label={translationDictionary().trustFiles(
-            _props.resources.length,
+            props.resources.length,
           )}
         >
           <For
-            each={_props.resources}
+            each={props.resources}
             keyed={(resource) => `${resource.kind}:${resource.path}`}
           >
-            {(_item) => {
-              const Icon = createMemo(() => kindIcons[_item().kind]);
+            {(item) => {
+              const Icon = createMemo(() => kindIcons[item().kind]);
               return (
-                <li aria-description={_item().path}>
+                <li aria-description={item().path}>
                   <Dynamic component={Icon()} size={14} aria-hidden="true" />
-                  <code>{projectRelative(_props.cwd, _item().path)}</code>
+                  <code>{projectRelative(props.cwd, item().path)}</code>
                   <span class="trust-kind">
-                    {translationDictionary().trustKind[_item().kind]}
+                    {translationDictionary().trustKind[item().kind]}
                   </span>
                 </li>
               );
@@ -92,25 +92,25 @@ export function ProjectTrustPrompt(_props: {
           </For>
         </ul>
       )}
-      {_props.error}
+      {props.error}
       <div class="dialog-actions trust-actions">
         <label class="trust-remember">
           <Switch
-            checked={_props.remember}
-            onChange={(event) => _props.onRemember(event.currentTarget.checked)}
+            checked={props.remember}
+            onChange={(event) => props.onRemember(event.currentTarget.checked)}
           />
           {translationDictionary().trustRemember}
         </label>
-        <button type="button" onClick={_props.onCancel}>
+        <button type="button" onClick={props.onCancel}>
           {translationDictionary().cancel}
         </button>
-        <Button disabled={_props.submitting} onClick={_props.onSafe}>
+        <Button disabled={props.submitting} onClick={props.onSafe}>
           {translationDictionary().trustOpenSafe}
         </Button>
         <Button
           variant="primary"
-          disabled={_props.submitting}
-          onClick={_props.onAccept}
+          disabled={props.submitting}
+          onClick={props.onAccept}
         >
           {translationDictionary().trustAccept}
         </Button>

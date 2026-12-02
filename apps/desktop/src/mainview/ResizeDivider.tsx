@@ -11,14 +11,14 @@ type DividerDrag = {
   tree: PaneNode;
   frame: ReturnType<typeof frameTask>;
 };
-export function ResizeDivider(_props: {
+export function ResizeDivider(props: {
   divider: PaneDivider;
   tree: PaneNode;
   onPreview?(tree: PaneNode, from: PaneNode): void;
   onChange(tree: PaneNode, from?: PaneNode): void;
 }) {
-  const _value = createMemo(() => _props.divider);
-  const rows = createMemo(() => _value().axis === "rows");
+  const divider = createMemo(() => props.divider);
+  const rows = createMemo(() => divider().axis === "rows");
   let drag: DividerDrag | null = null;
   const [dragging, setDragging] = createSignal(false);
   onSettled(() => {
@@ -28,15 +28,15 @@ export function ResizeDivider(_props: {
     const rect = element.parentElement?.getBoundingClientRect();
     return rect
       ? rows()
-        ? rect.height * _value().bounds.height
-        : rect.width * _value().bounds.width
+        ? rect.height * divider().bounds.height
+        : rect.width * divider().bounds.width
       : 0;
   }
   const resize = (current: DividerDrag, at: number) =>
     resizePane(
       current.tree,
-      _value().path,
-      _value().index,
+      divider().path,
+      divider().index,
       (at - current.start) / current.pixels,
       current.pixels,
     );
@@ -51,7 +51,7 @@ export function ResizeDivider(_props: {
       latest !== undefined &&
       (current.latest !== undefined || latest !== current.start)
     )
-      _props.onChange(resize(current, latest), current.tree);
+      props.onChange(resize(current, latest), current.tree);
   };
   return (
     <hr
@@ -61,22 +61,22 @@ export function ResizeDivider(_props: {
         rows() ? "上下のpaneのサイズを調整" : "左右のpaneのサイズを調整"
       }
       aria-orientation={rows() ? "horizontal" : "vertical"}
-      aria-valuenow={Math.round(_value().position * 100)}
+      aria-valuenow={Math.round(divider().position * 100)}
       aria-valuemin={0}
       aria-valuemax={100}
-      data-axis={_value().axis}
+      data-axis={divider().axis}
       data-dragging={attributeValue(dragging())}
       style={
         rows()
           ? {
-              left: `${_value().bounds.x * 100}%`,
-              top: `${(_value().bounds.y + _value().bounds.height * _value().position) * 100}%`,
-              width: `${_value().bounds.width * 100}%`,
+              left: `${divider().bounds.x * 100}%`,
+              top: `${(divider().bounds.y + divider().bounds.height * divider().position) * 100}%`,
+              width: `${divider().bounds.width * 100}%`,
             }
           : {
-              left: `${(_value().bounds.x + _value().bounds.width * _value().position) * 100}%`,
-              top: `${_value().bounds.y * 100}%`,
-              height: `${_value().bounds.height * 100}%`,
+              left: `${(divider().bounds.x + divider().bounds.width * divider().position) * 100}%`,
+              top: `${divider().bounds.y * 100}%`,
+              height: `${divider().bounds.height * 100}%`,
             }
       }
       onPointerDown={(event) => {
@@ -89,13 +89,13 @@ export function ResizeDivider(_props: {
           pointerId: event.pointerId,
           start: rows() ? event.clientY : event.clientX,
           pixels,
-          tree: _props.tree,
+          tree: props.tree,
           frame: frameTask(() => {
             const current = drag;
             if (current?.latest === undefined) return;
             const next = resize(current, current.latest);
-            if (_props.onPreview) _props.onPreview(next, current.tree);
-            else _props.onChange(next);
+            if (props.onPreview) props.onPreview(next, current.tree);
+            else props.onChange(next);
           }),
         };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -121,11 +121,11 @@ export function ResizeDivider(_props: {
         const pixels = extent(event.currentTarget);
         if (!direction.includes(event.key) || !pixels || drag) return;
         event.preventDefault();
-        _props.onChange(
+        props.onChange(
           resizePane(
-            _props.tree,
-            _value().path,
-            _value().index,
+            props.tree,
+            divider().path,
+            divider().index,
             ((event.key === direction[0] ? -1 : 1) *
               (event.shiftKey ? 40 : 10)) /
               pixels,

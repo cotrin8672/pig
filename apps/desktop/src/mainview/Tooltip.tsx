@@ -60,83 +60,92 @@ const TooltipContext = createContext<{
   close: () => void;
   leave: () => void;
 } | null>(null);
-function Keys(_props: { keys?: string[] }) {
+function Keys(props: { keys?: string[] }) {
   return (
-    <>
-      {!_props.keys ? null : (
+    <Show
+      when={!props.keys}
+      fallback={
         <span class="tooltip-keys">
-          <For each={_props.keys}>{(_item) => <Keycap>{_item}</Keycap>}</For>
+          <For each={props.keys}>{(item) => <Keycap>{item}</Keycap>}</For>
         </span>
-      )}
-    </>
+      }
+    >
+      {null}
+    </Show>
   );
 }
-export function TooltipBody(_props2: {
+export function TooltipBody(props: {
   content: TipContent;
   onAction?: (run: () => void) => void;
 }) {
-  const _value = createMemo(() => _props2.content);
-  const action = createMemo(() => _value().action);
+  const content = createMemo(() => props.content);
   return (
-    <>
-      {_value().tier === "label" ? (
-        <span class="tooltip-label ui-tooltip-title">{_value().label}</span>
-      ) : _value().tier === "shortcut" ? (
-        <>
-          <span class="tooltip-label ui-tooltip-title">{_value().label}</span>
-          <Keys keys={_value().keys} />
-        </>
-      ) : (
-        <>
-          {(_value().label || _value().keys) && (
-            <span class="tooltip-head ui-tooltip-title">
-              <span class="tooltip-label">{_value().label}</span>
-              <Keys keys={_value().keys} />
+    <Show
+      when={content().tier === "label"}
+      fallback={
+        content().tier === "shortcut" ? (
+          <>
+            <span class="tooltip-label ui-tooltip-title">
+              {content().label}
             </span>
-          )}
-          {_value().description && (
-            <span class="tooltip-desc">{_value().description}</span>
-          )}
-          {_value().code && <code class="tooltip-code">{_value().code}</code>}
-          {_value().rows && (
-            <dl class="tooltip-rows">
-              <For each={_value().rows} keyed={([key]) => key}>
-                {(_item2) => (
-                  <div>
-                    <dt>{_item2()[0]}</dt>
-                    <dd>{_item2()[1]}</dd>
-                  </div>
-                )}
-              </For>
-            </dl>
-          )}
-          <Show when={action()}>
-            {(current) => (
-              <button
-                type="button"
-                class="tooltip-action"
-                disabled={current().disabled}
-                onClick={() => {
-                  const selectedAction = current();
-                  if (selectedAction.disabled) return;
-                  if (_props2.onAction) _props2.onAction(selectedAction.run);
-                  else selectedAction.run();
-                }}
-              >
-                {current().label}
-              </button>
+            <Keys keys={content().keys} />
+          </>
+        ) : (
+          <>
+            {(content().label || content().keys) && (
+              <span class="tooltip-head ui-tooltip-title">
+                <span class="tooltip-label">{content().label}</span>
+                <Keys keys={content().keys} />
+              </span>
             )}
-          </Show>
-        </>
-      )}
-    </>
+            {content().description && (
+              <span class="tooltip-desc">{content().description}</span>
+            )}
+            {content().code && (
+              <code class="tooltip-code">{content().code}</code>
+            )}
+            {content().rows && (
+              <dl class="tooltip-rows">
+                <For each={content().rows} keyed={([key]) => key}>
+                  {(item) => (
+                    <div>
+                      <dt>{item()[0]}</dt>
+                      <dd>{item()[1]}</dd>
+                    </div>
+                  )}
+                </For>
+              </dl>
+            )}
+            <Show when={content().action}>
+              {(current) => (
+                <button
+                  type="button"
+                  class="tooltip-action"
+                  disabled={current().disabled}
+                  onClick={() => {
+                    const selectedAction = current();
+                    if (selectedAction.disabled) return;
+                    if (props.onAction) props.onAction(selectedAction.run);
+                    else selectedAction.run();
+                  }}
+                >
+                  {current().label}
+                </button>
+              )}
+            </Show>
+          </>
+        )
+      }
+    >
+      <span class="tooltip-label ui-tooltip-title">{content().label}</span>
+    </Show>
   );
 }
 export const tooltipClass = (tier: TooltipTier) =>
   `tooltip ui-tooltip tooltip-tier-${tier}`;
 
 /** Provides the single tooltip popover for everything rendered inside. */
-export function TooltipLayer(_props3: { children: JSX.Element }) {
+export function TooltipLayer(props: { children: JSX.Element }) {
   const id = createUniqueId();
   let panel: HTMLDivElement | null = null;
   let anchor: HTMLElement | null = null;
@@ -193,17 +202,17 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
     createMemo(() => [tip(), model()?.element] as const, {
       equals: shallow,
     }),
-    ([_current, el]) => {
+    ([currentTip, el]) => {
       if (el && !el.isConnected) {
         close();
         return;
       }
       const popup = panel;
-      if (!_current || !popup || !el) return;
+      if (!currentTip || !popup || !el) return;
       if (!popup.matches(":popover-open")) popup.showPopover();
       const box = el.getBoundingClientRect();
       const { width, height } = popup.getBoundingClientRect();
-      let side: TooltipSide | "left" = _current.side;
+      let side: TooltipSide | "left" = currentTip.side;
       let left = box.left + box.width / 2 - width / 2;
       let top: number;
       if (side === "right") {
@@ -262,7 +271,7 @@ export function TooltipLayer(_props3: { children: JSX.Element }) {
   );
   return (
     <TooltipContext value={{ schedule, close, leave }}>
-      {_props3.children}
+      {props.children}
       <Show when={tip()}>
         {(currentTip) => (
           <div
@@ -310,12 +319,13 @@ export function usePathTooltip(side: TooltipSide = "bottom") {
 
 /**
  * Returns a props builder for anchors. Pass a function to compute content
- * lazily at hover time (e.g. relative dates). Outside a `TooltipLayer` it is a
- * no-op, so components still render standalone.
+ * lazily at hover time (e.g. relative dates). `when` can skip anchors whose
+ * text is already fully visible. Outside a `TooltipLayer` it is a no-op, so
+ * components still render standalone.
  */
 export function useTooltip() {
   const layer = useContext(TooltipContext);
-  return (source: Source) =>
+  return (source: Source, when?: (anchor: HTMLElement) => boolean) =>
     layer
       ? {
           "data-tooltip-anchor": "",
@@ -323,7 +333,10 @@ export function useTooltip() {
             event: PointerEvent & {
               currentTarget: HTMLElement;
             },
-          ) => layer.schedule(event.currentTarget, source),
+          ) => {
+            if (when?.(event.currentTarget) !== false)
+              layer.schedule(event.currentTarget, source);
+          },
           onPointerLeave: () => layer.leave(),
           onPointerDown: () => layer.close(),
           onFocus: (
@@ -331,7 +344,10 @@ export function useTooltip() {
               currentTarget: HTMLElement;
             },
           ) => {
-            if (event.currentTarget.matches(":focus-visible"))
+            if (
+              event.currentTarget.matches(":focus-visible") &&
+              when?.(event.currentTarget) !== false
+            )
               layer.schedule(event.currentTarget, source);
           },
           onBlur: () => layer.close(),

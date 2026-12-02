@@ -1,5 +1,5 @@
-import { ContextIndicator } from "../../mainview/ContextIndicator";
 import ArrowUp from "@lucide/solid/icons/arrow-up";
+import { ContextIndicator } from "../../mainview/ContextIndicator";
 import { TooltipLayer } from "../../mainview/Tooltip";
 import { type HoverArgs, states } from "./context-meter-fixtures";
 

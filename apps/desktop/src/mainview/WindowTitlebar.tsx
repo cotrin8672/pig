@@ -1,13 +1,13 @@
-import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { attributeValue } from "./element-attributes";
-import { useTranslationDictionary } from "./i18n";
 import Columns2 from "@lucide/solid/icons/columns-2";
 import Copy from "@lucide/solid/icons/copy";
 import Minus from "@lucide/solid/icons/minus";
 import Rows2 from "@lucide/solid/icons/rows-2";
 import Square from "@lucide/solid/icons/square";
 import X from "@lucide/solid/icons/x";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { attributeValue } from "./element-attributes";
+import { useTranslationDictionary } from "./i18n";
 import type { SplitAxis } from "./pane-layout";
 
 type WindowAction = "minimize" | "toggleMaximize" | "close";
@@ -67,7 +67,7 @@ export class TitlebarHover {
     this.timer = undefined;
   };
 }
-export function WindowTitlebar(_props: {
+export function WindowTitlebar(props: {
   maximized: boolean;
   onAction: (action: WindowAction) => void;
   onSplit?: (axis: SplitAxis) => void;
@@ -124,7 +124,7 @@ export function WindowTitlebar(_props: {
     };
   });
   createEffect(
-    createMemo(() => _props.maximized),
+    createMemo(() => props.maximized),
     () => hover.reset(),
     { defer: true },
   );
@@ -132,7 +132,7 @@ export function WindowTitlebar(_props: {
     <div
       ref={(_element) => (root = _element)}
       class="window-titlebar"
-      style={_props.style}
+      style={props.style}
       role="toolbar"
       aria-label={translationDictionary()["Window controls"]}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard entry point reveals the collapsed toolbar before its buttons can receive focus.
@@ -159,23 +159,23 @@ export function WindowTitlebar(_props: {
               hover.startDrag();
           }}
         >
-          {_props.children}
+          {props.children}
         </div>
-        {_props.onSplit && (
+        {props.onSplit && (
           <div class="window-controls window-pane-controls window-no-drag">
             <button
               type="button"
               aria-label={translationDictionary().paneSplitColumns}
-              disabled={_props.splitDisabled}
-              onClick={() => _props.onSplit?.("columns")}
+              disabled={props.splitDisabled}
+              onClick={() => props.onSplit?.("columns")}
             >
               <Columns2 size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
               aria-label={translationDictionary().paneSplitRows}
-              disabled={_props.splitDisabled}
-              onClick={() => _props.onSplit?.("rows")}
+              disabled={props.splitDisabled}
+              onClick={() => props.onSplit?.("rows")}
             >
               <Rows2 size={14} aria-hidden="true" />
             </button>
@@ -185,20 +185,20 @@ export function WindowTitlebar(_props: {
           <button
             type="button"
             aria-label={translationDictionary().Minimize}
-            onClick={() => _props.onAction("minimize")}
+            onClick={() => props.onAction("minimize")}
           >
             <Minus size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label={
-              _props.maximized
+              props.maximized
                 ? translationDictionary().Restore
                 : translationDictionary().Maximize
             }
-            onClick={() => _props.onAction("toggleMaximize")}
+            onClick={() => props.onAction("toggleMaximize")}
           >
-            {_props.maximized ? (
+            {props.maximized ? (
               <Copy size={12} aria-hidden="true" />
             ) : (
               <Square size={12} aria-hidden="true" />
@@ -208,7 +208,7 @@ export function WindowTitlebar(_props: {
             type="button"
             class="window-close"
             aria-label={translationDictionary()["Close window"]}
-            onClick={() => _props.onAction("close")}
+            onClick={() => props.onAction("close")}
           >
             <X size={15} aria-hidden="true" />
           </button>

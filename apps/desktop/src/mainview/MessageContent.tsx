@@ -1,4 +1,5 @@
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
+import Pencil from "@lucide/solid/icons/pencil";
 import type { ChatRendererProps } from "@pig/chat-renderers";
 import type { Root } from "hast";
 import remend from "remend";
@@ -37,7 +38,6 @@ import { createExternal } from "./external-state";
 import { CodeText } from "./HighlightedCode";
 import { ImageGallery } from "./ImageGallery";
 import { useTranslationDictionary } from "./i18n";
-import Pencil from "@lucide/solid/icons/pencil";
 import {
   MarkdownBlockquote,
   MarkdownPre,
@@ -79,22 +79,22 @@ const MarkdownStreaming = createContext<Accessor<boolean>>(() => false);
 export { MarkdownCwd } from "./MarkdownImage";
 
 const InsideMarkdownLink = createContext<Accessor<boolean>>(() => false);
-export const Markdown = function Markdown(_props: {
+export const Markdown = function Markdown(props: {
   text: string;
   streaming?: boolean;
 }) {
-  const [sample, setSample] = createSignal(_props.text);
+  const [sample, setSample] = createSignal(props.text);
   const sampler = createTextSampler(setSample);
   createEffect(
-    () => ({ text: _props.text, streaming: !!_props.streaming }),
+    () => ({ text: props.text, streaming: !!props.streaming }),
     (next) => sampler.update(next.text, next.streaming),
   );
   onSettled(() => () => sampler.dispose());
   return (
-    <MarkdownStreaming value={() => !!_props.streaming}>
+    <MarkdownStreaming value={() => !!props.streaming}>
       <ChatContent
         kind="markdown"
-        data={{ text: _props.streaming ? sample() : _props.text }}
+        data={{ text: props.streaming ? sample() : props.text }}
         builtin={BuiltinMarkdown}
       />
     </MarkdownStreaming>
@@ -148,9 +148,9 @@ export const markdownComponents: Components = {
   blockquote: MarkdownBlockquote,
   table: MarkdownTable,
   code: function MarkdownCode(props) {
+    const contents = createMemo(() => props.children);
     const linked = useContext(InsideMarkdownLink);
     const cwd = useContext(MarkdownCwd);
-    const contents = createMemo(() => props.children);
     const text = createMemo(() =>
       typeof contents() === "string" ? (contents() as string) : undefined,
     );
@@ -191,27 +191,27 @@ export const markdownComponents: Components = {
   img: MarkdownImage,
 };
 function MarkdownLink(
-  _props4: Parameters<NonNullable<Components["a"]>>[0] & { path?: string },
+  props: Parameters<NonNullable<Components["a"]>>[0] & { path?: string },
 ) {
-  const props = omit(_props4, "href", "children", "id", "path");
+  const rest = omit(props, "href", "children", "id", "path");
   const cwd = useContext(MarkdownCwd);
   const origin = useContext(MarkdownImageOrigin);
   const translationDictionary = useTranslationDictionary();
   const tooltip = useTooltip();
-  const destination = () => _props4.path ?? _props4.href;
+  const destination = () => props.path ?? props.href;
   const file = createMemo(
     () =>
-      _props4.path !== undefined ||
-      (_props4.href !== undefined && isFileLink(_props4.href)),
+      props.path !== undefined ||
+      (props.href !== undefined && isFileLink(props.href)),
   );
   const kind = createMemo(() =>
     file()
       ? cwd() &&
         isHtmlPath(fileLinkPathname(destination() ?? "")) &&
-        !_props4.path?.startsWith("\\\\")
+        !props.path?.startsWith("\\\\")
         ? "html"
         : "file"
-      : _props4.href && sessionIdFromLink(_props4.href)
+      : props.href && sessionIdFromLink(props.href)
         ? "chat"
         : "web",
   );
@@ -225,17 +225,17 @@ function MarkdownLink(
   return (
     <>
       <a
-        href={file() ? "#" : _props4.href || undefined}
+        href={file() ? "#" : props.href || undefined}
         {...tip()}
         // Footnote anchors: jump targets and their accessible relations.
-        id={_props4.id}
-        aria-describedby={attributeValue(props["aria-describedby"])}
-        aria-label={attributeValue(props["aria-label"])}
+        id={props.id}
+        aria-describedby={attributeValue(rest["aria-describedby"])}
+        aria-label={attributeValue(rest["aria-label"])}
         data-footnote-ref={
-          (props as Record<string, unknown>)["data-footnote-ref"] as string
+          (rest as Record<string, unknown>)["data-footnote-ref"] as string
         }
         data-footnote-backref={
-          (props as Record<string, unknown>)["data-footnote-backref"] as string
+          (rest as Record<string, unknown>)["data-footnote-backref"] as string
         }
         onClick={(e) => {
           e.preventDefault();
@@ -256,7 +256,7 @@ function MarkdownLink(
               );
               return;
             }
-            const path = _props4.path,
+            const path = props.path,
               folder = cwd();
             if (kind() === "html" && folder)
               rpc.send.openProjectHtml({
@@ -272,7 +272,7 @@ function MarkdownLink(
         }}
       >
         <InsideMarkdownLink value={() => true}>
-          {_props4.children}
+          {props.children}
         </InsideMarkdownLink>
       </a>
     </>
@@ -359,24 +359,24 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
     </div>
   );
 }
-export const AnswerMarkdown = function AnswerMarkdown(_props6: {
+export const AnswerMarkdown = function AnswerMarkdown(props: {
   text: string;
   streaming?: boolean;
 }) {
   return (
-    <MarkdownStreaming value={() => !!_props6.streaming}>
+    <MarkdownStreaming value={() => !!props.streaming}>
       <ChatContent
         kind="markdown"
-        data={{ text: _props6.text }}
+        data={{ text: props.text }}
         builtin={AnswerBody}
       />
     </MarkdownStreaming>
   );
 };
 
-export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
+export function BuiltinMarkdown(props: ChatRendererProps<"markdown">) {
   const streaming = useContext(MarkdownStreaming);
-  const source = createMemo(() => normalizeMath(_props8.data.text));
+  const source = createMemo(() => normalizeMath(props.data.text));
   const plain = createMemo(() => plainMarkdown(source()));
   const [result, setResult] = createSignal<{
     text: string;
@@ -407,28 +407,32 @@ export function BuiltinMarkdown(_props8: ChatRendererProps<"markdown">) {
     createMemo(() => [source(), streaming(), exact(), appended()] as const, {
       equals: shallow,
     }),
-    ([_current8, _current9, _current7, _current0]) => {
+    ([currentSource, currentStreaming, currentExact, currentAppended]) => {
       // Only full parses carry reliable source offsets for the fallback view.
-      if (_current7) committed = { text: _current8, tree: _current7 };
+      if (currentExact) committed = { text: currentSource, tree: currentExact };
       fence =
-        _current9 && _current7
-          ? openCodeFence(_current8, _current7)
-          : _current0;
+        currentStreaming && currentExact
+          ? openCodeFence(currentSource, currentExact)
+          : currentAppended;
     },
   );
   createEffect(
     createMemo(() => [source(), plain(), streaming(), appended()] as const, {
       equals: shallow,
     }),
-    ([_current11, _current1, _current12, _current10]) => {
-      if (!browserMarkdown() || _current1 || _current10) return;
+    ([currentSource, currentPlain, currentStreaming, currentAppended]) => {
+      if (!browserMarkdown() || currentPlain || currentAppended) return;
       const controller = new AbortController();
-      void prepareMarkdown(_current11, controller.signal, _current12).then(
+      void prepareMarkdown(
+        currentSource,
+        controller.signal,
+        currentStreaming,
+      ).then(
         (parsed) => {
           if (parsed && !controller.signal.aborted)
             setResult({
-              text: _current11,
-              streaming: _current12,
+              text: currentSource,
+              streaming: currentStreaming,
               tree: parsed.tree,
             });
         },
@@ -485,7 +489,7 @@ const imageSources = (content: Content) =>
         .map((image) => `data:${image.mimeType};base64,${image.data}`);
 
 /** User turns: images above a plain-text bubble, like ChatGPT. */
-export const UserMessage = function UserMessage(_props9: {
+export const UserMessage = function UserMessage(props: {
   message: Extract<Message, { role: "user" }>;
   sessionId: string;
   entryId?: string;
@@ -493,10 +497,10 @@ export const UserMessage = function UserMessage(_props9: {
   /** Job name when pi-schedule-prompt sent this prompt. */
   scheduled?: string;
 }) {
-  const _value = createMemo(() => _props9.message);
+  const message = createMemo(() => props.message);
   const translationDictionary = useTranslationDictionary();
   const key = createMemo(() =>
-    _props9.entryId ? editKey(_props9.sessionId, _props9.entryId) : "",
+    props.entryId ? editKey(props.sessionId, props.entryId) : "",
   );
   const readEdit = () => (key() ? messageEdits.read(key()) : undefined);
   const edit = createExternal(messageEdits.subscribe, readEdit);
@@ -509,9 +513,9 @@ export const UserMessage = function UserMessage(_props9: {
       if (element?.isConnected) element.focus();
     });
   };
-  const sources = createMemo(() => imageSources(_value().content));
+  const sources = createMemo(() => imageSources(message().content));
   const original = createMemo(() => {
-    const content = _value().content;
+    const content = message().content;
     return typeof content === "string"
       ? content
       : content
@@ -539,7 +543,7 @@ export const UserMessage = function UserMessage(_props9: {
       {shown().annotations.length > 0 && (
         <ul class="user-annotations">
           <For each={shown().annotations} keyed={false}>
-            {(_item) => <AnnotationCard {..._item()} />}
+            {(item) => <AnnotationCard {...item()} />}
           </For>
         </ul>
       )}
@@ -547,12 +551,12 @@ export const UserMessage = function UserMessage(_props9: {
         <MessageBubble
           onSubmit={(event) => {
             event.preventDefault();
-            const entryId = _props9.entryId,
+            const entryId = props.entryId,
               entered = draft(),
               owner = key();
             if (
               !entryId ||
-              _props9.disabled ||
+              props.disabled ||
               (!entered.trim() && !sources().length)
             )
               return;
@@ -560,8 +564,8 @@ export const UserMessage = function UserMessage(_props9: {
               sending = { text, state: "sending" as const };
             messageEdits.set(owner, sending);
             void regenerate(
-              _props9.sessionId,
-              editUserMessage(_props9.message, text),
+              props.sessionId,
+              editUserMessage(message(), text),
               entryId,
             )
               .then(() => {
@@ -605,7 +609,7 @@ export const UserMessage = function UserMessage(_props9: {
               type="submit"
               variant="primary"
               disabled={
-                _props9.disabled || (!draft().trim() && !sources().length)
+                props.disabled || (!draft().trim() && !sources().length)
               }
             >
               {translationDictionary()["Save and resend"]}
@@ -615,17 +619,15 @@ export const UserMessage = function UserMessage(_props9: {
       ) : (
         attachments().body && (
           <MessageBubble
-            sender={
-              _props9.scheduled && <ScheduledHead name={_props9.scheduled} />
-            }
+            sender={props.scheduled && <ScheduledHead name={props.scheduled} />}
           >
             {attachments().body}
           </MessageBubble>
         )
       )}
       <div class="response-actions user-actions">
-        <time datetime={new Date(_props9.message.timestamp).toISOString()}>
-          {new Date(_props9.message.timestamp).toLocaleTimeString()}
+        <time datetime={new Date(message().timestamp).toISOString()}>
+          {new Date(message().timestamp).toLocaleTimeString()}
         </time>
         <CopyButton
           label={translationDictionary()["Copy message"]}
@@ -638,7 +640,7 @@ export const UserMessage = function UserMessage(_props9: {
         <button
           type="button"
           aria-label={translationDictionary()["Edit message"]}
-          disabled={!_props9.entryId || _props9.disabled || !!edit()}
+          disabled={!props.entryId || props.disabled || !!edit()}
           onClick={() => setDraft(parsed().body)}
         >
           <Pencil size={14} />
@@ -647,16 +649,16 @@ export const UserMessage = function UserMessage(_props9: {
     </div>
   );
 };
-export const MessageContent = function MessageContent(_props0: {
+export const MessageContent = function MessageContent(props: {
   content: Content;
   language?: string;
 }) {
-  const sources = createMemo(() => imageSources(_props0.content));
+  const sources = createMemo(() => imageSources(props.content));
   const parts = createMemo(() => {
     const blocks =
-      typeof _props0.content === "string"
-        ? [{ type: "text", text: _props0.content }]
-        : _props0.content;
+      typeof props.content === "string"
+        ? [{ type: "text", text: props.content }]
+        : props.content;
     let images = false;
     return blocks.flatMap(
       (block, index): { key: number | "images"; text?: string }[] => {
@@ -684,11 +686,8 @@ export const MessageContent = function MessageContent(_props0: {
             fallback={<ImageGallery sources={sources()} />}
           >
             <pre>
-              {_props0.language ? (
-                <CodeText
-                  text={part().text ?? ""}
-                  language={_props0.language}
-                />
+              {props.language ? (
+                <CodeText text={part().text ?? ""} language={props.language} />
               ) : (
                 <MarkdownText value={part().text ?? ""} />
               )}
@@ -699,26 +698,25 @@ export const MessageContent = function MessageContent(_props0: {
     </div>
   );
 };
-export const ToolResultContent = function ToolResultContent(_props1: {
+export const ToolResultContent = function ToolResultContent(props: {
   result: unknown;
 }) {
   return (
     <>
-      {!_props1.result || typeof _props1.result !== "object" ? (
-        _props1.result === undefined ? null : (
-          <pre>{dataText(_props1.result)}</pre>
+      {!props.result || typeof props.result !== "object" ? (
+        props.result === undefined ? null : (
+          <pre>{dataText(props.result)}</pre>
         )
       ) : (
         <>
-          {"content" in _props1.result &&
-            Array.isArray(_props1.result.content) && (
-              <MessageContent content={_props1.result.content} />
-            )}
-          {"isError" in _props1.result && _props1.result.isError === true && (
+          {"content" in props.result && Array.isArray(props.result.content) && (
+            <MessageContent content={props.result.content} />
+          )}
+          {"isError" in props.result && props.result.isError === true && (
             <p class="error">Tool failed</p>
           )}
-          {!("content" in _props1.result) && !("details" in _props1.result) && (
-            <pre>{dataText(_props1.result)}</pre>
+          {!("content" in props.result) && !("details" in props.result) && (
+            <pre>{dataText(props.result)}</pre>
           )}
         </>
       )}

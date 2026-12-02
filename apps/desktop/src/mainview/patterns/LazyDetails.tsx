@@ -7,7 +7,6 @@ import {
   createSignal,
   useContext,
 } from "solid-js";
-import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "../element-attributes";
 export const DisclosureContext = createContext<
   Accessor<{
@@ -18,23 +17,23 @@ export const DisclosureContext = createContext<
 >(() => ({ scope: "", reveal: 0 }));
 
 /** Only small view state survives navigation, never the body DOM. */
-export function DisclosureScope(_props: {
+export function DisclosureScope(props: {
   id: string;
   values?: Record<string, boolean>;
   reveal?: number;
   children: JSX.Element;
 }) {
   const parent = useContext(DisclosureContext);
-  const resolvedValues = createMemo(() => _props.values ?? parent().values);
-  const resolvedReveal = createMemo(() => _props.reveal ?? parent().reveal);
-  const scope = createMemo(() => `${parent().scope}/${_props.id}`);
+  const resolvedValues = createMemo(() => props.values ?? parent().values);
+  const resolvedReveal = createMemo(() => props.reveal ?? parent().reveal);
+  const scope = createMemo(() => `${parent().scope}/${props.id}`);
   const context = createMemo(() => ({
     values: resolvedValues(),
     scope: scope(),
     reveal: resolvedReveal(),
   }));
   return (
-    <DisclosureContext value={context}>{_props.children}</DisclosureContext>
+    <DisclosureContext value={context}>{props.children}</DisclosureContext>
   );
 }
 /**
@@ -63,26 +62,24 @@ export function createDisclosureMotion() {
     },
   };
 }
-export function LazyDetails(_props2: {
+export function LazyDetails(props: {
   summary: JSX.Element;
   children: () => JSX.Element;
   class?: string;
   name?: string;
 }) {
-  const _value = useContext(DisclosureContext);
+  const disclosure = useContext(DisclosureContext);
   const localValues: Record<string, boolean> = {};
-  const values = createMemo(() => _value().values ?? localValues);
-  const key = createMemo(() => `${_value().scope}/${_props2.name ?? "body"}`);
-  const reveal = createMemo(() => _value().reveal);
+  const values = createMemo(() => disclosure().values ?? localValues);
+  const key = createMemo(() => `${disclosure().scope}/${props.name ?? "body"}`);
+  const reveal = createMemo(() => disclosure().reveal);
   const [open, setOpen] = createSignal<boolean>(() => {
     const owner = values(),
       name = key();
     return !!reveal() || (owner[name] ?? false);
   });
   createEffect(
-    createMemo(() => [reveal(), key(), values()] as const, {
-      equals: shallow,
-    }),
+    () => [reveal(), key(), values()] as const,
     ([serial, name, owner]) => {
       if (serial) owner[name] = true;
     },
@@ -90,8 +87,8 @@ export function LazyDetails(_props2: {
   const motion = createDisclosureMotion();
   return (
     <details
-      class={_props2.class}
-      data-disclosure={_props2.name ?? "body"}
+      class={props.class}
+      data-disclosure={props.name ?? "body"}
       data-moving={attributeValue(motion.moving() || undefined)}
       open={open()}
       onToggle={(event) => {
@@ -101,8 +98,8 @@ export function LazyDetails(_props2: {
         setOpen(next);
       }}
     >
-      <summary>{_props2.summary}</summary>
-      {(open() || motion.moving()) && _props2.children()}
+      <summary>{props.summary}</summary>
+      {(open() || motion.moving()) && props.children()}
     </details>
   );
 }

@@ -1,3 +1,5 @@
+import Check from "@lucide/solid/icons/check";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
 import {
   createEffect,
   createMemo,
@@ -8,11 +10,9 @@ import {
 import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import Check from "@lucide/solid/icons/check";
-import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { usePicker } from "./Picker";
 import { SearchField } from "./primitives/SearchField";
-export function FontPicker(_props: {
+export function FontPicker(props: {
   label: string;
   value: string;
   fonts: string[];
@@ -26,7 +26,7 @@ export function FontPicker(_props: {
   const [query, setQuery] = createSignal("");
   const [active, setActive] = createSignal(0);
   const options = createMemo(() =>
-    ["", ..._props.fonts].filter((family) =>
+    ["", ...props.fonts].filter((family) =>
       (family || translationDictionary()["System default"])
         .toLocaleLowerCase()
         .includes(query().trim().toLocaleLowerCase()),
@@ -41,7 +41,7 @@ export function FontPicker(_props: {
     },
   );
   function select(family: string) {
-    _props.onChange(family);
+    props.onChange(family);
     close();
   }
   return (
@@ -60,16 +60,16 @@ export function FontPicker(_props: {
         toggle();
         if (isOpen) {
           setQuery("");
-          setActive(Math.max(0, ["", ..._props.fonts].indexOf(_props.value)));
+          setActive(Math.max(0, ["", ...props.fonts].indexOf(props.value)));
           search?.focus();
         }
       }}
     >
       <summary
         class="picker-trigger"
-        aria-label={`${_props.label}: ${_props.value || translationDictionary()["System default"]}`}
+        aria-label={`${props.label}: ${props.value || translationDictionary()["System default"]}`}
       >
-        <span>{_props.value || translationDictionary()["System default"]}</span>
+        <span>{props.value || translationDictionary()["System default"]}</span>
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <div class="picker-panel font-picker-panel">
@@ -79,7 +79,7 @@ export function FontPicker(_props: {
           ref={(_element) => (search = _element)}
           type="search"
           role="combobox"
-          aria-label={`${_props.label}: ${translationDictionary()["Search fonts"]}`}
+          aria-label={`${props.label}: ${translationDictionary()["Search fonts"]}`}
           placeholder={translationDictionary()["Search fonts"]}
           aria-expanded={attributeValue(open())}
           aria-controls={id}
@@ -113,26 +113,22 @@ export function FontPicker(_props: {
           id={id}
           ref={(_element2) => (list = _element2)}
           role="listbox"
-          aria-label={_props.label}
+          aria-label={props.label}
           class="font-picker-list"
         >
           <For each={options()}>
-            {(_item, _index) => (
+            {(item, index) => (
               <button
-                id={`${id}-${_index()}`}
+                id={`${id}-${index()}`}
                 type="button"
                 role="option"
                 tabindex={-1}
-                aria-selected={attributeValue(_item === _props.value)}
-                data-active={attributeValue(_index() === active())}
-                onClick={() => select(_item)}
+                aria-selected={attributeValue(item === props.value)}
+                data-active={attributeValue(index() === active())}
+                onClick={() => select(item)}
               >
-                <span>
-                  {_item || translationDictionary()["System default"]}
-                </span>
-                {_item === _props.value && (
-                  <Check size={14} aria-hidden="true" />
-                )}
+                <span>{item || translationDictionary()["System default"]}</span>
+                {item === props.value && <Check size={14} aria-hidden="true" />}
               </button>
             )}
           </For>

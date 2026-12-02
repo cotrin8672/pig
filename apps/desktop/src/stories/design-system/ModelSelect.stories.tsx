@@ -25,16 +25,16 @@ const models = [
     name: "Claude Sonnet",
   },
 ];
-function ModelExample(_props: {
+function ModelExample(props: {
   initial?: ModelSelectProps["value"];
   options?: ModelSelectProps["models"];
 }) {
-  const [value, setValue] = createSignal(_props.initial ?? null);
+  const [value, setValue] = createSignal(props.initial ?? null);
   return (
     <ModelSelect
       label="使用するモデル"
       emptyLabel="指定しない"
-      models={_props.options ?? models}
+      models={props.options ?? models}
       value={value()}
       onChange={setValue}
     />

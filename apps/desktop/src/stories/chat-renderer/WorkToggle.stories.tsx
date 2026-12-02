@@ -13,13 +13,13 @@ export default {
     gallery: true,
   },
 } satisfies Meta<typeof WorkToggle>;
-function Work(_props: { expanded?: boolean; tools?: number }) {
-  const [open, setOpen] = createSignal(_props.expanded ?? false);
+function Work(props: { expanded?: boolean; tools?: number }) {
+  const [open, setOpen] = createSignal(props.expanded ?? false);
   return (
     <StoryTurn>
       <WorkToggle
         open={open()}
-        tools={_props.tools ?? 0}
+        tools={props.tools ?? 0}
         onToggle={() => setOpen(!open())}
       />
       {open() && (

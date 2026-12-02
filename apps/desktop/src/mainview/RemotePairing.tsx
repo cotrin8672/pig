@@ -241,18 +241,9 @@ export function RemotePairing() {
           }
         >
           {(currentInvite) => (
-            <>
-              {!currentInvite().code && !currentInvite().pairedWith ? (
-                <>
-                  <p>発行済みの招待があります。コードは再表示できません。</p>
-                  <Button
-                    disabled={busy()}
-                    onClick={() => void act(() => rpc.request.pairingInvite())}
-                  >
-                    新しいコードに置き換える
-                  </Button>
-                </>
-              ) : (
+            <Show
+              when={!currentInvite().code && !currentInvite().pairedWith}
+              fallback={
                 <InviteBody
                   code={currentInvite().code}
                   peer={currentInvite().pairedWith}
@@ -272,8 +263,18 @@ export function RemotePairing() {
                     if (alive && copiedInvite) setCopied(copiedInvite.code);
                   }}
                 />
-              )}
-            </>
+              }
+            >
+              <>
+                <p>発行済みの招待があります。コードは再表示できません。</p>
+                <Button
+                  disabled={busy()}
+                  onClick={() => void act(() => rpc.request.pairingInvite())}
+                >
+                  新しいコードに置き換える
+                </Button>
+              </>
+            </Show>
           )}
         </Show>
       </Sheet>

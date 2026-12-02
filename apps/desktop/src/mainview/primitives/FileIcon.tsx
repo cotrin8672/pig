@@ -1,15 +1,15 @@
-import { Dynamic } from "@solidjs/web";
-import { createMemo } from "solid-js";
+import GenericFile from "@lucide/solid/icons/file";
 import FileArchive from "@lucide/solid/icons/file-archive";
-import FileAudio from "@lucide/solid/icons/file-headphone";
 import FileCode from "@lucide/solid/icons/file-code";
+import FileAudio from "@lucide/solid/icons/file-headphone";
 import FileImage from "@lucide/solid/icons/file-image";
+import FileVideo from "@lucide/solid/icons/file-play";
 import FileSpreadsheet from "@lucide/solid/icons/file-spreadsheet";
 import FileText from "@lucide/solid/icons/file-text";
 import FileType from "@lucide/solid/icons/file-type";
-import FileVideo from "@lucide/solid/icons/file-play";
-import GenericFile from "@lucide/solid/icons/file";
 import Presentation from "@lucide/solid/icons/presentation";
+import { Dynamic } from "@solidjs/web";
+import { createMemo } from "solid-js";
 
 const fileIcons: [RegExp, typeof GenericFile][] = [
   [/\.(zip|7z|rar|tar|gz|tgz|bz2|xz)$/i, FileArchive],
@@ -25,11 +25,11 @@ const fileIcons: [RegExp, typeof GenericFile][] = [
     FileCode,
   ],
 ];
-export function FileIcon(_props: { name: string; size: number }) {
+export function FileIcon(props: { name: string; size: number }) {
   const Icon = createMemo(
     () =>
-      fileIcons.find(([pattern]) => pattern.test(_props.name))?.[1] ??
+      fileIcons.find(([pattern]) => pattern.test(props.name))?.[1] ??
       GenericFile,
   );
-  return <Dynamic component={Icon()} size={_props.size} aria-hidden="true" />;
+  return <Dynamic component={Icon()} size={props.size} aria-hidden="true" />;
 }

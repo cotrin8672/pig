@@ -7,6 +7,7 @@ import {
   createMemo,
   createSignal,
   For,
+  Show,
   untrack,
   useContext,
 } from "solid-js";
@@ -40,10 +41,9 @@ function TokenRun(props: {
   plain?: boolean;
 }) {
   return (
-    <>
-      {props.plain ? (
-        props.children
-      ) : (
+    <Show
+      when={props.plain}
+      fallback={
         <span
           class={[
             "syntax-token",
@@ -61,8 +61,10 @@ function TokenRun(props: {
         >
           {props.children}
         </span>
-      )}
-    </>
+      }
+    >
+      {props.children}
+    </Show>
   );
 }
 function plainToken(token: TokenStyle, whitespace: boolean) {
@@ -122,10 +124,9 @@ function TokenLine(props: {
     return line ? tokenRuns(line) : undefined;
   });
   return (
-    <>
-      {runs() === undefined ? (
-        props.text
-      ) : (
+    <Show
+      when={runs() === undefined}
+      fallback={
         <For each={runs()} keyed={false}>
           {(token) => (
             <TokenRun
@@ -138,8 +139,10 @@ function TokenLine(props: {
             </TokenRun>
           )}
         </For>
-      )}
-    </>
+      }
+    >
+      {props.text}
+    </Show>
   );
 }
 
@@ -167,45 +170,48 @@ export function CodeText(props: { text: string; language?: string }) {
     return current ? codeRuns(props.text, current) : undefined;
   });
   return (
-    <>
-      {ranges ? (
-        <SyntaxText
-          text={
-            codeLanguage(props.language) === "ansi"
-              ? terminalText(props.text)
-              : props.text
-          }
-          tokens={tokens()}
-        />
-      ) : !hasTokens() ? (
-        props.text
-      ) : compact ? (
-        <For each={runs()} keyed={(run) => run.key}>
-          {(run) => (
-            <TokenRun
-              token={run()}
-              plain={plainToken(
-                run(),
-                run().parts.every((part) => !part.text.trim()),
-              )}
-            >
-              <For each={run().parts} keyed={(part) => part.key}>
-                {(part) => <>{part().text}</>}
-              </For>
-            </TokenRun>
-          )}
-        </For>
-      ) : (
-        <For each={lines()} keyed={false}>
-          {(line, index) => (
-            <>
-              <TokenLine tokens={tokens()?.[index]} text={line()} />
-              {index < lines().length - 1 ? "\n" : ""}
-            </>
-          )}
-        </For>
-      )}
-    </>
+    <Show
+      when={ranges}
+      fallback={
+        !hasTokens() ? (
+          props.text
+        ) : compact ? (
+          <For each={runs()} keyed={(run) => run.key}>
+            {(run) => (
+              <TokenRun
+                token={run()}
+                plain={plainToken(
+                  run(),
+                  run().parts.every((part) => !part.text.trim()),
+                )}
+              >
+                <For each={run().parts} keyed={(part) => part.key}>
+                  {(part) => <>{part().text}</>}
+                </For>
+              </TokenRun>
+            )}
+          </For>
+        ) : (
+          <For each={lines()} keyed={false}>
+            {(line, index) => (
+              <>
+                <TokenLine tokens={tokens()?.[index]} text={line()} />
+                {index < lines().length - 1 ? "\n" : ""}
+              </>
+            )}
+          </For>
+        )
+      }
+    >
+      <SyntaxText
+        text={
+          codeLanguage(props.language) === "ansi"
+            ? terminalText(props.text)
+            : props.text
+        }
+        tokens={tokens()}
+      />
+    </Show>
   );
 }
 
@@ -225,12 +231,9 @@ export function TerminalOutput(props: { text: string }) {
   const lines = createMemo(() => plain().split("\n")),
     runs = createMemo(() => terminalRuns(lines()));
   return (
-    <>
-      {colored() === plain() && lines().length > 200 ? (
-        <For each={runs()} keyed={(run) => run.start}>
-          {(run) => <span class={run().tone}>{run().text}</span>}
-        </For>
-      ) : (
+    <Show
+      when={colored() === plain() && lines().length > 200}
+      fallback={
         <For each={lines()} keyed={false}>
           {(line, index) => (
             <span class={lineTone(line())}>
@@ -239,8 +242,12 @@ export function TerminalOutput(props: { text: string }) {
             </span>
           )}
         </For>
-      )}
-    </>
+      }
+    >
+      <For each={runs()} keyed={(run) => run.start}>
+        {(run) => <span class={run().tone}>{run().text}</span>}
+      </For>
+    </Show>
   );
 }
 

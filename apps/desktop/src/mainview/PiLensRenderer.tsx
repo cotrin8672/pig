@@ -1,8 +1,4 @@
-import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
-import { Dynamic, type JSX } from "@solidjs/web";
-import { createMemo, For, Show } from "solid-js";
-import { CodeText } from "./HighlightedCode";
-import { useTranslationDictionary } from "./i18n";
+import type { LucideIcon } from "@lucide/solid";
 import Aperture from "@lucide/solid/icons/aperture";
 import ArrowRight from "@lucide/solid/icons/arrow-right";
 import Box from "@lucide/solid/icons/box";
@@ -23,7 +19,6 @@ import Import from "@lucide/solid/icons/import";
 import Info from "@lucide/solid/icons/info";
 import Lightbulb from "@lucide/solid/icons/lightbulb";
 import LogIn from "@lucide/solid/icons/log-in";
-import type { LucideIcon } from "@lucide/solid";
 import Network from "@lucide/solid/icons/network";
 import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import Replace from "@lucide/solid/icons/replace";
@@ -31,6 +26,11 @@ import SquareFunction from "@lucide/solid/icons/square-function";
 import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
 import Type from "@lucide/solid/icons/type";
 import Variable from "@lucide/solid/icons/variable";
+import type { ChatRenderer, ChatRendererProps } from "@pig/chat-renderers";
+import { Dynamic, type JSX } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
+import { CodeText } from "./HighlightedCode";
+import { useTranslationDictionary } from "./i18n";
 import { ToolResultContent } from "./MessageContent";
 import {
   baseName,
@@ -96,13 +96,13 @@ const glyphs: Record<string, LucideIcon> = {
 };
 const glyphClass = (item: LensItem) =>
   `lens-glyph lens-g-${item.tone ?? item.glyph.toLowerCase().replace(/\s+/g, "-")}`;
-function Glyph(_props: { item: LensItem }) {
-  const Icon = createMemo(() => glyphs[_props.item.glyph] ?? Hash);
+function Glyph(props: { item: LensItem }) {
+  const Icon = createMemo(() => glyphs[props.item.glyph] ?? Hash);
   return (
     <Dynamic
       component={Icon()}
       size={12}
-      class={glyphClass(_props.item)}
+      class={glyphClass(props.item)}
       aria-hidden="true"
     />
   );
@@ -112,25 +112,25 @@ const curve = (x1: number, y1: number, x2: number, y2: number) =>
   `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
 
 /** origin → group → result, one result per row. */
-function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
+function Graph(props: { body: Extract<LensBody, { type: "graph" }> }) {
   // A lone group is skipped unless it is a file the origin does not already name.
-  const lone = createMemo(() => _props2.body.groups[0]);
+  const lone = createMemo(() => props.body.groups[0]);
   const tiered = createMemo(() => {
     const group = lone();
     return (
-      _props2.body.groups.length > 1 ||
+      props.body.groups.length > 1 ||
       (group?.isFile === true &&
-        !_props2.body.root.startsWith(baseName(group.title)))
+        !props.body.root.startsWith(baseName(group.title)))
     );
   });
   const rows = createMemo(() =>
-    _props2.body.groups.reduce((sum, g) => sum + g.items.length, 0),
+    props.body.groups.reduce((sum, g) => sum + g.items.length, 0),
   );
   const height = createMemo(() => rows() * ROW);
   const leafX = createMemo(() => (tiered() ? 58 : 34));
   const placed = createMemo(() => {
     let row = 0;
-    return _props2.body.groups.map((group) => {
+    return props.body.groups.map((group) => {
       const ys = group.items.map(() => row++ * ROW + ROW / 2);
       return { group, ys, y: (ys[0] + ys[ys.length - 1]) / 2 };
     });
@@ -170,42 +170,42 @@ function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
           style={{ "--lens-y": `${rootY()}px` }}
         >
           <Aperture size={12} aria-hidden="true" />
-          <span>{_props2.body.root}</span>
+          <span>{props.body.root}</span>
         </span>
 
         <For each={placed()} keyed={false}>
-          {(_item3) => (
+          {(item) => (
             <div>
               {tiered() && (
                 <span
                   class="lens-node lens-group"
-                  style={{ "--lens-y": `${_item3().y}px` }}
-                  aria-description={_item3().group.title}
+                  style={{ "--lens-y": `${item().y}px` }}
+                  aria-description={item().group.title}
                 >
                   <span>
-                    {_item3().group.isFile
-                      ? baseName(_item3().group.title)
-                      : _item3().group.title}
+                    {item().group.isFile
+                      ? baseName(item().group.title)
+                      : item().group.title}
                   </span>
-                  <small>{_item3().group.items.length}</small>
+                  <small>{item().group.items.length}</small>
                 </span>
               )}
 
-              <For each={_item3().group.items} keyed={false}>
-                {(_item2, _index2) => {
+              <For each={item().group.items} keyed={false}>
+                {(entry, index) => {
                   const name = createMemo(() => {
-                    const item = _item2();
+                    const item = entry();
                     return item.file ? baseName(item.file) : item.text;
                   });
                   return (
                     <span
                       class={`lens-node lens-leaf ${tiered() ? "tiered" : ""}`}
-                      style={{ "--lens-y": `${_item3().ys[_index2]}px` }}
-                      aria-description={_item2().file ?? _item2().text}
+                      style={{ "--lens-y": `${item().ys[index]}px` }}
+                      aria-description={entry().file ?? entry().text}
                     >
-                      <Glyph item={_item2()} />
+                      <Glyph item={entry()} />
                       <span>{name()}</span>
-                      {_item2().loc && <small>{_item2().loc}</small>}
+                      {entry().loc && <small>{entry().loc}</small>}
                     </span>
                   );
                 }}
@@ -217,29 +217,29 @@ function Graph(_props2: { body: Extract<LensBody, { type: "graph" }> }) {
     </div>
   );
 }
-function Chain(_props3: { steps: JSX.Element[] }) {
+function Chain(props: { steps: JSX.Element[] }) {
   return (
     <div class="lens-chain">
-      <For each={_props3.steps} keyed={false}>
-        {(_item4, _index4) => (
+      <For each={props.steps} keyed={false}>
+        {(item, index) => (
           <span class="lens-step">
-            {_index4 > 0 && <ArrowRight size={12} aria-hidden="true" />}
-            <span class="lens-node">{_item4()}</span>
+            {index > 0 && <ArrowRight size={12} aria-hidden="true" />}
+            <span class="lens-node">{item()}</span>
           </span>
         )}
       </For>
     </div>
   );
 }
-function Code(_props4: { body: Extract<LensBody, { type: "code" }> }) {
-  const lines = createMemo(() => _props4.body.code.split("\n"));
+function Code(props: { body: Extract<LensBody, { type: "code" }> }) {
+  const lines = createMemo(() => props.body.code.split("\n"));
   const steps: JSX.Element[] = [
-    <code>{_props4.body.path}</code>,
+    <code>{props.body.path}</code>,
     <span class="lens-symbol">
-      <Glyph item={{ glyph: _props4.body.kind, text: _props4.body.name }} />
-      {_props4.body.name}
+      <Glyph item={{ glyph: props.body.kind, text: props.body.name }} />
+      {props.body.name}
     </span>,
-    <>{`L${_props4.body.start}–${_props4.body.end}`}</>,
+    `L${props.body.start}–${props.body.end}`,
   ];
   return (
     <>
@@ -247,40 +247,40 @@ function Code(_props4: { body: Extract<LensBody, { type: "code" }> }) {
       <pre class="lens-code">
         <span class="lens-gutter" aria-hidden="true">
           <For each={lines()} keyed={false}>
-            {(_item5, _index5) => (
+            {(item, index) => (
               <span
                 class={
-                  _props4.body.start + _index5 === _props4.body.mark
+                  props.body.start + index === props.body.mark
                     ? "marked"
                     : undefined
                 }
               >
-                {_props4.body.start + _index5}
+                {props.body.start + index}
               </span>
             )}
           </For>
         </span>
         <code>
           <CodeText
-            text={_props4.body.code}
-            language={languageFromPath(_props4.body.path)}
+            text={props.body.code}
+            language={languageFromPath(props.body.path)}
           />
         </code>
       </pre>
     </>
   );
 }
-function Body(_props5: { body: LensBody }) {
+function Body(props: { body: LensBody }) {
   return (
     <>
-      {_props5.body.type === "graph" ? (
-        <Graph body={_props5.body} />
-      ) : _props5.body.type === "code" ? (
-        <Code body={_props5.body} />
+      {props.body.type === "graph" ? (
+        <Graph body={props.body} />
+      ) : props.body.type === "code" ? (
+        <Code body={props.body} />
       ) : (
         <div class="lens-frame">
-          <Chain steps={_props5.body.steps} />
-          {_props5.body.note && <p class="lens-note">{_props5.body.note}</p>}
+          <Chain steps={props.body.steps} />
+          {props.body.note && <p class="lens-note">{props.body.note}</p>}
         </div>
       )}
     </>
@@ -288,39 +288,39 @@ function Body(_props5: { body: LensBody }) {
 }
 
 /** pi-lens: one lens mark for every tool, results drawn as a relation map. */
-export function PiLensRenderer(_props6: ChatRendererProps<"tool">) {
+export function PiLensRenderer(props: ChatRendererProps<"tool">) {
   const translationDictionary = useTranslationDictionary();
   const piLensTranslations = () => translationDictionary().piLens;
-  const _value = createMemo(() =>
-    piLensSummary(_props6.data, piLensTranslations()),
+  const summary = createMemo(() =>
+    piLensSummary(props.data, piLensTranslations()),
   );
   const status = createMemo(() => {
-    const result = _props6.data.state?.result;
+    const result = props.data.state?.result;
     return result &&
       typeof result === "object" &&
       "isError" in result &&
       result.isError === true
       ? "error"
-      : toolTone(_props6.data.state, _props6.data.live);
+      : toolTone(props.data.state, props.data.live);
   });
   const body = createMemo(() =>
     status() === "done"
-      ? piLensBody(_props6.data, piLensTranslations())
+      ? piLensBody(props.data, piLensTranslations())
       : undefined,
   );
   return (
     <ToolRow
       defaultOpen={body() !== undefined}
       icon={<Aperture size={14} class="lens-mark" aria-label="pi-lens" />}
-      verb={_value().verb}
-      target={_value().target}
-      meta={_value().meta}
-      state={_props6.data.state}
+      verb={summary().verb}
+      target={summary().target}
+      meta={summary().meta}
+      state={props.data.state}
       status={status()}
     >
       <Show
         when={body()}
-        fallback={<ToolResultContent result={_props6.data.state?.result} />}
+        fallback={<ToolResultContent result={props.data.state?.result} />}
       >
         {(current) => <Body body={current()} />}
       </Show>

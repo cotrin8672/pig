@@ -15,21 +15,21 @@ export function ContextMeterStates() {
             each={["used", "remaining"] as const}
             keyed={(mode) => `${name}-${mode}`}
           >
-            {(_item) => {
+            {(item) => {
               const summary = createMemo(() =>
-                contextSummary(usage, _item(), language()),
+                contextSummary(usage, item(), language()),
               );
               const content = createMemo(() => contextTip(summary()));
               return (
                 <figure>
                   <figcaption>
-                    {name} · {_item() === "used" ? "使用済み" : "残り"}
+                    {name} · {item() === "used" ? "使用済み" : "残り"}
                   </figcaption>
                   <div class="cm-cell">
                     <div class={`${tooltipClass(content().tier)} cm-static`}>
                       <TooltipBody content={content()} />
                     </div>
-                    <ContextMeter summary={summary()} mode={_item()} />
+                    <ContextMeter summary={summary()} mode={item()} />
                   </div>
                 </figure>
               );

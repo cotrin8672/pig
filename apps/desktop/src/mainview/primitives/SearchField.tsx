@@ -1,7 +1,7 @@
-import type { JSX } from "@solidjs/web";
-import { omit } from "solid-js";
 import Search from "@lucide/solid/icons/search";
 import X from "@lucide/solid/icons/x";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import "./search-field.css";
 
 type SearchFieldProps = Omit<

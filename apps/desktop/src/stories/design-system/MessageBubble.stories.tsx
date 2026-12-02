@@ -1,7 +1,8 @@
 /** @jsxImportSource @solidjs/web */
+
+import Bot from "@lucide/solid/icons/bot";
 import type { Meta } from "storybook-solidjs-vite";
 import { ChatTextArea } from "../../mainview/ChatTextArea";
-import Bot from "@lucide/solid/icons/bot";
 import { MessageBubble } from "../../mainview/patterns/MessageBubble";
 import { SenderHead } from "../../mainview/SenderBubble";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
