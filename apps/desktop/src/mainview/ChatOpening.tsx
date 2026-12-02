@@ -28,7 +28,7 @@ import { useTranslationDictionary } from "./i18n";
 import { MessageQueue, usePendingArrival } from "./MessageQueue";
 import { ModelPicker } from "./ModelPicker";
 import { NewChatTarget } from "./NewChatTarget";
-import { navigate, navigationRevision } from "./navigation";
+import { navigationRevision } from "./navigation";
 import {
   editOpeningSend,
   openingDraftKey,
@@ -48,6 +48,7 @@ import {
   remote,
   remoteDraftKey,
   saveRemoteDraft,
+  showRemoteChat,
 } from "./remote-workspace";
 import { openChat, rpc, startOpeningChat } from "./rpc";
 import { type OpeningTarget, showError, useStore } from "./store";
@@ -216,8 +217,7 @@ export function OpeningComposer(props: { preview?: Snapshot }) {
       sentDraftKey = sentTarget ? openingDraftKey(sentTarget) : undefined;
     const revision = navigationRevision,
       { activePane } = useStore.getState(),
-      scoped = paneOpenId(),
-      title = translationDictionary()["New chat"];
+      scoped = paneOpenId();
     const stillHere = () => {
       const s = useStore.getState();
       return (
@@ -238,11 +238,12 @@ export function OpeningComposer(props: { preview?: Snapshot }) {
         });
         refreshRemoteSidebar();
       }
-      const { view, chat } = await remote(host.id, {
+      const created = await remote(host.id, {
         op: "new",
         project: project.id,
       });
       if (!stillHere()) return;
+      const { view, chat } = created;
       const key = remoteDraftKey(host.id, chat),
         id = crypto.randomUUID();
       saveRemoteDraft(key, sentText, { view, id });
@@ -266,26 +267,31 @@ export function OpeningComposer(props: { preview?: Snapshot }) {
           showError(error);
           return false;
         });
-      useStore.setState({
-        remoteThread: {
+      const sessionId = showRemoteChat(
+        {
           chat,
           view,
           host: host.id,
           hostName: host.name,
           project: project.id,
           projectName: project.name,
-          title,
           firstSend,
         },
-      });
-      navigate("remoteChat");
+        created.snapshot,
+      );
       void firstSend.then(() => {
         window.dispatchEvent(new Event("remote-chat-created"));
-        useStore.setState((s) =>
-          s.remoteThread?.firstSend === firstSend
-            ? { remoteThread: { ...s.remoteThread, firstSend: undefined } }
-            : s,
-        );
+        useStore.setState((s) => {
+          const entry = s.remoteChats[sessionId];
+          return entry?.firstSend === firstSend
+            ? {
+                remoteChats: {
+                  ...s.remoteChats,
+                  [sessionId]: { ...entry, firstSend: undefined },
+                },
+              }
+            : s;
+        });
       });
     } catch (error) {
       showError(error);

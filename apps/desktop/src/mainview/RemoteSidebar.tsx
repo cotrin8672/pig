@@ -1,3 +1,5 @@
+import Plus from "@lucide/solid/icons/plus";
+import SquarePen from "@lucide/solid/icons/square-pen";
 import {
   createEffect,
   createMemo,
@@ -9,22 +11,20 @@ import { shallow } from "zustand/vanilla/shallow";
 import type { PairingHost } from "../shared/pairing";
 import type { RemoteChatItem, RemoteProject } from "../shared/remote-workspace";
 import { attributeValue } from "./element-attributes";
-import Plus from "@lucide/solid/icons/plus";
-import SquarePen from "@lucide/solid/icons/square-pen";
 import { navigate } from "./navigation";
 import { ChatListRow } from "./patterns/ChatListRow";
 import { Button } from "./primitives/Button";
 import { IconButton } from "./primitives/IconButton";
 import { RemoteFolderIcon, RemotePCIcon } from "./RemoteIcons";
 import { RemoteProjectPicker } from "./RemoteProjectPicker";
-import { remote } from "./remote-workspace";
+import { remote, remoteSessionId, showRemoteChat } from "./remote-workspace";
 import { openRemoteDraft, rpc } from "./rpc";
 import { showError, useStore } from "./store";
 import { usePathTooltip } from "./Tooltip";
 import { findRemoteProject } from "./ui-selectors";
 
 let openSequence = 0;
-function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
+function ProjectChats(props: { host: PairingHost; project: RemoteProject }) {
   const [expanded, setExpanded] = createSignal(false);
   const [rows, setRows] = createSignal<RemoteChatItem[]>([]);
   const [offset, setOffset] = createSignal(0);
@@ -35,15 +35,16 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
   const [opening, setOpening] = createSignal(false);
   const pathTip = usePathTooltip("right");
   const projectPath = useStore(
-    (s) => findRemoteProject(s, _props.host.id, _props.project.id)?.path,
+    (s) => findRemoteProject(s, props.host.id, props.project.id)?.path,
   );
-  const activeChat = useStore((s) =>
-    s.page === "remoteChat" &&
-    s.remoteThread?.host === _props.host.id &&
-    s.remoteThread.project === _props.project.id
-      ? s.remoteThread.chat
-      : undefined,
-  );
+  const activeChat = useStore((s) => {
+    const chat = s.page === "chat" && s.active && s.remoteChats[s.active];
+    return chat &&
+      chat.host === props.host.id &&
+      chat.project === props.project.id
+      ? chat.chat
+      : undefined;
+  });
   let alive = false;
   onSettled(() => {
     alive = true;
@@ -55,8 +56,8 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
     createMemo(
       () =>
         [
-          _props.host.id,
-          _props.project.id,
+          props.host.id,
+          props.project.id,
           expanded(),
           offset(),
           retry(),
@@ -100,25 +101,27 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
   );
   async function open(chat: RemoteChatItem) {
     const seq = ++openSequence;
+    // Already in the store, like an open local chat: show it at once.
+    const id = remoteSessionId(props.host.id, chat.chat);
+    if (useStore.getState().snapshots[id]) return navigate("chat", id);
     setOpening(true);
     try {
-      const result = await remote(_props.host.id, {
+      const result = await remote(props.host.id, {
         op: "open",
         chat: chat.chat,
       });
       if (seq !== openSequence || !alive) return;
-      useStore.setState({
-        remoteThread: {
-          chat: result.chat,
-          host: _props.host.id,
-          hostName: _props.host.name,
-          project: _props.project.id,
-          projectName: _props.project.name,
-          title: chat.title || "新しいチャット",
+      showRemoteChat(
+        {
+          host: props.host.id,
+          hostName: props.host.name,
+          project: props.project.id,
+          projectName: props.project.name,
+          chat: chat.chat,
           view: result.view,
         },
-      });
-      navigate("remoteChat");
+        result.snapshot,
+      );
     } catch (e) {
       showError(e);
     } finally {
@@ -138,18 +141,18 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
             setOffset(0);
           }}
         >
-          <RemoteFolderIcon host={_props.host.id} />
-          <span class="project-name">{_props.project.name}</span>
+          <RemoteFolderIcon host={props.host.id} />
+          <span class="project-name">{props.project.name}</span>
         </button>
         <IconButton
-          disabled={opening() || _props.host.online === false}
-          aria-label={`${_props.host.name}の${_props.project.name}で新しいチャット`}
+          disabled={opening() || props.host.online === false}
+          aria-label={`${props.host.name}の${props.project.name}で新しいチャット`}
           onClick={() => {
             ++openSequence;
             openRemoteDraft({
-              host: _props.host.id,
-              hostName: _props.host.name,
-              project: _props.project.id,
+              host: props.host.id,
+              hostName: props.host.name,
+              project: props.project.id,
             });
           }}
         >
@@ -159,12 +162,12 @@ function ProjectChats(_props: { host: PairingHost; project: RemoteProject }) {
       {expanded() && (
         <div class="project-threads">
           <For each={rows()} keyed={(c) => c.chat}>
-            {(_item) => (
+            {(item) => (
               <ChatListRow
-                label={_item().title || "無題"}
-                active={activeChat() === _item().chat}
+                label={item().title || "無題"}
+                active={activeChat() === item().chat}
                 disabled={opening()}
-                onClick={() => void open(_item())}
+                onClick={() => void open(item())}
               />
             )}
           </For>
@@ -213,44 +216,38 @@ export function RemoteSidebar() {
     };
   });
   return (
-    <>
-      <For each={hosts()} keyed={(h) => h.id}>
-        {(_item3) => (
-          <section class="sidebar-section">
-            <div class="sidebar-section-heading">
-              <h2>
-                <RemotePCIcon host={_item3().id} /> {_item3().name}{" "}
-                {_item3().online === false ? "· オフライン" : ""}
-              </h2>
-              <IconButton
-                aria-label={`${_item3().name}からProjectを追加`}
-                onClick={() => setPicker(_item3().id)}
-              >
-                <Plus size={14} />
-              </IconButton>
+    <For each={hosts()} keyed={(h) => h.id}>
+      {(item) => (
+        <section class="sidebar-section">
+          <div class="sidebar-section-heading">
+            <h2>
+              <RemotePCIcon host={item().id} /> {item().name}{" "}
+              {item().online === false ? "· オフライン" : ""}
+            </h2>
+            <IconButton
+              aria-label={`${item().name}からProjectを追加`}
+              onClick={() => setPicker(item().id)}
+            >
+              <Plus size={14} />
+            </IconButton>
+          </div>
+          {item().projects?.length ? (
+            <For each={item().projects} keyed={(p) => p.id}>
+              {(project) => <ProjectChats host={item()} project={project()} />}
+            </For>
+          ) : (
+            <Button onClick={() => setPicker(item().id)}>Projectを追加…</Button>
+          )}
+          {picker() === item().id && (
+            <div class="pairing-motion">
+              <RemoteProjectPicker
+                host={item()}
+                close={() => setPicker(undefined)}
+              />
             </div>
-            {_item3().projects?.length ? (
-              <For each={_item3().projects} keyed={(p) => p.id}>
-                {(_item2) => (
-                  <ProjectChats host={_item3()} project={_item2()} />
-                )}
-              </For>
-            ) : (
-              <Button onClick={() => setPicker(_item3().id)}>
-                Projectを追加…
-              </Button>
-            )}
-            {picker() === _item3().id && (
-              <div class="pairing-motion">
-                <RemoteProjectPicker
-                  host={_item3()}
-                  close={() => setPicker(undefined)}
-                />
-              </div>
-            )}
-          </section>
-        )}
-      </For>
-    </>
+          )}
+        </section>
+      )}
+    </For>
   );
 }

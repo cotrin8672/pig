@@ -1,4 +1,10 @@
 import type { AssistantMessage, ToolCall } from "@earendil-works/pi-ai";
+import ChartColumn from "@lucide/solid/icons/chart-column";
+import Link2 from "@lucide/solid/icons/link-2";
+import PanelLeft from "@lucide/solid/icons/panel-left";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import SettingsIcon from "@lucide/solid/icons/settings";
+import Settings2 from "@lucide/solid/icons/settings-2";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -19,12 +25,6 @@ import { SessionUIContext } from "./AgentToolRenderers";
 import { ChatEmpty, ChatLayout } from "./ChatLayout";
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
-import ChartColumn from "@lucide/solid/icons/chart-column";
-import Link2 from "@lucide/solid/icons/link-2";
-import PanelLeft from "@lucide/solid/icons/panel-left";
-import Puzzle from "@lucide/solid/icons/puzzle";
-import Settings2 from "@lucide/solid/icons/settings-2";
-import SettingsIcon from "@lucide/solid/icons/settings";
 import { VirtualTurns } from "./VirtualTurns";
 
 declare const __VIRTUAL_TURNS__: boolean;
@@ -46,6 +46,7 @@ import { fontFamilyValue } from "./font-family";
 import { SavedOutputContext } from "./HighlightedCode";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
+import { MarkdownImageOrigin } from "./MarkdownImage";
 import { AnswerMarkdown, MarkdownCwd, UserMessage } from "./MessageContent";
 import { modelDividers } from "./model-dividers";
 import { NotificationCenter } from "./NotificationCenter";
@@ -63,12 +64,13 @@ import { ProviderIcon } from "./ProviderIcon";
 import { Providers } from "./Providers";
 import { ProviderUsage } from "./ProviderUsage";
 import { createPane } from "./pane-state";
-import { RemoteConversation } from "./RemoteConversation";
+import { RemoteComposer } from "./RemoteComposer";
 import { RemotePairing } from "./RemotePairing";
 import { RemoteSidebar } from "./RemoteSidebar";
 import { ResponseError, RetryNotice } from "./ResponseError";
 import { ResponseFooter } from "./ResponseFooter";
 import { RunningIndicator } from "./RunningIndicator";
+import { initRemotePolling } from "./remote-workspace";
 import { createResponseFooterIndex } from "./response-footers";
 import { retriedAttempts } from "./retry-attempts";
 import {
@@ -172,9 +174,7 @@ export function App() {
   onSettled(() => () => clearTimeout(peekTimer));
   let sidebarRef: HTMLElement | null = null;
   createEffect(
-    createMemo(() => [sidebarOpen(), peek()] as const, {
-      equals: shallow,
-    }),
+    createMemo(() => [sidebarOpen(), peek()] as const, { equals: shallow }),
     ([opened, peeking]) => {
       if (opened || peeking) return;
       const notifications = sidebarRef?.querySelector<HTMLDetailsElement>(
@@ -253,6 +253,7 @@ export function App() {
   onSettled(initRuntimeConnection);
   onSettled(initialize);
   onSettled(initNavigation);
+  onSettled(initRemotePolling);
   onSettled(initShortcuts);
   // After shortcuts: a handled shortcut is defaultPrevented and never types.
   onSettled(initTypeToCompose);
@@ -451,7 +452,7 @@ export function App() {
     </TooltipLayer>
   );
 }
-function SidebarFooter(_props: {
+function SidebarFooter(props: {
   page: string;
   settingsLabel: string;
   updateVersion?: string;
@@ -465,37 +466,37 @@ function SidebarFooter(_props: {
   );
   const tip = (label: string) => tooltip({ tier: "label", side: "top", label });
   const toggle = (target: Parameters<typeof navigate>[0]) =>
-    navigate(_props.page === target ? "chat" : target);
+    navigate(props.page === target ? "chat" : target);
   return (
     <div class="sidebar-footer">
       <button
         type="button"
-        class={`sidebar-icon ${_props.page === "settings" ? "active" : ""}`}
-        aria-label={_props.settingsLabel}
+        class={`sidebar-icon ${props.page === "settings" ? "active" : ""}`}
+        aria-label={props.settingsLabel}
         onClick={() => toggle("settings")}
         {...tip(translationDictionary().Settings)}
       >
         <SettingsIcon size={16} aria-hidden="true" />
-        {_props.updateVersion && (
+        {props.updateVersion && (
           <IndicatorDot state="unread" class="sidebar-update-dot" />
         )}
       </button>
       <button
         type="button"
-        class={`sidebar-icon ${_props.page === "providers" ? "active" : ""}`}
-        aria-label={`${translationDictionary().Providers}: ${_props.providerStatus}`}
+        class={`sidebar-icon ${props.page === "providers" ? "active" : ""}`}
+        aria-label={`${translationDictionary().Providers}: ${props.providerStatus}`}
         onClick={() => toggle("providers")}
         {...tip(translationDictionary().Providers)}
       >
         <Settings2 size={16} aria-hidden="true" />
         <span
-          class={`sidebar-provider-dot ${_props.providerDot}`}
+          class={`sidebar-provider-dot ${props.providerDot}`}
           aria-hidden="true"
         />
       </button>
       <button
         type="button"
-        class={`sidebar-icon ${_props.page === "extensions" ? "active" : ""}`}
+        class={`sidebar-icon ${props.page === "extensions" ? "active" : ""}`}
         aria-label={
           extensionUpdateAvailable()
             ? `${translationDictionary().Extensions}: ${translationDictionary()["Update available"]}`
@@ -511,9 +512,9 @@ function SidebarFooter(_props: {
       </button>
       <button
         type="button"
-        class={`sidebar-icon ${_props.page === "statistics" ? "active" : ""}`}
+        class={`sidebar-icon ${props.page === "statistics" ? "active" : ""}`}
         aria-label={translationDictionary().Statistics}
-        aria-pressed={attributeValue(_props.page === "statistics")}
+        aria-pressed={attributeValue(props.page === "statistics")}
         onClick={() => toggle("statistics")}
         {...tip(translationDictionary().Statistics)}
       >
@@ -521,9 +522,9 @@ function SidebarFooter(_props: {
       </button>
       <button
         type="button"
-        class={`sidebar-icon ${_props.page === "pairing" ? "active" : ""}`}
+        class={`sidebar-icon ${props.page === "pairing" ? "active" : ""}`}
         aria-label={translationDictionary().Pairing}
-        aria-pressed={attributeValue(_props.page === "pairing")}
+        aria-pressed={attributeValue(props.page === "pairing")}
         onClick={() => toggle("pairing")}
         {...tip(translationDictionary().Pairing)}
       >
@@ -533,41 +534,39 @@ function SidebarFooter(_props: {
     </div>
   );
 }
-function SidebarPage(_props2: { page: string }) {
+function SidebarPage(props: { page: string }) {
   return (
     <>
-      {_props2.page === "providers" ? (
+      {props.page === "providers" ? (
         <Providers />
-      ) : _props2.page === "extensions" ? (
+      ) : props.page === "extensions" ? (
         <Extensions />
-      ) : _props2.page === "settings" ? (
+      ) : props.page === "settings" ? (
         <Settings />
-      ) : _props2.page === "statistics" ? (
+      ) : props.page === "statistics" ? (
         <Statistics />
-      ) : _props2.page === "pairing" ? (
+      ) : props.page === "pairing" ? (
         <RemotePairing />
-      ) : _props2.page === "remoteChat" ? (
-        <RemoteConversation />
       ) : null}
     </>
   );
 }
-const ConversationWorkspace = function ConversationWorkspace(_props3: {
+const ConversationWorkspace = function ConversationWorkspace(props: {
   active: boolean;
 }) {
   const translationDictionary = useTranslationDictionary();
-  const _value = useStore(selectConversationView);
+  const conversationView = useStore(selectConversationView);
   const idle = createMemo(
     () =>
-      _props3.active &&
-      !_value().openingView &&
-      !_value().restoringChat &&
-      !_value().activeSnapshot,
+      props.active &&
+      !conversationView().openingView &&
+      !conversationView().restoringChat &&
+      !conversationView().activeSnapshot,
   );
   // With no chat shown, the workspace is simply a new local draft. Drafts do
   // not start an SDK session until the first send, so this is free.
   createEffect(
-    createMemo(() => [idle(), _value().generalCwd] as const, {
+    createMemo(() => [idle(), conversationView().generalCwd] as const, {
       equals: shallow,
     }),
     ([isIdle, cwd]) => {
@@ -575,13 +574,15 @@ const ConversationWorkspace = function ConversationWorkspace(_props3: {
     },
   );
   const snapshot = createMemo(() =>
-    _value().openingView ? _value().openingSnapshot : _value().activeSnapshot,
+    conversationView().openingView
+      ? conversationView().openingSnapshot
+      : conversationView().activeSnapshot,
   );
   return (
     <PaneWorkspace snapshot={snapshot()} renderChat={PaneChat}>
-      {_value().openingView ? (
+      {conversationView().openingView ? (
         <ChatOpening />
-      ) : _value().restoringChat ? (
+      ) : conversationView().restoringChat ? (
         <p class="muted" role="status">
           {translationDictionary()["Opening chat…"]}
         </p>
@@ -598,7 +599,7 @@ function runningTurnKey({ info, transcript }: ChatSnapshot) {
   }
   return info.id;
 }
-const AssistantBlocks = function AssistantBlocks(_props4: {
+const AssistantBlocks = function AssistantBlocks(props: {
   content: AssistantMessage["content"];
   folded: boolean;
   live: boolean;
@@ -611,17 +612,17 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
   return (
     <For
       each={groupBlocks(
-        _props4.folded
-          ? _props4.content.filter((block) => block.type === "text")
-          : _props4.content,
+        props.folded
+          ? props.content.filter((block) => block.type === "text")
+          : props.content,
       )}
       keyed={({ start, blocks }) => {
         const block = blocks[0];
         return `${block.type}-${start}`;
       }}
     >
-      {(_item) => {
-        const block = createMemo(() => _item().blocks[0]);
+      {(item) => {
+        const block = createMemo(() => item().blocks[0]);
         const textBlock = createMemo(() => {
           const currentBlock = block();
           return currentBlock.type === "text" ? currentBlock : undefined;
@@ -635,22 +636,22 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
           return currentBlock.type === "toolCall" ? currentBlock : undefined;
         });
         return (
-          <DisclosureScope id={`block:${_item().start}`}>
+          <DisclosureScope id={`block:${item().start}`}>
             <div
-              data-content-index={_item().start}
+              data-content-index={item().start}
               data-tool-call-id={
-                _item().blocks.length === 1 ? toolCall()?.id : undefined
+                item().blocks.length === 1 ? toolCall()?.id : undefined
               }
               tabindex={-1}
             >
-              {_item().blocks.length > 1 ? (
+              {item().blocks.length > 1 ? (
                 <ToolGroup
-                  calls={_item().blocks.filter(
+                  calls={item().blocks.filter(
                     (block): block is ToolCall => block.type === "toolCall",
                   )}
-                  tools={_props4.tools}
-                  live={_props4.toolsRunning}
-                  cards={_props4.cards}
+                  tools={props.tools}
+                  live={props.toolsRunning}
+                  cards={props.cards}
                 />
               ) : (
                 <Switch>
@@ -659,7 +660,7 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
                       <div class="prose">
                         <AnswerMarkdown
                           text={text().text}
-                          streaming={_props4.streaming}
+                          streaming={props.streaming}
                         />
                       </div>
                     )}
@@ -668,10 +669,10 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
                     {(thinking) => (
                       <ThinkingBlock
                         text={thinking().thinking}
-                        label={_props4.thinkingLabel}
+                        label={props.thinkingLabel}
                         active={
-                          _props4.live &&
-                          _item().start === _props4.content.length - 1
+                          props.live &&
+                          item().start === props.content.length - 1
                         }
                       />
                     )}
@@ -680,9 +681,9 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
                     {(call) => (
                       <ToolBlock
                         call={call()}
-                        state={_props4.tools[call().id]}
-                        live={_props4.toolsRunning}
-                        card={_props4.cards?.[call().id]}
+                        state={props.tools[call().id]}
+                        live={props.toolsRunning}
+                        card={props.cards?.[call().id]}
                       />
                     )}
                   </Match>
@@ -695,14 +696,15 @@ const AssistantBlocks = function AssistantBlocks(_props4: {
     </For>
   );
 };
-export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
+export const Chat = function Chat(chatProps: { snapshot: ChatSnapshot }) {
+  const chatSnapshot = createMemo(() => chatProps.snapshot);
   const translationDictionary = useTranslationDictionary();
-  const _value2 = createMemo(() => _props5.snapshot);
-  const chatTranscript = createMemo(() => _value2().transcript);
-  const records = createMemo(() => chatTranscript().records);
-  const running = createMemo(() => chatTranscript().running);
-  const revision = createMemo(() => chatTranscript().history?.revision);
-  const liveToEntry = createMemo(() => chatTranscript().liveToEntry);
+  const records = createMemo(() => chatSnapshot().transcript.records);
+  const running = createMemo(() => chatSnapshot().transcript.running);
+  const revision = createMemo(
+    () => chatSnapshot().transcript.history?.revision,
+  );
+  const liveToEntry = createMemo(() => chatSnapshot().transcript.liveToEntry);
   // Persistence replaces live IDs; keep the row owner so tool clocks survive.
   const liveIds = createMemo(
     () =>
@@ -717,22 +719,33 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const scheduled = createMemo(() => scheduledUsers(records()));
   const retried = createMemo(() => retriedAttempts(records()));
   const hasConversation = createMemo(
-    () => !!chatTranscript().history?.before || records().some(isVisibleRecord),
+    () =>
+      !!chatSnapshot().transcript.history?.before ||
+      records().some(isVisibleRecord),
   );
   const observedRun = createMemo<boolean>(
     (previous) => !!previous || running(),
   );
-  const readOnly = createMemo(() => _props5.snapshot.ready === false);
+  // A paired PC's chat: rendered here, but run, edited and paged on that host.
+  const remote = untrack(
+    () => useStore.getState().remoteChats[chatSnapshot().info.id],
+  );
+  const remoteView = useStore(
+    (s) => s.remoteChats[chatSnapshot().info.id]?.view,
+  );
+  // Remote chats are never local runtime previews, but grant no local actions either.
+  const preview = () => !remote && chatSnapshot().ready === false;
+  const readOnly = createMemo(() => !!remote || preview());
   const opening = useStore(
     (s) =>
       s.opening &&
       s.openingAddress &&
-      sameAddress(s.openingAddress, _props5.snapshot.address),
+      sameAddress(s.openingAddress, chatSnapshot().address),
   );
   const openMessage = useStore((s) =>
     readOnly() && opening() ? s.openMessage : undefined,
   );
-  const rewind = useStore((s) => s.rewinds[_value2().info.id]);
+  const rewind = useStore((s) => s.rewinds[chatSnapshot().info.id]);
   const cut = createMemo(() =>
     rewind()
       ? records().findIndex((record) => record.entryId === rewind().entryId)
@@ -745,7 +758,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     current: HTMLElement | null;
   };
   const view = untrack(() =>
-    threadView(_props5.snapshot.address.hostId, _value2().info.id),
+    threadView(chatSnapshot().address.hostId, chatSnapshot().info.id),
   );
   let prependScroll: ThreadAnchor | undefined;
   let retainedAnchor: ThreadAnchor | undefined;
@@ -801,21 +814,21 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
         : captureThreadAnchor(thread.current);
   };
   const paging = useHistoryPaging(
-    () => _props5.snapshot,
+    () => chatSnapshot(),
     () => thread.current,
     preparePrepend,
   );
   const status = useStore(
-    (s) => s.extensionStatuses[addressKey(_props5.snapshot.address)],
+    (s) => s.extensionStatuses[addressKey(chatSnapshot().address)],
   );
   const notices = useStore(
-    (s) => s.extensionNotices[addressKey(_props5.snapshot.address)],
+    (s) => s.extensionNotices[addressKey(chatSnapshot().address)],
   );
   const [openWork, setOpenWork] = createSignal(view.work);
   const sendTick = createExternal(sends.subscribe, sends.getTick);
   const pending = createMemo(() => {
     sendTick();
-    const snapshot = _value2();
+    const snapshot = chatSnapshot();
     return sends
       .optimistic(snapshot.address)
       .filter(
@@ -848,14 +861,14 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     indexFooters(records(), running(), revision()),
   );
   const jump = useStore((s) =>
-    s.jump?.sessionId === _value2().info.id ? s.jump : undefined,
+    s.jump?.sessionId === chatSnapshot().info.id ? s.jump : undefined,
   );
   createEffect(
     createMemo(
       () => ({
         request: jump(),
         readOnly: readOnly(),
-        transcript: chatTranscript(),
+        transcript: chatSnapshot().transcript,
         hidden: paging.hiddenRecords,
         loading: paging.loadingHistory,
         error: paging.historyError,
@@ -914,9 +927,12 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
       element.scrollTop = view.top;
   });
   createEffect(
-    createMemo(() => [chatTranscript(), notices(), paging.hiddenRecords], {
-      equals: shallow,
-    }),
+    createMemo(
+      () => [chatSnapshot().transcript, notices(), paging.hiddenRecords],
+      {
+        equals: shallow,
+      },
+    ),
     () => {
       const element = thread.current;
       if (!element || element.querySelector("[data-virtual-turns]")) return;
@@ -941,7 +957,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     toggle: boolean;
   };
   const rows = createMemo(() => {
-    const transcript = chatTranscript(),
+    const transcript = chatSnapshot().transcript,
       boundary = cut();
     const items = interleaveExtensionNotices(
       boundary >= 0
@@ -982,7 +998,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
   const target = createMemo(() => {
     const request = jump();
     if (!request) return undefined;
-    const id = _value2().transcript.records.find(
+    const id = chatSnapshot().transcript.records.find(
       (record) => record.entryId === request.entryId,
     )?.id;
     return id ? (liveIds().get(id) ?? id) : undefined;
@@ -1070,8 +1086,9 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
             const divider = createMemo(() => dividers().get(record().id));
             const live = createMemo(
               () =>
-                _value2().transcript.running &&
-                props.item.index === _value2().transcript.records.length - 1,
+                chatSnapshot().transcript.running &&
+                props.item.index ===
+                  chatSnapshot().transcript.records.length - 1,
             );
             const hasTools = createMemo(
               () =>
@@ -1136,7 +1153,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                                   live={live()}
                                   streaming={
                                     live() &&
-                                    _value2().transcript.current ===
+                                    chatSnapshot().transcript.current ===
                                       record().id &&
                                     !assistant().errorMessage
                                   }
@@ -1146,15 +1163,16 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                                   }
                                   tools={
                                     hasTools()
-                                      ? _value2().transcript.tools
+                                      ? chatSnapshot().transcript.tools
                                       : noTools
                                   }
                                   toolsRunning={
-                                    hasTools() && _value2().transcript.running
+                                    hasTools() &&
+                                    chatSnapshot().transcript.running
                                   }
                                   cards={
                                     hasTools()
-                                      ? _props5.snapshot.sessionUI?.toolCards
+                                      ? chatSnapshot().sessionUI?.toolCards
                                       : undefined
                                   }
                                 />
@@ -1184,11 +1202,11 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                                       "Model request failed"
                                     }
                                     waiting={
-                                      _props5.snapshot.retry?.attempt ===
+                                      chatSnapshot().retry?.attempt ===
                                         retried().get(record().id) &&
                                       record().id ===
                                         [...retried().keys()].at(-1)
-                                        ? _props5.snapshot.retry
+                                        ? chatSnapshot().retry
                                         : undefined
                                     }
                                   />
@@ -1201,9 +1219,9 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                         {(user) => (
                           <UserMessage
                             message={user()}
-                            sessionId={_value2().info.id}
+                            sessionId={chatSnapshot().info.id}
                             entryId={record().entryId}
-                            disabled={readOnly() || !_props5.snapshot.model}
+                            disabled={readOnly() || !chatSnapshot().model}
                             scheduled={scheduled().get(record().id)}
                           />
                         )}
@@ -1219,7 +1237,7 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
                     <Show when={response()}>
                       {(response) => (
                         <ResponseFooter
-                          sessionId={_value2().info.id}
+                          sessionId={chatSnapshot().info.id}
                           entryId={readOnly() ? undefined : record().entryId}
                           userEntryId={response().user?.entryId}
                           stats={response().stats}
@@ -1238,124 +1256,146 @@ export const Chat = function Chat(_props5: { snapshot: ChatSnapshot }) {
     );
   }
   return (
-    <MarkdownCwd value={() => _value2().info.cwd}>
-      <McpAppScope address={_props5.snapshot.address}>
-        <SessionUIContext value={() => _props5.snapshot.sessionUI}>
-          <ChatLayout
-            threadRef={thread}
-            onContentResize={resizeContent}
-            onScroll={({ currentTarget }) => {
-              view.follow = isThreadAtBottom(currentTarget);
-              if (view.follow) retainedAnchor = undefined;
-              view.top = currentTarget.scrollTop;
-            }}
-            onJumpToBottom={() => {
-              retainedAnchor = undefined;
-              view.follow = true;
-            }}
-            rail={
-              !readOnly() && (
-                <TurnRail
-                  sessionId={_value2().info.id}
-                  records={_value2().transcript.records}
+    <MarkdownCwd value={() => (remote ? undefined : chatSnapshot().info.cwd)}>
+      <MarkdownImageOrigin
+        value={() => {
+          const view = remoteView();
+          return remote && view ? { host: remote.host, view } : undefined;
+        }}
+      >
+        <McpAppScope address={chatSnapshot().address}>
+          <SessionUIContext value={() => chatSnapshot().sessionUI}>
+            <ChatLayout
+              threadRef={thread}
+              onContentResize={resizeContent}
+              onScroll={({ currentTarget }) => {
+                view.follow = isThreadAtBottom(currentTarget);
+                if (view.follow) retainedAnchor = undefined;
+                view.top = currentTarget.scrollTop;
+              }}
+              onJumpToBottom={() => {
+                retainedAnchor = undefined;
+                view.follow = true;
+              }}
+              rail={
+                !readOnly() && (
+                  <TurnRail
+                    sessionId={chatSnapshot().info.id}
+                    records={chatSnapshot().transcript.records}
+                    thread={thread}
+                  />
+                )
+              }
+              composer={
+                remote ? (
+                  <RemoteComposer
+                    sessionId={chatSnapshot().info.id}
+                    chat={remote}
+                  />
+                ) : preview() ? (
+                  <OpeningComposer preview={chatSnapshot()} />
+                ) : (
+                  <Composer snapshot={chatSnapshot()} annotationRoot={thread} />
+                )
+              }
+            >
+              <div ref={paging.edge} class="history-edge" aria-hidden="true" />
+              {readOnly() && opening() && openMessage() && (
+                <p class="muted" role="status">
+                  {openMessage()}
+                </p>
+              )}
+              {!hasConversation() &&
+                (remote ? (
+                  <ChatEmpty
+                    remoteProject={remote.projectName}
+                    remotePath={chatSnapshot().info.cwd}
+                    remoteHost={remote.host}
+                  />
+                ) : (
+                  <ChatEmpty cwd={chatSnapshot().info.cwd} />
+                ))}
+              {typeof __VIRTUAL_TURNS__ !== "undefined" && __VIRTUAL_TURNS__ ? (
+                <VirtualTurns
+                  follow={view}
                   thread={thread}
+                  keys={rowKeys()}
+                  inlineLimit={40}
+                  renderRow={(props) => <Turn row={rows().get(props.rowKey)} />}
+                  target={target()}
                 />
-              )
-            }
-            composer={
-              readOnly() ? (
-                <OpeningComposer preview={_props5.snapshot} />
               ) : (
-                <Composer snapshot={_props5.snapshot} annotationRoot={thread} />
-              )
-            }
-          >
-            <div ref={paging.edge} class="history-edge" aria-hidden="true" />
-            {readOnly() && opening() && openMessage() && (
-              <p class="muted" role="status">
-                {openMessage()}
-              </p>
-            )}
-            {!hasConversation() && <ChatEmpty cwd={_value2().info.cwd} />}
-            {typeof __VIRTUAL_TURNS__ !== "undefined" && __VIRTUAL_TURNS__ ? (
-              <VirtualTurns
-                follow={view}
-                thread={thread}
-                keys={rowKeys()}
-                inlineLimit={40}
-                renderRow={(props) => <Turn row={rows().get(props.rowKey)} />}
-                target={target()}
+                <For each={rowKeys()}>
+                  {(key) => <Turn row={rows().get(key)} />}
+                </For>
+              )}
+              <Show when={cut() >= 0 ? rewind() : undefined}>
+                {(rewind) => (
+                  <div class="response-turn">
+                    <article class="message user">
+                      <UserMessage
+                        message={rewind().user}
+                        sessionId={chatSnapshot().info.id}
+                        disabled
+                      />
+                    </article>
+                  </div>
+                )}
+              </Show>
+              {preview() && <OpeningMessages />}
+              <OptimisticMessages
+                snapshot={chatSnapshot()}
+                onChange={followOptimistic}
               />
-            ) : (
-              <For each={rowKeys()}>
-                {(key) => <Turn row={rows().get(key)} />}
-              </For>
-            )}
-            <Show when={cut() >= 0 ? rewind() : undefined}>
-              {(rewind) => (
-                <div class="response-turn">
-                  <article class="message user">
-                    <UserMessage
-                      message={rewind().user}
-                      sessionId={_value2().info.id}
-                      disabled
-                    />
-                  </article>
-                </div>
+              {chatProps.snapshot.failure &&
+                !chatSnapshot().transcript.records.some(
+                  (record) =>
+                    record.kind === "message" &&
+                    record.message.role === "assistant" &&
+                    record.message.stopReason === "error" &&
+                    (record.message.errorMessage ?? "Model request failed") ===
+                      chatProps.snapshot.failure,
+                ) && <ResponseError message={chatProps.snapshot.failure} />}
+              {preview() && !opening() && chatSnapshot().failure && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openChat(
+                      chatSnapshot().info.cwd,
+                      chatSnapshot().info.id,
+                    ).catch(showError)
+                  }
+                >
+                  {ja()
+                    ? "実行環境の準備を再試行"
+                    : "Retry runtime initialization"}
+                </button>
               )}
-            </Show>
-            {readOnly() && <OpeningMessages />}
-            <OptimisticMessages
-              snapshot={_props5.snapshot}
-              onChange={followOptimistic}
-            />
-            {_props5.snapshot.failure &&
-              !_value2().transcript.records.some(
-                (record) =>
-                  record.kind === "message" &&
-                  record.message.role === "assistant" &&
-                  record.message.stopReason === "error" &&
-                  (record.message.errorMessage ?? "Model request failed") ===
-                    _props5.snapshot.failure,
-              ) && <ResponseError message={_props5.snapshot.failure} />}
-            {readOnly() && !opening() && _props5.snapshot.failure && (
-              <button
-                type="button"
-                onClick={() =>
-                  void openChat(_value2().info.cwd, _value2().info.id).catch(
-                    showError,
-                  )
-                }
-              >
-                {ja()
-                  ? "実行環境の準備を再試行"
-                  : "Retry runtime initialization"}
-              </button>
-            )}
-            <span role="status" class="sr-only">
-              {observedRun() &&
-                !_value2().transcript.running &&
-                !_props5.snapshot.failure &&
-                (_props5.snapshot.aborted
-                  ? translationDictionary().Stopped
-                  : translationDictionary().responseComplete)}
-            </span>
-            <Show when={_value2().transcript.compaction}>
-              {(compaction) => (
-                <Compaction active reason={compaction().reason} />
-              )}
-            </Show>
-            {_value2().transcript.running &&
-              !_value2().transcript.compaction && (
-                <RunningIndicator
-                  turnKey={runningTurnKey(_props5.snapshot)}
-                  symbol={status()?.workingSymbol}
-                  message={status()?.workingMessage}
-                />
-              )}
-          </ChatLayout>
-        </SessionUIContext>
-      </McpAppScope>
+              <span role="status" class="sr-only">
+                {observedRun() &&
+                  !chatSnapshot().transcript.running &&
+                  !chatSnapshot().failure &&
+                  (chatSnapshot().aborted
+                    ? translationDictionary().Stopped
+                    : translationDictionary().responseComplete)}
+              </span>
+              <Show when={chatSnapshot().transcript.compaction}>
+                {(compaction) => (
+                  <Compaction active reason={compaction().reason} />
+                )}
+              </Show>
+              {chatSnapshot().transcript.running &&
+                !chatSnapshot().transcript.compaction && (
+                  <RunningIndicator
+                    turnKey={runningTurnKey(chatSnapshot())}
+                    symbol={status()?.workingSymbol}
+                    message={status()?.workingMessage}
+                  />
+                )}
+            </ChatLayout>
+          </SessionUIContext>
+        </McpAppScope>
+      </MarkdownImageOrigin>
     </MarkdownCwd>
   );
 };

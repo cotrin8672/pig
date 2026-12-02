@@ -20,7 +20,8 @@ use tokio::{
 
 const ALPN: &[u8] = b"pig/remote/1";
 const MAX: usize = 64 * 1024;
-const REPLY: usize = 2 * 1024 * 1024;
+// Fits a 16 MiB local image preview as base64. shortcut: whole snapshots in one reply; stream deltas if pages hit this.
+const REPLY: usize = 32 * 1024 * 1024;
 type Query = (EndpointId, Value, u64, oneshot::Sender<Value>);
 fn store(dir: &Path, host: EndpointId) -> Result<PairingStore> {
     PairingStore::open(&dir.join("paired.sqlite"), host)

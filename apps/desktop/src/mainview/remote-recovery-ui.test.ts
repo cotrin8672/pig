@@ -13,38 +13,44 @@ test(
       `
   const {render}=await import("@solidjs/web");
   const {Show,createSignal,flush}=await import("solid-js");
-  const {RemoteConversation}=await import(${fixtureImport(new URL("./RemoteConversation.tsx", import.meta.url))});
+  const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
   const {RemoteSidebar}=await import(${fixtureImport(new URL("./RemoteSidebar.tsx", import.meta.url))});
-  const {remoteDraftKey,saveRemoteDraft}=await import(${fixtureImport(new URL("./remote-workspace.ts", import.meta.url))});
+  const {remoteDraftKey,saveRemoteDraft,showRemoteChat}=await import(${fixtureImport(new URL("./remote-workspace.ts", import.meta.url))});
   const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
   await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
   ${fixtureHelpers}
   const root=document.getElementById('root');
   const [mounted,setMounted]=createSignal(false);
   let sends=0,original,receipt,late;
-  const history=[{id:'sample',role:'user',text:'Remote\\nmessage'},{id:'answer',role:'assistant',text:'Plain answer'}];
+  const text='Remote\\nmessage';
+  const records=[
+    {id:'sample',parentId:null,branchId:'root',order:0,kind:'message',message:{role:'user',content:text,timestamp:1}},
+    {id:'answer',parentId:'sample',branchId:'root',order:1,kind:'message',message:{role:'assistant',content:[{type:'text',text:'Plain answer'},{type:'toolCall',id:'call',name:'bash',arguments:{command:'ls'}}],api:'x',provider:'x',model:'x',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},stopReason:'stop',timestamp:2}},
+  ];
+  const snapshot={address:{hostId:'remote-host',sessionId:'s',epoch:1},snapshotSeq:1,info:{id:'s',cwd:'C:\\\\remote',title:'Test',modified:0},effort:'medium',effortLevels:[],transcript:{records,tools:{call:{status:'done',result:{content:[{type:'text',text:'listing'}]}}},current:null,running:false,liveToEntry:{}}};
   const hosts=[{id:'a',name:'Test PC',online:true,projects:[{id:'p',name:'Project'}]}];
   window.__requests={remoteHosts:async()=>hosts,remoteWorkspace:async({query:q})=>{
     if(q.op==='send'){ sends++;original=q;if(late)return late.promise;throw Error('lost acknowledgement'); }
     if(q.op==='receipt'){receipt=q;return {state:'unknown'};}
     if(q.op==='list')return {chats:[{chat:'b',title:'Test'}],total:1};
-    return {messages:history,running:false};
+    return {snapshot,waitingForHost:false};
   }};
   const dispose=render(()=><Show when={mounted()}>
     <aside class="sidebar"><RemoteSidebar/></aside>
-    <div style={{height:'400px',width:'100%'}}><RemoteConversation/></div>
+    <div style={{height:'400px',width:'100%'}}><Show when={useStore(s=>s.snapshots[s.active])()}>{s=><Chat snapshot={s()}/>}</Show></div>
   </Show>,root);
   window.__fixtureDispose=()=>{dispose();flush();};
   flush();
   const open=view=>{
-    useStore.setState({page:'remoteChat',remoteHosts:hosts,remoteThread:{host:'a',hostName:'Test PC',project:'p',projectName:'Project',chat:'b',title:'Test',view}});
+    useStore.setState({remoteHosts:hosts});
+    showRemoteChat({host:'a',hostName:'Test PC',project:'p',projectName:'Project',chat:'b',view},snapshot);
     setMounted(true);flush();
   };
   open('old');const area=()=>document.querySelector('textarea');
   const button=text=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent===text);
   await until(()=>document.querySelector('.message.user > .user-bubble'),'shared bubble');
-  check(document.querySelector('.message.user > .user-bubble').textContent===history[0].text,'remote text keeps its line breaks');
-  check(!document.querySelector('.remote-message .user-bubble'),'assistant answers are not user bubbles');
+  check(document.querySelector('.message.user > .user-bubble').textContent===text,'remote text keeps its line breaks');
+  await until(()=>document.querySelector('.message.assistant [data-tool-call-id="call"]'),'remote tool calls use the shared chat renderers');
   check(!!area()?.closest('.composer-dock > form.composer') && area().matches('.chat-text-area'),'remote uses the common dock, form and input');
   document.querySelector('.project-toggle').click();flush();
   await until(()=>document.querySelector('.thread-row.active > button[aria-current="page"]'),'remote row uses the common selected state');

@@ -1,3 +1,6 @@
+import type { Snapshot } from "./rpc-schema";
+import type { WireTranscript } from "./transcript-wire";
+
 /** Opaque identifiers from the paired host, never local working directories. */
 export interface RemoteProject {
   id: string;
@@ -9,15 +12,22 @@ export interface RemoteChatItem {
   chat: string;
   title: string;
 }
-export interface RemoteTranscript {
+/** The host's own chat snapshot, minus extension UI, accounts and model catalogs. */
+export type RemoteSnapshot = Omit<
+  Snapshot,
+  | "sessionUI"
+  | "modelCatalog"
+  | "sessionAccounts"
+  | "accountSwitchAllowed"
+  | "accountId"
+  | "configError"
+>;
+export interface RemoteRead {
   /** Replacement capability after idle suspension; never retarget an old send. */
   view?: string;
-  messages: { id: string; role: "assistant" | "user"; text: string }[];
-  running: boolean;
-  truncated: boolean;
-  waitingForHost?: boolean;
-  failed?: boolean;
-  history?: { before?: string; revision: string };
+  /** Absent when `seq` already matched the host's snapshot. */
+  snapshot?: RemoteSnapshot;
+  waitingForHost: boolean;
 }
 export type RemoteQuery =
   | { op: "projects" }
@@ -26,7 +36,7 @@ export type RemoteQuery =
   | { op: "list"; project: string; offset: number }
   | { op: "new"; project: string }
   | { op: "open"; chat: string }
-  | { op: "read"; view: string }
+  | { op: "read"; view: string; seq?: number }
   | { op: "history"; view: string; before: string; revision: string }
   | { op: "image"; view: string; href: string }
   | { op: "send"; view: string; id: string; text: string }
@@ -37,10 +47,10 @@ export interface RemoteResults {
   folders: RemoteProject[];
   addFolder: RemoteProject;
   list: { total: number; chats: RemoteChatItem[] };
-  open: RemoteTranscript & { view: string; chat: string };
-  new: RemoteTranscript & { view: string; chat: string };
-  read: RemoteTranscript;
-  history: RemoteTranscript;
+  open: { view: string; chat: string; snapshot: RemoteSnapshot };
+  new: { view: string; chat: string; snapshot: RemoteSnapshot };
+  read: RemoteRead;
+  history: WireTranscript;
   image: string | null;
   send: { disposition: string };
   receipt: { state: string };

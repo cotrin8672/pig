@@ -24,12 +24,7 @@
   flex-wrap: wrap;
   gap: 4px;
 }
-.remote-composer-meta [role="status"],
-.remote-message strong {
+.remote-composer-meta [role="status"] {
   font-size: var(--text-sm);
   color: var(--ds-text-secondary);
-}
-.remote-message p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }

@@ -15,6 +15,7 @@ import {
   prependHistory,
   sameAddress,
 } from "./chat-snapshot";
+import { remoteHistory } from "./remote-workspace";
 import { rpc } from "./rpc";
 import { isStaleSessionRead, showError, useStore } from "./store";
 
@@ -166,11 +167,8 @@ export function useHistoryPaging(
     const flight = Promise.resolve().then(async () => {
       try {
         if (!isCurrent()) return;
-        const page = await rpc.request.getSessionHistory({
-          ...address,
-          revision,
-          before,
-        });
+        const page = await (remoteHistory(sessionId, { revision, before }) ??
+          rpc.request.getSessionHistory({ ...address, revision, before }));
         if (!isCurrent()) return;
         const authoritative = useStore.getState().snapshots[sessionId];
         if (

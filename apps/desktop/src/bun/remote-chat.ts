@@ -1,18 +1,10 @@
 import { createHash } from "node:crypto";
 import { opendir, realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative } from "node:path";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
-import { visit } from "unist-util-visit";
-import { localImageType } from "../shared/file-links";
 import type { SessionInfo, Snapshot } from "../shared/rpc-schema";
 import type { SessionAddress } from "../shared/runtime-contract";
-import type { Transcript } from "../shared/transcript";
-import { localImagePath, readLocalImage } from "./local-images";
-import { resolveProjectFile } from "./reveal-path";
+import { projectImagePreview } from "./reveal-path";
 import type { SessionHost } from "./session-host";
-
-const markdown = unified().use(remarkParse);
 
 type Host = Pick<
   SessionHost,
@@ -38,38 +30,18 @@ function string(value: unknown, max: number) {
     return fail();
   return value;
 }
-function page(t: Transcript) {
-  // Never serialize the SDK message or content blocks themselves (tools, images, thinking).
-  let budget = 100_000;
-  let truncated = false;
-  const messages = [];
-  for (const r of [...t.records].reverse()) {
-    if (r.kind !== "message") continue;
-    const m = r.message;
-    if (m.role !== "assistant" && m.role !== "user") continue;
-    let text = "";
-    const append = (s: string) => {
-      const part = s.slice(0, budget);
-      truncated ||= part.length !== s.length;
-      text += part;
-      budget -= part.length;
-    };
-    if (typeof m.content === "string") append(m.content);
-    else
-      for (const block of m.content)
-        if (block.type === "text") append(block.text);
-    messages.push({ id: r.id, role: m.role, text });
-    if (!budget || messages.length >= 256) {
-      truncated = true;
-      break;
-    }
-  }
-  return {
-    messages: messages.reverse(),
-    running: t.running,
-    truncated,
-    history: t.history,
-  };
+/** Display-only subset: extension UI, accounts and model catalogs stay on this host. */
+function shared(snapshot: Snapshot) {
+  const {
+    sessionUI: _ui,
+    modelCatalog: _catalog,
+    sessionAccounts: _accounts,
+    accountSwitchAllowed: _switch,
+    accountId: _account,
+    configError: _config,
+    ...rest
+  } = snapshot;
+  return rest;
 }
 
 /** Where a paired PC may start browsing folders to add as projects: every drive. */
@@ -127,47 +99,14 @@ export function remoteChat(
   }
   const views = new Map<
     string,
-    { address: SessionAddress; cwd: string; peer: string; images: Set<string> }
+    { address: SessionAddress; cwd: string; peer: string }
   >();
   function issueView(address: SessionAddress, cwd: string, peer: string) {
     const token = crypto.randomUUID();
     const oldest = views.keys().next().value;
     if (views.size >= 256 && oldest) views.delete(oldest);
-    views.set(token, { address, cwd, peer, images: new Set() });
+    views.set(token, { address, cwd, peer });
     return token;
-  }
-  function sharedPage(transcript: Transcript, token: string) {
-    const result = page(transcript);
-    const view = views.get(token);
-    if (!view) return fail();
-    for (const message of result.messages) {
-      if (message.role !== "assistant") continue;
-      const tree = markdown.parse(message.text);
-      const definitions = new Map<string, string>();
-      visit(tree, "definition", (node) => {
-        definitions.set(node.identifier, node.url);
-      });
-      visit(tree, (node) => {
-        const href =
-          node.type === "image"
-            ? node.url
-            : node.type === "imageReference"
-              ? definitions.get(node.identifier)
-              : undefined;
-        if (!href) return;
-        try {
-          const path = localImagePath(href, view.cwd);
-          if (!view.images.has(path) && view.images.size >= 256) {
-            const oldest = view.images.values().next().value;
-            if (oldest) view.images.delete(oldest);
-          }
-          view.images.add(path);
-        } catch {
-          // Non-local and unsupported image destinations grant no file access.
-        }
-      });
-    }
-    return result;
   }
   async function handle(
     peer: string,
@@ -288,7 +227,7 @@ export function remoteChat(
       return {
         view: token,
         chat: chatKey(info.cwd, snapshot.info.id),
-        ...sharedPage(snapshot.transcript, token),
+        snapshot: shared(snapshot),
       };
     }
     const view = views.get(string(q.view, 64));
@@ -310,28 +249,28 @@ export function remoteChat(
       const token = replaced
         ? issueView(snapshot.address, view.cwd, peer)
         : String(q.view);
+      const waitingForHost = host.broker
+        .pending()
+        .some(
+          (p) =>
+            p.sessionId === addr.sessionId &&
+            p.epoch === snapshot.address.epoch,
+        );
+      // Polling must not resend an unchanged transcript.
+      if (!replaced && q.seq === snapshot.snapshotSeq)
+        return { waitingForHost };
       return {
-        ...sharedPage(snapshot.transcript, token),
+        snapshot: shared(snapshot),
         ...(replaced ? { view: token } : {}),
-        failed: !!snapshot.failure,
-        waitingForHost: host.broker
-          .pending()
-          .some(
-            (p) =>
-              p.sessionId === addr.sessionId &&
-              p.epoch === snapshot.address.epoch,
-          ),
+        waitingForHost,
       };
     }
     if (q.op === "history") {
-      const result = sharedPage(
-        await host.getSessionHistory({
-          ...addr,
-          before: string(q.before, 256),
-          revision: string(q.revision, 512),
-        }),
-        String(q.view),
-      );
+      const result = await host.getSessionHistory({
+        ...addr,
+        before: string(q.before, 256),
+        revision: string(q.revision, 512),
+      });
       scoped(view.cwd);
       return result;
     }
@@ -348,15 +287,11 @@ export function remoteChat(
           fail();
       };
       current();
-      const path = localImagePath(string(q.href, 4096), view.cwd);
-      if (!view.images.has(path)) return fail();
-      const imagePath = await resolveProjectFile(
-        { href: String(q.href), cwd: view.cwd },
+      // Same project-scoped preview as the local chat.
+      const image = await projectImagePreview(
+        { href: string(q.href, 4096), cwd: view.cwd },
         async (cwd) => scoped(cwd),
-        localImageType,
       );
-      // shortcut: remote JSON replies are capped at 2 MiB; larger previews need chunked transfer.
-      const image = await readLocalImage(imagePath, 1_500_000);
       current();
       return image;
     }

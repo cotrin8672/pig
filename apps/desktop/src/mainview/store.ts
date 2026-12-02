@@ -21,6 +21,21 @@ import type { PairingHost } from "../shared/pairing";
 import type { AccountTarget } from "../shared/provider-accounts";
 import type { ProviderUsage } from "../shared/provider-usage";
 import type { RemoteProject } from "../shared/remote-workspace";
+
+/** Where a paired PC's chat lives; its transcript is an ordinary snapshot. */
+export interface RemoteChat {
+  host: string;
+  hostName: string;
+  project: string;
+  projectName: string;
+  chat: string;
+  /** Host-issued capability for reads and sends. */
+  view: string;
+  offline?: boolean;
+  waitingForHost?: boolean;
+  firstSend?: Promise<boolean>;
+}
+
 import type {
   Appearance,
   AuthMethod,
@@ -115,22 +130,13 @@ const store = createStore<{
     | "extensions"
     | "settings"
     | "statistics"
-    | "pairing"
-    | "remoteChat";
+    | "pairing";
   remoteHosts: PairingHost[];
   /** Last fetched remote project/folder lists, keyed by `remoteListKey`. */
   remoteLists: Record<string, RemoteProject[]>;
   pairingConnectRequested?: boolean;
-  remoteThread?: {
-    chat: string;
-    host: string;
-    hostName: string;
-    project: string;
-    projectName: string;
-    title: string;
-    view: string;
-    firstSend?: Promise<boolean>;
-  };
+  /** Paired PCs' chats in `snapshots`, keyed by `remoteSessionId`. */
+  remoteChats: Record<string, RemoteChat>;
   searchOpen: boolean;
   settingsCategory: SettingsCategory;
   /** Settings row (`data-setting`) to reveal once the settings page renders. */
@@ -195,6 +201,7 @@ const store = createStore<{
   installedLoaded: false,
   sessions: launchCache?.sessions ?? {},
   snapshots: {},
+  remoteChats: {},
   paneTree: { type: "pane", id: 1 },
   activePane: 1,
   panes: { 1: {} },

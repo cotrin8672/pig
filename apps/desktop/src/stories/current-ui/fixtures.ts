@@ -236,7 +236,7 @@ export function supportedExtensionsFixture(
           kind: "agents",
           id: "subagents",
           title: "Subagents",
-          source: source("pi-subagents"),
+          source: source("pig-subagent"),
           runs: [
             {
               id: "agent-2",
@@ -244,7 +244,12 @@ export function supportedExtensionsFixture(
               profile: "Explore",
               state: { phase: "running" },
               startedAt: new Date(now - 42_000).toISOString(),
-              detail: "Scanning apps/desktop/src for retries…",
+              activity: {
+                id: "search-retries",
+                kind: "tool",
+                name: "grep",
+                arguments: { pattern: "retry", path: "apps/desktop/src" },
+              },
             },
             {
               id: "agent-1",

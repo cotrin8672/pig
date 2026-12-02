@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { remoteChat } from "./remote-chat";
 
-test("remote image previews are host-local and bound to the peer, view, epoch and shared assistant references", async () => {
+test("remote image previews are host-local and bound to the peer, view, epoch and project like local previews", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "pig-remote-images-"));
   const outside = await mkdtemp(join(tmpdir(), "pig-remote-image-private-"));
   try {
@@ -74,30 +74,29 @@ test("remote image previews are host-local and bound to the peer, view, epoch an
       `data:image/png;base64,${png.toString("base64")}`,
     );
     for (const href of excluded)
-      await expect(call({ ...query, href })).rejects.toThrow(
-        "Not a supported file in this project.",
-      );
+      expect(await call({ ...query, href })).toBeNull();
     await expect(run("other-peer", query, () => {})).rejects.toThrow("Invalid");
     await expect(call({ ...query, view: "unknown" })).rejects.toThrow(
       "Invalid",
     );
-    await expect(
-      call({ ...query, href: pathToFileURL(other).href }),
-    ).rejects.toThrow("Invalid");
+    // Any project image is readable, as in the local chat, not only shared answers.
+    expect(await call({ ...query, href: pathToFileURL(other).href })).toBe(
+      `data:image/png;base64,${png.toString("base64")}`,
+    );
     epoch++;
     await expect(call(query)).rejects.toThrow("Invalid");
     epoch--;
     let checks = 0;
     await expect(
       run("peer", query, () => {
-        if (++checks === 3) throw Error("revoked");
+        if (++checks >= 3) throw Error("revoked");
       }),
     ).rejects.toThrow("revoked");
     const controller = new AbortController();
     const pending = run("peer", query, () => {}, controller.signal);
     controller.abort();
     await expect(pending).rejects.toThrow();
-    await Bun.write(path, Buffer.alloc(1_500_001));
+    await Bun.write(path, Buffer.alloc(16 * 1024 * 1024 + 1));
     expect(await call(query)).toBeNull();
     scopes = [];
     await expect(call(query)).rejects.toThrow("Invalid");

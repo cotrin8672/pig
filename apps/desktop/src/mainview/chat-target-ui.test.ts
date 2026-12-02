@@ -15,7 +15,7 @@ test(
       const {Show,flush}=await import("solid-js");
       await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
       const {ChatOpening}=await import(${fixtureImport(new URL("./ChatOpening.tsx", import.meta.url))});
-      const {RemoteConversation}=await import(${fixtureImport(new URL("./RemoteConversation.tsx", import.meta.url))});
+      const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
       const {openChat,openRemoteDraft}=await import(${fixtureImport(new URL("./rpc.ts", import.meta.url))});
       const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
       const {drafts,emptyContent}=await import(${fixtureImport(new URL("./draft-store.ts", import.meta.url))});
@@ -35,14 +35,15 @@ test(
           return id===host.id?host.projects:[];
         }
         calls.push([id,q]);
-        if(q.op==='new')return {chat:'chat',view:'view'};
+        const snapshot={address:{hostId:'h',sessionId:'s',epoch:1},snapshotSeq:1,info:{id:'s',cwd:'remote',title:'',modified:0},effort:'medium',effortLevels:[],transcript:{records:[],tools:{},current:null,running:false,liveToEntry:{}}};
+        if(q.op==='new')return {chat:'chat',view:'view',snapshot};
         if(q.op==='send')return new Promise((_,reject)=>{reply=reject});
-        return {messages:[],running:false};
+        return {snapshot,waitingForHost:false};
       }};
       function View() {
-        const page=useStore(state=>state.page);
+        const remote=useStore(s=>s.page==='chat'&&s.remoteChats[s.active]?s.snapshots[s.active]:undefined);
         const openId=useStore(state=>state.openId);
-        return <Show when={page()==='remoteChat'} fallback={<ChatOpening openId={openId()}/>}><RemoteConversation/></Show>;
+        return <Show when={remote()} fallback={<ChatOpening openId={openId()}/>}>{s=><Chat snapshot={s()}/>}</Show>;
       }
       await openChat('general');
       const current=()=>useStore.getState().openingTarget;
@@ -63,7 +64,12 @@ test(
         const rect=panel.getBoundingClientRect();
         check(rect.left>=tray.left && rect.right<=tray.right+1 && rect.width>100,'picker fits a narrow pane');
         check(panel.contains(document.activeElement),'search focused');
-        option(text).click();
+        const row=option(text);
+        await until(()=>{
+          const {left,top,width,height}=row.getBoundingClientRect();
+          return row.contains(document.elementFromPoint(left+width/2,top+height/2));
+        },'picker row is not clipped and can be clicked: '+text);
+        row.click();
         await until(()=>!document.querySelector('.chat-target-picker[open]'),'picker dismissed');
       }
       write('  Keep this draft  ');flush();
@@ -102,7 +108,7 @@ test(
       drafts.edit(first,emptyContent);
       await until(()=>!document.querySelector('.composer-attachments'),'attachment removed');
       submit();submit();
-      await until(()=>reply && useStore.getState().page==='remoteChat' && !trigger(0),'first send binds to remote thread');
+      await until(()=>reply && !!useStore.getState().remoteChats[useStore.getState().active] && !trigger(0),'first send binds to remote thread');
       check(calls.filter(([,q])=>q.op==='new').length===1 && calls[0][0]==='home' && calls[0][1].project==='two','exactly one remote open for the selected PC and Project');
       check(calls.filter(([,q])=>q.op==='send').length===1 && calls[1][1].text==='  Keep this draft  ','exactly one send with unchanged text');
       reply(Error('lost acknowledgement'));

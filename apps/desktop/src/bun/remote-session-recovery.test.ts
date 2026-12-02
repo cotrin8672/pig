@@ -56,6 +56,59 @@ test("read rotates a suspended view without redirecting old sends or receipt loo
   });
 });
 
+test("remote reads share the full transcript once per seq, never host-only UI state", async () => {
+  const address = { hostId: "host", sessionId: "chat", epoch: 1 };
+  const info = { id: "chat", cwd: "root", title: "fixture", modified: 0 };
+  const tool = {
+    id: "t",
+    kind: "message",
+    message: { role: "toolResult", toolCallId: "c", content: [] },
+  };
+  const snapshot = {
+    address,
+    snapshotSeq: 4,
+    info,
+    sessionUI: { secret: true },
+    sessionAccounts: { a: "b" },
+    transcript: { records: [tool], tools: {}, running: false },
+  };
+  const host = {
+    listSessions: async () => [info],
+    openSession: async () => snapshot,
+    sessionAddress: () => address,
+    isSuspended: () => false,
+    readSessionSnapshot: async () => snapshot,
+    broker: { pending: () => [] },
+  };
+  const run = remoteChat(
+    host as unknown as Parameters<typeof remoteChat>[0],
+    () => ["root"],
+  );
+  const call = (q: unknown) =>
+    run("peer", q, () => {}) as unknown as Promise<{
+      chats: { chat: string }[];
+      view: string;
+      snapshot: Record<string, unknown> & {
+        snapshotSeq: number;
+        transcript: { records: unknown[] };
+      };
+    }>;
+  const { chats } = await call({ op: "list" });
+  const opened = await call({ op: "open", chat: chats[0].chat });
+  expect(opened.snapshot.transcript.records).toEqual([tool]);
+  expect(opened.snapshot.sessionUI).toBeUndefined();
+  expect(opened.snapshot.sessionAccounts).toBeUndefined();
+  expect(
+    (await call({ op: "read", view: opened.view, seq: 4 })) as unknown,
+  ).toEqual({
+    waitingForHost: false,
+  });
+  expect(
+    (await call({ op: "read", view: opened.view, seq: 3 })).snapshot
+      .snapshotSeq,
+  ).toBe(4);
+});
+
 test("a disconnected opener is cancelled and receipt/control capacity survives slow work", async () => {
   const gate = Promise.withResolvers<never>();
   const cancelled: string[] = [];

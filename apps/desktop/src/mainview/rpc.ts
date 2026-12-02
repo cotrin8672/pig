@@ -590,6 +590,7 @@ export async function refresh() {
     before.active && before.snapshots[before.active]?.address;
   if (
     activeAddress &&
+    !before.remoteChats[activeAddress.sessionId] &&
     before.snapshots[activeAddress.sessionId]?.ready !== false
   )
     void rpc.request
@@ -1093,6 +1094,16 @@ export async function openChat(
   push = true,
   selection?: ModelSelection,
 ): Promise<Snapshot | undefined> {
+  // Remote chats are already in the store; their host owns any runtime.
+  if (id && useStore.getState().remoteChats[id]) {
+    if (push) navigate("chat", id);
+    else
+      useStore.setState((state) => ({
+        active: id,
+        ...selectPaneSession(state, id),
+      }));
+    return useStore.getState().snapshots[id];
+  }
   if (!id) {
     const state = useStore.getState();
     const paneOpenId = state.panes[state.activePane]?.openId;

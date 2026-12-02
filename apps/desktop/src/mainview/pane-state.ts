@@ -37,7 +37,9 @@ export function newChatInPane(id: number) {
   const pane = state.panes[id];
   if (state.page !== "chat" || !state.initialized || !pane) return;
   const cwd =
-    (pane.sessionId && state.snapshots[pane.sessionId]?.info.cwd) ||
+    (pane.sessionId &&
+      !state.remoteChats[pane.sessionId] &&
+      state.snapshots[pane.sessionId]?.info.cwd) ||
     state.pendingOpens[pane.openId ?? ""]?.cwd ||
     state.bootstrap.generalCwd;
   if (!cwd) return;
@@ -50,7 +52,9 @@ export function createPane(axis: SplitAxis) {
   let state = useStore.getState();
   if (state.page !== "chat" || !state.initialized) return;
   const cwd =
-    (state.active && state.snapshots[state.active]?.info.cwd) ||
+    (state.active &&
+      !state.remoteChats[state.active] &&
+      state.snapshots[state.active]?.info.cwd) ||
     state.pendingOpens[state.panes[state.activePane]?.openId ?? ""]?.cwd ||
     state.bootstrap.generalCwd;
   if (!cwd) return;

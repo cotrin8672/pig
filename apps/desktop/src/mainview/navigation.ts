@@ -17,7 +17,6 @@ export function historyEntry(value: unknown): HistoryEntry {
       "settings",
       "statistics",
       "pairing",
-      "remoteChat",
     ].includes(entry.page)
   )
     return { page: "chat" };

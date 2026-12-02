@@ -388,6 +388,11 @@ export function receiveCoveredRuntime(event: RuntimeEvent) {
   if (event.previous && current && sameAddress(current, next))
     replace(event.previous, next, true);
 }
+/** The local runtime neither owns nor lists paired PCs' chats. */
+const remoteOnly = (s: ReturnType<typeof useStore.getState>) =>
+  Object.fromEntries(
+    Object.entries(s.snapshots).filter(([id]) => s.remoteChats[id]),
+  );
 export function prepareRuntimeHost(hostId: string) {
   const old = useStore.getState();
   if (old.hostId === hostId) return;
@@ -395,15 +400,15 @@ export function prepareRuntimeHost(hostId: string) {
     for (const address of Object.values(old.addresses)) drafts.retire(address);
     latest.clear();
     retired.clear();
-    useStore.setState({
-      snapshots: {},
+    useStore.setState((s) => ({
+      snapshots: remoteOnly(s),
       addresses: {},
       pendingUI: [],
       terminals: {},
       extensionStatuses: {},
       extensionNotices: {},
       capabilities: {},
-    });
+    }));
     showNotice({
       level: "warning",
       message:
@@ -435,11 +440,14 @@ export function receiveRuntimeState(state: RuntimeViewState) {
       removeSurfaces(address);
     }
   useStore.setState((s) => ({
-    snapshots: Object.fromEntries(
-      Object.entries(s.snapshots).filter(([, snapshot]) =>
-        present.has(addressKey(snapshot.address)),
+    snapshots: {
+      ...Object.fromEntries(
+        Object.entries(s.snapshots).filter(([, snapshot]) =>
+          present.has(addressKey(snapshot.address)),
+        ),
       ),
-    ),
+      ...remoteOnly(s),
+    },
     addresses: Object.fromEntries(
       state.sessions.map((session) => [
         session.address.sessionId,

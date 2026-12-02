@@ -1,8 +1,10 @@
 /** @jsxImportSource @solidjs/web */
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { remoteDraftKey } from "../../mainview/remote-workspace";
+import {
+  remoteDraftKey,
+  showRemoteChat,
+} from "../../mainview/remote-workspace";
 import { useStore } from "../../mainview/store";
-import type { RemoteTranscript } from "../../shared/remote-workspace";
 import { setStoryRemoteProjectRequests } from "../browser-rpc";
 import {
   installPreview,
@@ -32,22 +34,8 @@ const meta = {
   beforeEach: ({ args }) => {
     const restore = installPreview(args);
     const key = remoteDraftKey(host, chat.chat);
-    const initial: RemoteTranscript = {
-      running: false,
-      truncated: false,
-      messages: [
-        {
-          id: "sample-1",
-          role: "user",
-          text: "変更点を確認してください。",
-        },
-        {
-          id: "sample-2",
-          role: "assistant",
-          text: "一覧と入力欄の表示を確認しました。",
-        },
-      ],
-    };
+    // The same records the local preview chat renders, served by the paired PC.
+    const shared = useStore.getState().snapshots["preview-main"];
     const clearDraft = () => {
       sessionStorage.removeItem(key);
       for (const item of Object.keys(localStorage))
@@ -63,35 +51,17 @@ const meta = {
               total: 1,
             };
           if (query.op === "open" && query.chat === chat.chat)
-            return {
-              ...initial,
-              chat: chat.chat,
-              view,
-            };
+            return { snapshot: shared, chat: chat.chat, view };
           if (query.op === "read" && query.view === view)
-            return {
-              ...initial,
-            };
-          if (query.op === "send" && query.view === view) {
-            initial.messages = [
-              ...initial.messages,
-              {
-                id: query.id,
-                role: "user",
-                text: query.text,
-              },
-            ];
-            return {
-              disposition: "started",
-            };
-          }
+            return { snapshot: shared, waitingForHost: false };
+          if (query.op === "send" && query.view === view)
+            return { disposition: "started" };
         }
         throw new Error("この操作は見本では利用できません。");
       },
       remoteProjectsSave: () => false,
     });
     useStore.setState({
-      page: "remoteChat",
       remoteHosts: [
         {
           id: host,
@@ -100,15 +70,18 @@ const meta = {
           projects: [project],
         },
       ],
-      remoteThread: {
-        ...chat,
+    });
+    showRemoteChat(
+      {
+        chat: chat.chat,
         host,
         hostName: "作業用PC",
         project: project.id,
         projectName: project.name,
         view,
       },
-    });
+      shared,
+    );
     return () => {
       stop();
       clearDraft();

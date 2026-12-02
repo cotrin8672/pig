@@ -176,8 +176,9 @@ try {
     project: projects[0].id,
     offset: 0,
   });
-  const { view, messages } = await call({ op: "open", chat: chats[0].chat });
-  assert.equal(messages[0].text, "fixture history");
+  const { view, snapshot } = await call({ op: "open", chat: chats[0].chat });
+  assert.ok(JSON.stringify(snapshot.transcript).includes("fixture history"));
+  assert.equal(snapshot.sessionUI, undefined);
   await call({ op: "send", view, id: "no", text: "/reload" }, false);
   const send = { op: "send", view, id: "one", text: "hello mock" };
   await call(send);
@@ -191,8 +192,8 @@ try {
   for (let i = 0; i < 60 && !found; i++) {
     const result = await call({ op: "read", view });
     last = result;
-    found = result.messages.some(
-      (m: { text: string }) => m.text === "Windows Tauri smoke reply",
+    found = JSON.stringify(result.snapshot?.transcript ?? "").includes(
+      "Windows Tauri smoke reply",
     );
     if (!found) await Bun.sleep(200);
   }
