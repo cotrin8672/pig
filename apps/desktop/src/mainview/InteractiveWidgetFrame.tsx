@@ -1,20 +1,8 @@
 import { createEffect, createMemo } from "solid-js";
-import { WIDGET_MAX_BYTES } from "../shared/widget";
+import type { McpWidgetData, widgetAppBridge } from "./widget-app-bridge";
 import { SIZE_MESSAGE } from "./widget-frame";
-export type McpWidgetData = { args: unknown; result: unknown };
-function mcpResult(value: unknown) {
-  if (!value || typeof value !== "object") return { content: [] };
-  const { content, structuredContent, isError } = value as Record<
-    string,
-    unknown
-  >;
-  // In particular, do not forward SDK details, resource readers, or _meta.
-  return {
-    content: Array.isArray(content) ? content : [],
-    ...(structuredContent !== undefined && { structuredContent }),
-    ...(isError === true && { isError }),
-  };
-}
+
+export type { McpWidgetData } from "./widget-app-bridge";
 export function InteractiveWidgetFrame(props: {
   html: string;
   label: string;
@@ -28,11 +16,13 @@ export function InteractiveWidgetFrame(props: {
     (html) => {
       const element = frame;
       if (!element || !html) return;
-      let phase: "shell" | "document" | "initialize" | "ready" = "shell";
+      let shell = true,
+        disposed = false;
+      let bridge: ReturnType<typeof widgetAppBridge> | undefined;
       const send = (message: object) =>
         element.contentWindow?.postMessage(message, "*");
       const unavailable = setTimeout(() => props.onUnavailable(), 2500);
-      const receive = (event: MessageEvent) => {
+      const receive = async (event: MessageEvent) => {
         if (
           event.source !== element.contentWindow ||
           event.origin !== "null" ||
@@ -41,10 +31,26 @@ export function InteractiveWidgetFrame(props: {
         )
           return;
         const message = event.data;
-        if (phase === "shell") {
+        if (shell) {
           if (message.type !== "pig:widget-ready") return;
           clearTimeout(unavailable);
-          phase = "document";
+          shell = false;
+          if (props.mcp) {
+            try {
+              const { widgetAppBridge } = await import("./widget-app-bridge");
+              if (disposed) return;
+              bridge = widgetAppBridge(
+                () => props.mcp,
+                send,
+                props.onUnavailable,
+              );
+              await bridge.connected;
+            } catch {
+              if (!disposed) props.onUnavailable();
+              return;
+            }
+            if (disposed) return;
+          }
           send({ type: "pig:widget-document", html });
           return;
         }
@@ -55,66 +61,13 @@ export function InteractiveWidgetFrame(props: {
         ) {
           props.onHeight(Math.min(message.height, 20_000));
         }
-        const data = props.mcp;
-        if (!data || message.jsonrpc !== "2.0") return;
-        const { id, method } = message;
-        const request =
-          Number.isSafeInteger(id) ||
-          (typeof id === "string" && id.length < 256);
-        if (
-          phase === "document" &&
-          request &&
-          method === "ui/initialize" &&
-          typeof message.params?.protocolVersion === "string"
-        ) {
-          phase = "initialize";
-          send({
-            jsonrpc: "2.0",
-            id,
-            result: {
-              protocolVersion: "2026-01-26",
-              hostInfo: { name: "PiG", version: "1" },
-              hostCapabilities: {},
-              hostContext: {
-                displayMode: "inline",
-                availableDisplayModes: ["inline"],
-                platform: "desktop",
-              },
-            },
-          });
-        } else if (
-          phase === "initialize" &&
-          method === "ui/notifications/initialized" &&
-          !Object.hasOwn(message, "id")
-        ) {
-          phase = "ready";
-          const args = data.args ?? {};
-          const result = mcpResult(data.result);
-          const fits = (value: unknown) =>
-            new TextEncoder().encode(JSON.stringify(value)).byteLength <=
-            WIDGET_MAX_BYTES;
-          send({
-            jsonrpc: "2.0",
-            method: "ui/notifications/tool-input",
-            params: { arguments: fits(args) ? args : {} },
-          });
-          send({
-            jsonrpc: "2.0",
-            method: "ui/notifications/tool-result",
-            params: fits(result) ? result : { content: [], isError: true },
-          });
-        } else if (request && typeof method === "string") {
-          // No app-to-host tool/resource calls, links, messages, or native IPC.
-          send({
-            jsonrpc: "2.0",
-            id,
-            error: { code: -32601, message: "Method not available in PiG" },
-          });
-        }
+        bridge?.receive(message);
       };
       window.addEventListener("message", receive);
       element.src = "http://pig-widget.localhost/frame";
       return () => {
+        disposed = true;
+        bridge?.close();
         clearTimeout(unavailable);
         window.removeEventListener("message", receive);
       };

@@ -164,11 +164,14 @@ export function CodeText(props: { text: string; language?: string }) {
     () => props.language,
   );
   const hasTokens = createMemo(() => !!tokens(), { lazy: true });
-  const lines = createMemo(() => props.text.split("\n"));
-  const runs = createMemo(() => {
-    const current = tokens();
-    return current ? codeRuns(props.text, current) : undefined;
-  });
+  const lines = createMemo(() => props.text.split("\n"), { lazy: true });
+  const runs = createMemo(
+    () => {
+      const current = tokens();
+      return current ? codeRuns(props.text, current) : undefined;
+    },
+    { lazy: true },
+  );
   return (
     <Show
       when={ranges}
@@ -229,7 +232,7 @@ export function TerminalOutput(props: { text: string }) {
     () => (colored() !== plain() ? "ansi" : undefined),
   );
   const lines = createMemo(() => plain().split("\n")),
-    runs = createMemo(() => terminalRuns(lines()));
+    runs = createMemo(() => terminalRuns(lines()), { lazy: true });
   return (
     <Show
       when={colored() === plain() && lines().length > 200}

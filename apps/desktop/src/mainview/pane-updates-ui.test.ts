@@ -170,6 +170,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       check(document.querySelectorAll('.annotation-popover').length===1,'only the source pane may offer annotation');
       document.querySelector('.annotation-popover > button').click();await wait();
       check(document.querySelectorAll('.annotation-popover textarea').length===1,'only one comment editor may open');
+      check(document.activeElement===document.querySelector('.annotation-popover textarea'),'opening a quote must focus its comment without a second click');
       document.querySelector('.annotation-popover button[type="submit"]').click();await wait();
       counts[session]++;
       check(drafts.read(snapshots[session].address).content.annotations?.length===counts[session],'annotation must reach its source draft');

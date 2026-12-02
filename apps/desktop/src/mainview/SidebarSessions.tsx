@@ -3,7 +3,7 @@ import Folder from "@lucide/solid/icons/folder";
 import Pin from "@lucide/solid/icons/pin";
 import SquarePen from "@lucide/solid/icons/square-pen";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, createUniqueId, For } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { visibleProjects } from "../shared/projects";
 import { ArchiveToggle } from "./ArchiveToggle";
 import { attributeValue } from "./element-attributes";
@@ -113,16 +113,24 @@ export function ProjectSessions(props: { cwd: string }) {
   const listId = createUniqueId();
   const selectActivity = createMemo(createProjectActivitySelector);
   const activity = useStore((s) => selectActivity()(s, props.cwd));
-  const counts = { waiting: 0, running: 0, completed: 0, failed: 0 };
-  let unread = 0;
-  for (let index = 0; index < activity().length; index += 2) {
-    const status = activity()[index] as SessionStatus | undefined;
-    if (status) counts[status]++;
-    if (activity()[index + 1]) unread++;
-  }
-  const leading = (["waiting", "failed", "running", "completed"] as const).find(
-    (status) => counts[status],
-  );
+  const badge = createMemo(() => {
+    const values = activity();
+    const counts = { waiting: 0, running: 0, completed: 0, failed: 0 };
+    let unread = 0;
+    for (let index = 0; index < values.length; index += 2) {
+      const status = values[index] as SessionStatus | undefined;
+      if (status) counts[status]++;
+      if (values[index + 1]) unread++;
+    }
+    const leading = (
+      ["waiting", "failed", "running", "completed"] as const
+    ).find((status) => counts[status]);
+    return {
+      leading,
+      count: leading ? counts[leading] : 0,
+      unread: leading === "completed" || leading === "failed" ? 0 : unread,
+    };
+  });
   return (
     <section class="project">
       <div class="project-heading">
@@ -172,21 +180,23 @@ export function ProjectSessions(props: { cwd: string }) {
             )}
           </button>
         )}
-        {leading && (
-          <span
-            class="project-activity"
-            role="img"
-            aria-label={`${translationDictionary()[sessionStatusLabels[leading]]}: ${counts[leading]}`}
-          >
-            <IndicatorDot state={leading} />
-            {counts[leading]}
-          </span>
-        )}
-        {unread > 0 && leading !== "completed" && leading !== "failed" && (
+        <Show when={badge().leading}>
+          {(leading) => (
+            <span
+              class="project-activity"
+              role="img"
+              aria-label={`${translationDictionary()[sessionStatusLabels[leading()]]}: ${badge().count}`}
+            >
+              <IndicatorDot state={leading()} />
+              {badge().count}
+            </span>
+          )}
+        </Show>
+        {badge().unread > 0 && (
           <span
             class="project-unread"
             role="img"
-            aria-label={`${translationDictionary()["Unread chats"]}: ${unread}`}
+            aria-label={`${translationDictionary()["Unread chats"]}: ${badge().unread}`}
           />
         )}
         <div class="project-actions">

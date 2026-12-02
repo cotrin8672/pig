@@ -1,6 +1,6 @@
+import { ShikiStreamTokenizer } from "@shikijs/stream";
 import {
   createHighlighterCore,
-  type GrammarState,
   type HighlighterCore,
   type ThemedToken,
 } from "shiki/core";
@@ -89,7 +89,6 @@ function normalizeTokens(
   text: string,
   lang: Language | "ansi",
   instance: HighlighterCore,
-  offset = 0,
 ) {
   if (lang === "ansi") {
     const foreground = instance.getTheme("nord").fg;
@@ -102,7 +101,6 @@ function normalizeTokens(
       for (const token of line) {
         token.color = syntaxThemeColor(token.color);
         token.bgColor = syntaxThemeColor(token.bgColor);
-        token.offset += offset;
       }
   }
   const lines = (lang === "ansi" ? terminalText(text) : text).split("\n");
@@ -121,7 +119,7 @@ type Checkpoint = {
   revision: number;
   prefix: string;
   tokens: ThemedToken[][];
-  state: GrammarState;
+  stream: ShikiStreamTokenizer;
 };
 
 /** One previous complete-line prefix, local to this worker (or SSR tokenizer).
@@ -161,66 +159,47 @@ export function createCodeTokenizer() {
     const previous = checkpoint;
     // A failed/invalid computation must not publish a partly advanced checkpoint.
     checkpoint = undefined;
-    const complete = text.lastIndexOf("\n") + 1;
-    if (lang === "ansi" || !complete)
+    if (lang === "ansi")
       return normalizeTokens(
-        instance.codeToTokensBase(
-          lang === "ansi" ? terminalText(text, true) : text,
-          options,
-        ),
+        instance.codeToTokensBase(terminalText(text, true), options),
         text,
         lang,
         instance,
       );
 
-    let next =
+    const reuse =
       previous?.lang === lang &&
       previous.revision === grammarRevision &&
       text.startsWith(previous.prefix)
         ? previous
         : undefined;
-    const start = next?.prefix.length ?? 0;
-    if (complete > start) {
-      const part = text.slice(start, complete);
-      // Include LF (and CRLF) intact. Shiki's final empty line does not advance
-      // grammar state; discard only that extra token row, not source characters.
-      const raw = instance.codeToTokensBase(part, {
-        ...options,
-        grammarState: next?.state,
-      });
-      const state = instance.getLastGrammarState(raw);
-      const tokens = normalizeTokens(raw, part, lang, instance, start);
-      if (!tokens) return undefined;
-      if (!state)
-        return normalizeTokens(
-          instance.codeToTokensBase(text, options),
-          text,
-          lang,
-          instance,
-        );
-      next = {
-        lang,
-        revision: grammarRevision,
-        prefix: text.slice(0, complete),
-        tokens: [...(next?.tokens ?? []), ...tokens.slice(0, -1)],
-        state,
-      };
+    const stream =
+      reuse?.stream ??
+      new ShikiStreamTokenizer({ highlighter: instance, ...options });
+    const start = reuse?.prefix.length ?? 0;
+    const end = text.lastIndexOf("\n") + 1;
+    const stable =
+      end > start ? (await stream.enqueue(text.slice(start, end))).stable : [];
+    const rows: ThemedToken[][] = [[]];
+    for (const token of stable) {
+      if (token.content === "\n") rows.push([]);
+      else rows[rows.length - 1].push(token);
     }
-    if (!next) throw new Error("Missing syntax prefix state");
-    const tail = text.slice(complete);
-    const tokens = normalizeTokens(
-      instance.codeToTokensBase(tail, {
-        ...options,
-        grammarState: next.state,
-      }),
-      tail,
+    // The last line is still editable. Never commit its state to the shared prefix.
+    rows[rows.length - 1] = (
+      await stream.clone().enqueue(text.slice(end))
+    ).unstable;
+    const tail = normalizeTokens(rows, text.slice(start), lang, instance);
+    if (!tail) return undefined;
+    const tokens = reuse ? [...reuse.tokens, ...tail] : tail;
+    checkpoint = {
+      prefix: text.slice(0, end),
       lang,
-      instance,
-      complete,
-    );
-    if (!tokens) return undefined;
-    checkpoint = next;
-    return [...next.tokens, ...tokens];
+      revision: grammarRevision,
+      stream,
+      tokens: tokens.slice(0, -1),
+    };
+    return tokens;
   };
 }
 

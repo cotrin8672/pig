@@ -317,6 +317,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     check(requests.length===1,'repeated Resume must not dispatch twice');
     check(!document.querySelector('.message.user'),'committed Resume must not leave text or an empty turn');
     check(document.querySelector('.thread-row.active .session-dot.running'),'restart must clear stale historical failure');
+    check(document.querySelector('.project-activity .session-dot.running')&&document.querySelector('.project-activity').textContent.trim()==='2','the mounted project badge must change from failed to two running chats');
     check(JSON.stringify(bounds(button()))===JSON.stringify(JSON.parse(initial)[0]),'Resume, waiting and Stop must share the same action slot');
     const actionBounds=JSON.stringify(bounds(button()));
     const pickerBounds=JSON.stringify(bounds(document.querySelector('.composer-pickers')));

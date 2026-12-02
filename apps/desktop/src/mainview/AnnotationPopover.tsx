@@ -204,6 +204,7 @@ export function AnnotationPopover(props: {
   createEffect(editing, () => {
     const currentEditing = editing();
     if (!currentEditing) return;
+    panel?.querySelector("textarea")?.focus({ preventScroll: true });
     const close = (event: PointerEvent) => {
       if (
         event.target instanceof Element &&
@@ -250,8 +251,6 @@ export function AnnotationPopover(props: {
                 }}
               >
                 <textarea
-                  // biome-ignore lint/a11y/noAutofocus: the popover exists only to take this comment.
-                  autofocus
                   aria-label={translationDictionary().Comment}
                   placeholder={
                     translationDictionary()["Comment on this passage…"]

@@ -1,9 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { renderMarkup } from "../../scripts/ssr-markup";
 import {
   CodeText,
   diffHunks,
   HighlightedDiff,
+  SavedOutputContext,
   TerminalOutput,
 } from "./HighlightedCode";
 import {
@@ -15,6 +16,34 @@ import {
   MAX_HIGHLIGHT_LINES,
   terminalText,
 } from "./syntax-highlighting";
+import * as grouping from "./token-runs";
+
+test("only the displayed representation groups the entire code or terminal output", async () => {
+  const text = "const value = 1;";
+  await highlightCode(text, "ts");
+  await highlightCode(text, "ts", undefined, true);
+  const code = spyOn(grouping, "codeRuns");
+  const terminal = spyOn(grouping, "terminalRuns");
+  try {
+    renderMarkup(() => <CodeText text={text} language="ts" />);
+    renderMarkup(() => (
+      <TerminalOutput text={"\x1b[32mOk\x1b[0m\n".repeat(201)} />
+    ));
+    expect(code).not.toHaveBeenCalled();
+    expect(terminal).not.toHaveBeenCalled();
+    renderMarkup(() => (
+      <SavedOutputContext value={() => true}>
+        <CodeText text={text} language="ts" />
+      </SavedOutputContext>
+    ));
+    renderMarkup(() => <TerminalOutput text={"Ok\n".repeat(201)} />);
+    expect(code).toHaveBeenCalledTimes(1);
+    expect(terminal).toHaveBeenCalledTimes(1);
+  } finally {
+    code.mockRestore();
+    terminal.mockRestore();
+  }
+});
 
 const sourceText = (tokens: Awaited<ReturnType<typeof highlightCode>>) =>
   tokens?.map((line) => line.map((token) => token.content).join("")).join("\n");

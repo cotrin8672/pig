@@ -350,8 +350,9 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
     <div class="space-y-4 whitespace-normal [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <For each={blocks()} keyed={false}>
         {(block) => {
+          const [workerFailed, setWorkerFailed] = createSignal(false);
           const offThread = createMemo(
-            () => typeof window !== "undefined" && block().length > 4096,
+            () => browserMarkdown() && !workerFailed() && block().length > 4096,
           );
           const [parsed, setParsed] = createSignal<{
             text: string;
@@ -380,6 +381,9 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
                   setParsed({ ...job, tree: result.tree });
               }
             } catch (error) {
+              if (controller.signal.aborted) return;
+              next = undefined;
+              setWorkerFailed(true);
               console.warn("Answer parser unavailable", error);
             } finally {
               running = false;
@@ -388,7 +392,7 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
           createEffect(
             () => offThread() && { text: block(), streaming: live() },
             (job) => {
-              next = job && browserMarkdown() ? job : undefined;
+              next = job || undefined;
               if (next && !running) void parseLatest();
             },
           );

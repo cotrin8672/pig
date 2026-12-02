@@ -7,6 +7,34 @@ import {
 } from "../../scripts/ui-fixture";
 
 test(
+  "long answers still format the latest text if the Markdown worker fails",
+  () =>
+    runUiFixture(
+      "answer-worker-fallback",
+      `
+  const {render}=await import("@solidjs/web");
+  const {createSignal,flush}=await import("solid-js");
+  const {AnswerMarkdown}=await import(${fixtureImport(new URL("./MessageContent.tsx", import.meta.url))});
+  const {markdownWorker}=await import(${fixtureImport(new URL("./markdown-worker-client.ts", import.meta.url))});
+  ${fixtureHelpers}
+  const gate=Promise.withResolvers();let attempts=0;
+  markdownWorker.run=()=>{attempts++;return gate.promise;};
+  const prefix='Long answer '.repeat(420);
+  const [text,setText]=createSignal(prefix+'**before**');
+  const root=document.getElementById('root');
+  const dispose=render(()=><AnswerMarkdown text={text()}/>,root);
+  await until(()=>attempts===1,'long blocks should prefer the worker');
+  setText(prefix+'**after**');flush();
+  gate.reject(new Error('worker unavailable'));
+  await until(()=>root.querySelector('strong')?.textContent==='after','failed worker must not leave stale or literal Markdown');
+  check(root.textContent.includes(prefix.trim())&&attempts===1,'keep the whole answer without retrying a broken worker');
+  dispose();
+  `,
+    ),
+  60_000,
+);
+
+test(
   "assistant answers typeset single-dollar and LaTeX inline math",
   () =>
     runUiFixture(
