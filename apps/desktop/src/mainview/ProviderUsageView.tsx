@@ -24,7 +24,10 @@ import {
 import { useAccountColor } from "./account-color";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { ChevronDown, CircleAlert, Clock3, RefreshCw } from "./lucide";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Clock3 from "@lucide/solid/icons/clock-3";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import { ProviderIcon } from "./ProviderIcon";
 import { Spinner } from "./primitives/Spinner";
 import { useTooltip } from "./Tooltip";

@@ -6,7 +6,8 @@ import {
 } from "../shared/models";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { ChevronDown, RefreshCw } from "./lucide";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import { formatTokens, ModelSettings } from "./ModelSettings";
 import { SearchField } from "./primitives/SearchField";
 import { Switch } from "./primitives/Switch";

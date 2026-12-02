@@ -8,13 +8,11 @@ import {
   Show,
 } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Info,
-  Lightbulb,
-  MessageSquareWarning,
-  OctagonAlert,
-  TriangleAlert,
-} from "./lucide";
+import Info from "@lucide/solid/icons/info";
+import Lightbulb from "@lucide/solid/icons/lightbulb";
+import MessageSquareWarning from "@lucide/solid/icons/message-square-exclamation-point";
+import OctagonAlert from "@lucide/solid/icons/octagon-exclamation-point";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
 import type { AlertKind } from "./markdown-extensions";
 import {
   cachedMermaid,

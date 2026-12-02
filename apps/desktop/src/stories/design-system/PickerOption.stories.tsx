@@ -2,7 +2,8 @@
 
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import { Laptop, Monitor } from "../../mainview/lucide";
+import Laptop from "@lucide/solid/icons/laptop";
+import Monitor from "@lucide/solid/icons/monitor";
 import { PickerOption } from "../../mainview/patterns/PickerOption";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

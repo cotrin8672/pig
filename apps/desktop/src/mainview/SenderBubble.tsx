@@ -11,7 +11,10 @@ import type { TranscriptRecord } from "../shared/transcript";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { inboundMessage } from "./inbound-message";
-import { Bot, ChevronDown, ChevronUp, Puzzle } from "./lucide";
+import Bot from "@lucide/solid/icons/bot";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronUp from "@lucide/solid/icons/chevron-up";
+import Puzzle from "@lucide/solid/icons/puzzle";
 import { MessageBubble } from "./patterns/MessageBubble";
 import "./sender-bubble.css";
 

@@ -12,15 +12,13 @@ import { unfoldPastes } from "../shared/paste";
 import type { DraftContent } from "../shared/runtime-contract";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import {
-  CircleHelp,
-  GripVertical,
-  ListEnd,
-  Paperclip,
-  PencilLine,
-  SendHorizontal,
-  X,
-} from "./lucide";
+import CircleHelp from "@lucide/solid/icons/circle-question-mark";
+import GripVertical from "@lucide/solid/icons/grip-vertical";
+import ListEnd from "@lucide/solid/icons/list-end";
+import Paperclip from "@lucide/solid/icons/paperclip";
+import PencilLine from "@lucide/solid/icons/pencil-line";
+import SendHorizontal from "@lucide/solid/icons/send-horizontal";
+import X from "@lucide/solid/icons/x";
 import { Divider } from "./primitives/Divider";
 import { Spinner } from "./primitives/Spinner";
 import { showError } from "./store";

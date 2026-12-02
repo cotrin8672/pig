@@ -6,7 +6,8 @@ import {
   onCleanup,
 } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
-import { Check, Copy } from "../lucide";
+import Check from "@lucide/solid/icons/check";
+import Copy from "@lucide/solid/icons/copy";
 import { IconButton } from "../primitives/IconButton";
 import "./copy-button.css";
 export function CopyButton(

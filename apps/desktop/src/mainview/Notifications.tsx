@@ -3,7 +3,11 @@ import { For, Show } from "solid-js";
 import type { Notice } from "../shared/rpc-schema";
 import { sessionLink } from "../shared/session-links";
 import { useTranslationDictionary } from "./i18n";
-import { Check, CircleAlert, Info, TriangleAlert, X } from "./lucide";
+import Check from "@lucide/solid/icons/check";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Info from "@lucide/solid/icons/info";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import X from "@lucide/solid/icons/x";
 import { openChatLink } from "./rpc";
 import { dismissNotice, markNoticeRead, showError, useStore } from "./store";
 

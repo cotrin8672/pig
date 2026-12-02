@@ -3,7 +3,7 @@ import type { DraftContent } from "../shared/runtime-contract";
 import { attachmentReads } from "./composer-attachments";
 import { ImagePreview } from "./ImageGallery";
 import { useTranslationDictionary } from "./i18n";
-import { X } from "./lucide";
+import X from "@lucide/solid/icons/x";
 import { FileIcon } from "./primitives/FileIcon";
 import { Spinner } from "./primitives/Spinner";
 export function ComposerAttachments(

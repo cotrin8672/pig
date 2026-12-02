@@ -1,6 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 import type { Meta } from "storybook-solidjs-vite";
-import { RotateCcw, X } from "../../mainview/lucide";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
+import X from "@lucide/solid/icons/x";
 import { IconButton } from "../../mainview/primitives/IconButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

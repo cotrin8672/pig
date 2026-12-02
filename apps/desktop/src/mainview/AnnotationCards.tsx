@@ -3,7 +3,8 @@ import type { DraftAnnotation } from "../shared/annotations";
 import { useAnnotationHighlight } from "./annotation-highlights";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { Quote, X } from "./lucide";
+import Quote from "@lucide/solid/icons/quote";
+import X from "@lucide/solid/icons/x";
 import { clipTooltipText, useTooltip } from "./Tooltip";
 
 type Card = Omit<DraftAnnotation, "id">;

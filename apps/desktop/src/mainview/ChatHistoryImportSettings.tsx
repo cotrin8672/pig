@@ -5,7 +5,7 @@ import type {
   LocalHistorySource,
 } from "../shared/chat-history-import";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import { FileJson } from "./lucide";
+import FileJson from "@lucide/solid/icons/file-braces";
 import { ProviderIcon } from "./ProviderIcon";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { Button } from "./primitives/Button";

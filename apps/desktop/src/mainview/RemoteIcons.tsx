@@ -1,4 +1,5 @@
-import { FolderSymlink, Monitor } from "./lucide";
+import FolderSymlink from "@lucide/solid/icons/folder-symlink";
+import Monitor from "@lucide/solid/icons/monitor";
 import "./pc-color.css";
 
 const PC_COLORS = 6;

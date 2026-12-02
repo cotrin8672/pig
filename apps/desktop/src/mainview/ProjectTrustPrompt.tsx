@@ -2,15 +2,13 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 import type { UIRequest } from "../shared/extension-ui";
 import { useTranslationDictionary } from "./i18n";
-import {
-  BookOpen,
-  FileCode2,
-  type LucideIcon,
-  MessageSquareText,
-  Settings2,
-  ShieldAlert,
-  Sparkles,
-} from "./lucide";
+import BookOpen from "@lucide/solid/icons/book-open";
+import FileCode2 from "@lucide/solid/icons/file-code-corner";
+import type { LucideIcon } from "@lucide/solid";
+import MessageSquareText from "@lucide/solid/icons/message-square-text";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import ShieldAlert from "@lucide/solid/icons/shield-exclamation-point";
+import Sparkles from "@lucide/solid/icons/sparkles";
 import { Button } from "./primitives/Button";
 import { Switch } from "./primitives/Switch";
 

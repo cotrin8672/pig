@@ -1,7 +1,8 @@
 import { createMemo, For } from "solid-js";
 import { ContextIndicator } from "../../mainview/ContextIndicator";
 import { EffortChip } from "../../mainview/EffortChip";
-import { ArrowUp, ChevronDown } from "../../mainview/lucide";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { effortLabels } from "../../shared/effort";
 import type { Effort } from "../../shared/rpc-schema";

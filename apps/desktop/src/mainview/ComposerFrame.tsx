@@ -1,7 +1,7 @@
 import { type JSX, Portal } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
-import { FileUp } from "./lucide";
+import FileUp from "@lucide/solid/icons/file-up";
 import { frameTask, isThreadAtBottom } from "./thread-scroll";
 
 const carriesFiles = (event: DragEvent) =>

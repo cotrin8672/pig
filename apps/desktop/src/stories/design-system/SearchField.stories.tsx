@@ -2,7 +2,7 @@
 
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import { Zap } from "../../mainview/lucide";
+import Zap from "@lucide/solid/icons/zap";
 import { SearchField } from "../../mainview/primitives/SearchField";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {

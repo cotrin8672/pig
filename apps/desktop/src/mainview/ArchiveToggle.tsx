@@ -1,5 +1,5 @@
 import { attributeValue } from "./element-attributes";
-import { Archive } from "./lucide";
+import Archive from "@lucide/solid/icons/archive";
 import "./archive-toggle.css";
 export function ArchiveToggle(_props: {
   active: boolean;

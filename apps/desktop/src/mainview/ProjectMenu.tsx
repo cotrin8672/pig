@@ -1,14 +1,12 @@
 import type { ProjectFlags } from "../shared/projects";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Archive,
-  FolderOpen,
-  Pencil,
-  Pin,
-  PinOff,
-  RotateCcw,
-  Trash2,
-} from "./lucide";
+import Archive from "@lucide/solid/icons/archive";
+import FolderOpen from "@lucide/solid/icons/folder-open";
+import Pencil from "@lucide/solid/icons/pencil";
+import Pin from "@lucide/solid/icons/pin";
+import PinOff from "@lucide/solid/icons/pin-off";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
+import Trash2 from "@lucide/solid/icons/trash";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ConfirmButton } from "./patterns/ConfirmButton";
 import { refresh, rpc } from "./rpc";

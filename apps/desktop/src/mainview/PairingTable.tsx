@@ -1,7 +1,10 @@
 import { createMemo, createSignal, For } from "solid-js";
 import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
-import { FolderPlus, Laptop, Monitor, Pencil } from "./lucide";
+import FolderPlus from "@lucide/solid/icons/folder-plus";
+import Laptop from "@lucide/solid/icons/laptop";
+import Monitor from "@lucide/solid/icons/monitor";
+import Pencil from "@lucide/solid/icons/pencil";
 import { Presence, RemoveButton } from "./PairingDialogs";
 import { InlineRename } from "./patterns/InlineRename";
 import { SettingsCard } from "./patterns/SettingsCard";

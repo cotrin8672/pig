@@ -12,16 +12,14 @@ import {
 import type { AgentRun, SessionUIState } from "../../../../packages/config/src";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Bot,
-  CalendarClock,
-  Check,
-  ChevronRight,
-  CornerDownRight,
-  MessageCircleQuestion,
-  MessageSquareText,
-  Repeat,
-} from "./lucide";
+import Bot from "@lucide/solid/icons/bot";
+import CalendarClock from "@lucide/solid/icons/calendar-clock";
+import Check from "@lucide/solid/icons/check";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import CornerDownRight from "@lucide/solid/icons/corner-down-right";
+import MessageCircleQuestion from "@lucide/solid/icons/message-circle-question-mark";
+import MessageSquareText from "@lucide/solid/icons/message-square-text";
+import Repeat from "@lucide/solid/icons/repeat";
 import { ToolResultContent } from "./MessageContent";
 import { createCollapse } from "./patterns/Collapse";
 import { Spinner } from "./primitives/Spinner";

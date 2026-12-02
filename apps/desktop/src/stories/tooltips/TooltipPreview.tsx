@@ -1,20 +1,18 @@
 /** @jsxImportSource @solidjs/web */
 
 import { For } from "solid-js";
-import {
-  ArrowUp,
-  Bell,
-  Copy,
-  Gauge,
-  GitBranch,
-  type LucideIcon,
-  PanelLeft,
-  Paperclip,
-  Puzzle,
-  RefreshCw,
-  Settings,
-  SquarePen,
-} from "../../mainview/lucide";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import Bell from "@lucide/solid/icons/bell";
+import Copy from "@lucide/solid/icons/copy";
+import Gauge from "@lucide/solid/icons/gauge";
+import GitBranch from "@lucide/solid/icons/git-branch";
+import type { LucideIcon } from "@lucide/solid";
+import PanelLeft from "@lucide/solid/icons/panel-left";
+import Paperclip from "@lucide/solid/icons/paperclip";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Settings from "@lucide/solid/icons/settings";
+import SquarePen from "@lucide/solid/icons/square-pen";
 import {
   type TipContent,
   type TooltipAnchor,

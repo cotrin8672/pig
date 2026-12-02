@@ -1,17 +1,15 @@
 import { Dynamic } from "@solidjs/web";
 import { createMemo } from "solid-js";
-import {
-  FileArchive,
-  FileAudio,
-  FileCode,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FileType,
-  FileVideo,
-  File as GenericFile,
-  Presentation,
-} from "../lucide";
+import FileArchive from "@lucide/solid/icons/file-archive";
+import FileAudio from "@lucide/solid/icons/file-headphone";
+import FileCode from "@lucide/solid/icons/file-code";
+import FileImage from "@lucide/solid/icons/file-image";
+import FileSpreadsheet from "@lucide/solid/icons/file-spreadsheet";
+import FileText from "@lucide/solid/icons/file-text";
+import FileType from "@lucide/solid/icons/file-type";
+import FileVideo from "@lucide/solid/icons/file-play";
+import GenericFile from "@lucide/solid/icons/file";
+import Presentation from "@lucide/solid/icons/presentation";
 
 const fileIcons: [RegExp, typeof GenericFile][] = [
   [/\.(zip|7z|rar|tar|gz|tgz|bz2|xz)$/i, FileArchive],

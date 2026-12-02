@@ -11,14 +11,12 @@ import {
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "../../mainview/element-attributes";
-import {
-  Check,
-  ChevronRight,
-  ListEnd,
-  MessageSquare,
-  SendHorizontal,
-  Settings,
-} from "../../mainview/lucide";
+import Check from "@lucide/solid/icons/check";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import ListEnd from "@lucide/solid/icons/list-end";
+import MessageSquare from "@lucide/solid/icons/message-square";
+import SendHorizontal from "@lucide/solid/icons/send-horizontal";
+import Settings from "@lucide/solid/icons/settings";
 import { CopyButton } from "../../mainview/patterns/CopyButton";
 import { Button } from "../../mainview/primitives/Button";
 import { Checkbox } from "../../mainview/primitives/Checkbox";

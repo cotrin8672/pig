@@ -17,15 +17,13 @@ import { DefaultModelSettings } from "./DefaultModelSettings";
 import { attributeValue } from "./element-attributes";
 import { FontSettings } from "./FontSettings";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Import,
-  Info,
-  Keyboard,
-  Palette,
-  RotateCcw,
-  Settings2,
-  X,
-} from "./lucide";
+import Import from "@lucide/solid/icons/import";
+import Info from "@lucide/solid/icons/info";
+import Keyboard from "@lucide/solid/icons/keyboard";
+import Palette from "@lucide/solid/icons/palette";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import X from "@lucide/solid/icons/x";
 import { PiDataSettings } from "./PiDataSettings";
 import { SettingsCard } from "./patterns/SettingsCard";
 import { SettingsRow } from "./patterns/SettingsRow";

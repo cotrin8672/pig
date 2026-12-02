@@ -28,18 +28,16 @@ import { useComposerTray } from "./ComposerTray";
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Bot,
-  Check,
-  ChevronRight,
-  Clock,
-  Info,
-  ListChecks,
-  type LucideIcon,
-  Terminal,
-  TriangleAlert,
-  X,
-} from "./lucide";
+import Bot from "@lucide/solid/icons/bot";
+import Check from "@lucide/solid/icons/check";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Clock from "@lucide/solid/icons/clock";
+import Info from "@lucide/solid/icons/info";
+import ListChecks from "@lucide/solid/icons/list-checks";
+import type { LucideIcon } from "@lucide/solid";
+import Terminal from "@lucide/solid/icons/terminal";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import X from "@lucide/solid/icons/x";
 import { Markdown } from "./MessageContent";
 import { TextField } from "./primitives/TextField";
 import {

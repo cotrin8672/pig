@@ -1,7 +1,7 @@
 import { type ComponentProps, Dynamic } from "@solidjs/web";
 import { omit } from "solid-js";
 import { attributeValue } from "./element-attributes";
-import type { LucideIcon } from "./lucide";
+import type { LucideIcon } from "@lucide/solid";
 import "./primitives/button.css";
 import "./composer-count-button.css";
 export function ComposerCountButton(

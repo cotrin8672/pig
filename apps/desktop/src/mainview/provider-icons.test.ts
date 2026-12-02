@@ -3,39 +3,40 @@ import { createComponent, renderToString } from "@solidjs/web";
 import type { Root, RootContent } from "hast";
 import { fromHtmlIsomorphic } from "hast-util-from-html-isomorphic";
 import reference from "./fixtures/provider-icons-reference.json";
-import * as native from "./provider-icons";
+import { ProviderIcon } from "./ProviderIcon";
 
-const cases: readonly [keyof typeof native, string, "Color" | "Mono"][] = [
-  ["Azure", "Azure", "Color"],
-  ["Baseten", "Baseten", "Mono"],
-  ["Bedrock", "Bedrock", "Color"],
-  ["Cerebras", "Cerebras", "Color"],
-  ["Claude", "Claude", "Color"],
-  ["Cloudflare", "Cloudflare", "Color"],
-  ["DeepSeek", "DeepSeek", "Color"],
-  ["Fireworks", "Fireworks", "Color"],
-  ["GithubCopilot", "GithubCopilot", "Mono"],
-  ["Google", "Google", "Color"],
-  ["Groq", "Groq", "Mono"],
-  ["HuggingFace", "HuggingFace", "Color"],
-  ["Kimi", "Kimi", "Color"],
-  ["AntLing", "Ling", "Color"],
-  ["Meta", "Meta", "Color"],
-  ["Minimax", "Minimax", "Color"],
-  ["Mistral", "Mistral", "Color"],
-  ["Moonshot", "Moonshot", "Mono"],
-  ["Nvidia", "Nvidia", "Color"],
-  ["OpenAI", "OpenAI", "Mono"],
-  ["OpenCode", "OpenCode", "Mono"],
-  ["OpenRouter", "OpenRouter", "Mono"],
-  ["Qwen", "Qwen", "Color"],
-  ["Together", "Together", "Color"],
-  ["TypeSafe", "TypeSafeAI", "Mono"],
-  ["Vercel", "Vercel", "Mono"],
-  ["VertexAI", "VertexAI", "Color"],
-  ["XAI", "XAI", "Mono"],
-  ["Xiaomi", "XiaomiMiMo", "Mono"],
-  ["ZAI", "ZAI", "Mono"],
+// [reference name, provider id, upstream component, variant]
+const cases: readonly [string, string, string, "Color" | "Mono"][] = [
+  ["Azure", "azure", "Azure", "Color"],
+  ["Baseten", "baseten", "Baseten", "Mono"],
+  ["Bedrock", "amazon-bedrock", "Bedrock", "Color"],
+  ["Cerebras", "cerebras", "Cerebras", "Color"],
+  ["Claude", "anthropic", "Claude", "Color"],
+  ["Cloudflare", "cloudflare", "Cloudflare", "Color"],
+  ["DeepSeek", "deepseek", "DeepSeek", "Color"],
+  ["Fireworks", "fireworks", "Fireworks", "Color"],
+  ["GithubCopilot", "github-copilot", "GithubCopilot", "Mono"],
+  ["Google", "google", "Google", "Color"],
+  ["Groq", "groq", "Groq", "Mono"],
+  ["HuggingFace", "huggingface", "HuggingFace", "Color"],
+  ["Kimi", "kimi", "Kimi", "Color"],
+  ["AntLing", "ant-ling", "Ling", "Color"],
+  ["Meta", "meta", "Meta", "Color"],
+  ["Minimax", "minimax", "Minimax", "Color"],
+  ["Mistral", "mistral", "Mistral", "Color"],
+  ["Moonshot", "moonshotai", "Moonshot", "Mono"],
+  ["Nvidia", "nvidia", "Nvidia", "Color"],
+  ["OpenAI", "openai", "OpenAI", "Mono"],
+  ["OpenCode", "opencode", "OpenCode", "Mono"],
+  ["OpenRouter", "openrouter", "OpenRouter", "Mono"],
+  ["Qwen", "qwen", "Qwen", "Color"],
+  ["Together", "together", "Together", "Color"],
+  ["TypeSafe", "typesafe", "TypeSafeAI", "Mono"],
+  ["Vercel", "vercel", "Vercel", "Mono"],
+  ["VertexAI", "google-vertex", "VertexAI", "Color"],
+  ["XAI", "xai", "XAI", "Mono"],
+  ["Xiaomi", "xiaomi", "XiaomiMiMo", "Mono"],
+  ["ZAI", "zai", "ZAI", "Mono"],
 ];
 const referenceMarkup: Record<string, string> = reference.markup;
 
@@ -65,10 +66,10 @@ function normalized(markup: string) {
 }
 
 test("all native provider SVGs retain the exact reference geometry, paint, title and accessibility", async () => {
-  for (const [name] of cases) {
+  for (const [name, provider] of cases) {
     for (const size of [14, 24]) {
       const actual = renderToString(() =>
-        createComponent(native[name], { size }),
+        createComponent(ProviderIcon, { provider, size }),
       );
       const expected = referenceMarkup[`${name}:${size}`];
       if (!expected)
@@ -80,9 +81,9 @@ test("all native provider SVGs retain the exact reference geometry, paint, title
 
 test("provider gradients are scoped to each icon instance", () => {
   const markup = renderToString(() => [
-    createComponent(native.Azure, { size: 14 }),
-    createComponent(native.Azure, { size: 24 }),
-    createComponent(native.Bedrock, { size: 14 }),
+    createComponent(ProviderIcon, { provider: "azure", size: 14 }),
+    createComponent(ProviderIcon, { provider: "azure", size: 24 }),
+    createComponent(ProviderIcon, { provider: "amazon-bedrock", size: 14 }),
   ]);
   const ids = [...markup.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
   expect(ids.length).toBeGreaterThan(0);

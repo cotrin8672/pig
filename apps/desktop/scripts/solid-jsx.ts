@@ -105,14 +105,21 @@ export function solidBunPlugin(
   return {
     name: "pig-solid-jsx",
     setup(build) {
+      // Bun has no "solid" condition: built icons load the patched JSX source like Vite.
       build.onLoad(
         {
-          filter: /[/\\]@lucide[/\\]solid[/\\]dist[/\\]source[/\\].*\.jsx$/,
+          filter:
+            /[/\\]@lucide[/\\]solid[/\\]dist[/\\](?:source[/\\].*\.jsx|esm[/\\](?:Icon|icons[/\\][\w-]+)\.mjs)$/,
         },
         ({ path }) => {
+          const source = path.replace(
+            /esm([/\\](?:Icon|icons[/\\][\w-]+))\.mjs$/,
+            "source$1.jsx",
+          );
           return {
             loader: "js",
-            contents: compile(readFileSync(path, "utf8"), path, generate).code,
+            contents: compile(readFileSync(source, "utf8"), path, generate)
+              .code,
           };
         },
       );

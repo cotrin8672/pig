@@ -10,7 +10,11 @@ import {
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
-import { ChevronDown, Folder, Laptop, MessageSquare, Plus } from "./lucide";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import Folder from "@lucide/solid/icons/folder";
+import Laptop from "@lucide/solid/icons/laptop";
+import MessageSquare from "@lucide/solid/icons/message-square";
+import Plus from "@lucide/solid/icons/plus";
 import { usePicker } from "./Picker";
 import { PickerOption } from "./patterns/PickerOption";
 import { SearchField } from "./primitives/SearchField";

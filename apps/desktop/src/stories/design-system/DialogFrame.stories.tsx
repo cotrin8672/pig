@@ -2,7 +2,7 @@
 
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import { X } from "../../mainview/lucide";
+import X from "@lucide/solid/icons/x";
 import { DialogFrame } from "../../mainview/patterns/DialogFrame";
 import { Button } from "../../mainview/primitives/Button";
 import { TextField } from "../../mainview/primitives/TextField";

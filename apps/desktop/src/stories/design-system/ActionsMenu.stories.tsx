@@ -2,7 +2,9 @@
 
 import { createSignal } from "solid-js";
 import type { Meta } from "storybook-solidjs-vite";
-import { Pencil, Pin, Trash2 } from "../../mainview/lucide";
+import Pencil from "@lucide/solid/icons/pencil";
+import Pin from "@lucide/solid/icons/pin";
+import Trash2 from "@lucide/solid/icons/trash";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";
 import { ConfirmButton } from "../../mainview/patterns/ConfirmButton";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";

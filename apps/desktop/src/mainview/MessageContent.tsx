@@ -37,7 +37,7 @@ import { createExternal } from "./external-state";
 import { CodeText } from "./HighlightedCode";
 import { ImageGallery } from "./ImageGallery";
 import { useTranslationDictionary } from "./i18n";
-import { Pencil } from "./lucide";
+import Pencil from "@lucide/solid/icons/pencil";
 import {
   MarkdownBlockquote,
   MarkdownPre,

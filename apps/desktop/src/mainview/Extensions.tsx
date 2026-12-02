@@ -19,18 +19,16 @@ import { supportedExtension } from "../shared/supported-extensions";
 import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import {
-  ArrowUpCircle,
-  Check,
-  CircleAlert,
-  Copy,
-  Download,
-  ExternalLink,
-  Package,
-  Puzzle,
-  Search,
-  Trash2,
-} from "./lucide";
+import ArrowUpCircle from "@lucide/solid/icons/circle-arrow-up";
+import Check from "@lucide/solid/icons/check";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Copy from "@lucide/solid/icons/copy";
+import Download from "@lucide/solid/icons/download";
+import ExternalLink from "@lucide/solid/icons/external-link";
+import Package from "@lucide/solid/icons/package";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import Search from "@lucide/solid/icons/search";
+import Trash2 from "@lucide/solid/icons/trash";
 import { ConfirmButton } from "./patterns/ConfirmButton";
 import { Button } from "./primitives/Button";
 import { SearchField } from "./primitives/SearchField";

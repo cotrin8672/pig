@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
-import { ChevronDown } from "../lucide";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
 import "./select.css";
 
 /** The chevron replaces the native icon without changing the control. */

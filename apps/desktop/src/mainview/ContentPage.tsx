@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { useTranslationDictionary } from "./i18n";
-import { ArrowLeft } from "./lucide";
+import ArrowLeft from "@lucide/solid/icons/arrow-left";
 import { navigate } from "./navigation";
 import "./content-page.css";
 export function ContentPage(_props: {

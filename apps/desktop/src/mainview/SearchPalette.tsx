@@ -12,15 +12,13 @@ import { searchTerms } from "../shared/fuzzy";
 import type { ConversationHit } from "../shared/rpc-schema";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import {
-  FolderPlus,
-  LayoutGrid,
-  MessageSquare,
-  MessageSquareText,
-  type Search,
-  SlidersHorizontal,
-  Zap,
-} from "./lucide";
+import FolderPlus from "@lucide/solid/icons/folder-plus";
+import LayoutGrid from "@lucide/solid/icons/layout-grid";
+import MessageSquare from "@lucide/solid/icons/message-square";
+import MessageSquareText from "@lucide/solid/icons/message-square-text";
+import type Search from "@lucide/solid/icons/search";
+import SlidersHorizontal from "@lucide/solid/icons/sliders-horizontal";
+import Zap from "@lucide/solid/icons/zap";
 import { navigate } from "./navigation";
 import { Keycap } from "./primitives/Keycap";
 import { SearchField } from "./primitives/SearchField";

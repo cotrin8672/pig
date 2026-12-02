@@ -10,7 +10,10 @@ import {
 import { responseErrorKind } from "../shared/response-error";
 import { ChatContent } from "./ChatContent";
 import { useTranslationDictionary } from "./i18n";
-import { Check, CircleAlert, CircleStop, RotateCw } from "./lucide";
+import Check from "@lucide/solid/icons/check";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import CircleStop from "@lucide/solid/icons/circle-stop";
+import RotateCw from "@lucide/solid/icons/rotate-cw";
 import { LazyDetails } from "./patterns/LazyDetails";
 import "./transcript-notices.css";
 export function BuiltinResponseError(_props: ChatRendererProps<"error">) {

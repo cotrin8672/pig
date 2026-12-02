@@ -10,7 +10,7 @@ import { createEffect, createMemo, createSignal } from "solid-js";
 import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { MessageSquareQuote } from "./lucide";
+import MessageSquareQuote from "@lucide/solid/icons/message-square-quote";
 import { Button } from "./primitives/Button";
 
 const highlightName = "pig-annotation";

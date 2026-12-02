@@ -12,7 +12,12 @@ import {
 import { ChatContent } from "./ChatContent";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { Check, ChevronLeft, ChevronRight, Copy, Download, X } from "./lucide";
+import Check from "@lucide/solid/icons/check";
+import ChevronLeft from "@lucide/solid/icons/chevron-left";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Copy from "@lucide/solid/icons/copy";
+import Download from "@lucide/solid/icons/download";
+import X from "@lucide/solid/icons/x";
 import { rpc } from "./rpc";
 import { showError } from "./store";
 

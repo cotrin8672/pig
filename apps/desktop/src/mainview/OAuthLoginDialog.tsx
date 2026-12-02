@@ -7,7 +7,10 @@ import {
   Show,
 } from "solid-js";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import { Check, Copy, ExternalLink, X } from "./lucide";
+import Check from "@lucide/solid/icons/check";
+import Copy from "@lucide/solid/icons/copy";
+import ExternalLink from "@lucide/solid/icons/external-link";
+import X from "@lucide/solid/icons/x";
 import { ProviderIcon } from "./ProviderIcon";
 import { DialogFrame } from "./patterns/DialogFrame";
 import { ErrorAlert } from "./patterns/ErrorAlert";

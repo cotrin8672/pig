@@ -1,6 +1,6 @@
 import { createMemo, For } from "solid-js";
 import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
-import { FileText } from "./lucide";
+import FileText from "@lucide/solid/icons/file-text";
 import "./grep.css";
 function MatchText(_props: { text: string; pattern?: RegExp }) {
   const parts = createMemo(() => {

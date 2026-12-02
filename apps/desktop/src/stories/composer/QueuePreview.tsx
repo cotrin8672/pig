@@ -5,7 +5,7 @@ import {
   ComposerTrayScope,
   ComposerTraySlot,
 } from "../../mainview/ComposerTray";
-import { ArrowUp } from "../../mainview/lucide";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
 import { MessageQueue } from "../../mainview/MessageQueue";
 import { SessionPanel } from "../../mainview/SessionPanel";
 import { unfoldPastes } from "../../shared/paste";

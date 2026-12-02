@@ -7,7 +7,7 @@ import {
 } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { GripVertical } from "./lucide";
+import GripVertical from "@lucide/solid/icons/grip-vertical";
 import {
   type PaneNode,
   type PaneRect,

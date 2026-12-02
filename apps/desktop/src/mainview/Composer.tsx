@@ -40,15 +40,13 @@ import { drafts, emptyContent, expandedDraft } from "./draft-store";
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
 import { useTranslationDictionary } from "./i18n";
-import {
-  BookOpen,
-  ClipboardPaste,
-  FileText,
-  Folder,
-  Puzzle,
-  SquareSlash,
-  X,
-} from "./lucide";
+import BookOpen from "@lucide/solid/icons/book-open";
+import ClipboardPaste from "@lucide/solid/icons/clipboard-paste";
+import FileText from "@lucide/solid/icons/file-text";
+import Folder from "@lucide/solid/icons/folder";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import SquareSlash from "@lucide/solid/icons/square-slash";
+import X from "@lucide/solid/icons/x";
 import { MessageQueue } from "./MessageQueue";
 import { ModelPicker } from "./ModelPicker";
 import { applyMention, mentionContext } from "./mention-completion";

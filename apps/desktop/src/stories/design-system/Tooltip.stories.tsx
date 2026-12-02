@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import type { Meta } from "storybook-solidjs-vite";
-import { Puzzle } from "../../mainview/lucide";
+import Puzzle from "@lucide/solid/icons/puzzle";
 import { IconButton } from "../../mainview/primitives/IconButton";
 import {
   TooltipBody,

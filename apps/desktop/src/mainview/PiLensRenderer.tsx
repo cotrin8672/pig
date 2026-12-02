@@ -3,36 +3,34 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import { CodeText } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Aperture,
-  ArrowRight,
-  Box,
-  Brackets,
-  CircleCheck,
-  CircleMinus,
-  CirclePlus,
-  CircleX,
-  CornerDownRight,
-  Crosshair,
-  FileCog,
-  FileText,
-  Flame,
-  Folder,
-  Ghost,
-  Hash,
-  Import,
-  Info,
-  Lightbulb,
-  LogIn,
-  type LucideIcon,
-  Network,
-  RefreshCw,
-  Replace,
-  SquareFunction,
-  TriangleAlert,
-  Type,
-  Variable,
-} from "./lucide";
+import Aperture from "@lucide/solid/icons/aperture";
+import ArrowRight from "@lucide/solid/icons/arrow-right";
+import Box from "@lucide/solid/icons/box";
+import Brackets from "@lucide/solid/icons/brackets";
+import CircleCheck from "@lucide/solid/icons/circle-check";
+import CircleMinus from "@lucide/solid/icons/circle-minus";
+import CirclePlus from "@lucide/solid/icons/circle-plus";
+import CircleX from "@lucide/solid/icons/circle-x";
+import CornerDownRight from "@lucide/solid/icons/corner-down-right";
+import Crosshair from "@lucide/solid/icons/crosshair";
+import FileCog from "@lucide/solid/icons/file-cog";
+import FileText from "@lucide/solid/icons/file-text";
+import Flame from "@lucide/solid/icons/flame";
+import Folder from "@lucide/solid/icons/folder";
+import Ghost from "@lucide/solid/icons/ghost";
+import Hash from "@lucide/solid/icons/hash";
+import Import from "@lucide/solid/icons/import";
+import Info from "@lucide/solid/icons/info";
+import Lightbulb from "@lucide/solid/icons/lightbulb";
+import LogIn from "@lucide/solid/icons/log-in";
+import type { LucideIcon } from "@lucide/solid";
+import Network from "@lucide/solid/icons/network";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Replace from "@lucide/solid/icons/replace";
+import SquareFunction from "@lucide/solid/icons/square-function";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
+import Type from "@lucide/solid/icons/type";
+import Variable from "@lucide/solid/icons/variable";
 import { ToolResultContent } from "./MessageContent";
 import {
   baseName,

@@ -12,7 +12,8 @@ import { defaultThemeColor, normalizeThemeColor } from "../shared/theme-color";
 import { colorAtPoint, type Hsv, hexToHsv, hsvToHex } from "./color-space";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { ChevronDown, RotateCcw } from "./lucide";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import { TextField } from "./primitives/TextField";
 import "./color-picker.css";
 export const colorPresets = [

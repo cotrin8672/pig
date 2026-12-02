@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { CircleAlert } from "../lucide";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
 import "./error-alert.css";
 
 export function ErrorAlert(props: { children: JSX.Element }) {

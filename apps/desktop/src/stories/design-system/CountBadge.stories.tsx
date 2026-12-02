@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 import type { Meta } from "storybook-solidjs-vite";
 import { CountBadge } from "../../mainview/CountBadge";
-import { Bell } from "../../mainview/lucide";
+import Bell from "@lucide/solid/icons/bell";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 export default {
   title: "Design System/Domain/CountBadge",

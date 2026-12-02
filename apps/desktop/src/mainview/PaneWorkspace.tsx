@@ -4,7 +4,8 @@ import { ChatOpening } from "./ChatOpening";
 import type { ChatSnapshot } from "./chat-snapshot";
 import { attributeValue } from "./element-attributes";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import { SquarePen, X } from "./lucide";
+import SquarePen from "@lucide/solid/icons/square-pen";
+import X from "@lucide/solid/icons/x";
 import {
   PaneDragGrip,
   PaneDropOverlay,

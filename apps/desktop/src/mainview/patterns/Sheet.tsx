@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect } from "solid-js";
-import { X } from "../lucide";
+import X from "@lucide/solid/icons/x";
 import { IconButton } from "../primitives/IconButton";
 import { DialogFrame } from "./DialogFrame";
 import "./sheet.css";

@@ -17,7 +17,7 @@ import type {
 import { terminalAddressKey, validDimensions } from "../shared/terminal-ui";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { X } from "./lucide";
+import X from "@lucide/solid/icons/x";
 import { createTerminalConnection, safeTerminalURL } from "./terminal-ui";
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";

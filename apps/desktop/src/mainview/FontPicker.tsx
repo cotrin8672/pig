@@ -8,7 +8,8 @@ import {
 import { shallow } from "zustand/vanilla/shallow";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { Check, ChevronDown } from "./lucide";
+import Check from "@lucide/solid/icons/check";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { usePicker } from "./Picker";
 import { SearchField } from "./primitives/SearchField";
 export function FontPicker(_props: {

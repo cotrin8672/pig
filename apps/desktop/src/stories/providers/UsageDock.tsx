@@ -11,15 +11,13 @@ import {
   untrack,
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
-import {
-  Bell,
-  ChevronDown,
-  CircleAlert,
-  Puzzle,
-  RefreshCw,
-  Settings2,
-  Settings as SettingsIcon,
-} from "../../mainview/lucide";
+import Bell from "@lucide/solid/icons/bell";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import CircleAlert from "@lucide/solid/icons/circle-exclamation-point";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import SettingsIcon from "@lucide/solid/icons/settings";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { SettingsCard } from "../../mainview/patterns/SettingsCard";
 import { SettingsRow } from "../../mainview/patterns/SettingsRow";

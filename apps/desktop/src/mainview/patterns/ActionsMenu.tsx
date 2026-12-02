@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createUniqueId } from "solid-js";
 import { attributeValue } from "../element-attributes";
-import { MoreHorizontal } from "../lucide";
+import MoreHorizontal from "@lucide/solid/icons/ellipsis";
 import "./actions-menu.css";
 
 /** Shared native popover, positioning and keyboard behavior for sidebar actions. */

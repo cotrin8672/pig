@@ -44,21 +44,19 @@ import {
   TerminalOutput,
 } from "./HighlightedCode";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Brain,
-  ChevronRight,
-  FilePlus,
-  FileText,
-  Folder,
-  Globe,
-  Layers,
-  Pencil,
-  Plug,
-  Search,
-  Shapes,
-  SquareFunction,
-  Terminal,
-} from "./lucide";
+import Brain from "@lucide/solid/icons/brain";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import FilePlus from "@lucide/solid/icons/file-plus";
+import FileText from "@lucide/solid/icons/file-text";
+import Folder from "@lucide/solid/icons/folder";
+import Globe from "@lucide/solid/icons/globe";
+import Layers from "@lucide/solid/icons/layers";
+import Pencil from "@lucide/solid/icons/pencil";
+import Plug from "@lucide/solid/icons/plug";
+import Search from "@lucide/solid/icons/search";
+import Shapes from "@lucide/solid/icons/shapes";
+import SquareFunction from "@lucide/solid/icons/square-function";
+import Terminal from "@lucide/solid/icons/terminal";
 import { McpAppContext, McpAppPreview } from "./McpAppPreview";
 import { Markdown, MessageContent, ToolResultContent } from "./MessageContent";
 import {

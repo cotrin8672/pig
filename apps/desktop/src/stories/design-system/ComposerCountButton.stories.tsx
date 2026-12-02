@@ -2,7 +2,9 @@
 import type { Meta } from "storybook-solidjs-vite";
 import { ComposerCountButton } from "../../mainview/ComposerCountButton";
 import { useComposerTray } from "../../mainview/ComposerTray";
-import { Bot, ListChecks, TriangleAlert } from "../../mainview/lucide";
+import Bot from "@lucide/solid/icons/bot";
+import ListChecks from "@lucide/solid/icons/list-checks";
+import TriangleAlert from "@lucide/solid/icons/triangle-exclamation-point";
 import { PrimitiveSpecimen } from "./PrimitiveSpecimen";
 import "../../mainview/session-indicators.css";
 export default {

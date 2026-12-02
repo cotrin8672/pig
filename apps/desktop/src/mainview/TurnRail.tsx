@@ -10,7 +10,7 @@ import { shallow } from "zustand/vanilla/shallow";
 import type { TranscriptRecord } from "../shared/transcript";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { Split } from "./lucide";
+import Split from "@lucide/solid/icons/split";
 import { forkChat } from "./rpc";
 import { showError, useStore } from "./store";
 import { collectTurns, type Turn } from "./turn-rail-model";

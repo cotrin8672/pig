@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
-import { Check } from "../lucide";
+import Check from "@lucide/solid/icons/check";
 import "../primitives/icon-button.css";
 import { ConfirmButton } from "./ConfirmButton";
 import "./icon-confirm-button.css";

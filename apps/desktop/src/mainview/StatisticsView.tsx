@@ -11,7 +11,8 @@ import { ContentPage } from "./ContentPage";
 import { attributeValue } from "./element-attributes";
 import { useFollowTip } from "./follow-tip";
 import { useTranslationDictionary } from "./i18n";
-import { ChevronRight, RefreshCw } from "./lucide";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import { SegmentedControl } from "./primitives/SegmentedControl";
 import "./statistics.css";
 const compact = new Intl.NumberFormat("en", {

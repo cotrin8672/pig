@@ -11,26 +11,24 @@ import {
 import appIcon from "../../../assets/icon.svg";
 import { attributeValue } from "../../mainview/element-attributes";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
-import {
-  ArrowUp,
-  Bell,
-  ChevronDown,
-  ChevronRight,
-  Columns2,
-  Folder,
-  Grid2X2,
-  Maximize2,
-  Minimize2,
-  PanelLeft,
-  PanelsTopLeft,
-  Plus,
-  Puzzle,
-  Rows2,
-  Rows3,
-  Settings,
-  Settings2,
-  X,
-} from "../../mainview/lucide";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import Bell from "@lucide/solid/icons/bell";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Columns2 from "@lucide/solid/icons/columns-2";
+import Folder from "@lucide/solid/icons/folder";
+import Grid2X2 from "@lucide/solid/icons/grid-2x2";
+import Maximize2 from "@lucide/solid/icons/maximize-2";
+import Minimize2 from "@lucide/solid/icons/minimize-2";
+import PanelLeft from "@lucide/solid/icons/panel-left";
+import PanelsTopLeft from "@lucide/solid/icons/panels-top-left";
+import Plus from "@lucide/solid/icons/plus";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import Rows2 from "@lucide/solid/icons/rows-2";
+import Rows3 from "@lucide/solid/icons/rows-3";
+import Settings from "@lucide/solid/icons/settings";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import X from "@lucide/solid/icons/x";
 import { ProviderUsageView } from "../../mainview/ProviderUsageView";
 import "../../mainview/notifications.css";
 import { usageFixtures, usageFixtureTime } from "../providers/usage-fixtures";

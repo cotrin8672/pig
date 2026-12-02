@@ -9,24 +9,22 @@ import {
   untrack,
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
-import {
-  Brain,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Image,
-  LoaderCircle,
-  Lock,
-  LogIn,
-  LogOut,
-  Pencil,
-  Plus,
-  Settings2,
-  SquarePen,
-  Trash2,
-  X,
-} from "../../mainview/lucide";
+import Brain from "@lucide/solid/icons/brain";
+import Check from "@lucide/solid/icons/check";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import ChevronRight from "@lucide/solid/icons/chevron-right";
+import Clock3 from "@lucide/solid/icons/clock-3";
+import Image from "@lucide/solid/icons/image";
+import LoaderCircle from "@lucide/solid/icons/loader-circle";
+import Lock from "@lucide/solid/icons/lock";
+import LogIn from "@lucide/solid/icons/log-in";
+import LogOut from "@lucide/solid/icons/log-out";
+import Pencil from "@lucide/solid/icons/pencil";
+import Plus from "@lucide/solid/icons/plus";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import SquarePen from "@lucide/solid/icons/square-pen";
+import Trash2 from "@lucide/solid/icons/trash";
+import X from "@lucide/solid/icons/x";
 import { ProviderIcon } from "../../mainview/ProviderIcon";
 import { ProviderDetail } from "../../mainview/Providers";
 import { ActionsMenu } from "../../mainview/patterns/ActionsMenu";

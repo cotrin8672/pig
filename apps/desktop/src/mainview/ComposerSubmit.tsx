@@ -1,6 +1,8 @@
 import { createMemo } from "solid-js";
 import { useTranslationDictionary } from "./i18n";
-import { ArrowUp, Play, Square } from "./lucide";
+import ArrowUp from "@lucide/solid/icons/arrow-up";
+import Play from "@lucide/solid/icons/play";
+import Square from "@lucide/solid/icons/square";
 import { Spinner } from "./primitives/Spinner";
 
 /**

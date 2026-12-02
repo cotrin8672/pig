@@ -6,7 +6,7 @@ import type { Effort, ModelInfo } from "../shared/rpc-schema";
 import { EffortSlider } from "./EffortSlider";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { RotateCcw } from "./lucide";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
 import { Chip } from "./primitives/Chip";
 import { Select } from "./primitives/Select";
 import { Switch } from "./primitives/Switch";

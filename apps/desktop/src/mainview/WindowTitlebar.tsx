@@ -2,7 +2,12 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import { Columns2, Copy, Minus, Rows2, Square, X } from "./lucide";
+import Columns2 from "@lucide/solid/icons/columns-2";
+import Copy from "@lucide/solid/icons/copy";
+import Minus from "@lucide/solid/icons/minus";
+import Rows2 from "@lucide/solid/icons/rows-2";
+import Square from "@lucide/solid/icons/square";
+import X from "@lucide/solid/icons/x";
 import type { SplitAxis } from "./pane-layout";
 
 type WindowAction = "minimize" | "toggleMaximize" | "close";

@@ -19,14 +19,12 @@ import { SessionUIContext } from "./AgentToolRenderers";
 import { ChatEmpty, ChatLayout } from "./ChatLayout";
 import { attributeValue } from "./element-attributes";
 import { createExternal } from "./external-state";
-import {
-  ChartColumn,
-  Link2,
-  PanelLeft,
-  Puzzle,
-  Settings2,
-  Settings as SettingsIcon,
-} from "./lucide";
+import ChartColumn from "@lucide/solid/icons/chart-column";
+import Link2 from "@lucide/solid/icons/link-2";
+import PanelLeft from "@lucide/solid/icons/panel-left";
+import Puzzle from "@lucide/solid/icons/puzzle";
+import Settings2 from "@lucide/solid/icons/settings-2";
+import SettingsIcon from "@lucide/solid/icons/settings";
 import { VirtualTurns } from "./VirtualTurns";
 
 declare const __VIRTUAL_TURNS__: boolean;

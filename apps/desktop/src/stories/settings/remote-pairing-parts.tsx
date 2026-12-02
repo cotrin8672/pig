@@ -10,7 +10,10 @@ import {
 } from "solid-js";
 import { attributeValue } from "../../mainview/element-attributes";
 import { IndicatorDot } from "../../mainview/IndicatorDot";
-import { Link2, Monitor, Plus, SquarePen } from "../../mainview/lucide";
+import Link2 from "@lucide/solid/icons/link-2";
+import Monitor from "@lucide/solid/icons/monitor";
+import Plus from "@lucide/solid/icons/plus";
+import SquarePen from "@lucide/solid/icons/square-pen";
 import {
   CONNECT_STEPS,
   ConnectBody,

@@ -1,4 +1,4 @@
-import { LoaderCircle } from "../lucide";
+import LoaderCircle from "@lucide/solid/icons/loader-circle";
 import "./spinner.css";
 
 /** Pass label only when no visible text already names the operation. */

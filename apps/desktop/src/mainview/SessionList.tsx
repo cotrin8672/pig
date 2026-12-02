@@ -14,18 +14,16 @@ import { ArchiveToggle } from "./ArchiveToggle";
 import { attributeValue } from "./element-attributes";
 import { IndicatorDot } from "./IndicatorDot";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Archive,
-  Check,
-  ChevronUp,
-  Link2,
-  MoreHorizontal,
-  Pencil,
-  Pin,
-  PinOff,
-  RotateCcw,
-  Trash2,
-} from "./lucide";
+import Archive from "@lucide/solid/icons/archive";
+import Check from "@lucide/solid/icons/check";
+import ChevronUp from "@lucide/solid/icons/chevron-up";
+import Link2 from "@lucide/solid/icons/link-2";
+import MoreHorizontal from "@lucide/solid/icons/ellipsis";
+import Pencil from "@lucide/solid/icons/pencil";
+import Pin from "@lucide/solid/icons/pin";
+import PinOff from "@lucide/solid/icons/pin-off";
+import RotateCcw from "@lucide/solid/icons/rotate-ccw";
+import Trash2 from "@lucide/solid/icons/trash";
 import { navigate } from "./navigation";
 import { ActionsMenu } from "./patterns/ActionsMenu";
 import { ChatListRow } from "./patterns/ChatListRow";

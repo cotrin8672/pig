@@ -28,16 +28,14 @@ import { EffortPicker } from "./EffortPicker";
 import { EffortSlider } from "./EffortSlider";
 import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
-import {
-  Brain,
-  ChevronDown,
-  Clock3,
-  Image,
-  Lock,
-  LogIn,
-  SquarePen,
-  Zap,
-} from "./lucide";
+import Brain from "@lucide/solid/icons/brain";
+import ChevronDown from "@lucide/solid/icons/chevron-down";
+import Clock3 from "@lucide/solid/icons/clock-3";
+import Image from "@lucide/solid/icons/image";
+import Lock from "@lucide/solid/icons/lock";
+import LogIn from "@lucide/solid/icons/log-in";
+import SquarePen from "@lucide/solid/icons/square-pen";
+import Zap from "@lucide/solid/icons/zap";
 import type { ModelPickerSnapshot } from "./model-picker-view";
 import { changeSelection, usePicker } from "./Picker";
 import { ProviderIcon } from "./ProviderIcon";

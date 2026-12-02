@@ -38,7 +38,6 @@
     "hast-util-to-html": "9.0.6",
     "html-url-attributes": "3.0.1",
     "katex": "^0.16.47",
-    "lucide": "0.468.0",
     "marked": "18.3.0",
     "mermaid": "12.3.0",
     "postcss": "8.5.32",
