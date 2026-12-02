@@ -28,9 +28,15 @@
 }
 .provider-usage-toggle > svg {
   flex: none;
+  transition: transform var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .provider-usage-toggle[aria-expanded="false"] > svg {
   transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .provider-usage-toggle > svg {
+    transition: none;
+  }
 }
 .provider-usage-refresh {
   flex: none;

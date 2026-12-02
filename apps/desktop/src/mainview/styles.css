@@ -188,7 +188,7 @@ p {
   display: flex;
   flex-direction: column;
   user-select: none;
-  transition: margin-left var(--motion-duration-normal) var(--motion-ease-out);
+  transition: margin-left var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .sidebar header {
   height: 52px;
@@ -214,7 +214,7 @@ p {
   height: 28px;
   padding: 0;
   color: var(--ds-text-muted);
-  transition: left var(--motion-duration-normal) var(--motion-ease-out);
+  transition: left var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .sidebar-collapsed .sidebar {
   margin-left: calc(-1 * var(--ds-sidebar-width));
@@ -222,9 +222,9 @@ p {
   z-index: 14;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   transition:
-    margin-left var(--motion-duration-normal) var(--motion-ease-out),
-    transform var(--motion-duration-normal) var(--motion-ease-out),
-    box-shadow var(--motion-duration-normal) var(--motion-ease-out);
+    margin-left var(--motion-duration-collapse) var(--motion-ease-out),
+    transform var(--motion-duration-collapse) var(--motion-ease-out),
+    box-shadow var(--motion-duration-collapse) var(--motion-ease-out);
 }
 /* Slides over the content without changing its layout width. */
 .app-shell[data-peek] .sidebar {
@@ -459,7 +459,7 @@ main {
   flex: 1;
   height: calc(100% - 16px);
   margin: 8px 8px 8px 0;
-  transition: margin-left var(--motion-duration-normal) var(--motion-ease-out);
+  transition: margin-left var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .main-clip {
   position: absolute;
@@ -468,7 +468,7 @@ main {
   overflow: hidden;
   background: var(--ds-bg-chat);
   box-shadow: 0 0 0 100vmax var(--ds-bg-sidebar);
-  transition: top var(--motion-duration-slow) var(--motion-ease-out);
+  transition: top var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .main-viewport {
   position: absolute;
@@ -529,8 +529,8 @@ main > *,
   user-select: none;
   pointer-events: none;
   transition:
-    height var(--motion-duration-slow) var(--motion-ease-out),
-    left var(--motion-duration-normal) var(--motion-ease-out);
+    height var(--motion-duration-collapse) var(--motion-ease-out),
+    left var(--motion-duration-collapse) var(--motion-ease-out);
 }
 .sidebar-collapsed .window-titlebar {
   left: 8px;
@@ -542,8 +542,8 @@ main > *,
   opacity: 0;
   pointer-events: none;
   transition:
-    opacity var(--motion-duration-slow) var(--motion-ease-out),
-    visibility 0s var(--motion-duration-slow);
+    opacity var(--motion-duration-collapse) var(--motion-ease-out),
+    visibility 0s var(--motion-duration-collapse);
 }
 .window-titlebar:is([data-expanded="true"], :focus-within) {
   height: 34px;
@@ -836,7 +836,7 @@ summary {
 .tool-chevron {
   flex: none;
   opacity: 0.6;
-  transition: transform var(--motion-duration-fast);
+  transition: transform var(--motion-duration-collapse);
 }
 details[open] > summary .tool-chevron,
 .work-toggle[aria-expanded="true"] .tool-chevron {
@@ -1899,7 +1899,7 @@ details[open] > summary .tool-chevron,
   opacity: 0;
   transform: scale(var(--motion-popover-scale));
   pointer-events: none;
-  transition: var(--motion-dropdown-exit);
+  transition: var(--motion-dropdown-enter);
 }
 :where(.model-picker, .chat-target-picker, .notification-center)[open]
   > :is(.picker-panel, .notification-panel) {
@@ -1910,14 +1910,14 @@ details[open] > summary .tool-chevron,
 }
 /* Native details must keep painting its body until the exit fade ends. */
 :is(.model-picker, .chat-target-picker, .notification-center)::details-content {
-  transition: content-visibility var(--motion-duration-exit) allow-discrete;
+  transition: content-visibility var(--motion-duration-popover) allow-discrete;
 }
-/* Reveal immediately so the newly mounted search field can receive focus. */
-:is(
-    .model-picker,
-    .chat-target-picker,
-    .notification-center
-  )[open]::details-content {
+/* Focus on entry, then keep painting until presence releases the exit. */
+:is(.model-picker, .chat-target-picker, .notification-center):is(
+    [open],
+    [data-closing]
+  )::details-content {
+  content-visibility: visible;
   transition: none;
 }
 @starting-style {

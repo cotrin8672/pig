@@ -243,6 +243,7 @@
    tray would show through it. */
 .message-queue,
 .composer-tray-panel {
+  min-height: 0;
   width: calc(min(100%, var(--chat-width, 768px)) - 36px);
   margin: 0 18px;
   border: 1px solid var(--ds-border);
@@ -251,7 +252,6 @@
   background: var(--ds-tile);
 }
 .message-queue {
-  overflow: clip;
   padding-bottom: 2px;
   color: var(--ds-text-secondary);
   font-size: 12px;
@@ -284,20 +284,29 @@
   > .composer-tray-divider {
   display: block;
 }
-/* Trays rise out of the composer: the height grows from zero, so the content
-   comes up from behind the composer's top edge. A new chat's target tray stays put. */
-.message-queue:not(.chat-target),
-.composer-tray-panel {
+/* Clip the queue as it rises from zero height, but let target pickers open
+   above their tray. */
+.message-queue:not(.chat-target) {
+  overflow: clip;
   interpolate-size: allow-keywords;
   transition:
-    height var(--motion-duration-slow) var(--motion-ease-out),
-    opacity var(--motion-duration-normal) var(--motion-ease-out);
+    height var(--motion-duration-collapse) var(--motion-ease-out),
+    opacity var(--motion-duration-collapse) var(--motion-ease-out);
+}
+.composer-tray-panel {
+  interpolate-size: allow-keywords;
+  transition: height var(--motion-duration-collapse) var(--motion-ease-out);
+}
+.composer-tray-panel[data-closing] {
+  height: 0;
 }
 @starting-style {
-  .message-queue:not(.chat-target),
-  .composer-tray-panel {
+  .message-queue:not(.chat-target) {
     height: 0;
     opacity: 0;
+  }
+  .composer-tray-panel {
+    height: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -63,7 +63,8 @@ test(
         summary.click();
         await until(()=>body(details)&&fade(body(details)),label+': entry transition');
         const panel=body(details),chevron=summary.querySelector('.picker-chevron');
-        sample(details,70);await wait();
+        check(fade(panel).effect.getTiming().duration===120,label+': entry uses the shared 120ms timing');
+        sample(details,60);await wait();
         check(opacity(panel)>0&&opacity(panel)<1&&panel.getBoundingClientRect().width<panel.offsetWidth,
           label+': entry fades and scales, not an immediate reveal');
         await finish(details);
@@ -80,9 +81,11 @@ test(
         if(details.matches('.model-picker'))check(options>0&&options<80,'large catalogs stay virtualized');
         summary.click();
         await until(()=>!details.open&&panel.inert&&fade(panel),label+': exit transition');
-        sample(details,40);await wait();
+        check(fade(panel).effect.getTiming().duration===120,label+': exit matches the 120ms entry');
+        sample(details,60);await wait();
         check(body(details)===panel&&opacity(panel)>0&&opacity(panel)<1,label+': body remains through the exit fade');
-        check(Math.abs(panel.getBoundingClientRect().width-panel.offsetWidth)<=1,label+': exit does not shrink the surface');
+        check(details.hasAttribute('data-closing')&&panel.checkVisibility(),label+': native details keeps painting until the exit finishes');
+        check(panel.getBoundingClientRect().width<panel.offsetWidth,label+': exit reverses the entry scale');
         check(getComputedStyle(panel).pointerEvents==='none'&&panel.querySelectorAll('.model-option').length===options,
           label+': exit disables input without changing candidates or virtualization');
         if(!lazy)check(getComputedStyle(details.closest('.sidebar')).zIndex==='20','sidebar stays above other content while fading');

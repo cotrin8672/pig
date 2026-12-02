@@ -366,7 +366,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
 );
 
 test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
-  "titlebar in Edge: snapped top edge and slower synchronized animation",
+  "titlebar in Edge: snapped top edge and synchronized 120ms animation",
   async () => {
     await runUiFixture(
       "titlebar",
@@ -392,8 +392,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         setScene({kind:'titlebar',props:{collapsed}});flush();
         await pause(350);
         const bar=document.querySelector('.window-titlebar'),clip=document.querySelector('.main-clip'),content=bar.firstElementChild,page=document.querySelector('#page');
-        check(getComputedStyle(bar).transitionDuration.split(',')[0]==='0.3s','band animation must take 300ms');
-        check(getComputedStyle(clip).transitionDuration==='0.3s','clipping animation must match the band');
+        check(getComputedStyle(bar).transitionDuration.split(',')[0]==='0.12s','band animation must take 120ms');
+        check(getComputedStyle(clip).transitionDuration==='0.12s','clipping animation must match the band');
         const before=page.getBoundingClientRect();
         const x=bar.getBoundingClientRect().left+100;
         window.dispatchEvent(new MouseEvent('mousemove',{clientX:x,clientY:2}));
@@ -615,7 +615,8 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
           }else if(node.nodeType===Node.ELEMENT_NODE)children.push(comparableDOM(node));
           else children.push([node.nodeType,node.nodeValue]);
         }
-        return [element.localName,element.namespaceURI,[...element.attributes].filter(attribute=>attribute.name!=='_hk'&&!(attribute.name==='xmlns'&&attribute.value===element.namespaceURI))
+        // Official Lucide icons emit their meaningless React list keys on SVG children (accepted).
+        return [element.localName,element.namespaceURI,[...element.attributes].filter(attribute=>attribute.name!=='_hk'&&!(attribute.name==='xmlns'&&attribute.value===element.namespaceURI)&&!(attribute.name==='key'&&element.namespaceURI==='http://www.w3.org/2000/svg'&&element.closest('svg.lucide')))
           .map(attribute=>[attribute.name,attribute.name==='style'?element.style.cssText:attribute.value]).sort(),children];
       };
       const until=async(predicate,message)=>{const end=performance.now()+3000;while(!predicate()){check(performance.now()<end,message);await wait();}};

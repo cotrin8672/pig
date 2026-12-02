@@ -1,7 +1,7 @@
 /* Same entry as Snappy popovers; the exit retraces it. */
 .mac-sheet {
-  --sheet-open: 160ms;
-  --sheet-exit: 90ms;
+  --sheet-open: var(--motion-duration-collapse);
+  --sheet-exit: var(--motion-duration-collapse);
   --sheet-rest: translateY(-6px) scale(0.97);
   width: min(460px, calc(100vw - 32px));
   padding: 18px 20px 16px;

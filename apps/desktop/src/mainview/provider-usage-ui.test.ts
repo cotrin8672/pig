@@ -172,7 +172,9 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         const after=button.getBoundingClientRect();
         check(before.x===after.x&&before.y===after.y&&before.width===after.width,'refresh state must not move layout');
         document.querySelector('.provider-usage-toggle').click();flush();
-        check(!document.querySelector('.provider-usage-list'),'collapse hides list');
+        check(document.querySelector('.provider-usage-list')&&document.querySelector('.provider-usage-collapse').inert,'collapse keeps the rows while shrinking but disables input');
+        await new Promise(resolve=>setTimeout(resolve,200));
+        check(!document.querySelector('.provider-usage-list'),'collapse releases the list once the animation ends');
         check(document.querySelector('.provider-usage-toggle').textContent==='使用量','collapsed heading has no summary');
         document.querySelector('.provider-usage-toggle').click();flush();
         document.body.dataset.usageResult='pass';

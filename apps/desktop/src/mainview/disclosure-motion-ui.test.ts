@@ -6,6 +6,64 @@ import {
 } from "../../scripts/ui-fixture";
 
 test(
+  "sidebar usage folds in 120ms without moving the footer or discarding rows mid-motion",
+  () =>
+    runUiFixture(
+      "usage-collapse-motion",
+      `
+      const {render}=await import("@solidjs/web");
+      const {flush}=await import("solid-js");
+      const {ProviderUsageView}=await import(${fixtureImport(new URL("./ProviderUsageView.tsx", import.meta.url))});
+      const {usageFixtures,usageFixtureTime}=await import(${fixtureImport(new URL("../stories/providers/usage-fixtures.ts", import.meta.url))});
+      await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
+      ${fixtureHelpers}
+      const dispose=render(()=><aside class="sidebar" style={{height:'520px'}}>
+        <div style={{flex:1}}/>
+        <ProviderUsageView entries={usageFixtures} now={usageFixtureTime}/>
+        <footer style={{height:'32px','flex-shrink':0}}>Footer</footer>
+      </aside>,document.getElementById('root'));flush();
+      const toggle=document.querySelector('.provider-usage-toggle');
+      const collapse=document.getElementById(toggle.getAttribute('aria-controls'));
+      const list=()=>collapse.querySelector('.provider-usage-list');
+      const height=()=>collapse.getBoundingClientRect().height;
+      const animation=()=>collapse.getAnimations().find(a=>a.transitionProperty==='grid-template-rows');
+      const footer=document.querySelector('footer'),footerBox=JSON.stringify(footer.getBoundingClientRect());
+      const full=height(),rows=list().children.length;
+      for(const phase of ['closed','open']){
+        toggle.click();flush();
+        await until(()=>animation(),'usage starts '+phase+' motion');
+        const motion=animation();
+        check(motion.effect.getTiming().duration===120,'usage shares the 120ms collapse token');
+        motion.pause();motion.currentTime=60;await wait();
+        check(height()>0&&height()<full,'usage height is between its open and closed sizes');
+        check(list().children.length===rows,'rows stay mounted during the motion');
+        check(collapse.inert===(phase==='closed'),'closing rows cannot receive input');
+        check(JSON.stringify(footer.getBoundingClientRect())===footerBox,'usage does not move the footer');
+        motion.finish();
+        await until(()=>collapse.dataset.motion===phase,'usage settles '+phase);
+        check(phase==='closed'?!list()&&height()===0:list()&&height()===full,'rows release only after closing and restore on opening');
+      }
+      const retained=list();
+      toggle.click();flush();await until(()=>animation(),'start interruptible close');
+      animation().pause();animation().currentTime=20;await wait();
+      toggle.click();flush();
+      await until(()=>collapse.dataset.motion==='open','reopen completes');
+      check(list()===retained&&!collapse.inert,'reopening keeps the same list and restores input');
+      toggle.click();flush();await until(()=>collapse.dataset.motion==='closed','close before reducing motion');
+      window.__fixtureInput={method:'Emulation.setEmulatedMedia',params:{features:[{name:'prefers-reduced-motion',value:'reduce'}]}};
+      await until(()=>!window.__fixtureInput,'enable reduced motion');
+      toggle.click();flush();
+      check(collapse.dataset.motion==='open'&&list()&&!animation(),'reduced-motion opening is immediate');
+      check(!toggle.querySelector('svg').getAnimations().length,'reduced motion stops the disclosure arrow');
+      toggle.click();flush();
+      check(collapse.dataset.motion==='closed'&&!list()&&!animation(),'reduced-motion closing releases rows immediately');
+      dispose();
+      `,
+    ),
+  120_000,
+);
+
+test(
   "chat disclosures grow and shrink, keeping the body until the motion ends",
   () =>
     runUiFixture(

@@ -20,7 +20,7 @@
   backdrop-filter: blur(4px) saturate(140%);
   box-shadow: var(--ds-shadow-dialog);
   color: var(--ds-text-primary);
-  animation: tooltip-in 120ms ease-out;
+  animation: tooltip-in var(--motion-duration-collapse) ease-out;
 }
 /* Switching between gapless neighbours keeps the surface open: it glides to
    the new anchor (a fresh open sets its position from `auto`, which does not

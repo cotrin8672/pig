@@ -156,7 +156,7 @@
 .agent-chevron {
   flex: none;
   color: var(--ds-text-faint);
-  transition: transform var(--motion-duration-fast);
+  transition: transform var(--motion-duration-collapse);
 }
 .agent-lanes button[aria-expanded="true"] .agent-chevron {
   transform: rotate(90deg);

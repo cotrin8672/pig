@@ -40,9 +40,6 @@ export function ComposerTraySlot() {
   return <div class="composer-tray-slot" ref={(el) => tray?.setSlot(el)} />;
 }
 
-const reducedMotion = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
  * Counter buttons that open one section in the composer tray. Without a
  * surrounding scope (previews, SSR) the section renders in place.
@@ -72,21 +69,20 @@ export function useComposerTray<T extends string>(
   const [shown, setShown] = createSignal<T | null>(() => first);
   createEffect(selected, (next) => {
     if (next !== null) return void setShown(() => next);
-    const leaving = element;
-    if (!leaving || untrack(shown) === null || reducedMotion())
-      return void setShown(null);
-    const animation = leaving.animate(
-      [
-        { height: `${leaving.offsetHeight}px`, opacity: 1 },
-        { height: "0px", opacity: 0 },
-      ],
-      { duration: 160, easing: "ease-in" },
-    );
-    void animation.finished.then(
-      () => selected() === null && setShown(null),
-      () => {},
-    );
-    return () => animation.cancel();
+    const animation = element
+      ?.getAnimations()
+      .find(
+        (animation) =>
+          animation instanceof CSSTransition &&
+          animation.transitionProperty === "height",
+      );
+    if (!animation) return void setShown(null);
+    let cancelled = false;
+    const finish = () => !cancelled && selected() === null && setShown(null);
+    void animation.finished.then(finish, finish);
+    return () => {
+      cancelled = true;
+    };
   });
   const close = () => {
     const section = selected();
@@ -104,6 +100,8 @@ export function useComposerTray<T extends string>(
           ref={(el) => (element = el)}
           id={id}
           class="composer-tray-panel"
+          data-closing={selected() === null ? "" : undefined}
+          inert={selected() === null}
           aria-label={props["aria-label"]}
           tabindex={-1}
           onKeyDown={(event) => {
