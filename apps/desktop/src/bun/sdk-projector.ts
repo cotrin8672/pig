@@ -515,9 +515,14 @@ export class SDKProjector {
     if (before === undefined && !start) this.turnPrefix = undefined;
     if (before === undefined && start > 0) {
       const previous = this.turnPrefix;
-      const reusable = previous && previous.end <= start &&
-        previous.last === branch[previous.end - 1] ? previous : undefined;
-      const turns = reusable?.end === start ? reusable.turns : [...(reusable?.turns ?? [])];
+      const reusable =
+        previous &&
+        previous.end <= start &&
+        previous.last === branch[previous.end - 1]
+          ? previous
+          : undefined;
+      const turns =
+        reusable?.end === start ? reusable.turns : [...(reusable?.turns ?? [])];
       // A byte-limited boundary can advance inside a turn. Keep published previews immutable.
       if (reusable && reusable.end !== start && turns.length)
         turns[turns.length - 1] = { ...turns[turns.length - 1] };

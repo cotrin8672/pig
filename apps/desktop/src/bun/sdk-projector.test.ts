@@ -448,6 +448,7 @@ test("live updates reuse a saved page without scanning or projecting the branch 
         },
       });
       const state = projector.snapshot();
+      expect(state.earlierTurns).toBe(saved.earlierTurns);
       expect(state.records[0]).toBe(first);
       expect(state.records).toHaveLength(51);
     }
@@ -457,6 +458,9 @@ test("live updates reuse a saved page without scanning or projecting the branch 
     expect(projector.snapshot().current).toBe("live:1:1");
     const id = manager.appendMessage(message);
     const committed = projector.snapshot();
+    expect(committed.earlierTurns?.length).toBe(951);
+    expect(committed.earlierTurns?.[0]).toBe(saved.earlierTurns?.[0]);
+    expect(saved.earlierTurns?.length).toBe(950);
     expect(committed.current).toBeNull();
     expect(committed.liveToEntry["live:1:1"]).toBe(id);
     expect(committed.records).toEqual(
