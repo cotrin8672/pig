@@ -235,7 +235,7 @@ export interface MarketPackage {
   description: string;
   publisher?: string;
   date: string;
-  monthlyDownloads: number;
+  monthlyDownloads: number | null;
   types: PackageType[];
   npmUrl?: string;
   repoUrl?: string;

@@ -2,7 +2,7 @@
 
 ## 実装状況
 
-- Marketplace: 初期表示「pig対応」（`shared/supported-extensions.ts` の静的リスト＋npm情報、取得失敗時は静的項目）、「すべてのパッケージ」で従来検索。対応パッケージに確認版バッジ。インストールは従来どおりlatest。
+- Marketplace: 初期表示「pig対応」（`shared/supported-extensions.ts` の静的リスト＋説明、npm情報は検索順位に依存せずパッケージ名で直接取得）、「すべてのパッケージ」で従来検索。取得失敗時も静的説明を表示し、月間DL数は別途取得して失敗時は0件ではなく不明とする。対応パッケージに確認版バッジ。インストールは従来どおりlatest。
 - 表示: 新しいUI APIは不要だった。既存のSession dock/Panelが `agents` / `schedule` ビューを描画するため、`bun/supported-adapters.ts` の組込みAdapterがユーザーAdapterより前に接続される。提供元はコマンドの `sourceInfo.path` 内の `node_modules/<pkg>/` で確認。
   - Subagent: nicobailon版のセッション単位の公開EventBus RPCでバックグラウンド実行を取得し、フォアグラウンド実行は `subagent` ツールの構造化された進捗・結果を表示する。接続前のフォアグラウンド結果はツール履歴に残る。
   - Schedule: `cron:change` ごとに当該Extensionの保存ファイルを読み取り専用で読み、このセッション＋共有ジョブを表示。「Manage」は `/schedule-prompt` を起動。

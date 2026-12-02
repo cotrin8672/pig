@@ -24,6 +24,10 @@ const keywords = (value: unknown) =>
   Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string")
     : [];
+const downloadCount = (value: unknown): number | null =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
 export function repoUrl(
   repository: unknown,
   homepage?: unknown,
@@ -58,10 +62,7 @@ export function mapSearchItem(value: unknown): MarketPackage {
     description: text(pkg.description),
     publisher: text(object(pkg.publisher).username) || undefined,
     date: text(pkg.date),
-    monthlyDownloads:
-      typeof downloads === "number" && Number.isFinite(downloads)
-        ? downloads
-        : 0,
+    monthlyDownloads: downloadCount(downloads),
     types: classify(keywords(pkg.keywords)),
     npmUrl: text(links.npm) || undefined,
     repoUrl: repoUrl(links.repository, links.homepage),
@@ -132,28 +133,48 @@ async function search(query: string, size: number, from: number) {
 }
 let catalog: { expires: number; items: MarketPackage[] } | undefined;
 let catalogPending: Promise<MarketPackage[]> | undefined;
-/** npm data for each supported package; an unreachable one still lists from the static entry. */
+/** Exact npm metadata, with static descriptions even when the registry is unavailable. */
 async function supportedPackages(query: string) {
   const q = query.toLowerCase();
   const items = await Promise.all(
     SUPPORTED_EXTENSIONS.filter((pkg) => pkg.name.includes(q)).map(
       async (pkg): Promise<MarketPackage> => {
-        try {
-          const found = (await search(pkg.name, 20, 0)).items.find(
-            (item) => item.name === pkg.name,
-          );
-          if (found) return found;
-        } catch {
-          /* Fall through to the static entry. */
-        }
+        const name = encodeURIComponent(pkg.name);
+        const [metadata, stats] = await Promise.all([
+          getJson(new URL(`https://registry.npmjs.org/${name}`)).catch(
+            () => undefined,
+          ),
+          getJson(
+            new URL(`https://api.npmjs.org/downloads/point/last-month/${name}`),
+          ).catch(() => undefined),
+        ]);
+        const data = object(metadata);
+        const version = text(object(data["dist-tags"]).latest);
+        const manifest = object(object(data.versions)[version]);
+        const valid = data.name === pkg.name && manifest.name === pkg.name;
+        const downloads = object(stats);
         return {
           name: pkg.name,
-          version: pkg.verified,
-          description: "",
-          date: "",
-          monthlyDownloads: 0,
-          types: ["extension"],
+          version: valid ? version : pkg.verified,
+          description: (valid && text(manifest.description)) || pkg.description,
+          publisher: valid
+            ? text(object(manifest._npmUser).name) || undefined
+            : undefined,
+          date: valid ? text(object(data.time)[version]) : "",
+          monthlyDownloads:
+            downloads.package === pkg.name
+              ? downloadCount(downloads.downloads)
+              : null,
+          types: valid ? classify(keywords(manifest.keywords)) : ["extension"],
           npmUrl: `https://www.npmjs.com/package/${pkg.name}`,
+          repoUrl: valid
+            ? repoUrl(
+                typeof manifest.repository === "string"
+                  ? manifest.repository
+                  : object(manifest.repository).url,
+                manifest.homepage,
+              )
+            : undefined,
         };
       },
     ),
@@ -190,7 +211,9 @@ export async function searchPackages(input: unknown) {
           ...new Map(
             pages.flatMap((p) => p.items).map((p) => [p.name, p]),
           ).values(),
-        ].sort((a, b) => b.monthlyDownloads - a.monthlyDownloads);
+        ].sort(
+          (a, b) => (b.monthlyDownloads ?? -1) - (a.monthlyDownloads ?? -1),
+        );
         catalog = { expires: Date.now() + 600_000, items };
         return items;
       })

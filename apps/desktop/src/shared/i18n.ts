@@ -571,6 +571,7 @@ export const en = {
   "Finding packages…": "Finding packages…",
   "Marketplace unavailable": "Marketplace unavailable",
   "Unknown publisher": "Unknown publisher",
+  "Downloads unavailable": "Downloads unavailable",
   "No description provided.": "No description provided.",
   "Installed packages could not be checked":
     "Installed packages could not be checked",
@@ -1573,6 +1574,7 @@ export const ja: Dictionary = {
   "Finding packages…": "パッケージを検索中…",
   "Marketplace unavailable": "マーケットプレイスを利用できません",
   "Unknown publisher": "公開者不明",
+  "Downloads unavailable": "DL数不明",
   "No description provided.": "説明はありません。",
   "Installed packages could not be checked":
     "インストール済みパッケージを確認できませんでした",

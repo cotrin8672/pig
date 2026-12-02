@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SUPPORTED_EXTENSIONS } from "../shared/supported-extensions";
 import {
   coalescePackageReload,
   PromptQueue,
@@ -44,7 +45,12 @@ test("search cards map keywords, publisher and optional download counts", () => 
     publisher: "author",
     monthlyDownloads: 42,
   });
-  expect(mapSearchItem({ package: {} }).monthlyDownloads).toBe(0);
+  expect(mapSearchItem({ package: {} }).monthlyDownloads).toBeNull();
+  for (const monthly of [null, -1, 1.5, "42", NaN, Infinity])
+    expect(
+      mapSearchItem({ downloads: { monthly } }).monthlyDownloads,
+    ).toBeNull();
+  expect(mapSearchItem({ downloads: { monthly: 0 } }).monthlyDownloads).toBe(0);
 });
 test("previews accept only requested HTTPS images and fill missing names with null", () => {
   expect(
@@ -620,6 +626,140 @@ test("verified title and web-search extensions are listed even if npm is unavail
       });
       expect(items).toMatchObject([{ name, version }]);
     }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("supported packages fetch exact scoped npm metadata rather than search rankings", async () => {
+  const original = globalThis.fetch;
+  const name = "@pi-archimedes/session-name";
+  const urls: string[] = [];
+  globalThis.fetch = (async (input) => {
+    const url = String(input);
+    urls.push(url);
+    if (url === `https://registry.npmjs.org/${encodeURIComponent(name)}`)
+      return Response.json({
+        name,
+        "dist-tags": { latest: "3.0.0" },
+        time: { "3.0.0": "2026-11-01T00:00:00.000Z" },
+        versions: {
+          "3.0.0": {
+            name,
+            description: "Automatic session titles",
+            keywords: ["pi-extension"],
+            _npmUser: { name: "publisher" },
+            repository: { url: "git+https://github.com/example/titles.git" },
+          },
+        },
+      });
+    if (
+      url ===
+      `https://api.npmjs.org/downloads/point/last-month/${encodeURIComponent(name)}`
+    )
+      return Response.json({ package: name, downloads: 123 });
+    throw new Error(`Unexpected URL: ${url}`);
+  }) as typeof fetch;
+  try {
+    const result = await searchPackages({
+      query: name,
+      supported: true,
+      page: 0,
+    });
+    expect(urls).toHaveLength(2);
+    expect(result).toMatchObject({
+      total: 1,
+      items: [
+        {
+          name,
+          version: "3.0.0",
+          description: "Automatic session titles",
+          publisher: "publisher",
+          date: "2026-11-01T00:00:00.000Z",
+          monthlyDownloads: 123,
+          types: ["extension"],
+          repoUrl: "https://github.com/example/titles",
+        },
+      ],
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("all supported packages retain descriptions and unknown counts offline", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new Error("offline");
+  }) as unknown as typeof fetch;
+  try {
+    const { items } = await searchPackages({
+      query: "",
+      supported: true,
+      page: 0,
+    });
+    expect(items).toHaveLength(SUPPORTED_EXTENSIONS.length);
+    for (const pkg of SUPPORTED_EXTENSIONS)
+      expect(items.find((item) => item.name === pkg.name)).toMatchObject({
+        version: pkg.verified,
+        description: pkg.description,
+        monthlyDownloads: null,
+      });
+    expect(items.every((item) => item.description.trim().length > 0)).toBe(
+      true,
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("registry and download failures preserve independently available supported package data", async () => {
+  const original = globalThis.fetch;
+  const pkg = SUPPORTED_EXTENSIONS[0];
+  let registry: unknown;
+  let downloads: unknown;
+  globalThis.fetch = (async (input) =>
+    String(input).startsWith("https://registry.npmjs.org/")
+      ? registry === undefined
+        ? new Response(null, { status: 503 })
+        : Response.json(registry)
+      : downloads === undefined
+        ? new Response(null, { status: 503 })
+        : Response.json(downloads)) as typeof fetch;
+  try {
+    const load = async () =>
+      (await searchPackages({ query: pkg.name, supported: true, page: 0 }))
+        .items[0];
+    downloads = { package: pkg.name, downloads: 0 };
+    expect(await load()).toMatchObject({
+      description: pkg.description,
+      version: pkg.verified,
+      monthlyDownloads: 0,
+    });
+    registry = {
+      name: pkg.name,
+      "dist-tags": { latest: "9.0.0" },
+      versions: { "9.0.0": { name: pkg.name, _npmUser: { name: "author" } } },
+    };
+    downloads = undefined;
+    expect(await load()).toMatchObject({
+      description: pkg.description,
+      version: "9.0.0",
+      publisher: "author",
+      monthlyDownloads: null,
+    });
+    registry = { name: "unrelated-package" };
+    downloads = { package: "unrelated-package", downloads: 100 };
+    expect(await load()).toMatchObject({
+      version: pkg.verified,
+      description: pkg.description,
+      monthlyDownloads: null,
+    });
+    expect(
+      await searchPackages({ query: "", supported: true, page: 1 }),
+    ).toEqual({
+      items: [],
+      total: 0,
+      pageSize: 50,
+    });
   } finally {
     globalThis.fetch = original;
   }

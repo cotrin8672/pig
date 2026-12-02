@@ -7,17 +7,17 @@ import "../../mainview/settings.css";
 interface Args {
   language: "ja" | "en";
 }
-function MarketplaceStory(_props: Args) {
+function MarketplaceStory(props: Args) {
   createEffect(
-    createMemo(() => _props.language),
+    createMemo(() => props.language),
     () => {
-      const _current = _props.language;
+      const language = props.language;
       useStore.setState((state) => ({
         installed: [],
         installedLoaded: true,
         settings: {
           ...state.settings,
-          language: _current,
+          language: language,
         },
       }));
     },

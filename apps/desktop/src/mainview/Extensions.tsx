@@ -109,9 +109,10 @@ function request<T>(promise: Promise<T>): Promise<T> {
   });
 }
 function downloads(
-  count: number,
+  count: number | null,
   translationDictionary: ReturnType<typeof getTranslationDictionary>,
 ) {
+  if (count === null) return translationDictionary["Downloads unavailable"];
   return translationDictionary.downloads(
     String(
       count >= 1e6
