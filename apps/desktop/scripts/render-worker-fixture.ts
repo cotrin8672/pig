@@ -6,7 +6,7 @@ import { workerModuleAliases } from "./worker-build";
  * ?worker&inline production build, rather than silently testing a UI fallback. */
 export async function renderWorkerFixturePlugin(): Promise<BunPlugin> {
   const sources = new Map<string, string>();
-  for (const name of ["syntax", "markdown", "mermaid"]) {
+  for (const name of ["syntax", "markdown", "mermaid", "packet"]) {
     const built = await Bun.build({
       entrypoints: [
         fileURLToPath(
@@ -42,7 +42,9 @@ export async function renderWorkerFixturePlugin(): Promise<BunPlugin> {
     name: "inline-render-workers",
     setup(build) {
       build.onResolve(
-        { filter: /\/(syntax|markdown|mermaid)\.worker\?worker&inline$/ },
+        {
+          filter: /\/(syntax|markdown|mermaid|packet)\.worker\?worker&inline$/,
+        },
         (args) => ({
           path: /(\w+)\.worker\?/.exec(args.path)?.[1] ?? "markdown",
           namespace: "inline-render-worker",

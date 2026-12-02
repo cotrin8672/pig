@@ -1,6 +1,7 @@
 import type { Message as ModelMessage } from "@earendil-works/pi-ai";
 import { IMPORTED_HISTORY_PROVIDER } from "./chat-history-import";
 import type { WireEvent } from "./rpc-schema";
+import type { Turn } from "./turn-rail-model";
 export type Message =
   | ModelMessage
   | {
@@ -52,6 +53,7 @@ export function recordPayload(record: TranscriptRecord) {
 }
 
 export interface Transcript {
+  earlierTurns?: Turn[];
   /** Cursor is bound to the selected branch, not to a changing live leaf. */
   history?: { revision: string; before?: string };
   records: TranscriptRecord[];

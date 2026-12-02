@@ -3,6 +3,7 @@ import Puzzle from "@lucide/solid/icons/puzzle";
 import Settings from "@lucide/solid/icons/settings";
 import Settings2 from "@lucide/solid/icons/settings-2";
 import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 import appIcon from "../../../assets/icon.svg";
 import { useTranslationDictionary } from "../../mainview/i18n";
 import { MainViewport } from "../../mainview/MainViewport";
@@ -91,7 +92,9 @@ export default function SidebarPreview(
           <NotificationCenter />
         </div>
       </aside>
-      {props.main && <MainViewport>{props.main}</MainViewport>}
+      <Show when={props.main}>
+        {(main) => <MainViewport>{main()}</MainViewport>}
+      </Show>
       <Notifications />
     </div>
   );

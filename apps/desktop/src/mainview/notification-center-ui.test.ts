@@ -210,6 +210,8 @@ test
       };
       const frame=async name=>{
         seenFrames.add(name);
+        await until(()=>details.open||(!details.hasAttribute('data-closing')&&
+          getComputedStyle(details,'::details-content').contentVisibility==='hidden'),name+': native picker exit finishes');
         await wait();
         await until(()=>document.getAnimations().every(animation=>
           animation.playState!=='running'||!Number.isFinite(animation.effect.getComputedTiming().endTime)),
@@ -233,7 +235,9 @@ test
         });
         const state=readState();
         const image=await stableImage();
-        check(JSON.stringify(state)===JSON.stringify(readState()),name+': state changed while capturing');
+        const before=JSON.stringify(state),after=JSON.stringify(readState());
+        if(before!==after){let i=0;while(before[i]===after[i])i++;
+          throw Error(name+': state changed while capturing: '+before.slice(i-55,i+130)+' -> '+after.slice(i-55,i+130));}
         {
           const golden=frames.get(name);
           const goldenState=comparable(golden.state);
@@ -255,7 +259,12 @@ test
           // The shared controls vary by a few edge pixels even in React vs. React.
           const heading=panel.querySelector('.notification-heading strong').getBoundingClientRect();
           const headingRasterOnly=!historyPixels&&bounds[0]>=heading.left&&bounds[2]<heading.right&&bounds[1]>=heading.top&&bounds[3]<heading.bottom;
-          check(samePixels(difference)||headingRasterOnly,name+': '+count+' pixels differ ('+historyPixels+' in history), max channel delta '+maxDelta+' in '+bounds.join(','));
+          // Composited keyboard outlines can round a channel by 1; keep the bell itself strict.
+          const b=bell.getBoundingClientRect();
+          const focusOutlineOnly=bell.matches(':focus-visible')&&maxDelta===1&&count<=64&&!historyPixels&&
+            bounds[0]>=b.left-4&&bounds[1]>=b.top-4&&bounds[2]<b.right+4&&bounds[3]<b.bottom+4&&
+            !comparePixels(golden.image,image,b,[...details.querySelectorAll('svg')].map(svg=>svg.getBoundingClientRect())).historyPixels;
+          check(samePixels(difference)||headingRasterOnly||focusOutlineOnly,name+': '+count+' pixels differ ('+historyPixels+' in history), max channel delta '+maxDelta+' in '+bounds.join(','));
           if(!count)exactFrames++;
         }
       };

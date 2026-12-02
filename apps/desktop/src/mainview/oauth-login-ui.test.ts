@@ -70,6 +70,7 @@ test(
     const {render}=await import("@solidjs/web");
     const {createSignal,flush}=await import("solid-js");
     const {Sheet}=await import(${local("./patterns/Sheet.tsx")});
+    const {MainViewport}=await import(${local("./MainViewport.tsx")});
     await import(${local("./styles.css")});
     await import(${local("./panes.css")});
     ${fixtureHelpers}
@@ -83,9 +84,9 @@ test(
           <input aria-label="Project"/>
         </Sheet>
       </aside>
-      <main class="main-clip"><div class="pane-workspace">
-        <hr class="pane-preview-divider" data-axis="columns" style={{left:'50%',top:0,bottom:0}}/>
-      </div></main>
+      <MainViewport><div class="pane-workspace">
+        <hr class="pane-preview-divider" data-axis="columns" style={{left:'50%',top:'0%',height:'100%'}}/>
+      </div></MainViewport>
       <hr class="sidebar-resizer"/>
     </div>,root);flush();
     const opener=document.getElementById('opener');
@@ -98,7 +99,7 @@ test(
     check(Math.abs((rect.left+rect.right)/2-innerWidth/2)<1&&Math.abs((rect.top+rect.bottom)/2-innerHeight/2)<1,'sheet is centered in the viewport, not the sidebar');
     for(const divider of document.querySelectorAll('.sidebar-resizer,.pane-preview-divider')){
       const r=divider.getBoundingClientRect(),x=(r.left+r.right)/2,y=(rect.top+rect.bottom)/2;
-      check(x>rect.left&&x<rect.right&&y>r.top&&y<r.bottom,'divider overlaps the sheet in the fixture');
+      check(x>rect.left&&x<rect.right&&y>r.top&&y<r.bottom,'divider overlaps the sheet in the fixture: '+JSON.stringify({divider:divider.className,r,rect}));
       check(dialog.contains(document.elementFromPoint(x,y)),'sheet paints and receives input above '+divider.className);
     }
     dialog.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));flush();

@@ -1291,6 +1291,7 @@ export const Chat = function Chat(chatProps: { snapshot: ChatSnapshot }) {
                   <TurnRail
                     sessionId={chatSnapshot().info.id}
                     records={chatSnapshot().transcript.records}
+                    earlierTurns={chatSnapshot().transcript.earlierTurns}
                     thread={thread}
                   />
                 )

@@ -48,8 +48,9 @@ test(
   };
   open('old');const area=()=>document.querySelector('textarea');
   const button=text=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent===text);
-  await until(()=>document.querySelector('.message.user > .user-bubble'),'shared bubble');
-  check(document.querySelector('.message.user > .user-bubble').textContent===text,'remote text keeps its line breaks');
+  await until(()=>document.querySelector('.message.user .user-bubble'),'shared bubble');
+  check(document.querySelector('.message.user .user-bubble').textContent===text,'remote text keeps its line breaks');
+  document.querySelector('.work-toggle[aria-expanded="false"]')?.click();flush();
   await until(()=>document.querySelector('.message.assistant [data-tool-call-id="call"]'),'remote tool calls use the shared chat renderers');
   check(!!area()?.closest('.composer-dock > form.composer') && area().matches('.chat-text-area'),'remote uses the common dock, form and input');
   document.querySelector('.project-toggle').click();flush();

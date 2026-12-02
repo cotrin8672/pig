@@ -143,10 +143,21 @@ export function solidBunPlugin(
         path: Bun.resolveSync(path.slice(0, -4), dirname(importer)),
         namespace: "svg-raw",
       }));
-      build.onLoad({ filter: /\.svg$/, namespace: "svg-raw" }, ({ path }) => ({
-        loader: "js",
-        contents: `export default ${JSON.stringify(readFileSync(path, "utf8"))};`,
-      }));
+      const rawSvg = ({ path }: { path: string }) => ({
+        loader: "js" as const,
+        contents: `export default ${JSON.stringify(readFileSync(path.replace(/\?raw$/, ""), "utf8"))};`,
+      });
+      build.onLoad({ filter: /\.svg$/, namespace: "svg-raw" }, rawSvg);
+      if (generate === "ssr") {
+        // Bun's runtime can resolve ?raw to the installed file before onResolve.
+        build.onLoad(
+          {
+            filter:
+              /[/\\]@lobehub[/\\]icons-static-svg[/\\]icons[/\\][^/\\]+\.svg(?:\?raw)?$/,
+          },
+          rawSvg,
+        );
+      }
       if (generate === "dom") {
         build.onResolve(
           { filter: /^(?:solid-js(?:\/internal)?|@solidjs\/web)$/ },

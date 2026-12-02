@@ -125,7 +125,7 @@ for (const viewport of [
               for(const cell of variants.querySelectorAll('figure'))check(cell.querySelector('figcaption')?.textContent&&cell.getBoundingClientRect().height>=80,'each variant has space and a caption');
             }else if(story===motion){
               const motionLinks=[...page.querySelectorAll('.ds-review-table a')];
-              check(motionLinks.length===9&&new Set(motionLinks.map(link=>link.href)).size===9&&!page.querySelector('button,select'),'motion links to all nine live components without duplicating them');
+              check(motionLinks.length===10&&new Set(motionLinks.map(link=>link.href)).size===10&&!page.querySelector('button,select'),'motion links to all ten live components without duplicating them');
             }else check(page.textContent.includes('Storybookで方針を確認する段階'),'review-only notice');
             check(page.scrollWidth<=page.clientWidth+1,story.name+': catalogue horizontal overflow');
             check(scroll.scrollWidth<=scroll.clientWidth+1,story.name+': stage horizontal overflow');
@@ -171,12 +171,12 @@ for (const viewport of [
         await dispatch('Input.dispatchMouseEvent',{...center,type:'mousePressed'});
         await dispatch('Input.dispatchMouseEvent',{...center,type:'mouseReleased'});
         await until(()=>selectField.matches(':open'),'native select opens');
-        check(durations(selectField,'::picker(select)')==='0.14s 0.14s','select opens with opacity and scale');
+        check(durations(selectField,'::picker(select)')==='0.12s 0.12s','select opens with opacity and scale');
         const escapeKey={key:'Escape',code:'Escape',windowsVirtualKeyCode:27};
         await dispatch('Input.dispatchKeyEvent',{...escapeKey,type:'keyDown'});
         await dispatch('Input.dispatchKeyEvent',{...escapeKey,type:'keyUp'});
         await until(()=>!selectField.matches(':open'),'Escape closes the native select');
-        check(durations(selectField,'::picker(select)')==='0.08s 0s','select closes with the shorter fade only');
+        check(durations(selectField,'::picker(select)')==='0.12s 0s','select closes with a fade only');
         await showStory(patterns.Interactions);
         const confirm=document.querySelector('.confirm-button'),width=confirm.getBoundingClientRect().width;
         confirm.click();await wait();
@@ -191,10 +191,10 @@ for (const viewport of [
         trigger.click();await wait();
         const menu=document.querySelector('[role="menu"]');
         check(menu.matches(':popover-open'),'production actions menu opens');
-        check(durations(menu)==='0.14s 0.14s','actions menu opens with the same opacity and scale timings');
+        check(durations(menu)==='0.12s 0.12s','actions menu opens with the same opacity and scale timings');
         menu.querySelector('button').click();await wait();
         check(!menu.matches(':popover-open'),'menu selection closes popover');
-        check(durations(menu)==='0.08s 0s'&&getComputedStyle(menu).pointerEvents==='none','actions menu fades out without taking input');
+        check(durations(menu)==='0.12s 0s'&&getComputedStyle(menu).pointerEvents==='none','actions menu fades out without taking input');
         check([...document.querySelectorAll('output')].some(node=>node.textContent==='編集を選択'),'menu selection is local');
         const rename=[...document.querySelectorAll('button')].find(node=>node.textContent==='サンプルの名前を変更');
         rename.click();await wait();
@@ -285,10 +285,10 @@ for (const viewport of [
         const codeInput=openedSheet.querySelector('input');
         check(openedSheet.open&&document.activeElement===codeInput,'sheet focuses its own input on open');
         check(openedSheet.getBoundingClientRect().width===Math.min(560,innerWidth-32),'wide sheet keeps its own width over frame defaults');
-        check(getComputedStyle(openedSheet).transitionDuration.split(',')[0]==='0.16s','sheet retains its opening motion without pairing-page CSS');
+        check(getComputedStyle(openedSheet).transitionDuration.split(',')[0]==='0.12s','sheet retains its opening motion without pairing-page CSS');
         escape(codeInput);await wait();
         check(!openedSheet.open&&openedSheet.isConnected&&document.activeElement===opener,'sheet stays mounted and restores opener focus on close');
-        check(getComputedStyle(openedSheet).transitionDuration.split(',')[0]==='0.09s','sheet retains its closing motion');
+        check(getComputedStyle(openedSheet).transitionDuration.split(',')[0]==='0.12s','sheet retains its closing motion');
         await showStory(ComposerActions);
         const buttons=[...document.querySelectorAll('.send-button')];
         check(buttons.length===7,'all submit states are represented');

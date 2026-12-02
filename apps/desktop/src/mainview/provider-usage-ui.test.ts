@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
+import { renderWorkerFixturePlugin } from "../../scripts/render-worker-fixture";
 import { solidBunPlugin } from "../../scripts/solid-jsx";
 import { fixtureBrowser } from "../../scripts/ui-browser";
 import { codexUsage } from "../bun/usage/adapters/subscriptions";
@@ -189,6 +190,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         define: { "process.env.NODE_ENV": '"production"' },
         plugins: [
           solidBunPlugin(),
+          await renderWorkerFixturePlugin(),
           {
             name: "styles",
             setup(b) {

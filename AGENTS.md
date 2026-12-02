@@ -31,6 +31,7 @@ UIを追加・変更する前に [docs/ui-guidelines.md](docs/ui-guidelines.md) 
 
 `pnpm lint` はCSS/JSXのUI専用Lintも実行する。ローカルのUIテスト（`mise exec -- pnpm test:ui`）は
 プッシュ直前の最終確認でのみ実行し、作業途中や個々のUI変更後には実行しない。
+最終確認で1件でも失敗したら、プッシュとnightlyの起動は止める。原因を修正し、全件成功を確認してから再開する。
 新しい通常Cardは `*-card` / `ui-card` クラス、
 または `data-ui-surface="card"` で検査対象を明示する。
 新しい共通の指摘は、文書だけでなく可能な限りLintか描画テストに追加する。

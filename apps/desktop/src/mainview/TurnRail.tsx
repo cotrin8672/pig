@@ -13,7 +13,7 @@ import { attributeValue } from "./element-attributes";
 import { useTranslationDictionary } from "./i18n";
 import { forkChat } from "./rpc";
 import { showError, useStore } from "./store";
-import { collectTurns, type Turn } from "./turn-rail-model";
+import { collectTurns, type Turn } from "../shared/turn-rail-model";
 import "./turn-rail.css";
 
 /** Marks the edges that still have ticks beyond them (fade mask). */
@@ -62,12 +62,13 @@ function swell(ticks: Element | null, y?: number) {
 export function TurnRail(props: {
   sessionId: string;
   records: readonly TranscriptRecord[];
+  earlierTurns?: readonly Turn[];
   thread: {
     current: HTMLElement | null;
   };
 }) {
   const translationDictionary = useTranslationDictionary();
-  const turns = createMemo(() => collectTurns(props.records));
+  const turns = createMemo(() => collectTurns(props.records, props.earlierTurns));
   const hasRail = createMemo(() => turns().length >= 2);
   const [branching, setBranching] = createSignal(false);
   const [active, setActive] = createSignal(0);

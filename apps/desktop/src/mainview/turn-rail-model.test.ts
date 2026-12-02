@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { TranscriptRecord } from "../shared/transcript";
-import { collectTurns } from "./turn-rail-model";
+import { collectTurns } from "../shared/turn-rail-model";
 
 const row = (order: number, message: unknown) =>
   ({
@@ -28,11 +28,12 @@ test("groups by user message and previews the last assistant text", () => {
   expect(turns).toEqual([
     {
       id: "r1",
+      order: 1,
       entryId: "e1",
       title: "First question",
       preview: "final x",
       branchEntryId: "e4",
     },
-    { id: "r5", entryId: "e5", title: "", preview: "" },
+    { id: "r5", order: 5, entryId: "e5", title: "", preview: "" },
   ]);
 });
