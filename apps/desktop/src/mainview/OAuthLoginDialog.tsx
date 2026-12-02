@@ -1,3 +1,7 @@
+import Check from "@lucide/solid/icons/check";
+import Copy from "@lucide/solid/icons/copy";
+import ExternalLink from "@lucide/solid/icons/external-link";
+import X from "@lucide/solid/icons/x";
 import {
   createEffect,
   createMemo,
@@ -7,10 +11,6 @@ import {
   Show,
 } from "solid-js";
 import { getTranslationDictionary, useTranslationDictionary } from "./i18n";
-import Check from "@lucide/solid/icons/check";
-import Copy from "@lucide/solid/icons/copy";
-import ExternalLink from "@lucide/solid/icons/external-link";
-import X from "@lucide/solid/icons/x";
 import { ProviderIcon } from "./ProviderIcon";
 import { DialogFrame } from "./patterns/DialogFrame";
 import { ErrorAlert } from "./patterns/ErrorAlert";
@@ -19,24 +19,23 @@ import { Spinner } from "./primitives/Spinner";
 import { TextField } from "./primitives/TextField";
 import { rpc } from "./rpc";
 import { type LoginState, useStore } from "./store";
-export function OAuthLoginDialog(_props: { login: LoginState }) {
+export function OAuthLoginDialog(props: { login: LoginState }) {
+  const login = createMemo(() => props.login);
   const translationDictionary = useTranslationDictionary();
   let dialog: HTMLDialogElement | null = null;
   let input: HTMLInputElement | null = null;
   const [value, setValue] = createSignal("");
   const [copied, setCopied] = createSignal<string>();
   const [copyError, setCopyError] = createSignal<string>();
-  const _value = createMemo(() => _props.login);
   const name = useStore((state) => {
     const provider = state.bootstrap.providers.find(
-      (p) => p.id === _props.login.provider,
+      (p) => p.id === login().provider,
     );
-    if (!provider) return _props.login.provider;
-    if (_props.login.addAccount) return provider.name;
-    return _props.login.accountId
-      ? (provider.accounts?.find(
-          (account) => account.id === _props.login.accountId,
-        )?.label ?? provider.name)
+    if (!provider) return login().provider;
+    if (login().addAccount) return provider.name;
+    return login().accountId
+      ? (provider.accounts?.find((account) => account.id === login().accountId)
+          ?.label ?? provider.name)
       : (provider.accountLabel ?? provider.name);
   });
   let live = true;
@@ -44,7 +43,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
     live = false;
   });
   createEffect(
-    createMemo(() => _value().prompt),
+    createMemo(() => login().prompt),
     (prompt) => {
       dialog?.show();
       if (prompt) {
@@ -56,23 +55,23 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
     },
   );
   function cancel() {
-    rpc.send.cancelLogin({ loginId: _props.login.loginId });
+    rpc.send.cancelLogin({ loginId: login().loginId });
     useStore.setState({ login: undefined });
   }
   function answer(answer: string) {
-    rpc.send.resolveLogin({ loginId: _props.login.loginId, value: answer });
-    useStore.setState({ login: { ..._props.login, prompt: undefined } });
+    rpc.send.resolveLogin({ loginId: login().loginId, value: answer });
+    useStore.setState({ login: { ...login(), prompt: undefined } });
   }
   async function copy(text: string) {
-    const loginId = _props.login.loginId;
+    const loginId = login().loginId;
     const translationDictionary = getTranslationDictionary();
     try {
       await navigator.clipboard.writeText(text);
-      if (!live || _props.login.loginId !== loginId) return;
+      if (!live || login().loginId !== loginId) return;
       setCopied(text);
       setCopyError(undefined);
     } catch {
-      if (!live || _props.login.loginId !== loginId) return;
+      if (!live || login().loginId !== loginId) return;
       setCopyError(
         translationDictionary[
           "Could not copy. Try opening the sign-in page again."
@@ -81,21 +80,21 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
     }
   }
   const status = createMemo(() => {
-    const event = _value().event;
+    const event = login().event;
     return event && "message" in event
       ? event.message
       : translationDictionary()["Signing in…"];
   });
   const selectPrompt = createMemo(() => {
-    const prompt = _value().prompt;
+    const prompt = login().prompt;
     return prompt?.type === "select" ? prompt : undefined;
   });
   const inputPrompt = createMemo(() => {
-    const prompt = _value().prompt;
+    const prompt = login().prompt;
     return prompt && prompt.type !== "select" ? prompt : undefined;
   });
   const links = createMemo(() => {
-    const event = _value().event;
+    const event = login().event;
     return event?.type === "info" ? event.links : undefined;
   });
   return (
@@ -108,8 +107,8 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
       }}
       title={
         <>
-          <ProviderIcon provider={_props.login.provider} size={22} />
-          {_props.login.method === "oauth"
+          <ProviderIcon provider={login().provider} size={22} />
+          {login().method === "oauth"
             ? translationDictionary().signIn(name())
             : translationDictionary().setUp(name())}
         </>
@@ -125,33 +124,29 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
       }
       footer={
         <button type="button" onClick={cancel}>
-          {_props.login.error
+          {login().error
             ? translationDictionary().Close
             : translationDictionary().Cancel}
         </button>
       }
     >
-      {_props.login.error ? (
-        <ErrorAlert>{_props.login.error}</ErrorAlert>
+      {login().error ? (
+        <ErrorAlert>{login().error}</ErrorAlert>
       ) : (
         <div class="oauth-status status" role="status">
           <Spinner size={14} />
           {status()}
         </div>
       )}
-      {!_props.login.error && (
+      {!login().error && (
         <>
-          <Show when={_value().authUrl}>
+          <Show when={login().authUrl}>
             {(authUrl) => (
               <div class="oauth-block">
-                <p
-                  role={
-                    _props.login.browserOpened === false ? "alert" : undefined
-                  }
-                >
-                  {_props.login.browserOpened === undefined
+                <p role={login().browserOpened === false ? "alert" : undefined}>
+                  {login().browserOpened === undefined
                     ? translationDictionary()["Opening your browser…"]
-                    : _props.login.browserOpened
+                    : login().browserOpened
                       ? translationDictionary()[
                           "Browser opened — finish signing in there"
                         ]
@@ -190,7 +185,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
               </div>
             )}
           </Show>
-          <Show when={_value().deviceCode}>
+          <Show when={login().deviceCode}>
             {(deviceCode) => (
               <div class="oauth-block">
                 <p>
@@ -228,7 +223,7 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
               </div>
             )}
           </Show>
-          <Show when={_value().prompt}>
+          <Show when={login().prompt}>
             {(prompt) => (
               <div class="oauth-block">
                 <p>{prompt().message}</p>
@@ -239,15 +234,15 @@ export function OAuthLoginDialog(_props: { login: LoginState }) {
                         each={selection().options}
                         keyed={(option) => option.id}
                       >
-                        {(_item) => (
+                        {(item) => (
                           <button
                             type="button"
                             class="oauth-option"
-                            onClick={() => answer(_item().id)}
+                            onClick={() => answer(item().id)}
                           >
-                            <span>{_item().label}</span>
-                            {_item().description && (
-                              <small class="muted">{_item().description}</small>
+                            <span>{item().label}</span>
+                            {item().description && (
+                              <small class="muted">{item().description}</small>
                             )}
                           </button>
                         )}

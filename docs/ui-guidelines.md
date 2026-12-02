@@ -99,6 +99,9 @@ UIの追加・変更・レビュー時に適用する。スクリーンショッ
   Storybookの比較でも操作するダイアログは1つだけ表示し、候補は外側で切り替える。
   サインインとPC接続の `Sheet` は非モーダルの `DialogFrame` を使い、開閉とフォーカスの管理は各呼び出し側に残す。
   両方のダイアログで処理の失敗を表示するときは `ErrorAlert` を使う。
+- `DialogFrame` は `body` へPortalし、呼び出し元のサイドバー・Paneのstacking contextや
+  transform・overflowから切り離す。親の中で `z-index` だけを増やして分割線より前へ出そうとしない。
+  `oauth-login-ui.test.ts` で非モーダルのまま重なり順・配置・操作を検査する。
 - 部品を切り出すときは1コンポーネントを1ファイルに置く。Storybookでは状態ごとに部品を
   作り直さず、同じ本番部品に異なる値を渡して並べ、違いを比較できるようにする。
 - 接続先PCのProject選択は本番の `RemoteProjectPicker` を使い、Storybookでは一覧取得・保存だけを模擬する。
