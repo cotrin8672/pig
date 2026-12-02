@@ -4,6 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
+import {
+  FRAGMENT,
+  FRAGMENT_ACK,
+  packetFragments,
+} from "../shared/packet-fragments";
 
 test.skipIf(process.platform !== "win32")(
   "Tauri Bun host migrates legacy settings, rejects stale epochs and survives oversized replies",
@@ -75,6 +80,7 @@ test.skipIf(process.platform !== "win32")(
       const id = "pig-initial";
       let publication = false;
       const replies: unknown[][] = [];
+      const fragments = packetFragments();
       const request = (seq: number, name: string, params?: unknown) =>
         writer(["packet", id, 1, ["request", seq, name, params]]);
       writer([
@@ -109,7 +115,13 @@ test.skipIf(process.platform !== "win32")(
             writer(["nativeResult", frame[1], true, null]);
           } else if (frame[0] === "packet" && frame[1] === id) {
             expect(frame[2]).toBe(1);
-            const packet = frame[3];
+            let packet = frame[3];
+            if (packet[0] === FRAGMENT) {
+              const parts = fragments.push(packet);
+              if (!parts) continue;
+              writer(["packet", id, 1, [FRAGMENT_ACK, packet[1], true]]);
+              packet = JSON.parse(parts.join(""));
+            }
             if (packet[0] === "message" && packet[1] === "windowState")
               publication = packet[2].maximized === false;
             else if (packet[0] === "reply") {
@@ -129,12 +141,14 @@ test.skipIf(process.platform !== "win32")(
       expect(publication).toBe(true);
       expect(replies).toHaveLength(3);
       expect(replies[0].slice(0, 3)).toEqual(["reply", 21, true]);
-      expect(replies[1]).toEqual([
-        "reply",
-        22,
-        false,
-        "The desktop response exceeds the 64 MiB IPC limit.",
-      ]);
+      expect(replies[1].slice(0, 3)).toEqual(["reply", 22, true]);
+      const large = replies[1][3] as {
+        transcript: { records: { message: { content: string } }[] };
+      };
+      expect(
+        large.transcript.records[0].message.content ===
+          "あ".repeat(22 * 1024 * 1024),
+      ).toBe(true);
       expect(replies[2].slice(0, 3)).toEqual(["reply", 23, true]);
       expect(replies[2][3]).toMatchObject({ generalCwd: cwd });
       expect(await readFile(join(cwd, "..", "settings.json"), "utf8")).toBe(

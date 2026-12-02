@@ -176,6 +176,13 @@ export async function runTauriSmoke() {
       "real Solid UI bootstrap",
     );
     const cwd = useStore.getState().bootstrap.generalCwd;
+    if (
+      !(await rpc.request.actionKeymaps()).some(
+        (keymap) =>
+          keymap.keys === "Ctrl+Shift+9" && keymap.action === "search.open",
+      )
+    )
+      throw Error("Packaged config worker did not load the user keymap");
     const provider = "pig-smoke";
     const id = "pig-smoke-model";
     await rpc.request.setDefaultModel({ model: { provider, id } });
@@ -224,6 +231,76 @@ export async function runTauriSmoke() {
     await until(() => !useStore.getState().maximized, "restore event");
     await assertIframeIsolation();
     await assertWidgets();
+    await openChat(cwd, "readback-smoke");
+    const row = (i: number) =>
+      document.querySelector<HTMLElement>(`[data-record-id="r${i}"]`);
+    await until(
+      () => row(149)?.closest("[data-virtual-turns]"),
+      "virtual chat tail",
+    );
+    const thread = row(149)?.closest<HTMLElement>(".thread-scroll");
+    if (!thread) throw Error("Virtual chat has no scrollable thread");
+    const transcript = () =>
+      useStore.getState().snapshots["readback-smoke"]?.transcript;
+    for (const start of [100, 50]) {
+      if (transcript()?.history?.before !== `r${start}`)
+        throw Error(
+          `Wrong history cursor before scrolling to r${start}: ${transcript()?.history?.before}`,
+        );
+      thread.scrollTop = 0;
+      await until(
+        () =>
+          transcript()?.records[0]?.id === `r${start - 50}` &&
+          thread.querySelector(`[data-turn-key="r${start}"][data-index="50"]`),
+        `display older page before r${start}`,
+      );
+    }
+    thread.scrollTop = 0;
+    await until(() => row(0) && thread.scrollTop < 2, "real session head");
+    const bubble = row(0)?.querySelector<HTMLElement>(".user-bubble");
+    if (!bubble) throw Error("Oldest message has no visible body");
+    const visible = (y: number) => {
+      const box = bubble.getBoundingClientRect();
+      return (
+        document
+          .elementFromPoint(box.left + box.width / 2, y)
+          ?.closest(".user-bubble") === bubble
+      );
+    };
+    await until(
+      () => visible(bubble.getBoundingClientRect().top + 10),
+      "unobscured start of oldest message",
+    );
+    thread.scrollBy(
+      0,
+      bubble.getBoundingClientRect().bottom -
+        (thread.getBoundingClientRect().top + 140),
+    );
+    await until(
+      () => visible(bubble.getBoundingClientRect().bottom - 10),
+      "unobscured end of oldest message",
+    );
+    const history = await rpc.request.openSession({
+      id: "large-smoke",
+      cwd,
+      openId: crypto.randomUUID(),
+      historyOnly: true,
+    });
+    const cursor = history.transcript.history;
+    if (!cursor?.before) throw Error("Missing large history page");
+    const page = await rpc.request.getSessionHistory({
+      ...history.address,
+      revision: cursor.revision,
+      before: cursor.before,
+    });
+    const record = page.records.find((record) => record.id === "msg-1");
+    if (
+      record?.kind !== "message" ||
+      record.message.content !== "あ".repeat(22 * 1024 * 1024)
+    )
+      throw Error("Fragmented history did not survive native IPC");
+    await rpc.request.closeSession(history.address);
+    await rpc.request.bootstrap();
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   }

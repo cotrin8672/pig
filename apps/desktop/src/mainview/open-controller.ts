@@ -1,3 +1,4 @@
+import { OVERSIZE_PACKET } from "../shared/packet-fragments";
 import type { Snapshot } from "../shared/rpc-schema";
 import type { OpenSessionParams, OpenState } from "../shared/runtime-contract";
 
@@ -29,14 +30,18 @@ export class OpenController {
     try {
       const snapshot = await this.transport.openSession(params);
       return this.isCancelled(params.openId) ? undefined : snapshot;
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === OVERSIZE_PACKET)
+        throw error;
       status("Checking open state — no second open will be sent.");
     }
     while (!this.isCancelled(params.openId)) {
       let state: OpenState;
       try {
         state = await this.transport.getOpenState({ openId: params.openId });
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === OVERSIZE_PACKET)
+          throw error;
         status(
           "Connection unavailable — retaining the open ID and checking state. You may cancel.",
         );

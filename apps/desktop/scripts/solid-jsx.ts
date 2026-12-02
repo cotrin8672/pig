@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginItem } from "@babel/core";
+import { solidOptions } from "./solid-options";
 
 let resolvedRequire: ReturnType<typeof createRequire> | undefined;
 let compiler:
@@ -80,7 +81,9 @@ function compile(source: string, filename: string, generate: "dom" | "ssr") {
       plugins: ["typescript", "jsx"],
       createImportExpressions: true,
     },
-    plugins: [[plugin, { moduleName: "@solidjs/web", generate }]],
+    plugins: [
+      [plugin, { moduleName: "@solidjs/web", generate, ...solidOptions }],
+    ],
     ast: true,
     sourceMaps: true,
   });

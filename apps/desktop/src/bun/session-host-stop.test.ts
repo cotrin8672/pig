@@ -22,6 +22,7 @@ test("Stop/Close/quit bound non-cooperative hooks, isolate late events and recov
       import {join} from "node:path";
       import {fauxProvider,fauxAssistantMessage} from "@earendil-works/pi-ai";
       import {SessionHost} from ${JSON.stringify(new URL("./session-host.ts", import.meta.url).href)};
+      import {remoteChat} from ${JSON.stringify(new URL("./remote-chat.ts", import.meta.url).href)};
       import {modelInfo,disposeSessions} from ${JSON.stringify(new URL("./pi-service.ts", import.meta.url).href)};
       const cwd = ${JSON.stringify(home)};
       const recoveryFile = join(cwd,"send-recovery.sqlite");
@@ -29,9 +30,10 @@ test("Stop/Close/quit bound non-cooperative hooks, isolate late events and recov
       await writeFile(join(cwd,".pi/extensions/gates.ts"), ${JSON.stringify(extension)});
       const faux = fauxProvider({tokensPerSecond:Infinity,models:[{id:"fixture",input:["text","image"]}]});
       const events = [];
+      let holdTrust = false;
       function makeHost() {
         const host = new SessionHost({modelInfo,recoveryFile,configureModels:m=>m.registerNativeProvider(faux.provider),emit:e=>events.push(e),emitTerminal(){},emitUI(e){
-          if(e.type === "request" && e.request.kind === "project-trust") queueMicrotask(()=>host.resolveExtensionUI({...e.request,kind:"project-trust",value:"once"}));
+          if(!holdTrust && e.type === "request" && e.request.kind === "project-trust") queueMicrotask(()=>host.resolveExtensionUI({...e.request,kind:"project-trust",value:"once"}));
         }});
         host.connectUI({clientId:crypto.randomUUID()}); return host;
       }
@@ -47,6 +49,21 @@ test("Stop/Close/quit bound non-cooperative hooks, isolate late events and recov
       const modelGate = Promise.withResolvers();
       faux.setResponses([async () => {dispatches++;entered=true;await modelGate.promise;return fauxAssistantMessage("first answer");},()=>{dispatches++;return fauxAssistantMessage("must not execute queue");}]);
       await host.prompt(input(chat,"first run")); await wait(()=>entered);
+      const remote = remoteChat(host,()=>[cwd]);
+      const call = (op,signal) => remote("fixture",op,()=>{},signal);
+      const [project] = await call({op:"projects"});
+      const ctl = new AbortController();
+      holdTrust = true;
+      const opens = Promise.allSettled(Array.from({length:6},()=>call({op:"new",project:project.id},ctl.signal)));
+      await wait(()=>host.broker.pending().filter(r=>r.kind==="project-trust").length===6);
+      ctl.abort();
+      expect((await opens).every(r=>r.status==="rejected")).toBe(true);
+      await wait(()=>host.broker.pending().length===0 && host.runtimeState().sessions.length===1);
+      holdTrust = false;
+      const next = await call({op:"new",project:project.id});
+      await host.closeSession(next.snapshot.address);
+      expect(host.session(chat.info.id).isStreaming).toBe(true);
+      expect(dispatches).toBe(1);
       const image = {type:"image",mimeType:"image/png",data:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII="};
       const queued = [input(chat,"same queued text","queue-one"),input(chat,"same queued text","queue-two")];
       for(const request of queued) expect(await host.prompt({...request,draftRevision:host.drafts.read(chat.address).revision,images:[image]})).toEqual({disposition:"queued"});

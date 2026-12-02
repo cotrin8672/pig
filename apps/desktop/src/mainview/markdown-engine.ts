@@ -6,6 +6,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { VFile } from "vfile";
+import { boundedMarkdown, literalMarkdown } from "./markdown-depth";
 import { markdownExtensions, uncFileLinks } from "./markdown-extensions";
 import { finishMarkdownHast } from "./markdown-postprocess";
 import { positionedKatex } from "./positioned-katex";
@@ -27,9 +28,18 @@ export function parseMarkdown(
     .use(positionedKatex, { streaming, cache })
     .use(markdownExtensions, { streaming });
   const file = new VFile({ value: text });
-  const tree = finishMarkdownHast(
-    processor.runSync(processor.parse(file), file) as Root,
-  );
+  let tree: Root;
+  try {
+    tree = boundedMarkdown(
+      finishMarkdownHast(
+        processor.runSync(processor.parse(file), file) as Root,
+      ),
+      text,
+    );
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    tree = literalMarkdown(text);
+  }
   let nodes = 0;
   visit(tree, () => {
     nodes++;

@@ -48,6 +48,7 @@ import {
   MarkdownImage,
   MarkdownImageOrigin,
 } from "./MarkdownImage";
+import { literalMarkdown } from "./markdown-depth";
 import { parseMarkdown } from "./markdown-engine";
 import {
   appendOpenCodeFence,
@@ -158,6 +159,7 @@ export const markdownComponents: Components = {
       !linked() &&
       !props.class &&
       text() !== undefined &&
+      !/[\uD800-\uDFFF]/u.test(text() ?? "") &&
       (LOCAL_PATH.test(text() ?? "") ||
         (!!cwd() &&
           (RELATIVE_PATH.test(text() ?? "") ||
@@ -348,9 +350,64 @@ function AnswerBody(props: ChatRendererProps<"markdown">) {
     <div class="space-y-4 whitespace-normal [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <For each={blocks()} keyed={false}>
         {(block) => {
-          const tree = createMemo(() =>
-            answerPresentation(parseAnswerBlock(block(), live())),
+          const offThread = createMemo(
+            () => typeof window !== "undefined" && block().length > 4096,
           );
+          const [parsed, setParsed] = createSignal<{
+            text: string;
+            streaming: boolean;
+            tree: Root;
+          }>();
+          const controller = new AbortController();
+          onSettled(() => () => controller.abort());
+          let next: { text: string; streaming: boolean } | undefined;
+          let running = false;
+          const parseLatest = async () => {
+            running = true;
+            try {
+              const { markdownWorker } = await import(
+                "./markdown-worker-client"
+              );
+              while (next && !controller.signal.aborted) {
+                const job = next;
+                next = undefined;
+                const result = await markdownWorker.run(
+                  { ...job, answer: true },
+                  controller.signal,
+                  job.streaming,
+                );
+                if (result && !controller.signal.aborted)
+                  setParsed({ ...job, tree: result.tree });
+              }
+            } catch (error) {
+              console.warn("Answer parser unavailable", error);
+            } finally {
+              running = false;
+            }
+          };
+          createEffect(
+            () => offThread() && { text: block(), streaming: live() },
+            (job) => {
+              next = job && browserMarkdown() ? job : undefined;
+              if (next && !running) void parseLatest();
+            },
+          );
+          const tree = createMemo(() => {
+            if (!offThread())
+              return answerPresentation(parseAnswerBlock(block(), live()));
+            const ready = parsed();
+            const text = block();
+            if (!ready || !text.startsWith(ready.text))
+              return literalMarkdown(text);
+            if (text === ready.text) return ready.tree;
+            return {
+              type: "root" as const,
+              children: [
+                ...ready.tree.children,
+                { type: "text" as const, value: text.slice(ready.text.length) },
+              ],
+            };
+          });
           return (
             <NativeMarkdownTree tree={tree()} components={markdownComponents} />
           );
@@ -383,7 +440,7 @@ export function BuiltinMarkdown(props: ChatRendererProps<"markdown">) {
     streaming: boolean;
     tree: Root;
   }>();
-  const [error, setError] = createSignal<unknown>();
+  const [failed, setFailed] = createSignal<string>();
   let committed: { text: string; tree: Root } | undefined;
   let fence: ReturnType<typeof openCodeFence> | undefined;
   const exact = createMemo(() => {
@@ -436,19 +493,20 @@ export function BuiltinMarkdown(props: ChatRendererProps<"markdown">) {
               tree: parsed.tree,
             });
         },
-        (failure) => {
-          if (!controller.signal.aborted) setError(failure);
+        () => {
+          if (!controller.signal.aborted) setFailed(currentSource);
         },
       );
       return () => controller.abort();
     },
   );
   const tree = createMemo<Root>(() => {
-    const failure = error();
-    if (failure) throw failure;
     const ready = exact() ?? appended()?.tree;
     if (ready) return ready;
-    if (!browserMarkdown()) return parseMarkdown(source(), streaming()).tree;
+    if (typeof window === "undefined")
+      return parseMarkdown(source(), streaming()).tree;
+    if (!browserMarkdown() || failed() === source())
+      return literalMarkdown(source());
     const retained = retainedMarkdown(source(), committed ?? result());
     const tail = retained.tail ? plainMarkdown(retained.tail) : undefined;
     return {

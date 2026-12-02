@@ -14,6 +14,7 @@ import type {
   MarketPackage,
   PackageOpStatus,
 } from "../shared/rpc-schema";
+import { packageProcess } from "./package-process";
 import { withPackageLock } from "./package-queue";
 
 type ObjectValue = Record<string, unknown>;
@@ -301,13 +302,28 @@ function checkErrors(settings: SettingsManager) {
       errors.map((e) => `${e.path ?? e.scope}: ${e.error.message}`).join("; "),
     );
 }
-async function configured() {
+async function readConfigured() {
   const { settings, pm } = packageManager();
   await settings.reload();
   checkErrors(settings);
   return pm.listConfiguredPackages().filter((p) => p.scope === "user");
 }
-type Configured = Awaited<ReturnType<typeof configured>>;
+type Configured = Awaited<ReturnType<typeof readConfigured>>;
+const configured = () =>
+  packageProcess<Configured>("configured", undefined, 30_000);
+export async function runPackageTask(task: string, source?: string) {
+  if (task === "configured") return readConfigured();
+  const { settings, pm } = packageManager();
+  if (task === "updates")
+    return (await pm.checkForAvailableUpdates()).map((p) => p.source);
+  if (!source) throw Error("Missing package source");
+  if (task === "install") await pm.installAndPersist(source);
+  else if (task === "uninstall") await pm.removeAndPersist(source);
+  else if (task === "update") await pm.update(source);
+  else throw Error("Unknown package operation");
+  await settings.flush();
+  checkErrors(settings);
+}
 let updateCache: { expires: number; sources: Set<string> } | undefined;
 let updatePending: Promise<Set<string>> | undefined;
 let updateGeneration = 0;
@@ -316,15 +332,16 @@ function invalidateUpdates() {
   updateGeneration++;
   updateCache = undefined;
 }
-async function availableUpdates() {
+async function availableUpdates(
+  read = () => packageProcess<string[]>("updates", undefined, 30_000),
+) {
   if (updateCache && updateCache.expires > Date.now())
     return updateCache.sources;
   if (!updatePending) {
     const generation = updateGeneration;
-    updatePending = packageManager()
-      .pm.checkForAvailableUpdates()
+    updatePending = read()
       .then((found) => {
-        const sources = new Set(found.map((p) => p.source));
+        const sources = new Set(found);
         if (generation === updateGeneration)
           updateCache = { expires: Date.now() + 60_000, sources };
         return sources;
@@ -373,13 +390,14 @@ async function installed(entries: Configured): Promise<InstalledPackage[]> {
 }
 export async function listInstalled(
   pushUpdates?: (packages: InstalledPackage[]) => void,
+  readUpdates?: () => Promise<string[]>,
 ) {
   const entries = await withPackageLock(configured);
   const generation = updateGeneration;
   const items = await installed(entries);
   // Registry checks enrich the list later; offline npm must not hide installed packages.
   if (pushUpdates && entries.length)
-    void availableUpdates()
+    void availableUpdates(readUpdates)
       .then(async () => {
         const enriched = await installed(entries);
         if (generation === updateGeneration) pushUpdates(enriched);
@@ -397,14 +415,7 @@ type OperationDependencies = {
 const operationDependencies: OperationDependencies = {
   configured,
   installed,
-  async mutate(action, source) {
-    const { settings, pm } = packageManager();
-    if (action === "install") await pm.installAndPersist(source);
-    else if (action === "uninstall") await pm.removeAndPersist(source);
-    else await pm.update(source);
-    await settings.flush();
-    checkErrors(settings);
-  },
+  mutate: (action, source) => packageProcess<void>(action, source),
 };
 export async function packageOperation(
   action: PackageOpStatus["action"],

@@ -67,6 +67,7 @@ import { createPane } from "./pane-state";
 import { RemoteComposer } from "./RemoteComposer";
 import { RemotePairing } from "./RemotePairing";
 import { RemoteSidebar } from "./RemoteSidebar";
+import { RenderFailureBoundary } from "./RenderFailureBoundary";
 import { ResponseError, RetryNotice } from "./ResponseError";
 import { ResponseFooter } from "./ResponseFooter";
 import { RunningIndicator } from "./RunningIndicator";
@@ -123,7 +124,11 @@ function PaneChat(props: { snapshot: ChatSnapshot }) {
   const identity = createMemo(() => chatViewKey(props.snapshot));
   return (
     <Show when={identity()} keyed>
-      {(_identity) => <Chat snapshot={props.snapshot} />}
+      {(_identity) => (
+        <RenderFailureBoundary>
+          <Chat snapshot={props.snapshot} />
+        </RenderFailureBoundary>
+      )}
     </Show>
   );
 }
@@ -734,7 +739,7 @@ export const Chat = function Chat(chatProps: { snapshot: ChatSnapshot }) {
     (s) => s.remoteChats[chatSnapshot().info.id]?.view,
   );
   // Remote chats are never local runtime previews, but grant no local actions either.
-  const preview = () => !remote && chatSnapshot().ready === false;
+  const preview = createMemo(() => !remote && chatSnapshot().ready === false);
   const readOnly = createMemo(() => !!remote || preview());
   const opening = useStore(
     (s) =>
@@ -1004,12 +1009,16 @@ export const Chat = function Chat(chatProps: { snapshot: ChatSnapshot }) {
     return id ? (liveIds().get(id) ?? id) : undefined;
   });
   function Turn(props: { row?: TurnRow }) {
+    // The virtual window is measured separately. Keep this key's last row until
+    // its owner unmounts rather than passing an expired lookup to RecordTurn.
+    let last: TurnRow | undefined;
+    const row = createMemo(() => (last = props.row ?? last));
     const notice = createMemo(() => {
-      const item = props.row?.item;
+      const item = row()?.item;
       return item && "notice" in item ? item.notice : undefined;
     });
     const record = createMemo(() => {
-      const item = props.row?.item;
+      const item = row()?.item;
       return item && "record" in item ? item : undefined;
     });
     return (
@@ -1019,7 +1028,7 @@ export const Chat = function Chat(chatProps: { snapshot: ChatSnapshot }) {
         </Show>
         <Show when={record()}>
           {(item) => (
-            <RecordTurn item={item()} toggle={props.row?.toggle ?? false} />
+            <RecordTurn item={item()} toggle={row()?.toggle ?? false} />
           )}
         </Show>
       </>

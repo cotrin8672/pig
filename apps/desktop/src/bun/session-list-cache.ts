@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { FileEntry } from "@earendil-works/pi-coding-agent";
 import type { SessionInfo } from "../shared/rpc-schema";
+import { sharedFlight } from "./shared-flight";
 
 type ReadResult = { info?: SessionInfo; complete: boolean };
 
@@ -15,8 +16,9 @@ type ReadResult = { info?: SessionInfo; complete: boolean };
 export async function readSessionListInfo(
   file: string,
   fallbackModified: number,
+  signal?: AbortSignal,
 ): Promise<ReadResult> {
-  const stream = createReadStream(file, { encoding: "utf8" });
+  const stream = createReadStream(file, { encoding: "utf8", signal });
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   let header: { id: string; cwd: string; timestamp?: string } | undefined;
   let name: string | undefined;
@@ -110,7 +112,10 @@ const sameStamp = (a: Stamp, b: Stamp) =>
 export class SessionListCache {
   private entries = new Map<string, Cached>();
   private bytes = 0;
-  private pending = new Map<string, Promise<SessionInfo[]>>();
+  private pending = new Map<
+    string,
+    ReturnType<typeof sharedFlight<SessionInfo[]>>
+  >();
   private read: typeof readSessionListInfo;
   private maxEntries: number;
   private maxBytes: number;
@@ -127,15 +132,18 @@ export class SessionListCache {
     this.maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
   }
 
-  async list(directory: string): Promise<SessionInfo[]> {
+  async list(directory: string, signal?: AbortSignal): Promise<SessionInfo[]> {
+    signal?.throwIfAborted();
     const dir = resolve(directory);
     let pending = this.pending.get(dir);
     if (!pending) {
-      pending = this.scan(dir).finally(() => this.pending.delete(dir));
+      pending = sharedFlight((signal) =>
+        this.scan(dir, signal).finally(() => this.pending.delete(dir)),
+      );
       this.pending.set(dir, pending);
     }
     // Callers may mutate their list; never expose the cache's metadata objects.
-    return (await pending).map((info) => ({ ...info }));
+    return (await pending.join(signal)).map((info) => ({ ...info }));
   }
 
   private forget(file: string) {
@@ -159,7 +167,7 @@ export class SessionListCache {
     }
   }
 
-  private async scan(dir: string) {
+  private async scan(dir: string, signal: AbortSignal) {
     let names: string[];
     try {
       names = await readdir(dir);
@@ -175,6 +183,7 @@ export class SessionListCache {
       // Do not turn a transient directory read failure into a negative cache.
       return [];
     }
+    signal.throwIfAborted();
     const files = names
       .filter((name) => name.endsWith(".jsonl"))
       .sort((a, b) => b.localeCompare(a))
@@ -192,14 +201,18 @@ export class SessionListCache {
     // Match the SDK's bounded I/O concurrency and deterministic tie order.
     const worker = async () => {
       while (next < files.length) {
+        signal.throwIfAborted();
         const index = next++;
         const file = files[index];
-        results[index] = await this.load(file, cached.get(file));
+        results[index] = await this.load(file, cached.get(file), signal);
       }
     };
-    await Promise.all(
+    const finished = await Promise.allSettled(
       Array.from({ length: Math.min(10, files.length) }, worker),
     );
+    for (const result of finished)
+      if (result.status === "rejected") throw result.reason;
+    signal.throwIfAborted();
     return results
       .filter((info): info is SessionInfo => !!info)
       .sort((a, b) => b.modified - a.modified);
@@ -208,6 +221,7 @@ export class SessionListCache {
   private async load(
     file: string,
     previous: Cached | undefined,
+    signal: AbortSignal,
   ): Promise<SessionInfo | undefined> {
     let before: BigIntStats;
     try {
@@ -229,10 +243,11 @@ export class SessionListCache {
     }
     let result: ReadResult | undefined;
     try {
-      result = await this.read(file, Number(before.mtimeMs));
+      result = await this.read(file, Number(before.mtimeMs), signal);
     } catch {
       // A failed/partial read must be retried on the next explicit/focus refresh.
     }
+    signal.throwIfAborted();
     let after: BigIntStats;
     try {
       after = await stat(file, { bigint: true });

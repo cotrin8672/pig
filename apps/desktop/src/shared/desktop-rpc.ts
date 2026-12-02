@@ -49,7 +49,7 @@ export function desktopRpc<L extends Side, R extends Side>(
       return new Promise<unknown>((resolve, reject) => {
         const timer = setTimeout(
           () => finish(false, `Desktop request ${String(name)} timed out.`),
-          timeoutMs,
+          name === "runtimeState" ? Math.min(timeoutMs, 15_000) : timeoutMs,
         );
         function finish(ok: boolean, data: unknown) {
           clearTimeout(timer);

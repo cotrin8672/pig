@@ -67,7 +67,7 @@ import { Spinner } from "./primitives/Spinner";
 import { rpc } from "./rpc";
 import { SyntaxRangesContext } from "./SyntaxText";
 import { languageFromPath, terminalText } from "./syntax-highlighting";
-import { type TooltipAnchor, useTooltip } from "./Tooltip";
+import { clipTooltipText, type TooltipAnchor, useTooltip } from "./Tooltip";
 import { WidgetFrame } from "./WidgetFrame";
 import { tauriWidgets } from "./widget-frame";
 
@@ -392,10 +392,22 @@ function WebSearch(props: {
   status: Tone;
 }) {
   const translationDictionary = useTranslationDictionary();
+  const tooltip = useTooltip();
   const sources = createMemo(() =>
     props.status === "error" ? [] : webSources(props.state?.result),
   );
   const errors = createMemo(() => webSearchErrors(props.state?.result));
+  // The spinner and skeleton already show progress; preserve other live output.
+  const isProgressCounter = createMemo(() => {
+    if (props.status !== "running") return false;
+    const content = resultContent(props.state?.result);
+    const block = content?.length === 1 ? content[0] : undefined;
+    return (
+      block?.type === "text" &&
+      typeof block.text === "string" &&
+      /^Searching \d+\/\d+ (?:in progress|complete)$/.test(block.text)
+    );
+  });
   // Only a search seen running animates its arriving sites; history renders still.
   const animate = untrack(() => props.status === "running");
   return (
@@ -440,6 +452,12 @@ function WebSearch(props: {
                 class="web-source"
                 href={source().url}
                 style={{ "--i": index() }}
+                {...tooltip(() => ({
+                  tier: "detail",
+                  side: "top",
+                  label: clipTooltipText(source().title),
+                  code: source().url,
+                }))}
                 onClick={(event) => {
                   event.preventDefault();
                   rpc.send.openExternal({ url: source().url });
@@ -455,7 +473,12 @@ function WebSearch(props: {
           </For>
         </div>
       </Show>
-      <Show when={props.status === "error" || sources().length === 0}>
+      <Show
+        when={
+          props.status === "error" ||
+          (sources().length === 0 && !isProgressCounter())
+        }
+      >
         <Output state={props.state} />
       </Show>
       <Show

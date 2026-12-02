@@ -66,7 +66,7 @@ if (portable && !smoke) {
   process.exit(0);
 }
 
-const fixture = smoke ? await tauriSmokeProfile() : undefined;
+const fixture = smoke ? await tauriSmokeProfile(true) : undefined;
 let relocated: string | undefined;
 try {
   const runtimeEnv: NodeJS.ProcessEnv = env;

@@ -9,6 +9,7 @@ import {
   NOTICE_HISTORY_KEY,
   parseNoticeHistory,
 } from "../shared/notification-history";
+import { OVERSIZE_PACKET } from "../shared/packet-fragments";
 import type {
   Appearance,
   Bootstrap,
@@ -224,6 +225,8 @@ export const rpc = createRendererRpc({
     installed: (installed) =>
       useStore.setState({ installed, installedLoaded: true }),
     runtimeEvent: (publication) => {
+      if (["closed", "suspended", "replaced"].includes(publication.event.type))
+        stateTooLarge = false;
       function handleRuntimeEvent(
         event: RuntimeWireEvent,
         phase: PublicationPhase = "live",
@@ -816,6 +819,7 @@ export function ensureSessionRuntime(address: SessionAddress): Promise<void> {
   return task;
 }
 let rootConnection: Promise<void> | undefined;
+let stateTooLarge = false;
 // RPC action replies must not install new owners ahead of an older state read.
 async function settleRuntimeRead() {
   for (let read = rootConnection; read; read = rootConnection) {
@@ -845,7 +849,7 @@ function startHeartbeat() {
     void rpc.request
       .heartbeatUI({ clientId, usage: runtimeUsage() })
       .then(({ connected }) => {
-        if (!connected || !rootConnection) {
+        if (!connected || (!rootConnection && !stateTooLarge)) {
           if (!connected) rootConnection = undefined;
           void connectRuntime().catch(showError);
         }
@@ -868,8 +872,13 @@ export function connectRuntime() {
     rootConnection = (async () => {
       for (;;) {
         const state = await rpc.request.runtimeState();
+        stateTooLarge = false;
         if (generation !== connectionGeneration)
           throw new Error("Runtime synchronization was superseded");
+        if (runtimeSync.readExpired) {
+          runtimeSync.begin();
+          continue;
+        }
         prepareRuntimeHost(state.hostId);
         const foreign = runtimeSync.finish(state, () => {
           receiveRuntimeState(state);
@@ -926,6 +935,8 @@ export function connectRuntime() {
     })().catch((error) => {
       if (generation === connectionGeneration) {
         rootConnection = undefined;
+        stateTooLarge =
+          error instanceof Error && error.message === OVERSIZE_PACKET;
         runtimeSync.cancel();
       }
       throw error;

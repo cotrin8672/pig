@@ -170,3 +170,70 @@ test("folders browse from drive roots and register a chosen folder", async () =>
     "Invalid",
   );
 });
+
+test("two connections with the same send ID share one dispatch but not cancellation authority", async () => {
+  const scope = "root",
+    address = { hostId: "host", sessionId: "chat", epoch: 1 };
+  const info = { id: "chat", cwd: scope, title: "fixture" };
+  let prepare = Promise.withResolvers<void>(),
+    calls = 0,
+    dispatches = 0,
+    cancels = 0;
+  const run = remoteChat(
+    {
+      listSessions: async () => [info],
+      openSession: async () => ({ address, info }),
+      async prompt(_params: unknown, _admit: unknown, authorize: () => void) {
+        calls++;
+        await prepare.promise;
+        authorize();
+        dispatches++;
+        return { disposition: "started" };
+      },
+      cancelPrompt() {
+        cancels++;
+      },
+    } as unknown as Parameters<typeof remoteChat>[0],
+    () => [scope],
+  );
+  const request = (op: unknown, ctl?: AbortController, check = () => {}) =>
+    run("same-peer", op, check, ctl?.signal);
+  const { chats } = (await request({ op: "list" })) as {
+    chats: { chat: string }[];
+  };
+  const { view } = (await request({ op: "open", chat: chats[0].chat })) as {
+    view: string;
+  };
+  const send = { op: "send", id: "one", view, text: "hello" };
+  for (const disconnect of [0, 1]) {
+    prepare = Promise.withResolvers<void>();
+    const clients = [new AbortController(), new AbortController()];
+    const results = Promise.allSettled(
+      clients.map((ctl) => request(send, ctl)),
+    );
+    await expect(request({ ...send, text: "conflict" })).rejects.toThrow(
+      "REQUEST_ID_CONFLICT",
+    );
+    clients[disconnect].abort();
+    prepare.resolve();
+    const pair = await results;
+    expect(pair[disconnect].status).toBe("rejected");
+    expect(pair[1 - disconnect].status).toBe("fulfilled");
+  }
+  expect({ calls, dispatches, cancels }).toEqual({
+    calls: 2,
+    dispatches: 2,
+    cancels: 0,
+  });
+  prepare = Promise.withResolvers<void>();
+  const clients = [new AbortController(), new AbortController()];
+  const results = Promise.allSettled(clients.map((ctl) => request(send, ctl)));
+  for (const ctl of clients) ctl.abort();
+  prepare.resolve();
+  expect((await results).every((r) => r.status === "rejected")).toBe(true);
+  expect({ calls, dispatches, cancels }).toEqual({
+    calls: 3,
+    dispatches: 2,
+    cancels: 1,
+  });
+});

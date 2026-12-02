@@ -21,7 +21,13 @@ import {
   runUsageCommand,
   usageCommands,
 } from "./cli";
-import { UsageError, type UsageTarget } from "./contracts";
+import { timestamp, UsageError, type UsageTarget } from "./contracts";
+
+test("reset timestamp must be representable as a Date", () => {
+  expect(timestamp(1e20)).toBeUndefined();
+  expect(timestamp(1_900_000_000)).toBe(1_900_000_000_000);
+});
+
 import { retryAfter, usageHttp } from "./http";
 import { UsageService } from "./service";
 

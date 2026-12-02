@@ -31,6 +31,12 @@ test("session discovery reads headers only, normalizes header paths and rejects 
       expect(listed).toEqual(await oracle());
       // Compare SDK listing semantics, without opening/migrating any file.
       const original = lines.join("\\n");
+      const {openSessionFile}=await import(${JSON.stringify(new URL("./session-files.ts", import.meta.url).href)});
+      const broken=JSON.parse(lines[1]);
+      broken.parentId=broken.id;
+      await writeFile(file,[lines[0],JSON.stringify(broken)].join("\\n"));
+      expect(()=>openSessionFile(file)).toThrow("Invalid session history branch");
+      await writeFile(file,original);
       const entry = message => JSON.stringify({type:"message",timestamp:"2026-01-02T00:00:00.000Z",message})+"\\n";
       const info = name => JSON.stringify({type:"session_info",name})+"\\n";
       for (const suffix of [

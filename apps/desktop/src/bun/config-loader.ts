@@ -46,7 +46,7 @@ function array(value: unknown, name: string, max: number): unknown[] {
   return Array.from({ length: value.length }, (_, index) => value[index]);
 }
 
-function validate(value: unknown): PigConfig {
+export function validateConfig(value: unknown): PigConfig {
   const input = object(value, "config", [
     "apiVersion",
     "sessionAdapters",
@@ -171,15 +171,81 @@ function validateKeymap(
   return { keys, adapter, command, when } as AdapterKeymap;
 }
 
-/** Loads only the explicit user-global file. Config code is trusted host code, not sandboxed. */
-export class ConfigLoader {
-  config: PigConfig = { apiVersion: 1 };
+export async function compileConfig(file: string) {
+  let size: number;
+  try {
+    size = (await stat(file)).size;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  if (size > MAX_SOURCE_BYTES) throw new Error("Config source exceeds 1 MiB");
+  const build = await Bun.build({
+    entrypoints: [file],
+    target: "bun",
+    format: "esm",
+    packages: "external",
+    splitting: false,
+    throw: false,
+    plugins: [
+      {
+        name: "pig-config-api",
+        setup(builder) {
+          builder.onResolve({ filter: /^@pig\/config$/ }, () => ({
+            path: "api",
+            namespace: "pig-config",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "pig-config" }, () => ({
+            contents: `export const defineConfig = (config) => config; export const viewActions = ${viewActions.toString()};`,
+            loader: "js",
+          }));
+        },
+      },
+    ],
+  });
+  if (!build.success)
+    throw new Error(
+      build.logs.map((log) => String(log)).join("\n") || "Config build failed",
+    );
+  if (build.outputs.length !== 1)
+    throw new Error("Config must produce a single bundled module");
+  const bundle = build.outputs[0];
+  if (bundle.size > MAX_BUNDLE_BYTES)
+    throw new Error("Config bundle exceeds 4 MiB");
+  return new Uint8Array(await bundle.arrayBuffer());
+}
+
+/** The owner removes the cache even when the evaluator was forcibly stopped. */
+export async function withConfigBundle<T>(
+  file: string,
+  bundle: Uint8Array,
+  evaluate: (url: string) => Promise<T>,
+) {
+  const cache = await mkdtemp(join(dirname(file), ".pig-config-cache-"));
+  const output = join(cache, "config.mjs");
+  try {
+    await writeFile(output, bundle, {
+      mode: 0o600,
+    });
+    return await evaluate(pathToFileURL(output).href);
+  } finally {
+    await rm(cache, { recursive: true, force: true });
+  }
+}
+
+export class ConfigLoader<T = PigConfig> {
+  config: T;
   error?: string;
   readonly file: string;
   private pending: Promise<unknown> = Promise.resolve();
 
-  constructor(file: string) {
+  constructor(
+    file: string,
+    private readonly empty: T,
+    private readonly evaluate: (url: string, bytes: Uint8Array) => Promise<T>,
+  ) {
     this.file = resolve(file);
+    this.config = empty;
   }
 
   reload(): Promise<boolean> {
@@ -189,78 +255,18 @@ export class ConfigLoader {
   }
 
   private async load(): Promise<boolean> {
-    let cache: string | undefined;
     try {
-      let sourceBytes: number;
-      try {
-        sourceBytes = (await stat(this.file)).size;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        this.config = { apiVersion: 1 };
-        this.error = undefined;
-        return true;
-      }
-      if (sourceBytes > MAX_SOURCE_BYTES)
-        throw new Error("Config source exceeds 1 MiB");
-      // Sibling placement preserves runtime package resolution through the user's node_modules.
-      // A fresh directory avoids Bun's module cache; remove it even after failed evaluation.
-      cache = await mkdtemp(join(dirname(this.file), ".pig-config-cache-"));
-      const output = join(cache, "config.mjs");
-      const build = await Bun.build({
-        entrypoints: [this.file],
-        target: "bun",
-        format: "esm",
-        packages: "external",
-        splitting: false,
-        throw: false,
-        plugins: [
-          {
-            name: "pig-config-api",
-            setup(builder) {
-              builder.onResolve({ filter: /^@pig\/config$/ }, () => ({
-                path: "api",
-                namespace: "pig-config",
-              }));
-              builder.onLoad({ filter: /.*/, namespace: "pig-config" }, () => ({
-                contents: `export const defineConfig = (config) => config; export const viewActions = ${viewActions.toString()};`,
-                loader: "js",
-              }));
-            },
-          },
-        ],
-      });
-      if (!build.success)
-        throw new Error(
-          build.logs.map((log) => String(log)).join("\n") ||
-            "Config build failed",
-        );
-      if (build.outputs.length !== 1)
-        throw new Error("Config must produce a single bundled module");
-      const bundle = build.outputs[0];
-      if (bundle.size > MAX_BUNDLE_BYTES)
-        throw new Error("Config bundle exceeds 4 MiB");
-      await writeFile(output, new Uint8Array(await bundle.arrayBuffer()), {
-        mode: 0o600,
-      });
-      const module = await import(pathToFileURL(output).href);
-      const config = validate(module.default);
-      // Cleanup is part of success, so a cleanup failure also preserves the last good config.
-      await rm(cache, { recursive: true, force: true });
-      cache = undefined;
-      this.config = config;
+      const bytes = await compileConfig(this.file);
+      this.config = bytes
+        ? await withConfigBundle(this.file, bytes, (url) =>
+            this.evaluate(url, bytes),
+          )
+        : this.empty;
       this.error = undefined;
       return true;
     } catch (error) {
       this.error = `${this.file}: ${error instanceof Error ? error.message : String(error)}`;
       return false;
-    } finally {
-      if (cache) {
-        try {
-          await rm(cache, { recursive: true, force: true });
-        } catch (error) {
-          this.error = `${this.error ?? this.file}\nCache cleanup failed: ${String(error)}`;
-        }
-      }
     }
   }
 }

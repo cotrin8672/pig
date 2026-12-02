@@ -10,10 +10,11 @@ import {
   rendererSnapshot,
   reportRendererError,
   selectChatRenderer,
-  subscribeRenderers,
+  subscribeRendererSelection,
 } from "./chat-renderer-registry";
 import { createExternal } from "./external-state";
 import { SavedOutputContext } from "./HighlightedCode";
+import { RenderFailureBoundary } from "./RenderFailureBoundary";
 import { SyntaxRangesContext } from "./SyntaxText";
 
 const NoDefault = () => null;
@@ -24,7 +25,7 @@ export function ChatContent<K extends ChatRenderKind>(props: {
   builtin: ChatRendererComponent<K>;
   contentKey?: string;
 }) {
-  const snapshot = createExternal(subscribeRenderers, rendererSnapshot);
+  const snapshot = createExternal(subscribeRendererSelection, rendererSnapshot);
   const ranges = useContext(SyntaxRangesContext);
   const selection = createMemo(() => {
     const renderer = selectChatRenderer(props.kind, props.data, snapshot());
@@ -38,11 +39,13 @@ export function ChatContent<K extends ChatRenderKind>(props: {
       : [];
   });
   const Builtin = () => (
-    <Dynamic
-      component={props.builtin}
-      data={props.data}
-      DefaultRenderer={NoDefault}
-    />
+    <RenderFailureBoundary>
+      <Dynamic
+        component={props.builtin}
+        data={props.data}
+        DefaultRenderer={NoDefault}
+      />
+    </RenderFailureBoundary>
   );
   return (
     <For each={selection()} keyed={(entry) => entry.key} fallback={<Builtin />}>

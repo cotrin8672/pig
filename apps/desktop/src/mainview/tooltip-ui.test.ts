@@ -10,6 +10,47 @@ import {
 const local = (path: string) => fixtureImport(new URL(path, import.meta.url));
 
 test(
+  "web search source chips show their title and destination on hover and focus",
+  () =>
+    runUiFixture(
+      "web-source-tooltip",
+      `
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
+    const {TooltipLayer}=await import(${local("./Tooltip.tsx")});
+    const {ToolBlock}=await import(${local("./ToolBlock.tsx")});
+    await import(${local("./styles.css")});
+    ${fixtureHelpers}
+    const title='Solid documentation: rendering and reactivity';
+    const url='https://example.test/docs/rendering/reactivity';
+    const call={id:'search',name:'codex_search',arguments:{query:'solid'}};
+    const state={status:'done',result:{details:{successes:[{citations:[{url,title}]}]}}};
+    const dispose=render(()=><TooltipLayer><ToolBlock call={call} state={state} live={false}/></TooltipLayer>,document.getElementById('root'));
+    flush();await wait();
+    const chip=document.querySelector('a.web-source');
+    const rect=chip.getBoundingClientRect();
+    const panel=()=>document.querySelector('[role="tooltip"]:popover-open');
+    const input=async(method,params)=>{
+      window.__fixtureInput={method,params};await until(()=>!window.__fixtureInput,'input');await wait();
+    };
+    const hover=(x,y)=>input('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+    const tab=()=>input('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+    await hover(rect.x+rect.width/2,rect.y+rect.height/2);
+    await until(panel,'hover opens the source tooltip');
+    check(panel().querySelector('.tooltip-label')?.textContent===title,'source title');
+    check(panel().querySelector('.tooltip-code')?.textContent===url,'full link destination');
+    await hover(500,500);
+    await until(()=>!panel(),'leaving closes the tooltip');
+    await tab();await tab();
+    await until(panel,'keyboard focus opens the source tooltip');
+    check(document.activeElement===chip&&chip.getAttribute('aria-describedby')===panel().id,'focus description references the open tooltip');
+    dispose();
+  `,
+    ),
+  60_000,
+);
+
+test(
   "all tooltip surfaces use the adopted faint tint with a neutral lift",
   () =>
     runUiFixture(

@@ -1,13 +1,37 @@
 // Resource discovery and package changes share one queue: discovery must not
 // observe an installation halfway through. Never hold this lock while requesting reloads.
-let queue = Promise.resolve();
-export function withPackageLock<T>(work: () => Promise<T>): Promise<T> {
-  const result = queue.then(work);
-  queue = result.then(
-    () => {},
-    () => {},
-  );
-  return result;
+const waiting = new Set<() => void>();
+let locked = false;
+export async function withPackageLock<T>(
+  work: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  if (locked) {
+    await new Promise<void>((resolve, reject) => {
+      const enter = () => {
+        waiting.delete(enter);
+        signal?.removeEventListener("abort", cancel);
+        resolve();
+      };
+      const cancel = () => {
+        waiting.delete(enter);
+        reject(signal?.reason);
+      };
+      waiting.add(enter);
+      signal?.addEventListener("abort", cancel, { once: true });
+    });
+  } else locked = true;
+  try {
+    // Keep dispatch asynchronous even for the first holder.
+    await Promise.resolve();
+    signal?.throwIfAborted();
+    return await work();
+  } finally {
+    const next = waiting.values().next().value;
+    if (next) next();
+    else locked = false;
+  }
 }
 
 // A burst of installs needs one reload, not one reload per package. Changes made

@@ -1,3 +1,5 @@
+import { RE2JS } from "re2js";
+
 /** SDK grep output: matches use path:line: text, surrounding lines path-line- text. */
 export interface GrepLine {
   line: number;
@@ -38,14 +40,19 @@ export function parseGrepOutput(text: string) {
 }
 
 export function grepPattern(args: Record<string, unknown>) {
-  if (typeof args.pattern !== "string" || !args.pattern) return undefined;
+  if (
+    typeof args.pattern !== "string" ||
+    !args.pattern ||
+    args.pattern.length > 4096
+  )
+    return undefined;
   const pattern = args.literal
     ? args.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     : args.pattern;
   try {
-    return new RegExp(pattern, args.ignoreCase ? "gi" : "g");
+    return RE2JS.compile(pattern, args.ignoreCase ? RE2JS.CASE_INSENSITIVE : 0);
   } catch {
-    // ripgrep's regex dialect can differ from JavaScript's; keep the text literal.
+    // Unsupported ripgrep syntax: preserve the result without inline highlighting.
     return undefined;
   }
 }

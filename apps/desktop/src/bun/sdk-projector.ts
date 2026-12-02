@@ -22,6 +22,18 @@ import {
   SessionDiagnostics,
 } from "./session-diagnostics";
 
+// Some extensions attach callbacks to result.details. They are host-only, not
+// part of the JSON transcript; keep the serializable output on the slow path.
+function wireCopy<T>(value: T, copy: (value: T) => T): T {
+  try {
+    return copy(value);
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "DataCloneError")
+      throw error;
+    return JSON.parse(JSON.stringify(value));
+  }
+}
+
 function wireMessage(
   message: Extract<SessionEntry, { type: "message" }>["message"],
 ): Message | undefined {
@@ -146,6 +158,7 @@ export class SDKProjector {
   private branch: SessionEntry[] = [];
   private branchIds = new Set<string>();
   private page?: Transcript;
+  private readonly pageBytes = new WeakMap<SessionEntry, number>();
   running = false;
   private compaction?: Transcript["compaction"];
   failure?: string;
@@ -325,7 +338,7 @@ export class SDKProjector {
       this.tools[event.toolCallId] = {
         status: event.isError ? "error" : "done",
         // Own the completed payload; SDK/extension objects may still be mutated.
-        result: structuredClone(event.result),
+        result: wireCopy(event.result, structuredClone),
       };
     if (event.type === "compaction_start")
       this.compaction = { reason: event.reason };
@@ -427,12 +440,26 @@ export class SDKProjector {
         ? branch.length
         : branch.findIndex((entry) => entry.id === before);
     if (end < 0) throw new Error("STALE_HISTORY_CURSOR");
-    let start = Math.max(0, end - 50);
-    // shortcut: keep whole responses for tool links/totals; oversized turns need per-turn summaries before splitting.
+    let start = end,
+      bytes = 0;
+    // Leave room for projection metadata, tool state and the rest of the RPC.
+    // Always include one entry: a cursor must progress even for an oversized record.
     while (start > 0) {
-      const entry = branch[start];
-      if (entry.type === "message" && entry.message.role === "user") break;
+      const entry = branch[start - 1];
+      let size = this.pageBytes.get(entry);
+      if (size === undefined) {
+        size = Buffer.byteLength(JSON.stringify(entry));
+        this.pageBytes.set(entry, size);
+      }
+      if (start < end && bytes + size > 8 * 1024 * 1024) break;
+      bytes += size;
       start--;
+      if (
+        end - start >= 50 &&
+        entry.type === "message" &&
+        entry.message.role === "user"
+      )
+        break;
     }
     const state = projectEntries(
       {
@@ -519,7 +546,7 @@ export class SDKProjector {
         },
       });
     }
-    if (this.live) state.records.push(cloneProjection(this.live));
+    if (this.live) state.records.push(wireCopy(this.live, cloneProjection));
     const calls = new Set(Object.keys(state.tools));
     for (const record of state.records)
       if (record.kind === "message" && record.message.role === "assistant")
@@ -529,7 +556,7 @@ export class SDKProjector {
       if (this.tools[id])
         state.tools[id] =
           this.tools[id].status === "running"
-            ? cloneProjection(this.tools[id])
+            ? wireCopy(this.tools[id], cloneProjection)
             : this.tools[id];
     state.liveToEntry = { ...this.aliases };
     state.current = this.live?.id ?? null;

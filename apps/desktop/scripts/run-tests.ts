@@ -85,6 +85,7 @@ const ui = [
   "tooltip-ui",
   "type-to-compose-ui",
   "virtual-turns-ui",
+  "work-fold-ui",
   "dynamic-theme-ui",
   "search-ui",
   "composer-layers-ui",

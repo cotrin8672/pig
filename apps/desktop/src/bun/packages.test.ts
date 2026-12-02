@@ -526,7 +526,6 @@ test("installed discovery is nonblocking and resource loads cannot overlap mutat
       import { expect } from "bun:test";
       import { mkdir, writeFile } from "node:fs/promises";
       import { join } from "node:path";
-      import { DefaultPackageManager } from "@earendil-works/pi-coding-agent";
       const agent = join(${JSON.stringify(home)}, ".pi/agent");
       const manifest = join(agent, "npm/node_modules/fixture");
       await mkdir(manifest, { recursive: true });
@@ -534,14 +533,14 @@ test("installed discovery is nonblocking and resource loads cannot overlap mutat
       await writeFile(join(manifest, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0" }));
       let release;
       const network = new Promise(resolve => { release = resolve; });
-      DefaultPackageManager.prototype.checkForAvailableUpdates = async () => {
+      const readUpdates = async () => {
         await network;
-        return [{ source: "npm:fixture", scope: "user", type: "npm", displayName: "fixture" }];
+        return ["npm:fixture"];
       };
       const { listInstalled } = await import(${JSON.stringify(new URL("./packages.ts", import.meta.url).href)});
       let push;
       const updated = new Promise(resolve => { push = resolve; });
-      const initial = await listInstalled(push);
+      const initial = await listInstalled(push, readUpdates);
       expect(initial).toMatchObject([{ name: "fixture", version: "1.0.0", updateAvailable: false }]);
       release();
       expect(await updated).toMatchObject([{ name: "fixture", updateAvailable: true }]);

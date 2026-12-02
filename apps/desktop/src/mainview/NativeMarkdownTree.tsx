@@ -6,7 +6,15 @@ import {
   SVGElements,
 } from "@solidjs/web";
 import type { Element, Root, RootContent, Text } from "hast";
-import { createMemo, createRenderEffect, For, untrack } from "solid-js";
+import {
+  type Accessor,
+  createContext,
+  createMemo,
+  createRenderEffect,
+  For,
+  untrack,
+  useContext,
+} from "solid-js";
 import { hastAttributes } from "./hast-attributes";
 import { updateSyntaxText } from "./syntax-text";
 
@@ -25,7 +33,10 @@ export type Components = {
       ExtraProps,
   ) => JSX.Element;
 };
-type Shared = { components?: Components; namespace?: string };
+const MarkdownComponents = createContext<Accessor<Components | undefined>>(
+  () => undefined,
+);
+type Shared = { namespace?: string };
 type RuntimeComponent = (
   props: ExtraProps & { children?: JSX.Element; [key: string]: unknown },
 ) => JSX.Element;
@@ -68,7 +79,6 @@ function HastChildren(props: Shared & { nodes: readonly RootContent[] }) {
           return (
             <HastElement
               node={slot().node as Element}
-              components={props.components}
               namespace={props.namespace}
             />
           );
@@ -79,6 +89,7 @@ function HastChildren(props: Shared & { nodes: readonly RootContent[] }) {
 }
 
 function HastElement(props: Shared & { node: Element }) {
+  const components = useContext(MarkdownComponents);
   const tag = untrack(() => props.node.tagName);
   const namespace = createMemo(() =>
     tag === "svg" ? SVG : tag === "math" ? MATH : (props.namespace ?? HTML),
@@ -88,7 +99,7 @@ function HastElement(props: Shared & { node: Element }) {
   );
   const custom = createMemo(
     () =>
-      props.components?.[props.node.tagName as keyof Components] as
+      components()?.[props.node.tagName as keyof Components] as
         | RuntimeComponent
         | undefined,
   );
@@ -124,7 +135,6 @@ function HastElement(props: Shared & { node: Element }) {
     return (
       <HastChildren
         nodes={props.node.children}
-        components={props.components}
         namespace={tag === "foreignObject" ? HTML : namespace()}
       />
     );
@@ -144,10 +154,8 @@ export function NativeMarkdownTree(props: {
   components?: Components;
 }) {
   return (
-    <HastChildren
-      nodes={props.tree.children}
-      components={props.components}
-      namespace={HTML}
-    />
+    <MarkdownComponents value={() => props.components}>
+      <HastChildren nodes={props.tree.children} namespace={HTML} />
+    </MarkdownComponents>
   );
 }

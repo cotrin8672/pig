@@ -7,6 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
 import solid from "vite-plugin-solid";
 import { solidClientAliases } from "../../scripts/solid-jsx";
+import { solidOptions } from "../../scripts/solid-options";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -104,6 +105,8 @@ test("usage details popover in Edge: single, bridged, unpinned, keyboard", async
       import {usageFixtures,usageFixtureTime} from ${source("../stories/providers/usage-fixtures.ts")};
       import ${source("./styles.css")};
       import ${source("../stories/glass-stage.css")};
+      // A finite timestamp outside the Date range must not break the whole tooltip.
+      usageFixtures.find(entry=>entry.key==="codex-personal").data.windows[0].resetsAt=9e15;
       render(()=><div class="glass-stage">
         <div class="glass-wallpaper"/>
         <div class="app-shell glass-shell" style={{'--window-opacity':0.78}}>
@@ -118,7 +121,7 @@ test("usage details popover in Edge: single, bridged, unpinned, keyboard", async
       configFile: false,
       root: dir,
       logLevel: "silent",
-      plugins: [solid(), tailwindcss()],
+      plugins: [solid({ solid: solidOptions }), tailwindcss()],
       resolve: { alias: solidClientAliases() },
       build: { outDir: join(dir, "dist"), assetsInlineLimit: Infinity },
     });
@@ -188,6 +191,13 @@ test("usage details popover in Edge: single, bridged, unpinned, keyboard", async
           open: true,
           name: "OpenAI Personal",
         });
+        expect(
+          await js<boolean>(`
+            const panel=document.querySelector('.usage-popover');
+            const windows=panel.querySelectorAll('.usage-popover-window');
+            return windows.length===2&&!windows[0].querySelector('time')&&!!windows[1].querySelector('time');
+          `),
+        ).toBe(true);
         await Bun.sleep(150); // let the shared tooltip entry animation finish
         expect(
           await js<boolean>(`

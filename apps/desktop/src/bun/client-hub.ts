@@ -14,7 +14,7 @@ export type ClientMessages = RPCSchema["webview"]["messages"];
 export type ClientSender = <K extends keyof ClientMessages>(
   name: K,
   payload: ClientMessages[K],
-) => void;
+) => void | Promise<void>;
 
 type Client = {
   send: ClientSender;
@@ -99,10 +99,15 @@ export class ClientHub {
     payload: ClientMessages[K],
   ) {
     // One closing window must not stop delivery to the others.
-    try {
-      client.send(name, payload);
-    } catch (error) {
+    const encoder = client.encode;
+    const failed = (error: unknown) => {
+      if (name === "runtimeEvent") encoder.reset();
       console.error(`Cannot deliver ${String(name)} to UI client ${id}`, error);
+    };
+    try {
+      void client.send(name, payload)?.catch(failed);
+    } catch (error) {
+      failed(error);
     }
   }
 }

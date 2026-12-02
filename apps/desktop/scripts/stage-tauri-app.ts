@@ -39,11 +39,16 @@ export async function stageTauriApp(
   // The SDK stage must not contain our generated files while it is being verified.
   const sdk = stageSdkRuntime(desktop);
   const result = await Bun.build({
-    entrypoints: [join(desktop, "src/bun/tauri-host.ts")],
+    entrypoints: [
+      "tauri-host",
+      "package-task",
+      "config-worker",
+      "remote-file-task",
+    ].map((name) => join(desktop, `src/bun/${name}.ts`)),
     target: "bun",
     external: SDK_RUNTIME_EXTERNALS,
     outdir: bundle,
-    naming: "tauri-host.js",
+    naming: "[name].js",
   });
   if (!result.success)
     throw new AggregateError(result.logs, "Bun host build failed");

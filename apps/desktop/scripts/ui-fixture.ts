@@ -1,4 +1,5 @@
 import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -6,6 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
 import { renderWorkerFixturePlugin } from "./render-worker-fixture";
 import { solidBunPlugin } from "./solid-jsx";
+import { solidOptions } from "./solid-options";
 import { fixtureBrowser } from "./ui-browser";
 
 export const fixtureEdge =
@@ -59,6 +61,7 @@ export async function runUiFixture<Result = void>(
     /** Exercise installed native signal-runtime development guards. */
     development?: boolean;
     virtualTurns?: boolean;
+    nativeCompiler?: boolean;
     viewport?: { width: number; height: number };
     timezone?: string;
     sampleHeap?: boolean;
@@ -90,6 +93,28 @@ export async function runUiFixture<Result = void>(
         ),
       },
       plugins: [
+        ...(options.nativeCompiler
+          ? [
+              {
+                name: "production-solid-transform",
+                setup(builder: Bun.PluginBuilder) {
+                  const require = createRequire(import.meta.url);
+                  const compiler = createRequire(
+                    require.resolve("vite-plugin-solid"),
+                  )("@solidjs/compiler");
+                  builder.onLoad({ filter: /\.tsx$/ }, async ({ path }) => ({
+                    loader: "ts",
+                    contents: compiler.transform(await Bun.file(path).text(), {
+                      filename: path,
+                      generate: "dom",
+                      moduleName: "@solidjs/web",
+                      ...solidOptions,
+                    }).code,
+                  }));
+                },
+              },
+            ]
+          : []),
         solidBunPlugin(),
         await renderWorkerFixturePlugin(),
         {

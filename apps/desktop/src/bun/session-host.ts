@@ -8,8 +8,8 @@ import type {
 } from "../../../../packages/config/src";
 import { AdapterRuntime } from "./adapter-runtime";
 import { createAdapterSource } from "./adapter-source";
-import { ConfigLoader } from "./config-loader";
 import { keepLastContextTokens } from "./context-usage";
+import { IsolatedAdapters, isolatedConfig } from "./isolated-adapters";
 import { holdsLiveWork, withSupportedAdapters } from "./supported-adapters";
 
 function required<T>(value: T | undefined): T {
@@ -114,6 +114,7 @@ import {
 import { SessionDiagnosticStore } from "./session-diagnostics";
 import {
   listSessionFiles,
+  openSessionFile,
   readSessionFile,
   readSessionFileForPaging,
   removeSessionFile,
@@ -124,6 +125,7 @@ import {
   unchangedHistoryPrefix,
 } from "./session-files";
 import { currentSettings } from "./settings";
+import { sharedFlight } from "./shared-flight";
 import { desktopShellTool } from "./shell-tools";
 import { SessionStatistics, statisticsOwner } from "./statistics/collector";
 import type { StatisticsSink } from "./statistics/contracts";
@@ -159,7 +161,7 @@ type Managed = {
   eventBus: EventBusController;
   mcpApps?: McpApps;
   adapterSource?: ReturnType<typeof createAdapterSource>;
-  adapters?: AdapterRuntime;
+  adapters?: IsolatedAdapters;
   adapterSnapshot?: Snapshot["sessionUI"];
   disposing?: Promise<void>;
   closing?: Promise<void>;
@@ -216,7 +218,7 @@ type HistoryHandle = {
   failure?: string;
   aborted?: boolean;
   reading?: Promise<Snapshot>;
-  waking?: Promise<Snapshot>;
+  waking?: ReturnType<typeof sharedFlight<Snapshot>>;
 };
 type BranchOrigin = {
   manager: SDKSessionManager;
@@ -260,7 +262,6 @@ type Options = {
   statistics?: StatisticsSink;
 };
 // SDK's low-level API registry is process-global: serialize loader/reload work.
-let loaderQueue = Promise.resolve();
 const stopWaitMs = 2_000;
 function sessionInfo(manager: SDKSessionManager, cwd: string): SessionInfo {
   const first = manager
@@ -306,14 +307,7 @@ async function stopBudget<T>(task: Promise<T>, phase: string): Promise<T> {
     clearTimeout(timer);
   }
 }
-export function loadExclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const task = loaderQueue.then(() => withPackageLock(fn));
-  loaderQueue = task.then(
-    () => {},
-    () => {},
-  );
-  return task;
-}
+export const loadExclusive = withPackageLock;
 
 import { RuntimeUsageTracker } from "./runtime-usage";
 import { UIConnectionLease } from "./ui-connection-lease";
@@ -330,7 +324,7 @@ export class SessionHost {
   private histories = new Map<string, HistoryHandle>();
   private historyPages = new Map<
     string,
-    Promise<ReturnType<SDKProjector["historyPage"]>>
+    ReturnType<typeof sharedFlight<ReturnType<SDKProjector["historyPage"]>>>
   >();
   private readonly usage: RuntimeUsageTracker;
   private idleTimer?: ReturnType<typeof setInterval>;
@@ -354,7 +348,7 @@ export class SessionHost {
   private shuttingDown = false;
   private disposal?: Promise<void>;
   private invalidated = new WeakSet<AgentSession>();
-  private readonly configLoader: ConfigLoader;
+  private readonly configLoader: ReturnType<typeof isolatedConfig>;
   private readonly configReady: Promise<boolean>;
   private configReloading = false;
   private configReloadPending = false;
@@ -362,7 +356,7 @@ export class SessionHost {
   onConfigApplied?: () => void;
   constructor(private readonly options: Options) {
     this.usage = new RuntimeUsageTracker(options.idleNow);
-    this.configLoader = new ConfigLoader(
+    this.configLoader = isolatedConfig(
       options.configFile ?? join(desktopConfigDir, "config.ts"),
     );
     this.configReady = this.configLoader.reload();
@@ -644,16 +638,22 @@ export class SessionHost {
       this.histories.has(address.sessionId)
     );
   }
-  wakeSession(address: SessionAddress): Promise<Snapshot> {
+  async wakeSession(
+    address: SessionAddress,
+    signal?: AbortSignal,
+  ): Promise<Snapshot> {
+    signal?.throwIfAborted();
     const m = this.sessions.get(address.sessionId);
     if (m && addressKey(m.address) === addressKey(address)) {
       if (m.suspensionError)
         return Promise.reject(new Error(m.suspensionError));
       if (m.suspending) {
         m.wakeRequested = true;
-        return m.suspending.then((history) =>
-          history ? this.wakeSession(history.address) : this.snapshot(m),
-        );
+        const history = await m.suspending;
+        signal?.throwIfAborted();
+        return history
+          ? this.wakeSession(history.address, signal)
+          : this.snapshot(m);
       }
       if (m.phase === "ready") return Promise.resolve(this.snapshot(m));
     }
@@ -664,14 +664,22 @@ export class SessionHost {
       addressKey(history.address) !== addressKey(address)
     )
       return Promise.reject(new Error("STALE_SESSION_ADDRESS"));
-    history.waking ??= this.openSession({
-      openId: crypto.randomUUID(),
-      cwd: history.cwd,
-      id: address.sessionId,
-    }).finally(() => {
-      history.waking = undefined;
+    history.waking ??= sharedFlight(async (owner) => {
+      const openId = crypto.randomUUID();
+      const cancel = () => this.cancelOpen({ openId });
+      owner.addEventListener("abort", cancel, { once: true });
+      try {
+        return await this.openSession({
+          openId,
+          cwd: history.cwd,
+          id: address.sessionId,
+        });
+      } finally {
+        owner.removeEventListener("abort", cancel);
+        history.waking = undefined;
+      }
     });
-    return history.waking;
+    return history.waking.join(signal);
   }
   private historySelection(
     manager: SDKSessionManager,
@@ -991,7 +999,12 @@ export class SessionHost {
       | { manager: SDKSessionManager; fresh?: HistoryHandle }
       | undefined;
     if (!history) {
-      const reader = await readSessionFile(input.cwd, id, file);
+      const reader = await readSessionFile(
+        input.cwd,
+        id,
+        file,
+        controller.signal,
+      );
       controller.signal.throwIfAborted();
       // A live open may have claimed the session while the file was being read.
       const acquired = this.sessions.get(id);
@@ -1056,7 +1069,7 @@ export class SessionHost {
       const file = branch
         ? branch.manager.getSessionFile()
         : input.id
-          ? await resolveSessionFile(input.cwd, input.id)
+          ? await resolveSessionFile(input.cwd, input.id, controller.signal)
           : undefined;
       controller.signal.throwIfAborted();
       // Another openId may have acquired this persisted session while the
@@ -1076,7 +1089,7 @@ export class SessionHost {
       const manager =
         branch?.manager ??
         (file
-          ? SessionManager.open(file)
+          ? openSessionFile(file)
           : SessionManager.create(input.cwd, await sessionDirFor(input.cwd)));
       controller.signal.throwIfAborted();
       if (
@@ -1251,7 +1264,7 @@ export class SessionHost {
               resolveProjectTrust: async () => trust.trusted,
             },
           });
-        });
+        }, transitionSignal);
         timing.mark("resource-services-and-queue");
         services.resourceLoader.reload = async () => {
           if (managed.runtime) this.invalidated.add(managed.runtime.session);
@@ -1450,7 +1463,8 @@ export class SessionHost {
         message: String(error),
       };
       if (resuming) {
-        resuming.failure = `SDK startup failed: ${String(error)}`;
+        if (!cancelled)
+          resuming.failure = `SDK startup failed: ${String(error)}`;
         if (m) {
           if (
             resuming.leaf &&
@@ -1467,12 +1481,13 @@ export class SessionHost {
             this.histories.get(resuming.address.sessionId) === resuming,
           );
         }
-        this.options.emitUI({
-          type: "notify",
-          address: resuming.address,
-          level: "error",
-          message: resuming.failure,
-        });
+        if (!cancelled && resuming.failure)
+          this.options.emitUI({
+            type: "notify",
+            address: resuming.address,
+            level: "error",
+            message: resuming.failure,
+          });
         throw error;
       }
       if (m) {
@@ -1673,7 +1688,7 @@ export class SessionHost {
         },
         navigateTree: async (id, options) => {
           const result = await session.navigateTree(id, options);
-          if (!result.cancelled) this.attachAdapters(m);
+          if (!result.cancelled) await this.attachAdapters(m);
           return result;
         },
         reload: async () => {
@@ -1686,7 +1701,7 @@ export class SessionHost {
         m.ui.reportUnsupported("registerShortcut", extension.path);
     this.diagnostics(m, session);
     await this.configReady;
-    this.attachAdapters(m);
+    await this.attachAdapters(m);
   }
   private subscribe(m: Managed, session: AgentSession) {
     const epoch = m.address.epoch;
@@ -1829,21 +1844,33 @@ export class SessionHost {
     m.adapterSource?.dispose();
     m.adapterSource = undefined;
   }
-  private attachAdapters(m: Managed) {
+  private async attachAdapters(m: Managed) {
     m.adapters?.dispose();
     m.adapterSnapshot = undefined;
     if (!m.adapterSource || m.phase === "closing") return;
-    m.adapters = new AdapterRuntime(
-      withSupportedAdapters(this.configLoader.config, m.eventBus),
-      m.adapterSource.backend,
-      () => {
-        m.adapterSnapshot = undefined;
-        if (!m.publishTimer) this.publish(m);
-        if (m.reloadPending && !m.adapters?.busy) this.maybeReload(m);
-        this.maybeReloadAdapterConfig();
-      },
+    const changed = () => {
+      m.adapterSnapshot = undefined;
+      if (!m.publishTimer) this.publish(m);
+      if (m.reloadPending && !m.adapters?.busy) this.maybeReload(m);
+      this.maybeReloadAdapterConfig();
+    };
+    const backend = m.adapterSource.backend;
+    const builtins = withSupportedAdapters({ apiVersion: 1 }, m.eventBus);
+    const blocked = (builtins.sessionAdapters ?? [])
+      .map((a) => a.id)
+      .filter((id) => this.configLoader.config.sessionAdapters?.includes(id));
+    builtins.sessionAdapters = builtins.sessionAdapters?.filter(
+      (a) => !blocked.includes(a.id),
     );
-    m.adapters.start();
+    m.adapters = new IsolatedAdapters(
+      new AdapterRuntime(builtins, backend, changed),
+      this.configLoader,
+      backend,
+      changed,
+      undefined,
+      blocked,
+    );
+    await m.adapters.start(m.controller.signal);
   }
   /** Config keys for built-in actions; they work without a session. */
   async actionKeymaps(): Promise<ActionKeymap[]> {
@@ -1887,10 +1914,12 @@ export class SessionHost {
     this.configReloading = true;
     try {
       const applied = await this.configLoader.reload();
-      for (const m of this.sessions.values()) {
-        if (applied) this.attachAdapters(m);
-        this.publish(m);
-      }
+      await Promise.all(
+        [...this.sessions.values()].map(async (m) => {
+          if (applied) await this.attachAdapters(m);
+          this.publish(m);
+        }),
+      );
       if (applied) this.onConfigApplied?.();
       return { state: applied ? "applied" : "failed" };
     } finally {
@@ -1956,7 +1985,17 @@ export class SessionHost {
   }
   private schedulePublish(m: Managed) {
     if (m.publishTimer || m.phase === "closing") return;
-    m.publishTimer = setTimeout(() => this.publish(m), 32);
+    m.publishTimer = setTimeout(() => {
+      try {
+        this.publish(m);
+      } catch (error) {
+        console.error(
+          "Cannot publish session snapshot",
+          m.address.sessionId,
+          error,
+        );
+      }
+    }, 32);
   }
   private selection(m: Managed): ModelSelection {
     const session = required(m.runtime).session;
@@ -2137,7 +2176,9 @@ export class SessionHost {
   }
   async getSessionHistory(
     input: SessionAddress & { revision: string; before: string },
+    signal?: AbortSignal,
   ) {
+    signal?.throwIfAborted();
     if (typeof input.revision !== "string" || typeof input.before !== "string")
       throw new Error("Invalid history cursor");
     let page: ReturnType<SDKProjector["historyPage"]>;
@@ -2167,40 +2208,45 @@ export class SessionHost {
       let flight = this.historyPages.get(key);
       if (!flight) {
         // Share only in-flight work. Every later request revalidates the file.
-        flight = (async () => {
-          const prefixCount = owner.entryCount;
-          const { manager, prefixDigest } = await readSessionFileForPaging(
-            owner.cwd,
-            input.sessionId,
-            prefixCount,
-          );
-          if (
-            this.shuttingDown ||
-            (this.histories.get(input.sessionId) ??
-              this.failedHistory.get(input.sessionId)) !== owner ||
-            (this.sessions.has(input.sessionId) &&
-              !this.histories.has(input.sessionId))
-          )
-            throw new Error("STALE_SESSION_ADDRESS");
-          if (
-            owner.revision !== input.revision ||
-            !unchangedHistoryPrefix(manager, owner, {
-              sourcePrefix:
-                prefixCount === owner.entryCount ? prefixDigest : undefined,
-            })
-          )
-            throw new Error("STALE_HISTORY_CURSOR");
-          const result = new SDKProjector(
-            manager,
-            input.epoch,
-            this.runDiagnostics,
-          ).historyPage(input.before);
-          if (result.history) result.history.revision = owner.revision;
-          return result;
-        })().finally(() => this.historyPages.delete(key));
+        flight = sharedFlight(async (ownerSignal) => {
+          try {
+            const prefixCount = owner.entryCount;
+            const { manager, prefixDigest } = await readSessionFileForPaging(
+              owner.cwd,
+              input.sessionId,
+              prefixCount,
+              ownerSignal,
+            );
+            if (
+              this.shuttingDown ||
+              (this.histories.get(input.sessionId) ??
+                this.failedHistory.get(input.sessionId)) !== owner ||
+              (this.sessions.has(input.sessionId) &&
+                !this.histories.has(input.sessionId))
+            )
+              throw new Error("STALE_SESSION_ADDRESS");
+            if (
+              owner.revision !== input.revision ||
+              !unchangedHistoryPrefix(manager, owner, {
+                sourcePrefix:
+                  prefixCount === owner.entryCount ? prefixDigest : undefined,
+              })
+            )
+              throw new Error("STALE_HISTORY_CURSOR");
+            const result = new SDKProjector(
+              manager,
+              input.epoch,
+              this.runDiagnostics,
+            ).historyPage(input.before);
+            if (result.history) result.history.revision = owner.revision;
+            return result;
+          } finally {
+            this.historyPages.delete(key);
+          }
+        });
         this.historyPages.set(key, flight);
       }
-      page = await flight;
+      page = await flight.join(signal);
     }
     return this.settings.blockImages ? scrubImages(page) : page;
   }
@@ -2845,7 +2891,7 @@ export class SessionHost {
             throw new Error("One or more extensions failed to reload");
           signal.throwIfAborted();
           this.invalidated.delete(session);
-          this.attachAdapters(m);
+          await this.attachAdapters(m);
           this.options.emit({
             type: "replaced",
             previous,
@@ -3014,7 +3060,7 @@ export class SessionHost {
     if (!source || !statSync(source, { throwIfNoEntry: false })?.isFile())
       throw new Error("Session history has not been saved");
     // Branching changes the manager's file and leaf. Never use the live manager.
-    const copy = SessionManager.open(source, m.manager.getSessionDir());
+    const copy = openSessionFile(source, m.manager.getSessionDir());
     if (copy.getSessionId() !== params.sessionId)
       throw new Error("Session history changed before branching");
     const file = copy.createBranchedSession(entryId);
@@ -3060,7 +3106,7 @@ export class SessionHost {
           this.runDiagnostics,
         );
         this.restoreQueue(m);
-        this.attachAdapters(m);
+        await this.attachAdapters(m);
         this.publish(m);
         return this.snapshot(m);
       }),
@@ -3078,9 +3124,9 @@ export class SessionHost {
     await resolveSessionFile(cwd, id);
     return { id, cwd, title: "", modified: 0 };
   }
-  async listSessions(cwd: string) {
+  async listSessions(cwd: string, signal?: AbortSignal) {
     const records = new Map(
-      (await listSessionFiles(cwd)).map((info) => [info.id, info]),
+      (await listSessionFiles(cwd, signal)).map((info) => [info.id, info]),
     );
     for (const m of this.sessions.values())
       if (m.cwd === cwd) records.set(m.address.sessionId, this.info(m));
@@ -3094,7 +3140,7 @@ export class SessionHost {
     const m = this.sessions.get(info.id);
     if (m && m.cwd !== info.cwd)
       throw new Error("Session does not belong to this project");
-    const manager = m?.manager ?? SessionManager.open(required(file));
+    const manager = m?.manager ?? openSessionFile(required(file));
     manager.appendSessionInfo(name.trim());
     if (m) this.publish(m);
     return { ...info, title: name.trim(), modified: Date.now() };
@@ -3116,7 +3162,7 @@ export class SessionHost {
       );
     const manager =
       m?.manager ??
-      SessionManager.open(await resolveSessionFile(info.cwd, info.id));
+      openSessionFile(await resolveSessionFile(info.cwd, info.id));
     const file = manager.getSessionFile();
     // The SDK creates no file until the first user or assistant message.
     if (file && statSync(file, { throwIfNoEntry: false }))

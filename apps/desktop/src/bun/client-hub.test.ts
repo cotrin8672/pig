@@ -82,6 +82,22 @@ test("windows with the same base receive identical encodings of one shared packi
   ]);
 });
 
+test("a rejected publication never becomes the base for the next delta", () => {
+  const hub = new ClientHub("host");
+  const page = client();
+  let reject = false;
+  hub.add("page", (name, data) => {
+    if (reject) throw Error("Queue full");
+    page.send(name, data);
+  });
+  hub.runtime({ type: "snapshot", snapshot: snapshot(1) });
+  reject = true;
+  hub.runtime({ type: "snapshot", snapshot: snapshot(2) });
+  reject = false;
+  hub.runtime({ type: "snapshot", snapshot: snapshot(3) });
+  expect(runtimeEvents(page.received)).toEqual(["snapshot", "snapshot"]);
+});
+
 test("full RPC reads reset the owner's base in every window without resetting other chats", () => {
   const hub = new ClientHub("host");
   const first = client();

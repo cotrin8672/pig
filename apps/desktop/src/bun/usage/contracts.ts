@@ -3,6 +3,7 @@ import type {
   UsageProblem,
   UsageSource,
 } from "../../shared/provider-usage";
+import { validResetTime } from "../../shared/provider-usage";
 
 export class UsageError extends Error {
   constructor(
@@ -61,7 +62,7 @@ export function decimal(value: unknown): string | undefined {
 }
 export function timestamp(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value) && value > 0)
-    return value < 100_000_000_000 ? value * 1000 : value;
+    return validResetTime(value < 100_000_000_000 ? value * 1000 : value);
   if (typeof value === "string") {
     const at = Date.parse(value);
     if (Number.isFinite(at)) return at;

@@ -24,6 +24,7 @@ import {
   type UsageWindow,
   usageLevel,
   usagePercent,
+  validResetTime,
 } from "../shared/provider-usage";
 import { useAccountColor } from "./account-color";
 import { attributeValue } from "./element-attributes";
@@ -230,7 +231,7 @@ function UsageDetails(props: {
           );
           const level = createMemo(() => usageLevel(item().usedPercent));
           const resetInfo = createMemo(() => {
-            const timestamp = item().resetsAt;
+            const timestamp = validResetTime(item().resetsAt);
             return timestamp === undefined
               ? undefined
               : {

@@ -2,12 +2,13 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
+import { solidOptions } from "./scripts/solid-options";
 import { workerPlugins } from "./scripts/worker-build";
 
 export default defineConfig({
   define: { __VIRTUAL_TURNS__: process.env.VITE_VIRTUAL_TURNS !== "0" },
   plugins: [
-    solid(),
+    solid({ solid: solidOptions }),
     tailwindcss(),
     {
       name: "native-ui-runtime",

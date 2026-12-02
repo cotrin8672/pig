@@ -9,7 +9,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigLoader } from "./config-loader";
+import type { PigConfig } from "../../../../packages/config/src";
+import { ConfigLoader, validateConfig } from "./config-loader";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -24,7 +25,13 @@ async function fixture(source?: string) {
   roots.push(root);
   const file = join(root, "config.ts");
   if (source !== undefined) await writeFile(file, source);
-  return { root, file, loader: new ConfigLoader(file) };
+  return {
+    root,
+    file,
+    loader: new ConfigLoader<PigConfig>(file, { apiVersion: 1 }, async (url) =>
+      validateConfig((await import(url)).default),
+    ),
+  };
 }
 
 const adapter = `{ id: "demo", connect() {} }`;

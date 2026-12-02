@@ -1,5 +1,10 @@
 /** Host-owned observations only. No credentials or raw upstream bodies cross IPC. */
 export const USAGE_REFRESH_COOLDOWN_MS = 10_000;
+export function validResetTime(at: number | undefined) {
+  return at !== undefined && Number.isFinite(new Date(at).getTime())
+    ? at
+    : undefined;
+}
 export type UsageDisplay = "remaining" | "used";
 export type UsageSource = "api" | "response" | "cli";
 export type UsageProblem =

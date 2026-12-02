@@ -76,18 +76,27 @@ export function unchangedHistoryPrefix(
       manager.getBranch().some((entry) => entry.id === basis.leaf))
   );
 }
-export async function listSessionFiles(cwd: string): Promise<SessionInfo[]> {
+export async function listSessionFiles(
+  cwd: string,
+  signal?: AbortSignal,
+): Promise<SessionInfo[]> {
   const directory =
     (await sessionDirFor(cwd)) ?? defaultSessionDir(cwd, agentDir);
-  return (await sessionList.list(expandHome(directory)))
+  return (await sessionList.list(expandHome(directory), signal))
     .filter((info) => sameSessionPath(info.cwd, cwd))
     .map((info) => ({ ...info, cwd }));
 }
-export async function resolveSessionFile(cwd: string, id: string) {
+export async function resolveSessionFile(
+  cwd: string,
+  id: string,
+  signal?: AbortSignal,
+) {
   validSessionId(id);
-  const file = SessionManager.findById(cwd, id, await sessionDirFor(cwd));
+  const directory = await sessionDirFor(cwd);
+  signal?.throwIfAborted();
+  const file = SessionManager.findById(cwd, id, directory);
   if (file) {
-    const stream = createReadStream(file, { encoding: "utf8" });
+    const stream = createReadStream(file, { encoding: "utf8", signal });
     const lines = createInterface({ input: stream, crlfDelay: Infinity });
     try {
       // Default SDK discovery groups by directory; still validate header ownership.
@@ -118,18 +127,20 @@ export async function readSessionFile(
   cwd: string,
   id: string,
   resolvedFile?: string,
+  signal?: AbortSignal,
 ) {
-  const file = resolvedFile ?? (await resolveSessionFile(cwd, id));
-  return (await readSessionSource(cwd, id, file)).manager;
+  const file = resolvedFile ?? (await resolveSessionFile(cwd, id, signal));
+  return (await readSessionSource(cwd, id, file, undefined, signal)).manager;
 }
 
 export async function readSessionFileForPaging(
   cwd: string,
   id: string,
   prefixCount: number,
+  signal?: AbortSignal,
 ) {
-  const file = await resolveSessionFile(cwd, id);
-  return readSessionSource(cwd, id, file, prefixCount);
+  const file = await resolveSessionFile(cwd, id, signal);
+  return readSessionSource(cwd, id, file, prefixCount, signal);
 }
 
 /** SDK open repairs files and skips malformed lines; browsing must do neither. */
@@ -138,10 +149,12 @@ async function readSessionSource(
   id: string,
   file: string,
   prefixCount?: number,
+  signal?: AbortSignal,
 ) {
   const stream = createReadStream(file, {
     encoding: "utf8",
     highWaterMark: 1024 * 1024,
+    signal,
   });
   const entries: FileEntry[] = [];
   let sourceHash: ReturnType<typeof createHash> | undefined;
@@ -188,6 +201,20 @@ async function readSessionSource(
   // need the canonical digest.
   const prefixDigest = remaining === 0 ? sourceHash?.digest("hex") : undefined;
   const manager = SessionManager.inMemory(cwd, undefined, entries);
+  validateBranch(manager);
+  return { manager, prefixDigest };
+}
+
+/** Validate the writable manager before any SDK getBranch() traversal as well. */
+export function openSessionFile(
+  ...args: Parameters<typeof SessionManager.open>
+) {
+  const manager = SessionManager.open(...args);
+  validateBranch(manager);
+  return manager;
+}
+
+function validateBranch(manager: ReturnType<typeof SessionManager.inMemory>) {
   const seen = new Set<string>();
   for (const entry of manager.getEntries()) {
     if (
@@ -198,5 +225,4 @@ async function readSessionSource(
       throw new Error("Invalid session history branch");
     seen.add(entry.id);
   }
-  return { manager, prefixDigest };
 }

@@ -12,8 +12,15 @@ export interface AdapterBackend {
   entries(scope: "branch" | "all"): readonly SourceEntry[];
   tools(): readonly ToolObservation[];
   subscribe(listener: () => void): () => void;
-  onEvent(listener: (event: SourceEvent) => void): () => void;
-  onBus(channel: string, listener: (data: unknown) => void): () => void;
+  onEvent(
+    listener: (event: SourceEvent) => void,
+    failed?: (error: Error) => void,
+  ): () => void;
+  onBus(
+    channel: string,
+    listener: (data: unknown) => void,
+    failed?: (error: Error) => void,
+  ): () => void;
   commands(): readonly ExtensionCommand[];
   invoke: AdapterContext["pi"]["invoke"];
   emit: AdapterContext["pi"]["emit"];

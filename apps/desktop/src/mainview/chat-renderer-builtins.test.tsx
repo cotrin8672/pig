@@ -288,6 +288,38 @@ if (process.env.PIG_RENDERER_BUILTINS_CHILD !== "1") {
     expect(done).toContain("1 site");
     expect(done).not.toContain('class="tool-output"');
   });
+  test("web search uses skeletons instead of batch progress text", () => {
+    const running = (text: string) =>
+      renderMarkup(() => (
+        <ToolBlock
+          call={{
+            id: "ws",
+            name: "codex_search",
+            arguments: { queries: ["solid", "tauri"] },
+          }}
+          state={{
+            status: "running",
+            result: {
+              content: [{ type: "text", text }],
+              details: { partial: true },
+            },
+          }}
+          live
+        />
+      ));
+    for (const counter of [
+      "Searching 0/2 in progress",
+      "Searching 2/2 complete",
+    ]) {
+      const html = running(counter);
+      expect(html).toContain('class="web-source skeleton"');
+      expect(html).not.toContain(counter);
+      expect(html).not.toContain('class="tool-output"');
+    }
+    expect(running("Streamed search answer")).toContain(
+      "Streamed search answer",
+    );
+  });
   test("codex_search and pi-web-access render real result shapes with the same chips", async () => {
     const { codexSearch, webSearch } = await import(
       "../stories/chat-renderer/tool-data"

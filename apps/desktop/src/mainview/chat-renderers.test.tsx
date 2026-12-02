@@ -12,9 +12,32 @@ import {
   installChatRenderers,
   rendererSnapshot,
   selectChatRenderer,
+  subscribeRendererSelection,
 } from "./chat-renderer-registry";
 
 afterEach(() => installChatRenderers([]));
+test("diagnostic eviction does not trigger renderer selection", async () => {
+  let selections = 0;
+  const stop = subscribeRendererSelection(() => selections++);
+  try {
+    installChatRenderers(
+      Array.from({ length: 33 }, (_, index) => ({
+        id: `invalid-${index}`,
+        kind: "tool",
+        component: () => null,
+        match() {
+          throw Error("invalid");
+        },
+      })),
+    );
+    selectChatRenderer("tool", tool);
+    await Promise.resolve();
+    expect(rendererSnapshot().diagnostics).toHaveLength(32);
+    expect(selections).toBe(1);
+  } finally {
+    stop();
+  }
+});
 const tool: ChatRenderData["tool"] = {
   call: {
     id: "call-1",

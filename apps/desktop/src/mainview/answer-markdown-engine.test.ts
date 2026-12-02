@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { visit } from "unist-util-visit";
 import { parseAnswerBlock } from "./answer-markdown-engine";
+import { literalMarkdown } from "./markdown-depth";
+
+test("the depth fallback retains the complete answer as text", () => {
+  const source = "> ".repeat(70) + "quoted text";
+  expect(parseAnswerBlock(source, false)).toEqual(literalMarkdown(source));
+});
 
 test("the standard HTML handler retains literal text and never renders raw HTML", () => {
   for (const streaming of [false, true]) {

@@ -26,6 +26,7 @@ type Resource = Extract<
 export async function discoverProjectResources(
   cwd: string,
   globalDirs: readonly string[] = [desktopConfigDir, agentDir],
+  signal?: AbortSignal,
 ): Promise<Resource[]> {
   const resources: Resource[] = [];
   const seen = new Set<string>();
@@ -35,6 +36,7 @@ export async function discoverProjectResources(
         resolve(global).toLowerCase() === resolve(directory).toLowerCase(),
     );
   async function walk(path: string, kind: Resource["kind"], depth = 0) {
+    signal?.throwIfAborted();
     if (depth > 16 || resources.length >= 2000)
       throw new Error("Project resource discovery limit exceeded");
     let canonical: string;
@@ -104,7 +106,7 @@ export async function resolveProjectTrust(
   directory = desktopConfigDir,
   approvalScope = signal,
 ) {
-  const resources = await discoverProjectResources(cwd);
+  const resources = await discoverProjectResources(cwd, undefined, signal);
   signal.throwIfAborted();
   if (!resources.length) return { trusted: true, omitted: [] as Resource[] };
   const canonical = await realpath(cwd);
@@ -113,7 +115,7 @@ export async function resolveProjectTrust(
   const hash = createHash("sha256");
   for (const resource of resources) {
     hash.update(resource.path);
-    hash.update(await readFile(resource.path));
+    hash.update(await readFile(resource.path, { signal }));
   }
   const fingerprint = hash.digest("hex");
   // Session-only trust stays content-bound; persisted trust is folder-scoped.

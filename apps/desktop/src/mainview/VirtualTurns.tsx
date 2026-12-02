@@ -247,21 +247,26 @@ export function VirtualTurns(props: {
 
       <For each={items()} keyed={({ key }) => key}>
         {(item, index) => {
+          const gap = createMemo(() => {
+            const previous = items()[index() - 1];
+            return previous && previous.index + 1 !== item().index
+              ? item().start - previous.end
+              : 0;
+          });
           let element: HTMLDivElement | undefined;
           onSettled(() => {
             if (element) list.measureElement(element);
           });
           return (
             <>
-              {index() > 0 &&
-                items()[index() - 1].index + 1 !== item().index && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      height: `${item().start - items()[index() - 1].end}px`,
-                    }}
-                  />
-                )}
+              {gap() > 0 && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    height: `${gap()}px`,
+                  }}
+                />
+              )}
               <div
                 data-index={item().index}
                 data-turn-key={String(item().key)}

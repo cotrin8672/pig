@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { killOwnedTree } from "../process-tree";
 import { UsageError } from "./contracts";
 
 /** .cmd shims require cmd.exe on Windows; only fixed, safely quoted arguments are accepted. */
@@ -57,24 +58,7 @@ export function usageProcess(
     const stop = (error: UsageError) => {
       if (failure || done) return;
       failure = error;
-      if (process.platform === "win32" && child.pid) {
-        const kill = spawn(
-          join(
-            process.env.SystemRoot ?? "C:\\Windows",
-            "System32",
-            "taskkill.exe",
-          ),
-          ["/pid", String(child.pid), "/t", "/f"],
-          { windowsHide: true, stdio: "ignore" },
-        );
-        kill.once("error", () => child.kill());
-      } else if (child.pid) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
-      } else child.kill();
+      killOwnedTree(child);
     };
     const abort = () => stop(new UsageError("unavailable"));
     const timer = setTimeout(() => stop(new UsageError("unavailable")), 15_000);

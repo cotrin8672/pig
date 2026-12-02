@@ -2,15 +2,18 @@ import FileText from "@lucide/solid/icons/file-text";
 import { createMemo, For, Show } from "solid-js";
 import { grepPattern, type parseGrepOutput } from "../shared/grep-output";
 import "./grep.css";
-function MatchText(props: { text: string; pattern?: RegExp }) {
+function MatchText(props: {
+  text: string;
+  pattern?: ReturnType<typeof grepPattern>;
+}) {
   const parts = createMemo(() => {
     const pattern = props.pattern,
       text = props.text;
     if (!pattern) return [{ offset: 0, text, match: false }];
     const segments: { offset: number; text: string; match: boolean }[] = [];
     let last = 0;
-    for (const found of text.matchAll(pattern)) {
-      if (!found[0]) continue;
+    for (const found of pattern.matchAll(text)) {
+      if (!found[0] || found.index === undefined) continue;
       segments.push(
         { offset: last, text: text.slice(last, found.index), match: false },
         { offset: found.index, text: found[0], match: true },

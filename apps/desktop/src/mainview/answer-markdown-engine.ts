@@ -6,6 +6,7 @@ import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { VFile } from "vfile";
+import { boundedMarkdown, literalMarkdown } from "./markdown-depth";
 import { markdownExtensions, uncFileLinks } from "./markdown-extensions";
 import { finishMarkdownHast } from "./markdown-postprocess";
 
@@ -25,7 +26,15 @@ export function parseAnswerBlock(text: string, streaming: boolean): Root {
     .use(markdownExtensions, { streaming })
     .use(rehypeKatex, { errorColor: "var(--color-muted-foreground)" });
   const file = new VFile({ value: text });
-  return finishMarkdownHast(
-    processor.runSync(processor.parse(file), file) as Root,
-  );
+  try {
+    return boundedMarkdown(
+      finishMarkdownHast(
+        processor.runSync(processor.parse(file), file) as Root,
+      ),
+      text,
+    );
+  } catch (error) {
+    if (error instanceof RangeError) return literalMarkdown(text);
+    throw error;
+  }
 }

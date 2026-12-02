@@ -72,6 +72,7 @@ export class AdapterRuntime {
   private stopToolViews?: Unsubscribe;
   private started = false;
   private disposed = false;
+  private pendingCleanup = new Set<Promise<void>>();
   private revision = 0;
 
   constructor(
@@ -337,11 +338,13 @@ export class AdapterRuntime {
     }
   }
 
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.stopToolViews?.();
-    for (const scope of this.scopes.values()) this.close(scope);
+  async dispose(): Promise<void> {
+    if (!this.disposed) {
+      this.disposed = true;
+      this.stopToolViews?.();
+      for (const scope of this.scopes.values()) this.close(scope);
+    }
+    await Promise.all(this.pendingCleanup);
   }
 
   private assert(scope: Scope): void {
@@ -385,7 +388,9 @@ export class AdapterRuntime {
       active = false;
       scope.cleanups.delete(once);
       try {
-        void Promise.resolve(cleanup()).catch(rejected);
+        const done = Promise.resolve(cleanup()).catch(rejected);
+        this.pendingCleanup.add(done);
+        void done.finally(() => this.pendingCleanup.delete(done));
       } catch (error) {
         rejected(error);
       }
@@ -486,11 +491,15 @@ export class AdapterRuntime {
             true,
           ),
         onEvent: (callback) =>
-          subscribe(callback, (dispatch) => this.backend.onEvent(dispatch)),
+          subscribe(callback, (dispatch) =>
+            this.backend.onEvent(dispatch, (error) => this.fail(scope, error)),
+          ),
         onBus: (channel, callback) => {
           boundedText(channel, 256);
           return subscribe(callback, (dispatch) =>
-            this.backend.onBus(channel, dispatch),
+            this.backend.onBus(channel, dispatch, (error) =>
+              this.fail(scope, error),
+            ),
           );
         },
       },

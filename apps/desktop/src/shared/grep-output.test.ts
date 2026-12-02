@@ -59,7 +59,7 @@ test("empty and unfamiliar output does not fabricate file matches", () => {
 test("grep highlight patterns honor literal, regex and case-insensitive searches", () => {
   const matches = (text: string, args: Record<string, unknown>) => {
     const pattern = grepPattern(args);
-    return pattern ? [...text.matchAll(pattern)].map((match) => match[0]) : [];
+    return pattern ? [...pattern.matchAll(text)].map((match) => match[0]) : [];
   };
   expect(
     matches("A.b aXb a.b", { pattern: "a.b", literal: true, ignoreCase: true }),

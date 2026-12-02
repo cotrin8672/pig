@@ -7,6 +7,82 @@ import {
   runUiFixture,
 } from "../../scripts/ui-fixture";
 
+for (const recent of [40, 50])
+  test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
+    `Chat with ${recent} recent rows scrolls back through two pages and paints both ends of the oldest message`,
+    () =>
+      runUiFixture(
+        "virtual-history-readback",
+        `
+    const {render}=await import("@solidjs/web");
+    const {flush}=await import("solid-js");
+    const {Chat}=await import(${fixtureImport(new URL("./App.tsx", import.meta.url))});
+    const {useStore}=await import(${fixtureImport(new URL("./store.ts", import.meta.url))});
+    await import(${fixtureImport(new URL("./styles.css", import.meta.url))});
+    ${fixtureHelpers}
+    const row=i=>({id:"r"+i,entryId:"r"+i,parentId:i?"r"+(i-1):null,branchId:"b",order:i,kind:"message",
+      message:i%2?{role:"assistant",content:[{type:"text",text:"## Reply "+i+"\\n\\n"+"1. 可変長の返信\\n".repeat(4+i%9)}],api:"openai-responses",provider:"fixture",model:"fixture",stopReason:"stop",timestamp:i,usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}}:{role:"user",content:"START-"+i+"\\n"+"本文の高さが異なる行\\n".repeat(i===0?45:i%6+1)+"END-"+i,timestamp:i}});
+    const page=start=>({records:Array.from({length:start===100?${recent}:50},(_,i)=>row(start+i)),history:{revision:"b",before:start?"r"+start:undefined},tools:{},liveToEntry:{},current:null,running:false});
+    const calls=[],snap={address:{hostId:"fixture",sessionId:"readback",epoch:1},info:{id:"readback",cwd:"fixture",title:"Read back",modified:0},snapshotSeq:1,effort:"off",effortLevels:[],transcript:page(100)};
+    let reply;
+    window.__requests={listSlashCommands:()=>[],getSessionHistory:request=>{
+      calls.push(request.before);return new Promise(resolve=>{reply=resolve;});}};
+    useStore.setState({snapshots:{readback:snap}});flush();
+    function StoredChat(){const snapshot=useStore(s=>s.snapshots.readback);return <Chat snapshot={snapshot()}/>;}
+    const dispose=render(()=><div style={{height:"600px"}}><StoredChat/></div>,document.getElementById("root"));flush();await wait();
+    const thread=document.querySelector(".thread-scroll"), mounted=()=>thread.querySelectorAll("[data-turn-key]").length;
+    const detail=()=>JSON.stringify({top:thread.scrollTop,height:thread.scrollHeight,count:mounted(),calls,first:thread.querySelector("[data-turn-key]")?.dataset.turnKey,last:[...thread.querySelectorAll("[data-turn-key]")].at(-1)?.dataset.turnKey});
+    const wheel=async deltaY=>{const box=thread.getBoundingClientRect();window.__fixtureInput={method:"Input.dispatchMouseEvent",params:{type:"mouseWheel",x:box.left+box.width/2,y:box.top+100,deltaX:0,deltaY:Math.round(deltaY)}};await until(()=>!window.__fixtureInput,"trusted wheel delivery");await wait();};
+    await until(()=>thread.querySelector('[data-record-id="r${99 + recent}"]')&&thread.scrollTop>3*thread.clientHeight,"recent tail is visible: "+detail());
+    check(calls.length===0&&Boolean(thread.querySelector("[data-virtual-turns]"))===${recent > 40},"start at the recent tail without fetching older pages: "+detail());
+    for(const start of [100,50]){
+      for(let step=0;thread.scrollTop>1&&step<100;step++){
+        await wheel(-thread.clientHeight*0.85);
+        const box=thread.getBoundingClientRect();
+        for(const dy of [40,150,300]){
+          const hit=document.elementsFromPoint(box.left+box.width/2,box.top+dy);
+          check(hit.some(el=>el.hasAttribute("data-turn-key")),"blank strip inside the reading viewport: "+detail());
+        }
+      }
+      check(thread.scrollTop<2,"upward wheels must reach the loaded head: "+detail());
+      await until(()=>calls.at(-1)==="r"+start,"scrolling back must fetch older records: "+detail());
+      await until(()=>thread.querySelector('[data-record-id="r'+start+'"]'),"reader must reach loaded head");
+      const reader=thread.querySelector('[data-record-id="r'+start+'"]'),y=reader.getBoundingClientRect().top;
+      reply(page(start-50));
+      await until(()=>Number(thread.querySelector('[data-turn-key="r'+start+'"]')?.dataset.index)===50,"older keys must be committed without losing reader: "+detail());await wait();
+      check(reader.isConnected&&Math.abs(reader.getBoundingClientRect().top-y)<3,"prepended page displaced the reader: "+JSON.stringify({before:y,after:reader.getBoundingClientRect().top})+detail());
+    }
+    await wheel(-thread.scrollHeight);
+    await until(()=>thread.querySelector('[data-record-id="r0"]')&&thread.scrollTop<2,"oldest record not reachable: "+detail());
+    const marker=word=>{
+      const root=thread.querySelector('[data-record-id="r0"] .user-bubble'),walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      while(walk.nextNode()){const node=walk.currentNode,i=node.textContent.indexOf(word);if(i<0)continue;
+        const range=document.createRange();range.setStart(node,i);range.setEnd(node,i+word.length);return range.getBoundingClientRect();}
+      throw Error("Missing marker "+word);
+    };
+    const painted=async word=>{
+      const rect=marker(word);
+      if(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)?.closest("[data-record-id]")?.dataset.recordId!=="r0")return false;
+      const pixel=await capturePixels();
+      for(let y=Math.ceil(rect.top);y<Math.floor(rect.bottom);y++)
+        if(lineDeviation(pixel,Math.ceil(rect.left),y,Math.floor(rect.width)-1)>10)return true;
+      return false;
+    };
+    check(await painted("START-0"),"first line is clipped at the scroll limit: "+detail());
+    await wheel(marker("END-0").bottom-(thread.getBoundingClientRect().top+180));
+    check(await painted("END-0"),"last line of tall oldest message cannot be seen: "+detail());
+    check(calls.join(",")==="r100,r50"&&mounted()<50,"exactly two fetched pages, bounded mounted rows: "+detail());
+    dispose();
+  `,
+        {
+          virtualTurns: true,
+          nativeCompiler: true,
+          viewport: { width: 550, height: 692 },
+        },
+      ),
+    60_000,
+  );
+
 test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
   "non-virtual history in Edge: prefetch, native input, stable anchors, retries and stale replies",
   () =>
@@ -74,6 +150,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const reader=visibleReader(),readerTop=reader.getBoundingClientRect().top;
     const text=reader.querySelector('.user-bubble'),selection=getSelection(),range=document.createRange();range.selectNodeContents(text);selection.removeAllRanges();selection.addRange(range);
     const selected=selection.toString();
+    check(selected.trim().length>0&&text.contains(selection.anchorNode),'reader text must actually be selected before prepend');
     let frame=0,last=performance.now(),maxFrameGap=0,frames=0;
     const tick=now=>{maxFrameGap=Math.max(maxFrameGap,now-last);last=now;frames++;frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
     const rich=page(50,'branch','r50');
@@ -108,7 +185,9 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
     const pageApplyMs=performance.now()-applyStart;
     check(gestureFrames===3&&partialFrames>3&&maxAdded<=8,'a page of formatted responses must mount in small batches');
     check(moved&&reader.isConnected&&Math.abs(reader.getBoundingClientRect().top-readerTop-100)<=2,'later batches must preserve scrolling during prepend, not restore the initial reader position');
-    check(selection.toString()===selected&&document.querySelector('textarea')===editor&&editor.value==='Draft while loading 日本語','prepend must retain selection, editor DOM and draft');
+    check(document.querySelector('textarea')===editor,'prepend replaced the composer textarea');
+    check(editor.value==='Draft while loading 日本語','prepend changed the composer draft');
+    check(selection.toString()===selected,'prepend changed the selected transcript text');
     await pause(100);check(calls.length===1,'one prefetched page must not drain all remaining history while the reader stays away from the top');selection.removeAllRanges();
     thread.focus();let keyEvent;thread.addEventListener('keydown',event=>{keyEvent=event;},{once:true});
     await input('Input.dispatchKeyEvent',{type:'keyDown',key:'Home',code:'Home',windowsVirtualKeyCode:36,nativeVirtualKeyCode:36});

@@ -63,9 +63,10 @@ test("session adapters attach, invoke, reload independently and reject stale own
     const old=request();
     await host.invokeSessionAction(old);
     await wait(()=>snapshot().sessionUI.views.find(v=>v.view.kind==="mode").view.value==="on");
-    await expect(host.invokeSessionAction(old)).rejects.toThrow("STALE");
+    const rejection = async promise => { try { await promise; } catch(error) { return error.message; } throw Error("Expected rejection"); };
+    expect(await rejection(host.invokeSessionAction(old))).toContain("STALE");
     expect(globalThis.__flips).toBe(1);
-    await expect(host.invokeSessionAction(request("failure"))).rejects.toThrow("fixture command rejected");
+    expect(await rejection(host.invokeSessionAction(request("failure")))).toContain("fixture command rejected");
     expect(snapshot().sessionUI.diagnostics).toEqual([]);
     globalThis.__fixtureBus.emit("fixture:update","build");
     await wait(()=>snapshot().sessionUI.views.some(v=>v.view.kind==="background"));
@@ -112,7 +113,7 @@ test("session adapters attach, invoke, reload independently and reject stale own
     expect(snapshot().sessionUI.views.some(v=>v.view.kind==="background")).toBe(false);
     const missing=request();
     host.session(chat.info.id).resourceLoader.getExtensions().extensions.find(e=>e.path===source).commands.delete("flip");
-    await expect(host.invokeSessionAction(missing)).rejects.toThrow("EXTENSION_COMMAND_UNAVAILABLE");
+    expect(await rejection(host.invokeSessionAction(missing))).toContain("EXTENSION_COMMAND_UNAVAILABLE");
     expect(host.session(chat.info.id).messages).toHaveLength(0);
     const beforeReload=chat.address;
     expect(await host.reloadSession(beforeReload)).toEqual({state:"applied"});

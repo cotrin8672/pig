@@ -8,6 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { build } from "vite";
 import solid from "vite-plugin-solid";
 import { solidClientAliases } from "../../scripts/solid-jsx";
+import { solidOptions } from "../../scripts/solid-options";
 import {
   fixtureBrowser,
   removeFixtureDirectory,
@@ -78,7 +79,7 @@ test.skipIf(!existsSync(edge) && !process.env.PIG_REQUIRE_UI_TESTS)(
         root: dir,
         base: "/",
         logLevel: "silent",
-        plugins: [solid(), tailwindcss()],
+        plugins: [solid({ solid: solidOptions }), tailwindcss()],
         resolve: {
           alias: [
             ...solidClientAliases(),

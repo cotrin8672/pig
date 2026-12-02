@@ -7,6 +7,8 @@ type Buffered = RuntimeCursor & {
 
 /** A read is a fixed boundary in the event stream, not a wait for a quiet host. */
 export class RuntimeSync {
+  constructor(private readonly bufferLimit = 256) {}
+  readExpired = false;
   private cursor?: RuntimeCursor;
   private pending?: Buffered[];
   private retiredHosts = new Set<string>();
@@ -14,6 +16,7 @@ export class RuntimeSync {
   private hostsAtRead = new Set<string>();
 
   begin() {
+    this.readExpired = false;
     this.pending ??= [];
     this.hostsAtRead = new Set(this.observedHosts);
   }
@@ -21,6 +24,17 @@ export class RuntimeSync {
   receive(cursor: RuntimeCursor, apply: Buffered["apply"]): boolean {
     if (this.retiredHosts.has(cursor.hostId)) return true;
     this.observedHosts.add(cursor.hostId);
+    if (
+      this.pending?.length === this.bufferLimit &&
+      (!this.cursor || this.cursor.hostId === cursor.hostId) &&
+      this.pending.every((event) => event.hostId === cursor.hostId)
+    ) {
+      // Treat a stalled read as failed, rather than retaining every transcript
+      // until it replies. Its caller must not install the now-stale snapshot.
+      this.readExpired = true;
+      this.pending.sort((a, b) => a.publicationSeq - b.publicationSeq);
+      this.cancel();
+    }
     if (this.pending) {
       this.pending.push({
         hostId: cursor.hostId,

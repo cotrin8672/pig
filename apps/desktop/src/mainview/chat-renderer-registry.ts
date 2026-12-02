@@ -19,6 +19,13 @@ let state: RendererState = {
   diagnostics: [],
 };
 const listeners = new Set<() => void>();
+const selectionListeners = new Set<() => void>();
+export function subscribeRendererSelection(listener: () => void) {
+  selectionListeners.add(listener);
+  return () => {
+    selectionListeners.delete(listener);
+  };
+}
 let builtins: readonly ChatRenderer[] = [];
 export const isBuiltinChatRenderer = (renderer: unknown) =>
   builtins.some((entry) => entry === renderer);
@@ -36,7 +43,9 @@ export function subscribeRenderers(listener: () => void) {
   };
 }
 function publish(next: RendererState) {
+  const changed = next.generation !== state.generation;
   state = next;
+  if (changed) for (const listener of selectionListeners) listener();
   for (const listener of listeners) listener();
 }
 export function rendererLoadError(file: string, error: unknown) {

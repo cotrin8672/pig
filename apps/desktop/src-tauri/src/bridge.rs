@@ -201,12 +201,25 @@ pub fn pig_connect(window: WebviewWindow, channel: Channel<Value>) -> Result<u32
 }
 
 #[tauri::command]
-pub fn pig_packet(window: WebviewWindow, generation: u32, packet: Value) -> Result<(), String> {
+pub fn pig_packet(
+    window: WebviewWindow,
+    generation: u32,
+    packet: Value,
+    deadline: u64,
+) -> Result<(), String> {
     let bridge = window.state::<Bridge>();
     let label = window.label();
     let pages = bridge.pages.lock().unwrap();
     if pages.get(label).map(|page| page.0) != Some(generation) {
         return Err("Stale pig page".into());
+    }
+    if std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| "Invalid clock")?
+        .as_millis()
+        >= u128::from(deadline)
+    {
+        return Err("Desktop packet delivery expired".into());
     }
     bridge.enqueue(
         InputKind::Packet,

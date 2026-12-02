@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { opendir, realpath, stat } from "node:fs/promises";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { basename } from "node:path";
 import type { SessionInfo, Snapshot } from "../shared/rpc-schema";
 import type { SessionAddress } from "../shared/runtime-contract";
-import { projectImagePreview } from "./reveal-path";
+import { ownedProcess } from "./owned-process";
 import type { SessionHost } from "./session-host";
 
 type Host = Pick<
@@ -44,22 +43,21 @@ function shared(snapshot: Snapshot) {
   return rest;
 }
 
-/** Where a paired PC may start browsing folders to add as projects: every drive. */
-async function driveRoots() {
-  if (process.platform !== "win32") return ["/"];
-  const letters = Array.from(
-    { length: 26 },
-    (_, i) => `${String.fromCharCode(65 + i)}:\\`,
+type Folder = { cwd: string; root: string };
+function readFiles<T>(args: string[], signal?: AbortSignal) {
+  const entry = new URL(
+    import.meta.url.endsWith(".ts")
+      ? "./remote-file-task.ts"
+      : "./remote-file-task.js",
+    import.meta.url,
   );
-  const found = await Promise.all(
-    letters.map((root) =>
-      stat(root).then(
-        (s) => s.isDirectory(),
-        () => false,
-      ),
-    ),
+  return ownedProcess<T>(
+    entry,
+    args,
+    30_000,
+    "Remote file operation timed out",
+    signal,
   );
-  return letters.filter((_, i) => found[i]);
 }
 
 /** No window RPC dispatch here. All paths and live addresses originate on this host. */
@@ -76,9 +74,6 @@ export function remoteChat(
   const folders = new Map<string, { cwd: string; root: string }>();
   /** Drive roots handed out by the last top-level folder listing. */
   const browseRoots = new Set<string>();
-  // Bun resolves "C:\\" to the drive-relative "C:", so drive roots are kept as listed.
-  const canonical = (path: string) =>
-    browseRoots.has(path) ? Promise.resolve(path) : realpath(path);
   const projectKey = (cwd: string) =>
     createHash("sha256").update(cwd).digest("hex");
   const project = (cwd: string) => ({
@@ -88,18 +83,22 @@ export function remoteChat(
   });
   const projectPath = (id: unknown) =>
     scopes().find((cwd) => projectKey(cwd) === id) ?? fail();
-  async function folderPath(id: unknown) {
+  function folderPath(id: unknown) {
     const f = folders.get(string(id, 64));
     if (!f || !browseRoots.has(f.root)) return fail();
-    const cwd = await canonical(f.cwd);
-    const rel = relative(f.root, cwd);
-    if (isAbsolute(rel) || rel.split(/[\\/]/)[0] === ".." || cwd !== f.cwd)
-      return fail();
-    return { ...f, cwd };
+    return f;
   }
   const views = new Map<
     string,
     { address: SessionAddress; cwd: string; peer: string }
+  >();
+  const sends = new Map<
+    string,
+    {
+      text: string;
+      callers: Set<() => void>;
+      result: ReturnType<Host["prompt"]>;
+    }
   >();
   function issueView(address: SessionAddress, cwd: string, peer: string) {
     const token = crypto.randomUUID();
@@ -111,9 +110,13 @@ export function remoteChat(
   async function handle(
     peer: string,
     raw: unknown,
-    check: () => void,
+    authorize: () => void,
     signal?: AbortSignal,
   ) {
+    const check = () => {
+      signal?.throwIfAborted();
+      authorize();
+    };
     check();
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail();
     const q = raw as Record<string, unknown>;
@@ -128,34 +131,20 @@ export function remoteChat(
     if (q.op === "projects") return scopes().map(project);
     if (q.op === "folders") {
       const result: { id: string; name: string; path: string }[] = [];
-      async function add(path: string, root: string) {
+      const parent = q.parent === undefined ? undefined : folderPath(q.parent);
+      const paths = await readFiles<Folder[]>(
+        parent ? ["children", parent.root, parent.cwd] : ["roots"],
+        signal,
+      );
+      check();
+      for (const { cwd, root } of paths) {
+        if (!parent) browseRoots.add(root);
         browsable(root);
-        const cwd = await canonical(path);
         const id = projectKey(cwd);
         const oldest = folders.keys().next().value;
         if (folders.size >= 8192 && oldest) folders.delete(oldest);
         folders.set(id, { cwd, root });
         result.push({ id, name: basename(cwd) || cwd, path: cwd });
-      }
-      if (q.parent === undefined) {
-        for (const root of await driveRoots()) {
-          browseRoots.add(root);
-          await add(root, root);
-        }
-      } else {
-        const { cwd, root } = await folderPath(q.parent);
-        for await (const dir of await opendir(cwd)) {
-          signal?.throwIfAborted();
-          if (
-            dir.isDirectory() &&
-            !dir.isSymbolicLink() &&
-            !dir.name.startsWith(".") &&
-            !dir.name.startsWith("$")
-          )
-            // One unreadable entry (e.g. a locked system folder) must not hide the rest.
-            await add(join(cwd, dir.name), root).catch(() => {});
-          if (result.length >= 500) break;
-        }
       }
       check();
       if (
@@ -167,7 +156,8 @@ export function remoteChat(
       return result;
     }
     if (q.op === "addFolder") {
-      const { cwd, root } = await folderPath(q.folder);
+      const { cwd, root } = folderPath(q.folder);
+      await readFiles(["check", root, cwd], signal);
       check();
       if (!register) return fail();
       return project(await register(cwd, () => browsable(root)));
@@ -177,10 +167,10 @@ export function remoteChat(
       for (const cwd of q.project === undefined
         ? new Set(scopes())
         : [projectPath(q.project)]) {
+        const chats = await host.listSessions(cwd, signal);
+        scoped(cwd);
         for (const [id, info] of catalog)
           if (info.cwd === cwd) catalog.delete(id);
-        const chats = await host.listSessions(cwd);
-        scoped(cwd);
         for (const chat of chats) {
           const key = chatKey(cwd, chat.id);
           next.set(key, { ...chat, cwd });
@@ -237,7 +227,7 @@ export function remoteChat(
     if (q.op === "read") {
       const current = host.sessionAddress(addr.sessionId, view.cwd);
       const snapshot = host.isSuspended(current)
-        ? await host.wakeSession(current)
+        ? await host.wakeSession(current, signal)
         : await host.readSessionSnapshot(current);
       scoped(view.cwd);
       if (
@@ -266,11 +256,14 @@ export function remoteChat(
       };
     }
     if (q.op === "history") {
-      const result = await host.getSessionHistory({
-        ...addr,
-        before: string(q.before, 256),
-        revision: string(q.revision, 512),
-      });
+      const result = await host.getSessionHistory(
+        {
+          ...addr,
+          before: string(q.before, 256),
+          revision: string(q.revision, 512),
+        },
+        signal,
+      );
       scoped(view.cwd);
       return result;
     }
@@ -288,9 +281,9 @@ export function remoteChat(
       };
       current();
       // Same project-scoped preview as the local chat.
-      const image = await projectImagePreview(
-        { href: string(q.href, 4096), cwd: view.cwd },
-        async (cwd) => scoped(cwd),
+      const image = await readFiles<string | null>(
+        ["image", view.cwd, string(q.href, 4096)],
+        signal,
       );
       current();
       return image;
@@ -311,15 +304,56 @@ export function remoteChat(
     const text = string(q.text, 16000);
     if (!text.trim() || /^[!/]/.test(text.trimStart())) return fail();
     check();
-    const cancel = () => host.cancelPrompt(key);
-    signal?.addEventListener("abort", cancel, { once: true });
-    try {
-      return await host.prompt(
+    const identity = JSON.stringify([
+      addr.hostId,
+      addr.sessionId,
+      addr.epoch,
+      key.requestId,
+    ]);
+    const current = () => scoped(view.cwd);
+    let flight = sends.get(identity);
+    if (flight) {
+      if (text !== flight.text) throw Error("REQUEST_ID_CONFLICT");
+      if (!flight.callers.size)
+        throw Error("Send no longer owned; check the receipt");
+      flight.callers.add(current);
+    } else {
+      const callers = new Set([current]);
+      const result = host.prompt(
         { ...key, text, draftRevision: 0 },
         undefined,
-        () => scoped(view.cwd),
+        () => {
+          // A reconnected caller can still own the send; never authorize from an expired connection.
+          for (const verify of callers) {
+            try {
+              verify();
+              return;
+            } catch {
+              /* Try the next independently authorized caller. */
+            }
+          }
+          throw Error("Remote send no longer authorized");
+        },
       );
+      flight = {
+        text,
+        callers,
+        result: result.finally(() => sends.delete(identity)),
+      };
+      sends.set(identity, flight);
+    }
+    const { callers, result } = flight;
+    const cancel = () => {
+      if (callers.delete(current) && !callers.size) host.cancelPrompt(key);
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    if (signal?.aborted) cancel();
+    try {
+      const accepted = await result;
+      current();
+      return accepted;
     } finally {
+      callers.delete(current);
       signal?.removeEventListener("abort", cancel);
     }
   }

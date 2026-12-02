@@ -10,6 +10,7 @@ import { applyPatchRenderer } from "./ApplyPatchRenderer";
 import { reloadChatRenderers } from "./chat-renderer-client";
 import { registerBuiltinChatRenderers } from "./chat-renderer-registry";
 import { piLensRenderer } from "./PiLensRenderer";
+import { RenderFailureBoundary } from "./RenderFailureBoundary";
 import { initNoticeHistory, rpc } from "./rpc";
 import { scheduledPromptRenderer } from "./ScheduledPrompt";
 import "katex/dist/katex.min.css";
@@ -34,7 +35,15 @@ registerBuiltinChatRenderers([
 ]);
 initNoticeHistory();
 const root = document.getElementById("root");
-if (root) render(() => <App />, root);
+if (root)
+  render(
+    () => (
+      <RenderFailureBoundary>
+        <App />
+      </RenderFailureBoundary>
+    ),
+    root,
+  );
 void reloadChatRenderers(() => rpc.request.getChatRendererBundle());
 if (import.meta.env.MODE === "tauri-smoke")
   void import("./tauri-smoke").then(({ runTauriSmoke }) => runTauriSmoke());

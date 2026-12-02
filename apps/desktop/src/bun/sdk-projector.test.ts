@@ -465,6 +465,17 @@ test("completed tool results are owned once; running results remain isolated sna
     partialResult: result,
   });
   const partial = projector.snapshot();
+  projector.event({
+    type: "tool_execution_update",
+    toolCallId: "tool",
+    toolName: "read",
+    args: {},
+    partialResult: { ...result, details: { hostOnly: () => {} } },
+  });
+  expect(projector.snapshot().tools.tool.result).toMatchObject({
+    content: [{ text: "partial" }],
+    details: {},
+  });
   result.content[0].text = "final";
   expect(partial.tools.tool.result).toMatchObject({
     content: [{ text: "partial" }],
@@ -514,6 +525,23 @@ test("completed tool results are owned once; running results remain isolated sna
   } finally {
     clone.mockRestore();
   }
+});
+
+test("oversized multi-record turns page by UTF-8 bytes without losing entries", () => {
+  const manager = SessionManager.inMemory("fixture");
+  const large = "日".repeat(1024 * 1024);
+  for (let i = 0; i < 3; i++)
+    manager.appendMessage(fauxAssistantMessage(large));
+  const projector = new SDKProjector(manager, 1);
+  const tail = projector.historyPage();
+  expect(tail.records).toHaveLength(2);
+  const earlier = projector.historyPage(
+    tail.history?.before,
+    tail.history?.revision,
+  );
+  expect([...earlier.records, ...tail.records].map((r) => r.id)).toEqual(
+    manager.getBranch().map((e) => e.id),
+  );
 });
 
 test("completed copies share matching persisted payloads, never differing extension output", () => {

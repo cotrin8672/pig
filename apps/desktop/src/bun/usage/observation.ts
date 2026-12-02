@@ -1,5 +1,6 @@
 import type { Provider, ProviderResponse } from "@earendil-works/pi-ai";
 import type { UsageData, UsageWindow } from "../../shared/provider-usage";
+import { validResetTime } from "../../shared/provider-usage";
 
 export interface UsageObservation {
   provider: string;
@@ -89,7 +90,9 @@ export function usageFromHeaders(
         id,
         label,
         usedPercent: ratio * 100,
-        resetsAt: reset === undefined ? undefined : reset * 1000,
+        resetsAt: validResetTime(
+          reset === undefined ? undefined : reset * 1000,
+        ),
         durationMs: duration,
       });
     }
@@ -110,7 +113,9 @@ export function usageFromHeaders(
               ? "Codex / 7d"
               : id,
         usedPercent: used,
-        resetsAt: after === undefined ? undefined : now + after * 1000,
+        resetsAt: validResetTime(
+          after === undefined ? undefined : now + after * 1000,
+        ),
         durationMs: duration * 60000,
       });
     }

@@ -1,6 +1,20 @@
 import { expect, test } from "bun:test";
 import { type PublicationPhase, RuntimeSync } from "./runtime-sync";
 
+test("a stalled state read releases events and must be repeated before installing its result", () => {
+  const sync = new RuntimeSync(3);
+  sync.begin();
+  const seen: number[] = [];
+  for (let publicationSeq = 1; publicationSeq <= 8; publicationSeq++)
+    sync.receive({ hostId: "host", publicationSeq }, () =>
+      seen.push(publicationSeq),
+    );
+  expect(sync.readExpired).toBe(true);
+  expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  sync.begin();
+  expect(sync.readExpired).toBe(false);
+});
+
 test("a fixed read boundary accepts continuous publications in host order", () => {
   const sync = new RuntimeSync();
   const applied: string[] = [];

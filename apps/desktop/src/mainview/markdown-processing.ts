@@ -80,16 +80,12 @@ export async function prepareMarkdown(
     const current = entry;
     current.promise = (async () => {
       if (browserMarkdown()) {
-        try {
-          const { markdownWorker } = await import("./markdown-worker-client");
-          return await markdownWorker.run(
-            { text, streaming },
-            controller.signal,
-            streaming,
-          );
-        } catch {
-          if (controller.signal.aborted) return undefined;
-        }
+        const { markdownWorker } = await import("./markdown-worker-client");
+        return await markdownWorker.run(
+          { text, streaming },
+          controller.signal,
+          streaming,
+        );
       }
       const { parseMarkdown } = await import("./markdown-engine");
       return controller.signal.aborted

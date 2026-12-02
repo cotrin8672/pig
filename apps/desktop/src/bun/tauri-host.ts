@@ -1,11 +1,18 @@
 import type { Pointer } from "bun:ffi";
 import { dlopen, ptr } from "bun:ffi";
 import { Console } from "node:console";
-import { writeSync } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { desktopRpc } from "../shared/desktop-rpc";
+import {
+  FRAGMENT_ACK,
+  FRAGMENT_UNITS,
+  fragmentPacket,
+  MAX_LOGICAL_PACKET,
+  OVERSIZE_PACKET,
+} from "../shared/packet-fragments";
 import {
   type DesktopWindow,
   installDesktopPlatform,
@@ -14,22 +21,92 @@ import {
 
 // stdout belongs to the parent protocol. SDK and extension logging goes to stderr.
 Object.assign(globalThis, { console: new Console(process.stderr) });
-class OversizeFrame extends Error {}
 const maxFrameBody = 64 * 1024 * 1024 - 2; // Record separator and newline.
-function write(frame: unknown[]) {
-  const json = JSON.stringify(frame);
-  // UTF-8 is at most 3 bytes per UTF-16 unit; skip the byte scan for small frames.
-  if (
-    json.length > maxFrameBody ||
-    (json.length * 3 > maxFrameBody && Buffer.byteLength(json) > maxFrameBody)
-  )
-    throw new OversizeFrame(
-      "The desktop response exceeds the 64 MiB IPC limit.",
-    );
-  const bytes = Buffer.from(`\x1e${json}\n`);
-  for (let offset = 0; offset < bytes.length; ) {
-    offset += writeSync(1, bytes, offset, bytes.length - offset);
+// fs.WriteStream uses asynchronous writes (unlike process.stdout on Windows pipes)
+// and serializes partial writes across all windows and native control frames.
+const output = createWriteStream("", { fd: 1, autoClose: false });
+output.on("error", (error) =>
+  console.error("Desktop output disconnected", error),
+);
+class OutputLane {
+  tail: Promise<void> = Promise.resolve();
+  ack?: { id: number; finish: (ok: boolean) => void };
+  closed = false;
+  close() {
+    this.closed = true;
+    this.ack?.finish(false);
   }
+}
+const controls = new OutputLane();
+let reserved = 0;
+let frames = 0;
+let transfer = 0;
+function line(json: string) {
+  return new Promise<void>((resolve, reject) => {
+    output.write(`\x1e${json}\n`, (error) =>
+      error ? reject(error) : resolve(),
+    );
+  });
+}
+function write(frame: unknown[], lane = controls) {
+  const packet = frame[0] === "packet";
+  const message =
+    packet && Array.isArray(frame[3]) && frame[3][0] === "message";
+  const failure =
+    packet &&
+    Array.isArray(frame[3]) &&
+    frame[3][0] === "reply" &&
+    frame[3][2] === false;
+  const limit =
+    (message ? 1 : 2) * MAX_LOGICAL_PACKET +
+    (!packet || failure ? maxFrameBody : 0);
+  if (
+    lane.closed ||
+    output.destroyed ||
+    reserved >= limit ||
+    frames >= (message ? 2048 : failure || !packet ? 3072 : 2560)
+  )
+    throw Error("Desktop output queue unavailable");
+  const body = JSON.stringify(packet ? frame[3] : frame);
+  const prefix = packet
+    ? `${JSON.stringify(frame.slice(0, 3)).slice(0, -1)},`
+    : "";
+  const length =
+    Buffer.byteLength(body) + Buffer.byteLength(prefix) + Number(packet);
+  if (length > (packet ? MAX_LOGICAL_PACKET : maxFrameBody))
+    throw Error(OVERSIZE_PACKET);
+  if (reserved + length > limit)
+    throw Error("Desktop output queue unavailable");
+  frames++;
+  reserved += length;
+  const done = lane.tail
+    .then(async () => {
+      if (lane.closed) throw Error("Window disconnected");
+      if (!packet || length <= FRAGMENT_UNITS * 2)
+        return line(packet ? `${prefix}${body}]` : body);
+      const id = ++transfer,
+        ack = Promise.withResolvers<boolean>();
+      lane.ack = { id, finish: ack.resolve };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        for (const part of fragmentPacket(body, id)) {
+          if (lane.closed) throw Error("Window disconnected");
+          await line(`${prefix}${JSON.stringify(part)}]`);
+        }
+        timer = setTimeout(() => ack.resolve(false), 30_000);
+        if (!(await ack.promise))
+          throw Error("Page could not receive the desktop packet");
+      } finally {
+        clearTimeout(timer);
+        lane.ack = undefined;
+      }
+    })
+    .finally(() => {
+      frames--;
+      reserved -= length;
+    });
+  lane.tail = done.catch(() => {});
+  return done;
 }
 
 type Flags = {
@@ -61,7 +138,9 @@ function native<T>(method: string, ...args: unknown[]) {
     }
     pending.set(id, finish);
     try {
-      write(["native", id, method, args]);
+      void write(["native", id, method, args]).catch((error) =>
+        finish(false, error),
+      );
     } catch (error) {
       finish(false, error);
     }
@@ -116,24 +195,35 @@ installDesktopPlatform({
     const events = new Map<WindowEvent, () => void>();
     let flags: Flags | undefined;
     let generation = 0;
+    let lane = new OutputLane();
     let alive = true;
     const createRpc = () => {
       const epoch = generation;
-      return desktopRpc<"bun", "webview">(handlers, (packet) => {
+      const owner = lane;
+      return desktopRpc<"bun", "webview">(handlers, async (packet) => {
         if (!epoch || epoch !== generation)
           throw new Error("Window disconnected.");
         try {
-          write(["packet", id, epoch, packet]);
+          return await write(["packet", id, epoch, packet], owner);
         } catch (error) {
-          // No bytes were written on overflow. Keep the same request ID.
-          if (!(error instanceof OversizeFrame) || packet[0] !== "reply")
-            throw error;
-          write([
-            "packet",
-            id,
-            epoch,
-            ["reply", packet[1], false, error.message],
-          ]);
+          // Report delivery failure with the same ID; never repeat the original operation.
+          if (owner.closed || packet[0] !== "reply" || !packet[2]) throw error;
+          return write(
+            [
+              "packet",
+              id,
+              epoch,
+              [
+                "reply",
+                packet[1],
+                false,
+                error instanceof Error
+                  ? error.message
+                  : "Desktop delivery failed",
+              ],
+            ],
+            owner,
+          );
         }
       });
     };
@@ -141,6 +231,8 @@ installDesktopPlatform({
     windows.set(id, {
       attach(next, state) {
         if (generation) events.get("navigate")?.();
+        lane.close();
+        lane = new OutputLane();
         rpc.close();
         generation = next;
         rpc = createRpc();
@@ -149,19 +241,24 @@ installDesktopPlatform({
         events.get("ready")?.();
       },
       packet(epoch, value) {
-        if (epoch === generation) void rpc.receive(value);
+        if (epoch !== generation) return;
+        if (Array.isArray(value) && value[0] === FRAGMENT_ACK) {
+          if (lane.ack && lane.ack.id === value[1])
+            lane.ack.finish(value[2] === true);
+        } else void rpc.receive(value);
       },
       update(event, state) {
         if (state) flags = state;
         if (event === "close") {
           alive = false;
+          lane.close();
           rpc.close();
           windows.delete(id);
         }
         events.get(event)?.();
       },
     });
-    if (!alreadyOpen) write(["create", id, offset]);
+    if (!alreadyOpen) void write(["create", id, offset]).catch(console.error);
     return {
       get ptr() {
         return (flags?.handle ?? null) as Pointer | null;
@@ -178,7 +275,12 @@ installDesktopPlatform({
         events.set(event, callback);
       },
       send(name, payload) {
-        if (generation && alive) rpc.publish(name, payload);
+        if (!generation || !alive) throw Error("Window disconnected.");
+        // Propagate synchronous admission/size failures to this client's delta encoder.
+        return write(
+          ["packet", id, generation, ["message", name, payload]],
+          lane,
+        );
       },
       flushDrafts: () =>
         generation && alive ? rpc.request.flushDrafts() : Promise.resolve(),
@@ -188,7 +290,7 @@ installDesktopPlatform({
     beforeQuit = handler;
   },
   quit() {
-    write(["quit"]);
+    void write(["quit"]).catch(console.error);
   },
   async choosePath(kind) {
     return (await native<string | null>("pick", kind)) ?? undefined;
@@ -244,7 +346,8 @@ input.on("line", (line) => {
     else if (kind === "windowEvent") windows.get(a)?.update(b, c);
     else if (kind === "nativeResult") pending.get(a)?.(b, c);
     else if (kind === "open-more") openWindow();
-    else if (kind === "beforeQuit" && beforeQuit?.()) write(["quit"]);
+    else if (kind === "beforeQuit" && beforeQuit?.())
+      void write(["quit"]).catch(console.error);
   } catch (error) {
     console.error("Invalid Tauri host frame:", error);
   }
