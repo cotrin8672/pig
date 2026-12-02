@@ -173,7 +173,7 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
 );
 
 test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
-  "the live agent chip appears in the Composer before spawn returns",
+  "the live agent chip appears before spawn returns and the tray animates current work",
   () =>
     runUiFixture(
       "composer-agent-start",
@@ -187,16 +187,18 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       const address={hostId:'ui',sessionId:'agents',epoch:1};
       const base={address,snapshotSeq:1,info:{id:'agents',cwd:'fixture',title:'Agents',modified:1},effort:'off',effortLevels:[],ready:true,modelCatalog:[],transcript:{records:[],tools:{},history:{revision:'branch'},current:null,running:true,liveToEntry:{}}};
       const startedAt=new Date().toISOString();
-      const state=phase=>phase?{generation:'gen',commands:[],keymaps:[],diagnostics:[],views:[{
-        adapterId:'pig:codex-subagents',revision:phase==='queued'?1:2,view:{id:'codex-subagents',kind:'agents',title:'Subagents',
-          source:{scope:{kind:'session',id:address.sessionId},label:'@ogulcancelik/pi-codex-subagents',freshness:'live'},
-          runs:[{id:'spawn',title:'review',startedAt,state:{phase}}]}
+      const state=(phase,activity)=>phase?{generation:'gen',commands:[],keymaps:[],diagnostics:[],views:[{
+        adapterId:'pig:subagents',revision:phase==='queued'?1:2,view:{id:'subagents',kind:'agents',title:'Subagents',
+          source:{scope:{kind:'session',id:address.sessionId},label:'pig-subagent',freshness:'live'},
+          runs:[{id:'spawn',title:'review',startedAt,state:{phase},activity,detail:'Last reported step'}]}
       }]}:undefined;
-      let setPhase;
+      let setPhase,setActivity;
       const disposeRoot=render(()=>{
         const [phase,updatePhase]=createSignal();
+        const [activity,updateActivity]=createSignal();
         setPhase=updatePhase;
-        return <div class="chat-shell" style={{height:'80vh',width:'420px','justify-content':'end'}}><Composer snapshot={{...base,sessionUI:state(phase())}}/></div>;
+        setActivity=updateActivity;
+        return <div class="chat-shell" style={{height:'80vh',width:'420px','justify-content':'end'}}><Composer snapshot={{...base,sessionUI:state(phase(),activity())}}/></div>;
       },document.getElementById('root'));
       const chip=()=>document.querySelector('.composer-session button[data-tab="tasks"]');
       const layout=()=>['.composer','.composer-pickers','.send-controls'].map(selector=>JSON.stringify(document.querySelector(selector).getBoundingClientRect())).join();
@@ -214,8 +216,21 @@ test.skipIf(!existsSync(fixtureEdge) && !process.env.PIG_REQUIRE_UI_TESTS)(
       await until(()=>document.querySelector('.session-panel [data-state="queued"]')?.textContent.includes('review'),'waiting agent is listed by name');
       setPhase('running');flush();
       check(chip()===queued&&queued.dataset.live==='true','spawn confirmation updates the same chip to running');
+      const row=document.querySelector('.session-task-row');
+      check(row.querySelector('.session-task-line')?.textContent==='Last reported step','runs without current work keep their detail');
+      setActivity({id:'think',kind:'thinking'});flush();
+      const activity=row.querySelector('.agent-activity');
+      check(activity?.querySelector('.thinking.active')&&!row.querySelector('.session-task-line'),'current thinking replaces the plain detail');
+      const height=row.getBoundingClientRect().height;
+      setActivity({id:'read',kind:'tool',name:'read',arguments:{path:'README.md'}});flush();
+      const outgoing=activity.querySelector('.agent-activity-step[data-leaving="true"]');
+      const incoming=outgoing?.nextElementSibling;
+      check(incoming?.textContent.includes('README.md'),'the tray shows the tool and its target');
+      check(getComputedStyle(outgoing).animationName==='agent-step-out'&&getComputedStyle(incoming).animationName==='agent-step-in','the tray uses the same outgoing and incoming motion as the conversation');
+      check(row.querySelector('.agent-activity')===activity&&row.getBoundingClientRect().height===height&&layout()===before,'step changes keep the activity cell and surrounding layout in place');
       setPhase('finished');flush();
       check(chip()===queued&&queued.dataset.live==='false','observed completion keeps the run during its grace period');
+      check(!row.querySelector('.agent-activity')&&row.querySelector('.session-task-line'),'completion clears stale current work and restores the detail');
       document.querySelector('.session-task-dismiss').click();flush();
       check(!chip(),'dismissal updates the writable visibility state');
       setPhase('running');flush();

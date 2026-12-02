@@ -191,6 +191,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.session-task-row > .agent-activity {
+  margin: 0 12px 7px 24px;
+}
 button.session-task-main {
   color: inherit;
   font: inherit;
