@@ -1,8 +1,38 @@
 import { expect, spyOn, test } from "bun:test";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { collectTurns } from "../shared/turn-rail-model";
 import { webSources } from "../shared/web-sources";
 import { SessionManager } from "./sdk";
 import { projectEntries, SDKProjector } from "./sdk-projector";
+
+test("a paged chat indexes all branch turns before loading earlier bodies", () => {
+  const manager = SessionManager.inMemory("fixture");
+  for (let i = 0; i < 89; i++) {
+    manager.appendMessage({
+      role: "user",
+      content: `Question ${i}`,
+      timestamp: i,
+    });
+    manager.appendMessage(fauxAssistantMessage(`Answer ${i}`));
+  }
+  const projector = new SDKProjector(manager, 1);
+  const tail = projector.snapshot();
+  const expected = collectTurns(projectEntries(manager).records);
+  expect(expected).toHaveLength(89);
+  expect(tail.records.length).toBeLessThan(178);
+  expect(collectTurns(tail.records, tail.earlierTurns)).toEqual(expected);
+  const older = projector.historyPage(tail.history?.before);
+  expect(
+    collectTurns([...older.records, ...tail.records], tail.earlierTurns),
+  ).toEqual(expected);
+  const firstAnswer = expected[0].branchEntryId;
+  if (!firstAnswer) throw new Error("Missing branch target");
+  manager.branch(firstAnswer);
+  const rewound = projector.snapshot();
+  expect(collectTurns(rewound.records, rewound.earlierTurns)).toEqual(
+    expected.slice(0, 1),
+  );
+});
 
 test("manual and automatic compaction stay visible until compaction_end, not agent_end", () => {
   for (const reason of ["manual", "threshold", "overflow"] as const) {
@@ -300,7 +330,7 @@ test("history pages are bounded to recent turns, exhaustive and retain full SDK 
   const projector = new SDKProjector(manager, 1);
   let page = projector.snapshot();
   expect(page.records).toHaveLength(50);
-  expect(JSON.stringify(page)).not.toContain('Question 0"');
+  expect(JSON.stringify(page.records)).not.toContain('Question 0"');
   expect(manager.buildSessionContext().messages).toHaveLength(160);
   const pages = [...page.records];
   while (page.history?.before) {
@@ -354,7 +384,8 @@ test("paging keeps a long response and its tool results together; hidden old too
   }
   expect(projector.snapshot().tools.old).toBeUndefined();
   const recent = projector.snapshot();
-  expect(JSON.stringify(recent)).not.toContain("Long response");
+  expect(JSON.stringify(recent.records)).not.toContain("Long response");
+  expect(JSON.stringify(recent)).not.toContain("old payload");
   if (!recent.history?.before) throw new Error("Missing history cursor");
   const older = projector.historyPage(
     recent.history.before,

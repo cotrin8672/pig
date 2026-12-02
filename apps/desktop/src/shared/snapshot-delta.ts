@@ -36,6 +36,7 @@ export type SnapshotDeltaEvent = {
     /** Unchanged wire order: its records are the UI's suffix, after any
      * explicitly prepended history. Only changed rows are transmitted. */
     recordCount?: number;
+    earlierTurns?: true;
   };
   appends?: {
     baseSeq: number;
@@ -108,6 +109,7 @@ export function expandSnapshotDelta(
       !validAppendTable(appends.tools))
   )
     return undefined;
+  if (reuse?.earlierTurns && !current.transcript.earlierTurns) return undefined;
   const previous = transcriptIndex(current.transcript.records);
   const previousWire = transcriptWireBase(current.transcript);
   if (previousWire.recordCount > current.transcript.records.length)
@@ -247,6 +249,9 @@ export function expandSnapshotDelta(
     }
     const transcript: Transcript = unpackTranscript({
       ...snapshot.transcript,
+      ...(reuse?.earlierTurns
+        ? { earlierTurns: current.transcript.earlierTurns }
+        : {}),
       records,
       tools,
     });

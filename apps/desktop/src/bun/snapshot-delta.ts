@@ -17,6 +17,7 @@ import { packRuntimeEvent } from "./transcript-wire";
 type Base = {
   revision: string;
   seq: number;
+  turnCursor?: string;
   entries: Set<string>;
   recordIds: string[];
   envelopes: Map<string, ReturnType<typeof recordEnvelope>>;
@@ -107,6 +108,9 @@ export function createRuntimeDeltaEncoder() {
     const base: Base = {
       revision,
       seq: snapshot.snapshotSeq,
+      turnCursor: transcript.earlierTurns
+        ? transcript.history?.before
+        : undefined,
       entries: new Set(),
       recordIds: [],
       envelopes: new Map(),
@@ -218,6 +222,10 @@ export function createRuntimeDeltaEncoder() {
       } as RecordPayloadRef;
     });
     const { toolResultRefs: _refs, ...plainTranscript } = transcript;
+    // Persisted turns before this cursor are immutable within the revision.
+    const reuseTurns =
+      !!base.turnCursor && base.turnCursor === previous.turnCursor;
+    if (reuseTurns) delete plainTranscript.earlierTurns;
     const toolResultRefs = { ...transcript.toolResultRefs };
     const tools = { ...transcript.tools };
     const reusedTools: string[] = [];
@@ -243,13 +251,14 @@ export function createRuntimeDeltaEncoder() {
     const appended =
       Object.keys(appends.records).length > 0 ||
       Object.keys(appends.tools).length > 0;
-    return referenced || appended || reusedTools.length
+    return referenced || appended || reusedTools.length || reuseTurns
       ? {
           type: "snapshotDelta",
-          ...(reusedRecords || reusedTools.length
+          ...(reusedRecords || reusedTools.length || reuseTurns
             ? {
                 reuse: {
                   baseSeq: previous.seq,
+                  ...(reuseTurns ? { earlierTurns: true as const } : {}),
                   tools: sameTools ? "remaining" : reusedTools,
                   ...(reusedRecords && sameOrder
                     ? { recordCount: previous.recordIds.length }

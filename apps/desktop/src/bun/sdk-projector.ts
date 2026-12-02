@@ -13,8 +13,8 @@ import {
   type Transcript,
   type TranscriptRecord,
 } from "../shared/transcript";
-import { storedWebSearch } from "../shared/web-sources";
 import { appendTurnMessage, type Turn } from "../shared/turn-rail-model";
+import { storedWebSearch } from "../shared/web-sources";
 import { cloneProjection } from "./clone-projection";
 import {
   type RecoveredPrompt,
@@ -159,6 +159,7 @@ export class SDKProjector {
   private branch: SessionEntry[] = [];
   private branchIds = new Set<string>();
   private page?: Transcript;
+  private turnPrefix?: { end: number; last: SessionEntry; turns: Turn[] };
   private readonly pageBytes = new WeakMap<SessionEntry, number>();
   running = false;
   private compaction?: Transcript["compaction"];
@@ -511,16 +512,28 @@ export class SDKProjector {
       revision: this.historyRevision,
       before: start > 0 ? branch[start].id : undefined,
     };
+    if (before === undefined && !start) this.turnPrefix = undefined;
     if (before === undefined && start > 0) {
-      const turns: Turn[] = [];
-      for (let order = 0; order < start; order++) {
+      const previous = this.turnPrefix;
+      const reusable = previous && previous.end <= start &&
+        previous.last === branch[previous.end - 1] ? previous : undefined;
+      const turns = reusable?.end === start ? reusable.turns : [...(reusable?.turns ?? [])];
+      // A byte-limited boundary can advance inside a turn. Keep published previews immutable.
+      if (reusable && reusable.end !== start && turns.length)
+        turns[turns.length - 1] = { ...turns[turns.length - 1] };
+      for (let order = reusable?.end ?? 0; order < start; order++) {
         const entry = branch[order];
         if (entry.type !== "message") continue;
         const message = entry.message;
         if (message.role === "user" || message.role === "assistant")
-          appendTurnMessage(turns, { id: entry.id, entryId: entry.id, order }, message);
+          appendTurnMessage(
+            turns,
+            { id: entry.id, entryId: entry.id, order },
+            message,
+          );
       }
       state.earlierTurns = turns;
+      this.turnPrefix = { end: start, last: branch[start - 1], turns };
     }
     if (before === undefined)
       this.page = {
